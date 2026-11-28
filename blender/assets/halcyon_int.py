@@ -44,6 +44,7 @@ ZU, ZL = 7.45, 6.35        # bridge: command dais and flight deck floors
 R_DAIS = 8.6               # dais edge (radius round the saucer centre: the saucer's top terrace)
 POD_Y = (8.0, -1.0, -10.0, -19.0)
 PB = (-24.0, 13.0)         # pod bay extent along y
+CORE_SQ = (-1.6, -41.6, 1.6, -38.4)   # the field-core well through engineering's deck (square cut, round plate)
 ZB0, ZB1, ZW = -6.6, -0.6, -3.6   # pod bay floor (the ventral doors), ceiling, walkway level
 
 
@@ -114,7 +115,7 @@ def spine_shell(F):
     stair_hole = (2.85, -18.7, 4.55, -13.0)
     for (y0, y1, mat) in ((12.0, YF, "floor_panel"), (0.0, 12.0, "floor_panel_tan"), (-12.5, 0.0, "floor_panel"),
                           (-26.5, -12.5, "floor_panel"), (-36.0, -26.5, "floor_panel_dark"), (YA, -36.0, "tread_plate")):
-        holes = [stair_hole] if y0 == -26.5 else []
+        holes = [stair_hole] if y0 == -26.5 else ([CORE_SQ] if y0 == YA else [])
         floor_rect_holes(F, -SX, y0, SX, y1, Z1, mat, holes)
     sq = (GX - GR - 0.45, GY - GR - 0.45, GX + GR + 0.45, GY + GR + 0.45)
     for (y0, y1) in ((12.0, YF), (0.0, 12.0), (-12.5, 0.0), (-26.5, -12.5), (YA, -36.0)):
@@ -409,21 +410,31 @@ def ring_access(F):
 
 def engineering(F):
     D, E, G = F.section("eng")
-    strips(F, -4.0, 4.0, YA, -36.0, Z1 + H1, "eng", along="x", step=2.6, power=12)
+    strips(F, -4.0, 4.0, YA, -41.6, Z1 + H1, "eng", along="x", step=2.6, power=11)
+    strips(F, -4.0, 4.0, -38.4, -36.0, Z1 + H1, "eng", along="x", step=2.6, power=10)
     # consoles facing aft in a U, the master display on the aft bulkhead, the emergency shutdown pedestal
-    F.console(T((0.0, -42.0, Z1)) @ RZ(180), w=2.6, sid="eng_c", screens=3, chair=False)
+    F.console(T((0.0, -43.9, Z1)) @ RZ(180), w=2.6, sid="eng_c", screens=3, chair=False)
     F.console(T((-3.4, -41.0, Z1)) @ RZ(225), w=1.8, sid="eng_l", screens=2, chair=True)
     F.console(T((3.4, -41.0, Z1)) @ RZ(135), w=1.8, sid="eng_r", screens=2, chair=True)
     F.screen("eng_master", T((-2.4, YA + 0.14, Z1 + 1.75)) @ RZ(180), w=2.0, h=1.0)
     F.screen("eng_master2", T((2.4, YA + 0.14, Z1 + 1.75)) @ RZ(180), w=2.0, h=1.0)
-    M = T((0.0, -38.6, Z1))
+    # the field-core column rises through an open well in this deck from the chamber below (halcyon_eng.py)
+    cx, cy, rw = 0.0, -40.0, 1.35
+    F.S.prism(rect(*CORE_SQ), 0.08, plane="XY", M=T((0, 0, Z1 - 0.08)), mat="tread_plate", bevel=0, holes=[circle(cx, cy, rw, 48)[::-1]], exact_holes=True)
+    F.C.prism(rect(*CORE_SQ), 0.5, plane="XY", M=T((0, 0, Z1 - 0.5)), mat="concrete", bevel=0, holes=[circle(cx, cy, rw, 24)[::-1]], exact_holes=True)
+    D.tube(rw + 0.14, rw - 0.02, 0.06, at=(cx, cy, Z1 + 0.02), mat="paint_yellow", segs=48)
+    D.tube(1.18, 0.95, 0.22, at=(cx, cy, Z1 + H1 - 0.12), mat="metal_gunmetal", segs=40, bevel=0.02)
+    F.rail([(cx + 1.5 * math.cos(math.radians(a)), cy + 1.5 * math.sin(math.radians(a)), Z1) for a in range(0, 361, 20)], h=1.0, mat="paint_red", col=False)
+    F.C.tube(1.56, 1.47, 2.2, at=(cx, cy, Z1 + 1.1), mat="concrete", segs=24)
+    F.sign(T((0.0, cy - 1.56, Z1 + 0.9)), "FIELD-CORE WELL · DO NOT LEAN", w=1.2, h=0.12, bg="paint_red", fg="paint_white")
+    M = T((-2.3, -37.5, Z1))
     D.cyl(0.25, 1.0, M=M @ T((0, 0, 0.5)), mat="paint_yellow", segs=16)
     D.cyl(0.14, 0.12, M=M @ T((0, 0, 1.06)), mat="paint_red", segs=16, bevel=0.03)
     D.box((0.5, 0.5, 0.02), M=M @ T((0, 0, 1.0)), mat="paint_black")
     F.C.cyl(0.3, 1.1, M=M @ T((0, 0, 0.55)), mat="concrete", segs=8)
-    marker("terminal", "estop", at=(0.0, -38.6, Z1 + 1.1), label="EMERGENCY FIELD SHUTDOWN (guarded)")
-    marker("terminal", "engineering", at=(0.0, -42.4, Z1 + 1.1), label="Engineering · power, pumps, field core")
-    marker("post", "engineer", at=(0.0, -41.25, Z1), face=[0, -1, 0])
+    marker("terminal", "estop", at=(-2.3, -37.5, Z1 + 1.1), label="EMERGENCY FIELD SHUTDOWN (guarded)")
+    marker("terminal", "engineering", at=(0.0, -44.3, Z1 + 1.1), label="Engineering · power, pumps, field core")
+    marker("post", "engineer", at=(1.6, -43.0, Z1), face=[0, -1, 0])
     # pump arrays and acoustic baffles along the sides
     for s in (-1, 1):
         for k in range(3):
@@ -764,6 +775,7 @@ def pod_bay(F):
     D, E, G = F.section("podbay")
     y0, y1 = PB
     F.floor(2.9, y0, 4.6, y1, ZW, "grating")
+    D.box((1.8, y1 - y0, 0.05), at=(3.75, (y0 + y1) / 2, ZW - 0.42), mat="metal_dark", bevel=0)   # tray under the grating
     F.rail([(2.92, y0 + 0.3, ZW), (2.92, y1 - 0.3, ZW)], h=1.05)
     F.rail([(4.62, -12.8, ZW), (4.62, y1 - 0.3, ZW)], h=1.05)
     # bay floor: the ventral doors (yellow borders), between them deck plates
@@ -771,6 +783,11 @@ def pod_bay(F):
         D.box((5.6, 7.2, 0.1), at=(0, y, ZB0 - 0.05), mat="hull_gray", bevel=0.02)
         for (dx, dy, sx, sy) in ((0, 3.62, 5.8, 0.16), (0, -3.62, 5.8, 0.16), (2.88, 0, 0.16, 7.4), (-2.88, 0, 0.16, 7.4)):
             D.box((sx, sy, 0.04), at=(dx, y + dy, ZB0 + 0.02), mat="paint_yellow")
+    edges = sorted((y - 3.6, y + 3.6) for y in POD_Y)
+    ys = [y0] + [v for e in edges for v in e] + [y1]
+    for a, b in zip(ys[0::2], ys[1::2]):
+        if b - a > 0.01:
+            D.box((5.8, b - a, 0.1), at=(0, (a + b) / 2, ZB0 - 0.05), mat="floor_panel_dark", bevel=0.0)
     C = F.C
     C.box((5.8, y1 - y0, 0.4), at=(0, (y0 + y1) / 2, ZB0 - 0.2), mat="concrete")
     # walls: lower part narrow (inside the hull's curve), upper part out to the walkway

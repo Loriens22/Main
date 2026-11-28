@@ -42,8 +42,14 @@ the crew access arm in the launch cavern and board there.
   bridge inside the canopy (command dais, flight deck, panoramic window and windscreen, sit-able seats, live
   displays), astrometry with the 4.24-ly star map, warp-field operations, science labs, medical, life support and
   hydroponics, crew cabins, mess and galley, hibernation with four new hinged-canopy capsules (the same sleep cycle
-  as the Endurance pods), stores, the four-station pod bay, field-ring access, engineering and its crew. Coming next:
-  the engine rooms, the warp flight to the Asterion system, its four planets and the landing pods.
+  as the Endurance pods), stores, the four-station pod bay, field-ring access, engineering and its crew. Aft of
+  engineering are the two engine rooms: the reactor hall (the long horizontal reactor with its orange-lit grilles,
+  observation gallery with a control desk and isolation shutter, paired catwalks, stairs to the maintenance level,
+  light tubes and the slatted light wall) and, under engineering, the field-core chamber (the segmented luminous
+  column rising through engineering's deck, the ring drum, the white-to-magenta emitter, the red-railed pit). The
+  reactor is run from the gallery, the core console or engineering: start-up, full output, controlled shutdown and
+  the guarded emergency shutdown, with the glow, pumps, displays and hum following its output. Coming next: the warp
+  flight to the Asterion system, its four planets and the landing pods.
 - **Lazarus worlds**: Miller's wave world (wreck and beacon), Mann's ice world (shelter and robot), Edmunds'
   desert (base and old lander).
 - **Speculative life** (switchable to a conservative science mode in the settings): animals in Miller's ocean

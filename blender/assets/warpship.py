@@ -229,6 +229,9 @@ def saucer(P, G):
     P.sphere(0.42, at=(30.2, Y_S, 0.2), mat="emit_green", segs=10, rings=6)
     P.sphere(0.42, at=(0, Y_S + 30.2, 0.2), mat="emit_white", segs=10, rings=6)
     bridge(P, G)
+    # companionway housing aft of the bridge, over the head of the stair up from the central hall
+    P.box((3.3, 4.0, 1.8), at=(-4.35, 43.2, 6.75), mat="hull_white", bevel=0.25)
+    P.box((3.36, 0.12, 0.3), at=(-4.35, 41.24, 7.2), mat="hull_seam", bevel=0.03)
 
 
 BRIDGE = [  # (y relative to the saucer centre, half width, height)
@@ -320,6 +323,8 @@ def canopy_mesh(inset=0.0, want="hull"):
             band = in_band(yc, k)
             if (want == "band") != band:
                 continue
+            if want == "hull" and k == n - 2:
+                continue     # no floor across the bottom: it lies inside the saucer, over the stair up from the hall
             a, b = i * n + k, i * n + (k + 1) % n
             faces.append((a, b, b + n, a + n))     # outward
     if want == "hull":
@@ -393,9 +398,9 @@ def bridge(P, G):
 
 # ----------------------------------------------------------------------------- the spine and its modules
 def spine(P, G):
-    # the main hull cylinder, narrowing into the back of the saucer hub
-    ycyl(P, CORE_R, 22.0, -50.0, segs=64)
-    ycyl(P, CORE_R, 38.0, 22.0, r2=5.0, segs=64)
+    # the main hull cylinder, narrowing into the back of the saucer hub (no end discs: the decks run through)
+    ycyl(P, CORE_R, 22.0, -50.0, segs=64, caps=False)
+    ycyl(P, CORE_R, 38.0, 22.0, r2=5.0, segs=64, caps=False)
     # joint bands
     for y in range(-46, 22, 8):
         ycyl(P, CORE_R + 0.14, y + 0.35, y - 0.35, mat="hull_gray", segs=64, caps=False)
@@ -440,7 +445,9 @@ def spine(P, G):
         P.box((0.1, 7.4, 0.22), at=(c.x, c.y, c.z - 0.07), mat="hull_seam")
         text_on(P, f"0{i + 1}", 1.6, (2.0, y, c.z - 0.18), (0, 1, 0), (0, 0, -1), mat="paint_black")
     # registration sleeve with the ship's name and project patches
-    ycyl(P, CORE_R + 0.9, -15.0, -25.0, mat="hull_white", segs=64, bevel=0.15)
+    ycyl(P, CORE_R + 0.9, -15.0, -25.0, mat="hull_white", segs=64, bevel=0.15, caps=False)
+    for y in (-15.0, -25.0):
+        P.tube(CORE_R + 0.9, CORE_R - 0.05, 0.04, M=xf((0, y, 0), (-90, 0, 0)), mat="hull_white", segs=64)
     for s in (-1, 1):
         text_on(P, NAME, 1.25, (s * (CORE_R + 0.92), -20.0, 1.0), (0, s, 0), (s, 0, 0), mat="paint_black")
         text_on(P, "ASTERION SURVEY PROGRAM", 0.42, (s * (CORE_R + 0.92), -20.0, -0.6), (0, s, 0), (s, 0, 0), mat="ship_blue")
@@ -525,7 +532,10 @@ def truss(P, a0, a1, b0, b1, n):
 
 # ----------------------------------------------------------------------------- the stern
 def stern(P, G):
-    ycyl(P, 8.5, -50.0, -64.0, mat="hull_white", segs=64, bevel=0.2)
+    ycyl(P, 8.5, -50.0, -64.0, mat="hull_white", segs=64, bevel=0.2, caps=False)
+    # the step from the spine onto the machinery block, and the aft bulkhead behind the light wall
+    P.tube(8.5, CORE_R - 0.05, 0.04, M=xf((0, -50.0, 0), (-90, 0, 0)), mat="hull_white", segs=64)
+    P.cyl(8.5, 0.04, M=xf((0, -64.0, 0), (-90, 0, 0)), mat="hull_gray", segs=64)
     ycyl(P, 8.62, -53.0, -55.0, mat="hull_black", segs=64, caps=False)
     for y in (-58.0, -61.5):
         ycyl(P, 8.62, y + 0.3, y - 0.3, mat="hull_gray", segs=64, caps=False)
@@ -580,6 +590,11 @@ def build():
     stern(H, G)
     for y in (Y_RF, Y_RA):
         ring_struts(H, y)
+    # where the spine's decks pass into the saucer, its rim (and anything else) must not stand across the corridor
+    n = H.cut_faces(lambda c: 13.0 < c.y < 24.5 and c.x * c.x + c.z * c.z < 6.9 * 6.9)
+    # ... and under the companionway housing the stair from the hall rises through the saucer's top
+    n += H.cut_faces(lambda c: -5.9 < c.x < -2.8 and 41.3 < c.y < 45.3 and 2.5 < c.z < 7.44)
+    print(f"  hull opened where the decks pass through: {n} faces")
     hull = H.finish(col=0)
     glass = G.finish(col=0, shadow=0)
     rf = field_ring("ring_fwd", Y_RF)

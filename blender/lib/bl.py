@@ -142,6 +142,14 @@ class Part:
         self.default_bevel = 0.0
         self.bevel_segs = 2
 
+    def cut_faces(self, inside):
+        """Delete every face whose vertices all satisfy inside(co): an opening where something passes through
+        (e.g. a deck running through a hull surface), with no cap left behind."""
+        dead = [f for f in self.bm.faces if all(inside(v.co) for v in f.verts)]
+        if dead:
+            bmesh.ops.delete(self.bm, geom=dead, context="FACES")
+        return len(dead)
+
     # -- internals
     def _slot(self, name):
         if name not in self.slots:

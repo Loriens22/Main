@@ -106,7 +106,12 @@ async function boot() {
     else if (z === earth || z === game.zones.get('test')) props = { tab: what === 'crew' ? 'crew' : what === 'craft' ? 'config' : mission.choice === 'endurance' ? 'countdown' : 'decision' };
     else if (z === orbit && what === 'computer' && fl.craft && fl.craft === orbit.ranger) id = 'docking';
     else if (z === surface && what !== 'crew') id = 'surfaceops';
-    else if (z?.id === 'platform' && what !== 'crew') { id = 'platform'; props = { tab: 'halcyon' }; }
+    else if (z?.id === 'platform' && what !== 'crew') {
+      // aboard the Halcyon the computer is the ship's; in its engine rooms it opens on the plant
+      const where = z.locationName();
+      id = 'platform';
+      props = { tab: /reactor|field-core|engineering/.test(where) ? 'engine' : /Halcyon/.test(where) ? 'ship' : 'halcyon' };
+    }
     else if (z === orbit || z === surface || z?.id === 'endurance') { id = 'ship'; props = { tab: shipTab }; }
     const cur = ui.get();
     if (cur.panel === id && (cur.panelProps?.tab ?? null) === (props?.tab ?? null)) { bus.emit('ui:closePanel'); return; }

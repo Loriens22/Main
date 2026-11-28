@@ -278,3 +278,5 @@ canvas.map { width: 100%; height: auto; display: block; border: 1px solid var(--
 /* build tag (which version is running) */
 .build { display: block; margin-top: 6px; font-family: var(--mono); font-size: 9px; letter-spacing: 0.08em; color: var(--dim); text-transform: none; }
 .sheet aside .build { margin: -14px 0 16px; }
+.panel .body .bar { height: 3px; background: rgba(255, 255, 255, 0.1); margin: 2px 0 10px; }
+.panel .body .bar i { display: block; height: 3px; background: var(--warn); transition: width 0.4s linear; }

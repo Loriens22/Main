@@ -300,5 +300,17 @@
   "ship_solar":        { "tex": "radiator", "tile": 0.6, "color": "#3a4458", "rough": 0.7 },
   "bridge_glow":       { "color": "#ff9a8c", "emissive": "#ff6f62", "emissiveIntensity": 1.1, "rough": 0.6 },
   "bridge_dim":        { "color": "#16110f", "emissive": "#ff6a50", "emissiveIntensity": 0.16, "rough": 0.8 },
-  "cryo_canopy":       { "kind": "glass", "color": "#d6eef5", "opacity": 0.28, "rough": 0.04 }
+  "cryo_canopy":       { "kind": "glass", "color": "#d6eef5", "opacity": 0.28, "rough": 0.04 },
+  "emit_orange_grid":  { "color": "#ff9a40", "emissive": "#ff7a20", "emissiveIntensity": 2.5, "rough": 0.6, "side": "double" },
+  "core_glow":         { "color": "#8fdcff", "emissive": "#3fb8ff", "emissiveIntensity": 2.4, "rough": 0.35, "side": "double" },
+  "emitter_white":     { "color": "#ffffff", "emissive": "#f2eeff", "emissiveIntensity": 3.0, "rough": 0.4, "side": "double" },
+  "emitter_magenta":   { "color": "#ff6ad4", "emissive": "#ff38b8", "emissiveIntensity": 2.6, "rough": 0.4, "side": "double" },
+  "emitter_rose":      { "color": "#ffc0e8", "emissive": "#ff8ad6", "emissiveIntensity": 2.8, "rough": 0.4, "side": "double" },
+  "reactor_hull":      { "tex": "metal_bare", "tile": 1.0, "color": "#86705f", "rough": 0.5 },
+  "reactor_trim":      { "tex": "metal_dark", "tile": 1.0, "color": "#b8b2ac", "rough": 0.5 },
+  "reactor_wall":      { "tex": "metal_painted", "tile": 1.5, "color": "#5f636a" },
+  "core_wall":         { "tex": "metal_painted", "tile": 1.5, "color": "#4a6390" },
+  "core_sleeve":       { "tex": "tread_plate", "tile": 0.22, "color": "#a8d4f0", "emissive": "#2a6a9a", "emissiveIntensity": 0.35 },
+  "alcove_red":        { "color": "#9a1f2a", "emissive": "#ff2a3a", "emissiveIntensity": 0.55, "rough": 0.6 },
+  "conduit_glow":      { "color": "#ffffff", "emissive": "#eef6ff", "emissiveIntensity": 4.0, "rough": 0.5 }
 }

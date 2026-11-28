@@ -6,7 +6,7 @@ import { ASTERION, asterionHZ } from '../../space/Asterion';
 
 const KV = ({ k, v, warn, good }: { k: string; v: any; warn?: boolean; good?: boolean }) =>
   <div class="kv"><span>{k}</span><b style={warn ? { color: 'var(--warn)' } : good ? { color: 'var(--good, #7fe08a)' } : {}}>{v}</b></div>;
-const TABS: [string, string][] = [['halcyon', 'Yard status'], ['traffic', 'Traffic · berth'], ['gangway', 'Gangway · route'], ['ship', 'WSV-1 Halcyon'], ['astro', 'Target system']];
+const TABS: [string, string][] = [['halcyon', 'Yard status'], ['traffic', 'Traffic · berth'], ['gangway', 'Gangway · route'], ['ship', 'WSV-1 Halcyon'], ['engine', 'Engine rooms'], ['astro', 'Target system']];
 
 /**
  * Meridian platform consoles: the warp ship's readiness as the yard sees it, traffic and the Ranger berth, and the
@@ -23,6 +23,9 @@ export function PlatformPanel({ game, close, tab: first }: { game: Game; close: 
   const c = o?.ranger;
   const link = c ? o.docking.linkOf(c) : null;
   const berthed = !!link && link.port.host === o.platform;
+  const eng = pz?.eng;
+  const rs = eng ? `${eng.stateName} · ${eng.readings.output.toFixed(0)} %` : 'COLD STANDBY';
+  const act = (f: () => void) => () => { bus.emit('ui:click'); f(); setN((n) => n + 1); };
   let body: any = null;
   if (tab === 'halcyon') {
     body = (
@@ -32,7 +35,7 @@ export function PlatformPanel({ game, close, tab: first }: { game: Game; close: 
           <KV k="Position" v="Cradle A + B, Meridian platform" />
           <KV k="Field ring A (forward)" v={`STANDBY · coil channels ${(glow * 45).toFixed(0)} % luminance`} good />
           <KV k="Field ring B (aft)" v="STANDBY · charge holding" good />
-          <KV k="Reactor" v="COLD STANDBY · start-up from the ship's bridge" />
+          <KV k="Reactor" v={rs} good={!!eng && eng.level > 0.3} />
           <KV k="Hull · cradle clamps" v="NOMINAL · A 41 MPa · B 39 MPa" good />
           <KV k="Gangway" v="PRESSURISED · sealed to the dorsal collar" good />
           <KV k="Landing pods 01–04" v="SECURED in the ventral bays" good />
@@ -55,7 +58,7 @@ export function PlatformPanel({ game, close, tab: first }: { game: Game; close: 
           <KV k="Helm" v="COLD · warp inhibited (berthed)" warn />
           <KV k="Dorsal airlock" v={d?.open ? 'OPEN to the gangway' : 'CLOSED'} warn={!!d?.open} />
           <KV k="Field rings A / B" v="STANDBY · symmetry 99.94 %" good />
-          <KV k="Field core" v="COLD STANDBY · platform power 42 kW" />
+          <KV k="Reactor · field core" v={rs} good={!!eng && eng.level > 0.3} />
           <KV k="Life support" v="101.3 kPa · O₂ 21.1 kPa · CO₂ 0.28 kPa" good />
           <KV k="Hibernation" v="4 capsules ready" good />
           <KV k="Pods 01–04" v="SECURED · propellant 100 %" good />
@@ -64,6 +67,39 @@ export function PlatformPanel({ game, close, tab: first }: { game: Game; close: 
           <h4>Deck plan</h4>
           <p><b>Saucer</b>: bridge (up the stair from the central hall), astrometry centre, warp-field operations, science lab B. <b>Spine</b>, bow to stern: medical bay and life support, crew cabins, mess and galley, hibernation and stores, science lab A and the pod-bay stair, field-ring access and the dorsal airlock, engineering. <b>Deck 2</b>: the pod launch and recovery bay.</p>
           <p class="note">Deck gravity comes from the field coils in deck mode — the same speculative technology as the drive. The dorsal airlock shaft is weightless.</p>
+        </div>
+      </div>
+    );
+  } else if (tab === 'engine') {
+    const r = eng?.readings;
+    const st = eng?.state ?? 'cold';
+    body = !eng ? <p>The engine rooms are aboard the Halcyon.</p> : (
+      <div class="grid2">
+        <div>
+          <h4>Main reactor</h4>
+          <KV k="State" v={rs} good={eng.level > 0.3} warn={st === 'scram'} />
+          <div class="bar"><i style={{ width: `${(eng.level * 100).toFixed(1)}%` }} /></div>
+          <KV k="Thermal output" v={`${r.thermalMW.toFixed(0)} MW`} />
+          <KV k="Inner shroud" v={`${r.coreK.toFixed(0)} K`} />
+          <KV k="Primary coolant" v={`${r.coolantKpa.toFixed(0)} kPa · pumps ${r.pumpRpm.toFixed(0)} rpm`} />
+          <KV k="Isolation shutter" v={r.shutter} warn={eng.shutterClosed} />
+          <h4>Field core</h4>
+          <KV k="Column charge" v={`${r.columnCharge.toFixed(0)} %`} good={eng.level > 0.3} />
+          <KV k="Emitter phase · ring drum" v={eng.level > 0.05 ? `${r.emitterPhase.toFixed(2)} % · ${r.ringSync.toFixed(2)} %` : 'IDLE'} />
+          <KV k="Emergency shutdown" v={eng.locked ? `LOCKOUT · ${Math.ceil(eng.lockoutLeft)} s` : 'GUARDED · READY'} warn={eng.locked} />
+        </div>
+        <div>
+          <h4>Controls</h4>
+          <div class="row" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+            <button class="btn" disabled={st !== 'cold' || eng.locked} onClick={act(() => eng.startUp())}>Start-up → standby</button>
+            <button class="btn" disabled={st !== 'standby'} onClick={act(() => eng.raise())}>Full output</button>
+            <button class="btn" disabled={st !== 'online'} onClick={act(() => eng.lower())}>Reduce to standby</button>
+            <button class="btn" disabled={!(st === 'standby' || st === 'online' || st === 'warming' || st === 'raising' || st === 'lowering')} onClick={act(() => eng.shutdown())}>Controlled shutdown</button>
+            <button class="btn" onClick={act(() => eng.setShutter(!eng.shutterClosed))}>{eng.shutterClosed ? 'Open the isolation shutter' : 'Close the isolation shutter'}</button>
+            <button class="btn warn" disabled={st === 'cold' || st === 'scram'} onClick={act(() => eng.scram())}>EMERGENCY SHUTDOWN</button>
+          </div>
+          <p class="note">The reactor in the hall aft of engineering feeds the field core on deck 2: the column brightens and its wave of light quickens with output, the emitter's bands pulse in phase. Start-up takes about half a minute from cold; the field rings themselves are run from the bridge and stay inhibited while the ship is berthed.</p>
+          <p class="note">The red pedestal in engineering is the same emergency shutdown, guarded: use it once to lift the guard, again to scram.</p>
         </div>
       </div>
     );
@@ -137,6 +173,6 @@ export function PlatformPanel({ game, close, tab: first }: { game: Game; close: 
       </div>
     );
   }
-  const onShip = tab === 'ship' || tab === 'astro';
+  const onShip = tab === 'ship' || tab === 'astro' || tab === 'engine';
   return <PanelFrame title={onShip ? 'WSV-1 Halcyon' : 'Meridian platform'} sub={onShip ? 'ship computer' : 'NASA orbital platform · operations'} close={close} tabs={TABS} tab={tab} setTab={setTab}>{body}</PanelFrame>;
 }

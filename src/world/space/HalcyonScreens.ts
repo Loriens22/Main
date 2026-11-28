@@ -59,8 +59,10 @@ export class HalcyonScreens {
       return id.endsWith('_b') || id === 'br_arm_r' ? (c, W, H) => this.attitude(c, W, H) : (c, W, H) => this.flight(c, W, H);
     }
     if (id === 'br_rear0' || id.startsWith('br_nav')) return (c, W, H) => this.route(c, W, H);
-    if (id === 'br_rear2' || id.startsWith('br_eng') || id.startsWith('eng_master')) return (c, W, H) => this.power(c, W, H);
-    if (id.startsWith('eng_')) return P('PUMPS · COOLANT', [['PRIMARY LOOP kPa', 412, 1.2], ['SECONDARY LOOP kPa', 388, 1.0], ['CORE INLET K', 291, 0.2], ['RADIATOR OUT K', 268, 0.3]]);
+    if (id === 'reactor_face' || id === 'gallery1' || id === 'eng_master') return (c, W, H) => this.reactor(c, W, H);
+    if (id.startsWith('core_c') || id === 'gallery2' || id === 'eng_master2') return (c, W, H) => this.core(c, W, H);
+    if (id === 'br_rear2' || id.startsWith('br_eng')) return (c, W, H) => this.power(c, W, H);
+    if (id === 'gallery0' || id.startsWith('eng_')) return (c, W, H) => this.coolant(c, W, H, id);
     if (id.startsWith('cryo')) return (c, W, H) => this.vitals(c, W, H, id);
     if (id === 'med_vitals') return (c, W, H) => this.vitals(c, W, H, id);
     if (id.startsWith('podctl') || /^pod\d$/.test(id)) return (c, W, H) => this.pods(c, W, H, id);
@@ -271,17 +273,73 @@ export class HalcyonScreens {
 
   private power(ctx: Ctx, W: number, H: number) {
     const s = W / (W > 600 ? 1024 : 448) * (W > 600 ? 2 : 1);
+    const e = this.zone.eng, r = e?.readings;
     scr.bg(ctx, W, H);
     this.head(ctx, W, 'POWER · FIELD CORE', s);
     this.rows(ctx, 14 * s, 52 * s, W - 28 * s, s, [
-      ['FIELD CORE', 'COLD STANDBY · BRIDGE START-UP', C.amber],
+      ['REACTOR', e ? `${e.stateName} · ${r!.output.toFixed(0)} %` : 'COLD STANDBY', e && e.level > 0.3 ? C.green : C.amber],
       ['MAIN BUS A', `${(270 + Math.sin(this.t) * 0.4).toFixed(1)} V`],
       ['MAIN BUS B', `${(269.6 + Math.cos(this.t) * 0.4).toFixed(1)} V`],
-      ['PLATFORM UMBILICAL', '42 kW IN', C.green],
-      ['BATTERY BANKS', '97 %'],
-      ['PUMP ARRAYS', '6 / 6 RUNNING', C.green],
-      ['EMERGENCY SHUTDOWN', 'GUARDED · READY'],
+      ['PLATFORM UMBILICAL', e && e.level > 0.3 ? '0 kW · SHIP ON OWN POWER' : '42 kW IN', C.green],
+      ['FIELD CORE CHARGE', `${(r?.columnCharge ?? 0).toFixed(0)} %`],
+      ['COOLANT PUMPS', e && e.level > 0.02 ? `4 / 4 · ${r!.pumpRpm.toFixed(0)} rpm` : '4 / 4 STOPPED', e && e.level > 0.02 ? C.green : undefined],
+      ['EMERGENCY SHUTDOWN', e?.locked ? `LOCKOUT ${Math.ceil(e.lockoutLeft)} s` : 'GUARDED · READY', e?.locked ? C.red : undefined],
     ]);
+  }
+
+  /** the reactor: state, output, temperatures, a trend of the output */
+  private reactor(ctx: Ctx, W: number, H: number) {
+    const s = W / 448, e = this.zone.eng;
+    scr.bg(ctx, W, H);
+    this.head(ctx, W, 'MAIN REACTOR', s);
+    if (!e) return;
+    const r = e.readings;
+    const col = e.state === 'scram' ? C.red : e.level > 0.3 ? C.green : e.busy ? C.amber : C.ink;
+    scr.text(ctx, e.stateName, 14 * s, 46 * s, 17 * s, col, 'left', '700');
+    scr.mono(ctx, `${r.output.toFixed(1)} %`, W - 14 * s, 46 * s, 17 * s, col, 'right');
+    scr.bar(ctx, 14 * s, 56 * s, W - 28 * s, 8 * s, e.level, e.state === 'scram' ? C.red : C.amber);
+    this.rows(ctx, 14 * s, 86 * s, W - 28 * s, s, [
+      ['THERMAL', `${r.thermalMW.toFixed(0)} MW`],
+      ['INNER SHROUD', `${r.coreK.toFixed(0)} K`],
+      ['PRIMARY COOLANT', `${r.coolantKpa.toFixed(0)} kPa`],
+      ['ISOLATION SHUTTER', r.shutter, e.shutterClosed ? C.amber : undefined],
+    ], 19);
+    const h = this.hist.get('reactor') ?? [];
+    if (Math.floor(this.t * 2) !== this.hist.get('reactor_k')?.[0]) { h.push(e.level); if (h.length > 80) h.shift(); this.hist.set('reactor', h); this.hist.set('reactor_k', [Math.floor(this.t * 2)]); }
+    const x0 = 14 * s, x1 = W - 14 * s, yb = H - 8 * s, yt = H - 46 * s;
+    scr.frame(ctx, x0, yt, x1 - x0, yb - yt);
+    ctx.strokeStyle = C.amber; ctx.lineWidth = 1.4 * s; ctx.beginPath();
+    h.forEach((q, j) => { const x = x0 + ((x1 - x0) * j) / 79, y = yb - 2 * s - q * (yb - yt - 4 * s); if (j) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+    ctx.stroke();
+  }
+
+  /** the field core: the column's twelve segments, the emitter's phase, the ring drum */
+  private core(ctx: Ctx, W: number, H: number) {
+    const s = W / 448, e = this.zone.eng;
+    scr.bg(ctx, W, H);
+    this.head(ctx, W, 'FIELD CORE · POWER DISTRIBUTION', s);
+    if (!e) return;
+    const r = e.readings, L = e.level;
+    const x0 = 18 * s, w = 34 * s, top = 34 * s, bot = H - 12 * s, sh = (bot - top) / 12;
+    for (let k = 0; k < 12; k++) {
+      const wv = 0.5 + 0.5 * Math.sin(this.t * (1.2 + 6.5 * L) - k * 0.75);
+      const f = (0.15 + 0.85 * L) * (0.5 + 0.5 * wv * wv);
+      ctx.fillStyle = `rgba(90,190,255,${(0.12 + 0.85 * f).toFixed(3)})`;
+      ctx.fillRect(x0, bot - (k + 1) * sh + 1.5 * s, w, sh - 3 * s);
+    }
+    scr.frame(ctx, x0 - 3 * s, top - 3 * s, w + 6 * s, bot - top + 6 * s);
+    this.rows(ctx, x0 + w + 22 * s, 52 * s, W - (x0 + w + 36 * s), s, [
+      ['COLUMN CHARGE', `${r.columnCharge.toFixed(0)} %`, L > 0.3 ? C.green : undefined],
+      ['EMITTER PHASE', L > 0.05 ? `${r.emitterPhase.toFixed(2)} %` : 'IDLE'],
+      ['RING DRUM SYNC', L > 0.05 ? `${r.ringSync.toFixed(2)} %` : 'IDLE'],
+      ['DISTRIBUTION', L > 0.3 ? 'SHIP BUSES A · B' : 'PLATFORM POWER'],
+      ['STATE', e.stateName, e.state === 'scram' ? C.red : undefined],
+    ], 21);
+  }
+
+  private coolant(ctx: Ctx, W: number, H: number, id: string) {
+    const e = this.zone.eng, L = e?.level ?? 0;
+    this.plots(ctx, W, H, 'PUMPS · COOLANT', [['PRIMARY LOOP kPa', 412 + 690 * L, 1.2], ['SECONDARY LOOP kPa', 388 + 420 * L, 1.0], ['CORE INLET K', 291 + 140 * L, 0.2], ['PUMP rpm', 3400 * L, 4 * L]], id);
   }
 
   private vitals(ctx: Ctx, W: number, H: number, id: string) {
@@ -351,7 +409,7 @@ export class HalcyonScreens {
     this.rows(ctx, 14 * s, 52 * s, W - 28 * s, s, [
       ['CRADLE A / B', '41 / 39 MPa', C.green],
       ['FIELD RINGS', `STANDBY · ${(30 + st.breath * 25).toFixed(0)} %`, C.cyan],
-      ['REACTOR', 'COLD STANDBY'],
+      ['REACTOR', this.zone.eng ? `${this.zone.eng.stateName} · ${this.zone.eng.readings.output.toFixed(0)} %` : 'COLD STANDBY', this.zone.eng && this.zone.eng.level > 0.3 ? C.green : undefined],
       ['GANGWAY', 'PRESSURISED', C.green],
       ['DORSAL HATCH', st.hatch ? 'OPEN' : 'CLOSED'],
       ['PODS 01–04', 'SECURED', C.green],

@@ -13,6 +13,7 @@ import { Building, SlideDoor } from '../Building';
 import { WarpShip } from '../../space/WarpShip';
 import { HalcyonScreens } from './HalcyonScreens';
 import { CryoBay } from './Hypersleep';
+import { EngineRooms } from './EngineRooms';
 import { bus } from '../../core/events';
 import { clamp } from '../../core/math';
 import { ui } from '../../ui/store';
@@ -126,6 +127,8 @@ export class PlatformZone extends Zone {
   halB!: Building;
   screens!: HalcyonScreens;
   cryo!: CryoBay;
+  /** the engine rooms aft and below engineering: the reactor hall and the field-core chamber */
+  eng!: EngineRooms;
   /** the dorsal airlock: the outer hatch under the gangway and the inner one in the airlock hall's ceiling */
   dorsal: { slides: Slide[]; open: boolean; blockers: RAPIER.Collider[]; busy: number; want: boolean | null; reblock: number } = { slides: [], open: false, blockers: [], busy: 0, want: null, reblock: 0 };
   private sections: { name: string; nodes: THREE.Object3D[]; box: THREE.Box3 }[] = [];
@@ -160,8 +163,12 @@ export class PlatformZone extends Zone {
     progress?.(0.48, 'Halcyon interior');
     this.hal = await assets.load('halcyon_int');
     this.root.add(this.hal.root);
+    progress?.(0.52, 'Engine rooms');
+    const engM = await assets.load('halcyon_eng');
+    this.root.add(engM.root);
     this.root.updateMatrixWorld(true);
     this.phys.addTrimesh(this.hal.colliders);
+    this.phys.addTrimesh(engM.colliders);
     progress?.(0.55, 'Ranger 1');
     this.r1 = await assets.load('ranger');
     this.root.add(this.r1.root);
@@ -186,10 +193,17 @@ export class PlatformZone extends Zone {
     this.halB = new Building('halcyon', this.hal, this.phys, g.interactions, this.lights, { lightsOn: true, actors: () => this.actors() });
     for (const d of this.halB.doors.values()) (d.interactable as any).__scope = this.id;
     for (const f of this.halB.fixtures) f.power *= 1.6;
+    // the reactor gallery door is no longer kept locked: the engine rooms are part of the ship you walk
+    const rd = this.halB.doors.get('reactor');
+    if (rd) rd.locked = false;
+    const engB = new Building('halcyon_eng', engM, this.phys, g.interactions, this.lights, { lightsOn: true, actors: () => this.actors() });
+    for (const d of engB.doors.values()) (d.interactable as any).__scope = this.id;
+    this.eng = new EngineRooms(engM, engB, (x, y, z) => B(x, y, z));
     const lo = this.bld.slides.get('lock_out'), li = this.bld.slides.get('lock_in');
     if (lo && li) this.airlock = new Airlock(this, lo, li);
     this.collectSections(this.int);
     this.collectSections(this.hal);
+    this.collectSections(engM);
     this.buildHatches();
     this.buildDorsal();
     this.terminals();
@@ -203,7 +217,7 @@ export class PlatformZone extends Zone {
     }
     bus.on('cryo:sleep', (e: { pod?: number; until: number | null }) => { if (this.game.zone === this) this.cryo.sleep(e.pod ?? 0, e.until); });
     this.screens = new HalcyonScreens(this);
-    this.screens.build(this.int, this.hal);
+    this.screens.build(this.int, this.hal, engM);
     progress?.(0.8, 'Crew');
     await this.engineers();
     await this.shipCrew();
@@ -381,7 +395,10 @@ export class PlatformZone extends Zone {
       astrometry: () => this.game.openPanel('platform', { tab: 'astro' }),
       warpops: () => this.game.openPanel('platform', { tab: 'ship' }),
       warpops_b: () => this.game.openPanel('platform', { tab: 'ship' }),
-      engineering: () => this.game.openPanel('platform', { tab: 'ship' }),
+      engineering: () => this.game.openPanel('platform', { tab: 'engine' }),
+      reactor: () => this.game.openPanel('platform', { tab: 'engine' }),
+      core: () => this.game.openPanel('platform', { tab: 'engine' }),
+      estop: () => this.eng.estop(),
       rings: () => this.game.openPanel('platform', { tab: 'ship' }),
       dorsal: () => this.setDorsal(!this.dorsal.open),
       cryo: () => this.game.openPanel('cryo', { pod: 0 }),
@@ -392,9 +409,8 @@ export class PlatformZone extends Zone {
       labb: 'Remote sensing: spectrometer and atmospheric-chemistry bench ready; target list loaded for the Asterion worlds.',
       pods: 'Pod launch control: PODS 01–04 secured in their bays, umbilicals connected. (Pod dispatch is run from here once the ship is in orbit at Asterion.)',
       ringlift: 'Ring B strut lift: restricted — field-ring maintenance crew only, with the field fully down.',
-      estop: 'EMERGENCY FIELD SHUTDOWN: guarded. The field core is cold; nothing to shut down.',
     };
-    for (const t of this.hal.ofKind('terminal')) {
+    for (const t of [...this.hal.ofKind('terminal'), ...this.eng.model.ofKind('terminal')]) {
       const act = T[t.id] ?? (/^pod\d$/.test(t.id) ? `${String(t.data.label)}: pod secured, propellant 100 %, gear stowed, restraints open, bay pressurised.` : null);
       if (!act) continue;
       this.addI({ position: (out) => t.node.getWorldPosition(out), radius: 0.45, range: 2.6, label: () => String(t.data.label ?? 'Terminal'),
@@ -428,7 +444,8 @@ export class PlatformZone extends Zone {
          ['go', 'When do we leave?', 'When engineering reports the core warm and the platform releases the cradle. Until then the helm stays cold and warp is inhibited — we are berthed, with a hatch open to the gangway.']])],
       ['engineer', 'okafor', 'Chidi Okafor', 'Chief Engineer', { shirt: 'suit_orange', pants: 'suit_orange', hair: 'hair_black', skin: 'skin_dark', scale: 1.03 }, talk(
         'Engineering. Mind the red mushroom — it does exactly what it says.',
-        [['core', 'How is the field core?', 'Cold standby, on platform power through the umbilical. The reactor gallery is aft of this bulkhead — we keep it sealed until start-up checks.'],
+        [['core', 'How is the field core?', 'You are standing over it — that column in the well comes up from the field-core chamber on deck two. The reactor is aft of this bulkhead, through the observation gallery. Start-up is run from the gallery desk, the core console or this station: half a minute from cold to standby.'],
+         ['stop', 'And the red mushroom?', 'Emergency field shutdown. Lift the guard, press again, and the core scrams: output to zero in under three seconds, the isolation shutter drops over the gallery window and the alarms tell everyone why. Then a lockout before anyone may restart.'],
          ['rings', 'And the rings?', 'Standby charge, symmetry within a few hundredths of a percent. Warp ops in the saucer watches them more closely than I do.']])],
       ['fieldtech', 'ruiz', 'Ana Ruiz', 'Warp-Field Specialist', { shirt: 'cloth_white', pants: 'cloth_navy', hair: 'hair_brown', scale: 0.95, width: 0.93 }, talk(
         'Warp ops. Both rings green.',
@@ -442,8 +459,13 @@ export class PlatformZone extends Zone {
         'Medical. Sit, breathe, let the arch take a look at you.',
         [['sleep', 'Hibernation?', 'Four capsules amidships. Climb in, the canopy closes, the scanner reads you, and you wake when we arrive. You will feel cold for an hour. Everyone does.']])],
     ];
+    crew.push(['reactortech', 'reyes', 'Tomás Reyes', 'Reactor Technician', { shirt: 'suit_orange', pants: 'cloth_navy', hair: 'hair_brown', scale: 1.0 }, talk(
+      'Reactor gallery. Beautiful, isn\'t she? Ugly, too. Both.',
+      [['what', 'What am I looking at?', 'The main reactor: the plant that feeds the field core and the ship. The orange behind the grilles is the inner shroud — it brightens as she comes up. Catwalks either side, the maintenance deck below, the stairs aft of the gallery.'],
+       ['core', 'Where is the field core?', 'Under engineering, on deck two — the door at the bottom of this hall, under the gallery. The column you see in engineering\'s well is the same column. When the reactor is up the light climbs it like a heartbeat.'],
+       ['shutter', 'What is that shutter?', 'The isolation shutter. It closes over the gallery window on an emergency shutdown, or when someone asks it to from the desk.']])]);
     for (const [post, id, name, role, look, dialogue] of crew) {
-      const m = this.hal.marker('post', post);
+      const m = this.hal.marker('post', post) ?? this.eng.model.marker('post', post);
       if (!m) continue;
       const p = m.node.getWorldPosition(new THREE.Vector3());
       const face = blenderDir(m.data.face ?? [0, 1, 0]);
@@ -468,7 +490,7 @@ export class PlatformZone extends Zone {
       ['eng_ops', 'aoki', 'Kenji Aoki', 'Platform Operations Lead', { shirt: 'cloth_white', pants: 'cloth_navy', hair: 'hair_black', scale: 1.0 }, talk({
         greet: 'Commander. Welcome to Meridian. The Halcyon has been waiting on you.',
         topics: [
-          ['ready', 'Is the ship ready?', ['Hull, cradle and gangway are green. Both field rings are in standby, the reactor is in cold standby — her own crew brings it up from the bridge. Everything we can check from out here checks out.']],
+          ['ready', 'Is the ship ready?', ['Hull, cradle and gangway are green. Both field rings are in standby. Her reactor is her own crew\'s business — they bring it up from engineering, aft. Everything we can check from out here checks out.']],
           ['route', 'How do I get aboard?', ['Through the arm, the glazed gallery between the rings. At the end there is the gangway head: the well drops straight onto her dorsal hatch. No deck plating in the shaft — you float down. Hold the rail.']],
           ['endurance', 'And the Endurance?', ['Sixteen hundred metres aft of us, same orbit. You can see her ring from the gallery\'s aft windows. Your Ranger can take you back across any time — traffic will clear you.']],
         ],
@@ -509,7 +531,7 @@ export class PlatformZone extends Zone {
   private static RADIO = [
     ['Meridian Control', 'All stations, Meridian. Halcyon readiness review at the top of the hour. Field ring A coil temperatures nominal, standby charge holding.'],
     ['Halcyon Yard', 'Cradle A and B clamp pressures nominal. Gangway sealed to the dorsal collar, pressure two-zero-niner kilopascal... correction, one-zero-one point three. Coffee is not a pressure unit, Mensah.'],
-    ['Meridian Control', 'Field ring B, standby charge stable. Reactor remains in cold standby; start-up authority rests with the Halcyon\'s bridge.'],
+    ['Meridian Control', 'Field ring B, standby charge stable. Halcyon engineering, Meridian: report any change in your plant state to the yard.'],
     ['Halcyon Yard', 'Pod bays one through four: pods secured, umbilicals connected, doors closed. Ventral clearance zone is cold.'],
     ['Meridian Control', 'Traffic, Meridian. Endurance is sixteen hundred metres aft, holding. No other traffic in the control zone.'],
     ['Halcyon Yard', 'Inspection gantry two to the aft ring for the outer-face survey. Tether up, crew.'],
@@ -678,6 +700,7 @@ export class PlatformZone extends Zone {
     this.ship.update(dt);
     this.updateDorsal(dt);
     this.screens.update(dt);
+    this.eng.update(dt);
     this.cryo.update(dt);
     // standing up from a seat
     if (this.sitting && g.player.mode === 'seated' && g.input.pressed('exit')) {
@@ -711,9 +734,11 @@ export class PlatformZone extends Zone {
   /** where on the platform a point is */
   locate(p: THREE.Vector3) {
     const bx = p.x, by = -p.z, bz = p.y;
-    if (Math.abs(bx) < 17 && by > -47 && by < 72 && bz < 12 && !(bz > 9.95 && Math.hypot(bx, by + 32) < 1.6)) {
+    if (Math.abs(bx) < 17 && by > -64 && by < 72 && bz < 12 && !(bz > 9.95 && Math.hypot(bx, by + 32) < 1.6)) {
       const H = 'WSV-1 Halcyon · ';
       if (Math.hypot(bx, by + 32) < 1.4 && bz > 2.9) return H + 'dorsal airlock shaft';
+      if (by < -46) return H + (bz < -0.5 ? 'reactor hall · lower level' : by > -48.5 ? 'reactor observation gallery' : 'reactor hall');
+      if (by < -35 && bz < -0.6) return H + 'field-core chamber';
       if (bz > 5.6 && by > 44) return H + 'bridge';
       if (bz < -0.6) return H + 'pod launch and recovery bay';
       if (by > 56) return H + 'astrometry centre';
@@ -745,6 +770,10 @@ export class PlatformZone extends Zone {
     o.indoors = 1; o.vacuum = 0; o.helmet = 0;
     o.hum = 0.5; o.air = 0.65;
     o.rumble = 0.05;
+    // the engine rooms: the plant's hum and rumble follow its output
+    const L = this.eng?.level ?? 0;
+    if (/reactor|field-core/.test(this.where)) { o.hum = 0.6 + 0.4 * L; o.rumble = 0.1 + 0.4 * L; o.air = 0.5; }
+    else if (/engineering/.test(this.where)) { o.hum = 0.5 + 0.25 * L; o.rumble = 0.05 + 0.15 * L; }
     o.reverb = 'ship';
     o.music = 'ship';
     o.intensity = 0.25;
