@@ -203,9 +203,18 @@ export class OrbitZone extends Zone implements OrbitContext {
     this.hal = new HalcyonFlight({
       get R0() { return o.rE; }, get n() { return o.n; }, get GM() { return o.body.GM; }, get Rb() { return o.body.R; },
       get bodyId() { return o.body.id; }, get system() { return o.body.system; }, get jd() { return o.jd; },
-      toInertial: (p, v) => o.lvlhToInertial(p, v),
-      fromInertial: (r, out) => o.inertialToLvlh(r, out),
-      dirToZone: (d, out) => { const L = o.lvlh(); return out.set(dot(d, L.X), dot(d, L.Y), dot(d, L.Z)); },
+      toInertial: (p, v, tOff) => o.lvlhToInertial(p, v, tOff ?? 0),
+      fromInertial: (r, out, tOff) => o.inertialToLvlh(r, out, tOff ?? 0),
+      fromInertialState: (r, v, outP, outV, tOff) => {
+        const L = o.lvlh(tOff ?? 0);
+        const rel = sub(r, L.e.r);
+        outP.set(dot(rel, L.X), dot(rel, L.Y), dot(rel, L.Z));
+        // velocity seen from the turning frame: minus the frame's own motion at that point
+        const vr = sub(sub(v, L.e.v), cross(L.w, rel));
+        outV.set(dot(vr, L.X), dot(vr, L.Y), dot(vr, L.Z));
+      },
+      dirToZone: (d, out, tOff) => { const L = o.lvlh(tOff ?? 0); return out.set(dot(d, L.X), dot(d, L.Y), dot(d, L.Z)); },
+      dirToSystem: (d, tOff) => { const L = o.lvlh(tOff ?? 0); return add(add(scale(L.X, d.x), scale(L.Y, d.y)), scale(L.Z, d.z)); },
       cradle: (pos, quat) => {
         if (o.body.id !== 'earth' || o.halcyonAway || o.mode !== 'orbit') return false;
         const er = o.endurance.root;
@@ -232,12 +241,17 @@ export class OrbitZone extends Zone implements OrbitContext {
       depart: () => o.halDepart(),
     }, { dorsalOpen: () => o.halHooks.dorsalOpen(), reactorLevel: () => o.halHooks.reactorLevel(), reactorToFull: () => o.halHooks.reactorToFull(), podsAway: () => o.halHooks.podsAway() });
     this.hal.onNote = (text, kind) => { mission.note(text); ui.toast(text, kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : 'info', 5); };
-    this.hal.onSound = (id, gain) => bus.emit('sfx', { id, gain: gain ?? 1, ui: true });
+    this.hal.onSound = (id, gain) => {
+      // "Scientific External Silence": no sound carried to an external camera in vacuum
+      const pz = this.game.zones.get('platform') as any;
+      if (this.game.settings.comfort.scientificSilence && pz?.helm?.external && this.game.zone === pz) return;
+      bus.emit('sfx', { id, gain: gain ?? 1, ui: true });
+    };
   }
 
   /** body-centred inertial (system axes) -> zone (LVLH) position */
-  inertialToLvlh(r: V3, out: THREE.Vector3) {
-    const L = this.lvlh();
+  inertialToLvlh(r: V3, out: THREE.Vector3, tOff = 0) {
+    const L = this.lvlh(tOff);
     const rel = sub(r, L.e.r);
     return out.set(dot(rel, L.X), dot(rel, L.Y), dot(rel, L.Z));
   }
@@ -374,7 +388,11 @@ export class OrbitZone extends Zone implements OrbitContext {
   static readonly MAX_WARP = 86400;
 
   /** Advance mission time by dt real seconds (time compression applies in orbit and in cruise). */
+  /** wall-clock play time (s), shown beside the simulated time on a long accelerated crossing */
+  realT = 0;
+
   advance(dt: number) {
+    this.realT += dt;
     if (this.mode === 'ascent' || this.mode === 'flight') return;
     if (this.hal && this.hal.phase !== 'berthed' && this.warp > this.hal.maxWarp()) this.warp = Math.max(1, this.hal.maxWarp());
     const step = dt * this.warp;
@@ -770,17 +788,17 @@ export class OrbitZone extends Zone implements OrbitContext {
   enduranceBaseQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
 
   /** the Endurance's LVLH axes (system frame) and state, for converting the Ranger's relative state */
-  lvlh() {
+  lvlh(tOff = 0) {
     const g = this.currentGeometry();
-    const e = this.parkState(g, this.phiE);
+    const e = this.parkState(g, this.phiE + this.n * tOff);
     const Y = unit(e.r), X = unit(sub(e.v, scale(Y, dot(e.v, Y)))), Z = cross(X, Y);
     // the frame turns about the orbit normal (-Z) once per orbit
     return { e, X, Y, Z, w: scale(Z, -this.n) };
   }
 
-  /** a zone (LVLH) state near the Endurance -> body-centred inertial (system axes) */
-  lvlhToInertial(p: THREE.Vector3, v: THREE.Vector3) {
-    const L = this.lvlh();
+  /** a zone (LVLH) state near the Endurance -> body-centred inertial (system axes), tOff seconds from now */
+  lvlhToInertial(p: THREE.Vector3, v: THREE.Vector3, tOff = 0) {
+    const L = this.lvlh(tOff);
     const rel = add(add(scale(L.X, p.x), scale(L.Y, p.y)), scale(L.Z, p.z));
     const vr = add(add(scale(L.X, v.x), scale(L.Y, v.y)), scale(L.Z, v.z));
     return { r: add(L.e.r, rel), v: add(add(L.e.v, vr), cross(L.w, rel)) };
@@ -1303,6 +1321,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     if (h && (h.phase === 'warp' || h.phase === 'approach')) {
       out.push({ label: 'ETA', value: fmtDuration(h.eta) });
       if (h.phase === 'warp') out.push({ label: 'TO GO', value: `${h.lyToGo.toFixed(3)} ly` });
+      out.push({ label: 'PLAY TIME', value: fmtClock(this.realT) });
     }
     if (this.warp > 1) out.push({ label: 'TIME', value: `×${this.warp}` });
     return out;

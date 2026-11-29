@@ -126,18 +126,25 @@ export class HalcyonScreens {
 
   // ------------------------------------------------------------------------------------------- pages
   private flight(ctx: Ctx, W: number, H: number) {
-    const s = W / 448, st = this.status();
+    const s = W / 448, h = this.o?.hal, o = this.o;
     scr.bg(ctx, W, H);
     this.head(ctx, W, 'FLIGHT · WSV-1 HALCYON', s);
+    if (!h) return;
+    const lock = h.interlocks();
+    const frame = h.phase === 'warp' ? (h.progress < 0.02 ? 'SOL · BUBBLE' : h.progress > 0.98 ? 'ASTERION · BUBBLE' : 'INTERSTELLAR · BUBBLE')
+      : h.phase === 'approach' ? `${o.view.system === 'asterion' ? 'ASTERION' : 'SOL'} · APPROACH`
+      : `${o.body.name.toUpperCase()} · LVLH · ${(h.altitude / 1000).toFixed(0)} km`;
+    const dest = h.route ? h.route.target : o.halcyonAway ? 'earth' : h.target;
     this.rows(ctx, 14 * s, 50 * s, W - 28 * s, s, [
-      ['FRAME OF REFERENCE', 'EARTH · LVLH · 400 km'],
-      ['STATE', st.berthed ? 'BERTHED · MERIDIAN CRADLE' : 'FREE FLIGHT', st.berthed ? C.green : C.amber],
-      ['DESTINATION', 'ASTERION BINARY SYSTEM'],
-      ['DISTANCE', `${ASTERION.distanceLy.toFixed(2)} ly · ${(ASTERION.distanceLy * 63241).toFixed(0)} AU`],
-      ['ARRIVAL ESTIMATE', 'ROUTE NOT ARMED'],
-      ['BUBBLE STABILITY', st.field > 0 ? `${(99.2 + Math.sin(this.t) * 0.4).toFixed(1)} %` : 'FIELD STANDBY'],
-      ['SAFETY', st.hatch ? 'DORSAL HATCH OPEN · WARP INHIBIT' : 'WARP INHIBIT · BERTHED', C.amber],
-    ]);
+      ['FRAME OF REFERENCE', frame],
+      ['STATE', h.status, h.phase === 'berthed' ? C.green : h.phase === 'warp' ? C.cyan : C.amber],
+      ['MODE', `${h.mode === 'auto' ? 'FULL AUTOPILOT' : 'MANUAL'}${h.assist ? ' · ASSIST' : ''}`],
+      ['DESTINATION', (dest === 'earth' ? 'SOL · EARTH' : `ASTERION · ${String(dest).toUpperCase()}`)],
+      ['DISTANCE', h.phase === 'warp' ? `${h.lyToGo.toFixed(3)} ly to go` : `${ASTERION.distanceLy.toFixed(2)} ly · ${(ASTERION.distanceLy * 63241).toFixed(0)} AU`],
+      ['ARRIVAL ESTIMATE', h.phase === 'warp' || h.phase === 'approach' ? `${(h.eta / 86400).toFixed(2)} d` : 'ROUTE NOT ARMED'],
+      ['BUBBLE', h.field > 0.001 ? `FIELD ${(h.field * 100).toFixed(0)} % · SYM ${(h.symmetry * 100).toFixed(2)} % · STAB ${(h.stability * 100).toFixed(0)} %` : 'FIELD STANDBY'],
+      ['SAFETY', h.phase === 'warp' ? 'IN WARP' : lock.length ? `WARP INHIBIT · ${lock[0].toUpperCase().slice(0, 34)}` : 'INTERLOCKS CLEAR', lock.length && h.phase !== 'warp' ? C.amber : C.green],
+    ], 19);
   }
 
   private attitude(ctx: Ctx, W: number, H: number) {
@@ -151,7 +158,14 @@ export class HalcyonScreens {
     ctx.restore();
     ctx.strokeStyle = C.amber; ctx.lineWidth = 2 * s; ctx.beginPath(); ctx.moveTo(cx - r * 0.5, cy); ctx.lineTo(cx - r * 0.15, cy); ctx.moveTo(cx + r * 0.15, cy); ctx.lineTo(cx + r * 0.5, cy); ctx.stroke();
     scr.frame(ctx, cx - r, cy - r, 2 * r, 2 * r);
-    this.rows(ctx, W * 0.56, 52 * s, W * 0.4, s, [['PITCH', '+0.0°'], ['YAW', '+0.0°'], ['ROLL', '+0.0°'], ['REACTOR', 'COLD'], ['BATTERY', '97 %'], ['FIELD', 'STANDBY']]);
+    const h = this.o?.hal, e = this.zone.eng;
+    const ang = (v: number) => `${v >= 0 ? '+' : ''}${(v * 57.2958).toFixed(2)}°/s`;
+    this.rows(ctx, W * 0.56, 52 * s, W * 0.4, s, [
+      ['PITCH RATE', h ? ang(h.w.x) : '—'], ['YAW RATE', h ? ang(h.w.y) : '—'], ['ROLL RATE', h ? ang(h.w.z) : '—'],
+      ['THROTTLE', h ? `${(h.throttle * 100).toFixed(0)} %` : '—'], ['REACTOR', e ? `${e.stateName}` : 'COLD'],
+      ['FIELD', h && h.field > 0.001 ? `${(h.field * 100).toFixed(0)} %` : 'STANDBY'],
+      ['ALIGN', h && h.phase === 'free' ? `${h.alignError().toFixed(2)}°` : '—'],
+    ], 19);
   }
 
   private route(ctx: Ctx, W: number, H: number) {

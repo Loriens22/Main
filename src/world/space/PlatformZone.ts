@@ -14,6 +14,7 @@ import { WarpShip } from '../../space/WarpShip';
 import { HalcyonScreens } from './HalcyonScreens';
 import { CryoBay } from './Hypersleep';
 import { EngineRooms } from './EngineRooms';
+import { HalcyonHelm } from './HalcyonHelm';
 import { bus } from '../../core/events';
 import { clamp } from '../../core/math';
 import { ui } from '../../ui/store';
@@ -129,6 +130,17 @@ export class PlatformZone extends Zone {
   cryo!: CryoBay;
   /** the engine rooms aft and below engineering: the reactor hall and the field-core chamber */
   eng!: EngineRooms;
+  /** the bridge helm (seats that fly the ship, cameras, flight data) */
+  helm = new HalcyonHelm(this);
+  /** everything of the platform's (its two models, the berthed Ranger): moved as one when the ship leaves the cradle */
+  platG = new THREE.Group();
+  private platCols: RAPIER.Collider[] = [];
+  private platNpcs: NPC[] = [];
+  private platHere = true;
+  private lastTransient = 0;
+  private shakeT = 0;
+  private cradleP = new THREE.Vector3();
+  private cradleQ = new THREE.Quaternion();
   /** the dorsal airlock: the outer hatch under the gangway and the inner one in the airlock hall's ceiling */
   dorsal: { slides: Slide[]; open: boolean; blockers: RAPIER.Collider[]; busy: number; want: boolean | null; reblock: number } = { slides: [], open: false, blockers: [], busy: 0, want: null, reblock: 0 };
   private sections: { name: string; nodes: THREE.Object3D[]; box: THREE.Box3 }[] = [];
@@ -151,9 +163,10 @@ export class PlatformZone extends Zone {
     progress?.(0.15, 'Meridian platform');
     this.ext = await assets.load('platform');
     this.int = await assets.load('platform_int');
-    this.root.add(this.ext.root, this.int.root);
+    this.root.add(this.platG);
+    this.platG.add(this.ext.root, this.int.root);
     this.root.updateMatrixWorld(true);
-    this.phys.addTrimesh(this.int.colliders);
+    this.platCols.push(...this.phys.addTrimesh(this.int.colliders));
     this.lights = new LightPool(this.root, 10, 2);
     progress?.(0.4, 'WSV-1 Halcyon');
     this.ship = await new WarpShip(this.phys, false).load();
@@ -171,7 +184,7 @@ export class PlatformZone extends Zone {
     this.phys.addTrimesh(engM.colliders);
     progress?.(0.55, 'Ranger 1');
     this.r1 = await assets.load('ranger');
-    this.root.add(this.r1.root);
+    this.platG.add(this.r1.root);
     this.dockModel(this.r1);
     const cabin: THREE.Mesh[] = [];
     this.r1.root.traverse((o) => {
@@ -179,7 +192,7 @@ export class PlatformZone extends Zone {
       for (let a: THREE.Object3D | null = o; a && a !== this.r1.root && part === undefined; a = a.parent) part = a.userData.part;
       if ((o as THREE.Mesh).isMesh && (part === 'cabin' || part === 'cabin_detail' || part === 'canopy')) cabin.push(o as THREE.Mesh);
     });
-    this.phys.addTrimesh(cabin);
+    this.platCols.push(...this.phys.addTrimesh(cabin));
     for (const l of this.r1.ofKind('light')) if (l.data.group === 'ranger_cabin') this.lights.addFromMarker(l.node, l.data, true);
     progress?.(0.65, 'Endurance');
     this.endu = await assets.load('endurance');
@@ -199,6 +212,14 @@ export class PlatformZone extends Zone {
     const engB = new Building('halcyon_eng', engM, this.phys, g.interactions, this.lights, { lightsOn: true, actors: () => this.actors() });
     for (const d of engB.doors.values()) (d.interactable as any).__scope = this.id;
     this.eng = new EngineRooms(engM, engB, (x, y, z) => B(x, y, z));
+    // the ship's own systems for her flight (the interlocks, the reactor the field needs)
+    const o = this.orbit;
+    o.halHooks = {
+      dorsalOpen: () => this.dorsal.open || this.dorsal.want !== null,
+      reactorLevel: () => this.eng.level,
+      reactorToFull: () => { if (!this.eng.wantFull || this.eng.state === 'cold') this.eng.requestFull(); },
+      podsAway: () => 0,
+    };
     const lo = this.bld.slides.get('lock_out'), li = this.bld.slides.get('lock_in');
     if (lo && li) this.airlock = new Airlock(this, lo, li);
     this.collectSections(this.int);
@@ -354,6 +375,11 @@ export class PlatformZone extends Zone {
   setDorsal(open: boolean) {
     const d = this.dorsal;
     if (d.open === open || d.want !== null) return;
+    if (open && this.orbit.hal && this.orbit.hal.phase !== 'berthed') {
+      ui.toast('Dorsal airlock interlocked: nothing is sealed to the collar outside the Meridian cradle.', 'warn', 4);
+      bus.emit('sfx', { id: 'door_locked', ui: true });
+      return;
+    }
     d.want = open;
     d.busy = 1.5;
     bus.emit('sfx', { id: 'airlock', pos: B(0, -32, 9.0), gain: 0.8 });
@@ -391,7 +417,7 @@ export class PlatformZone extends Zone {
   /** the Halcyon's terminals and seats */
   private shipTerminals() {
     const T: Record<string, (() => void) | string> = {
-      bridge: () => this.game.openPanel('platform', { tab: 'ship' }),
+      bridge: () => this.game.openPanel('helm'),
       astrometry: () => this.game.openPanel('platform', { tab: 'astro' }),
       warpops: () => this.game.openPanel('platform', { tab: 'ship' }),
       warpops_b: () => this.game.openPanel('platform', { tab: 'ship' }),
@@ -423,9 +449,8 @@ export class PlatformZone extends Zone {
           const pl = this.game.player;
           pl.sit({ node: sm.node, eye: sm.data.eye ?? 0.74, yawLimit: 1.9 });
           this.sitting = sm.node;
-          const helm = /pilot|captain/.test(sm.id);
-          ui.set({ mode: 'seat', hints: helm ? ['F  stand up', 'Y  ship computer'] : ['F  stand up'] });
-          if (helm) ui.toast('WSV-1 Halcyon · flight controls are cold while she is berthed (the ship computer, Y, has her status and the route)', 'info', 5);
+          if (/pilot|captain/.test(sm.id)) this.helm.sit(sm.id);
+          else ui.set({ mode: 'seat', hints: ['F  stand up'] });
         } });
     }
     for (const b of this.hal.ofKind('bed')) {
@@ -525,6 +550,7 @@ export class PlatformZone extends Zone {
       const n = await this.npcs.spawn({ id, name, role, model: 'char_civilian', look, dialogue,
         state: { location: 'Meridian platform', emotion: 'focused', knowledge: ['halcyon'], access: ['all'], equipment: ['tablet'] } }, p, Math.atan2(-face.x, -face.z));
       n.face(p.clone().addScaledVector(face, 2).setY(p.y + 1.4));
+      this.platNpcs.push(n);
     }
   }
 
@@ -538,6 +564,7 @@ export class PlatformZone extends Zone {
   ] as const;
 
   private radio(dt: number) {
+    if (!this.platG.visible) return;
     this.radioT -= dt;
     if (this.radioT > 0 || ui.get().panel === 'dialogue') return;
     this.radioT = 50 + Math.random() * 30;
@@ -619,6 +646,8 @@ export class PlatformZone extends Zone {
 
   override leave() {
     this.cryo?.abort();
+    if (this.helm.active) this.helm.stand();
+    this.helm.setCam('bridge');
     super.leave();
     const g = this.game, o = this.orbit;
     g.renderer.spaceScene.remove(o.stars.group, o.globe.mesh, o.view.group);
@@ -655,24 +684,57 @@ export class PlatformZone extends Zone {
 
   override fixedUpdate(dt: number) {
     const o = this.orbit;
+    this.helm.fixed(dt);
     o.advance(dt);
     o.endurance.fixedUpdate(dt);
     this.npcs.fixedUpdate(dt);
   }
 
   /** the platform's attitude in the orbital zone, and the Endurance where it really is */
+  /**
+   * This zone's frame is the ship's. Berthed, the platform shares it; in free flight the platform, its Ranger and the
+   * Endurance are placed where they are relative to her (and hidden beyond 60 km); away from the Earth they are not
+   * there at all. The sky turns with her attitude; in warp the orbital zone's frame is already hers.
+   */
   private placeOutside() {
-    const o = this.orbit, pf = o.platform;
-    if (!pf) return;
-    this.q.copy(pf.root.quaternion);
-    this.qi.copy(this.q).invert();
+    const o = this.orbit, pf = o.platform, h = o.hal;
+    if (!pf || !h) return;
+    const warp = o.mode === 'warp';
+    // the ship's pose in the orbital zone's frame (in the cradle the flight keeps it on the cradle's), the platform's
+    const sp = _v.copy(h.p), sq = this.q.copy(h.q);
+    if (warp) { sp.set(0, 0, 0); sq.identity(); }
+    const cp = this.cradleP, cq = this.cradleQ;
+    const hasCradle = !warp && h.ctx.cradle(cp, cq);
+    this.qi.copy(sq).invert();
+    o.viewOffset.copy(warp ? _x.set(0, 0, 0) : sp);
+    const atEarth = !warp && !o.halcyonAway && o.body.id === 'earth';
+    // the platform group: identity in the cradle, otherwise the platform's pose seen from the ship
+    const near = atEarth && hasCradle && cp.distanceTo(sp) < 60000;
+    if (near) {
+      this.platG.position.copy(cp).sub(sp).applyQuaternion(this.qi);
+      this.platG.quaternion.copy(this.qi).multiply(cq);
+    }
+    this.platG.visible = near;
+    const here = near && h.phase === 'berthed';
+    if (here !== this.platHere) {
+      // in the cradle the platform's rooms are walkable; anywhere else they are unreachable (and their people hidden)
+      this.platHere = here;
+      for (const c of this.platCols) c.setEnabled(here);
+    }
+    for (const n of this.platNpcs) n.root.visible = near;
     if (this.endu) {
       const er = o.endurance.root;
-      this.endu.root.position.copy(er.position).sub(pf.root.position).applyQuaternion(this.qi);
-      this.endu.root.quaternion.copy(this.qi).multiply(er.quaternion).multiply(o.endurance.spinNode.quaternion);
-      this.endu.root.visible = o.body.id === 'earth';
+      const d = er.position.distanceTo(sp);
+      this.endu.root.visible = atEarth && d < 60000;
+      if (this.endu.root.visible) {
+        this.endu.root.position.copy(er.position).sub(sp).applyQuaternion(this.qi);
+        this.endu.root.quaternion.copy(this.qi).multiply(er.quaternion).multiply(o.endurance.spinNode.quaternion);
+      }
     }
   }
+
+  /** the exterior-only backdrops behind the bridge glass: shown when the camera is outside the ship */
+  showBackdrops(v: boolean) { this.ship?.model.root.traverse((o) => { if (o.userData.extonly) o.visible = v; }); }
 
   override update(dt: number) {
     const g = this.game, o = this.orbit;
@@ -698,7 +760,21 @@ export class PlatformZone extends Zone {
     this.airlock?.update(dt);
     this.bld.update(dt);
     this.halB.update(dt);
+    const h = o.hal;
+    if (h) {
+      this.ship.field = h.field; this.ship.sweep = h.sweep; this.ship.bubble = h.bubble; this.eng.field = h.field;
+      // engagement and exit: a heavy transient through the hull (a flash and a shudder, unless the comfort settings say no)
+      if (h.transient > this.lastTransient + 0.5) {
+        const cf = g.settings.comfort;
+        if (!cf.reducedFlashing) g.renderer.flash.set(0.35, 0.45, 0.7).multiplyScalar(h.transientKind === 'abort' ? 0.6 : 1);
+        if (!cf.motionComfort) { g.renderer.shake = 0.0035; this.shakeT = 1.6; }
+      }
+      this.lastTransient = h.transient;
+    }
+    if (g.renderer.flash.lengthSq() > 0) { g.renderer.flash.multiplyScalar(Math.exp(-dt * 2.2)); if (g.renderer.flash.length() < 0.003) g.renderer.flash.set(0, 0, 0); }
+    if (this.shakeT > 0) { this.shakeT -= dt; if (this.shakeT <= 0) g.renderer.shake = 0; }
     this.ship.update(dt);
+    this.helm.update(dt);
     this.updateDorsal(dt);
     this.screens.update(dt);
     this.eng.update(dt);
@@ -710,6 +786,7 @@ export class PlatformZone extends Zone {
       fwd.y = 0;
       g.player.stand(p.addScaledVector(fwd.normalize(), 0.75).add(new THREE.Vector3(0, -0.35, 0)));
       this.sitting = null;
+      if (this.helm.active) this.helm.stand();
       ui.set({ mode: 'foot', hints: [] });
     }
     this.cullT -= dt;
@@ -775,6 +852,20 @@ export class PlatformZone extends Zone {
     const L = this.eng?.level ?? 0;
     if (/reactor|field-core/.test(this.where)) { o.hum = 0.6 + 0.4 * L; o.rumble = 0.1 + 0.4 * L; o.air = 0.5; }
     else if (/engineering/.test(this.where)) { o.hum = 0.5 + 0.25 * L; o.rumble = 0.05 + 0.15 * L; }
+    // the field: a resonant hum through the structure as it charges, a low sustained vibration in the bubble
+    const h = this.orbit?.hal;
+    if (h) {
+      const f = Math.max(h.field, h.bubble);
+      o.hum = Math.min(1, o.hum + 0.35 * f);
+      o.rumble = Math.min(1, o.rumble + 0.2 * f + 0.25 * h.bubble);
+      o.intensity = Math.max(o.intensity, 0.25 + 0.45 * f);
+    }
+    // an external camera: what the hull carries does not reach it; with "Scientific External Silence" nothing does
+    if (this.helm.external) {
+      o.indoors = 0; o.reverb = 'open';
+      if (this.game.settings.comfort.scientificSilence) { o.hum = 0; o.air = 0; o.rumble = 0; o.vacuum = 1; }
+      else { o.hum *= 0.5; o.air = 0; }
+    }
     o.reverb = 'ship';
     o.music = 'ship';
     o.intensity = 0.25;

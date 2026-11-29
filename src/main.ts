@@ -26,6 +26,7 @@ import { LaunchPanel } from './ui/panels/LaunchPanel';
 import { EnduranceZone } from './world/space/EnduranceZone';
 import { PlatformZone } from './world/space/PlatformZone';
 import { PlatformPanel } from './ui/panels/PlatformPanel';
+import { HelmPanel } from './ui/panels/HelmPanel';
 import { ViewerZone } from './world/space/ViewerZone';
 import { ShipPanel } from './ui/panels/ShipPanel';
 import { CryoPanel } from './ui/panels/CryoPanel';
@@ -59,6 +60,7 @@ async function boot() {
   registerPanel('ship', ShipPanel);
   registerPanel('cryo', CryoPanel);
   registerPanel('platform', PlatformPanel);
+  registerPanel('helm', HelmPanel);
   registerPanel('surfaceops', SurfacePanel);
   registerPanel('reader', ReaderPanel);
   registerPanel('codex', CodexPanel);
@@ -109,8 +111,9 @@ async function boot() {
     else if (z?.id === 'platform' && what !== 'crew') {
       // aboard the Halcyon the computer is the ship's; in its engine rooms it opens on the plant
       const where = z.locationName();
-      id = 'platform';
-      props = { tab: /reactor|field-core|engineering/.test(where) ? 'engine' : /Halcyon/.test(where) ? 'ship' : 'halcyon' };
+      const helm = !!(z as any).helm?.active;
+      id = helm ? 'helm' : 'platform';
+      props = helm ? null : { tab: /reactor|field-core|engineering/.test(where) ? 'engine' : /Halcyon/.test(where) ? 'ship' : 'halcyon' };
     }
     else if (z === orbit || z === surface || z?.id === 'endurance') { id = 'ship'; props = { tab: shipTab }; }
     const cur = ui.get();

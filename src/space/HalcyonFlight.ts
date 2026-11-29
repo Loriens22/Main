@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BODY, SystemId } from './Bodies';
 import { state } from './Ephemeris';
-import { add, dot, norm, scale, stateToElements, sub, unit, V3 } from './Kepler';
+import { add, dot, norm, propagate, scale, stateToElements, sub, unit, V3 } from './Kepler';
 import { ASTERION, asterionOffset, LY } from './Asterion';
 import { clamp } from '../core/math';
 
@@ -58,12 +58,15 @@ export type HalProgram = 'none' | 'clear' | 'climb' | 'stage' | 'hold' | 'berth'
 export interface HalCtx {
   /** radius (m) and mean motion of the frame's reference circular orbit, the body's GM and radius */
   R0: number; n: number; GM: number; Rb: number; bodyId: string; system: SystemId; jd: number;
-  /** body-centred inertial state (system axes) of a zone-frame position / velocity */
-  toInertial(p: THREE.Vector3, v: THREE.Vector3): { r: V3; v: V3 };
+  /** body-centred inertial state (system axes) of a zone-frame position / velocity, tOff seconds from now */
+  toInertial(p: THREE.Vector3, v: THREE.Vector3, tOff?: number): { r: V3; v: V3 };
   /** zone-frame position of a body-centred inertial position */
-  fromInertial(r: V3, out: THREE.Vector3): THREE.Vector3;
-  /** zone-frame direction of a system-frame direction */
-  dirToZone(d: V3, out: THREE.Vector3): THREE.Vector3;
+  fromInertial(r: V3, out: THREE.Vector3, tOff?: number): THREE.Vector3;
+  /** zone-frame position and velocity (relative to the turning frame) of an inertial state */
+  fromInertialState(r: V3, v: V3, outP: THREE.Vector3, outV: THREE.Vector3, tOff?: number): void;
+  /** zone-frame direction of a system-frame direction, and back */
+  dirToZone(d: V3, out: THREE.Vector3, tOff?: number): THREE.Vector3;
+  dirToSystem(d: THREE.Vector3, tOff?: number): V3;
   /** the cradle's pose in the zone frame (Earth orbit only), or null */
   cradle(pos: THREE.Vector3, quat: THREE.Quaternion): boolean;
   /** the parking-orbit point (relative to the body, system axes) the approach ends on */
@@ -147,6 +150,12 @@ export class HalcyonFlight {
   transientKind: 'engage' | 'exit' | 'abort' = 'engage';
   /** status messages for the displays */
   status = 'BERTHED · cradle clamps closed';
+  /** free flight is integrated in body-centred inertial coordinates (exact gravity, stable under time compression);
+   *  the zone-frame p / v are derived from it */
+  ri: V3 | null = null;
+  vi: V3 = [0, 0, 0];
+  /** seconds into the current step (the zone frame turns during a long step) */
+  private tOff = 0;
   private t = 0;
   private notes = new Set<string>();
 
@@ -169,6 +178,7 @@ export class HalcyonFlight {
 
   /** altitude above the body (m) while free */
   get altitude() {
+    if (this.ri) return norm(this.ri) - this.ctx.Rb;
     const R = _v.set(this.p.x, this.ctx.R0 + this.p.y, this.p.z);
     return R.length() - this.ctx.Rb;
   }
@@ -183,7 +193,7 @@ export class HalcyonFlight {
 
   /** angle between the bow and the route (deg) */
   alignError() {
-    const d = this.ctx.dirToZone(this.routeDir(), _v);
+    const d = this.ctx.dirToZone(this.routeDir(), _v, this.tOff);
     const bow = _w.copy(FWD).applyQuaternion(this.q);
     return THREE.MathUtils.radToDeg(Math.acos(clamp(bow.dot(d), -1, 1)));
   }
@@ -199,12 +209,37 @@ export class HalcyonFlight {
       const c = new THREE.Vector3(), cq = new THREE.Quaternion();
       if (this.ctx.cradle(c, cq) && c.distanceTo(this.p) < 5e5) out.push('Within 500 km of the Meridian platform');
       // the route must leave the world without crossing it
-      const R = _v.set(this.p.x, this.ctx.R0 + this.p.y, this.p.z);
-      const d = this.ctx.dirToZone(this.routeDir(), _w);
-      if (R.dot(d) < 0 && R.clone().cross(d).length() < this.ctx.Rb * 1.15) out.push('The route crosses the planet: climb to its far side first');
+      if (!this.routeClear()) out.push('The route crosses the planet: wait for the far side of the orbit');
     }
     if (this.hooks.reactorLevel() < 0.95) out.push('Reactor not at full output');
     return out;
+  }
+
+  /** seconds until the route clears the planet on the present orbit (0 now, Infinity within an orbit: never) */
+  routeWindowIn(margin = 1.15) {
+    if (this.routeClear(margin)) return 0;
+    if (!this.ri) return Infinity;
+    const o = this.orbit();
+    const period = o.a > 0 ? 2 * Math.PI * Math.sqrt(o.a ** 3 / this.ctx.GM) : 0;
+    if (!period) return Infinity;
+    const d = this.routeDir();
+    let r = this.ri, v = this.vi;
+    const step = period / 180;
+    for (let k = 1; k <= 180; k++) {
+      const st = propagate(r, v, this.ctx.GM, step);
+      r = st.r; v = st.v;
+      const along = dot(r, d), perp = norm(sub(r, scale(d, along)));
+      if (!(along < 0 && perp < this.ctx.Rb * margin)) return k * step;
+    }
+    return Infinity;
+  }
+
+  /** whether a straight route from here leaves the world without crossing it (margin in planet radii) */
+  routeClear(margin = 1.15) {
+    const R = this.ri ?? this.ctx.toInertial(this.p, this.v).r;
+    const d = this.routeDir();
+    const along = dot(R, d), perp = norm(sub(R, scale(d, along)));
+    return !(along < 0 && perp < this.ctx.Rb * margin);
   }
 
   // ------------------------------------------------------------------------------------------- commands
@@ -338,6 +373,7 @@ export class HalcyonFlight {
         this.releaseT -= dt;
         if (this.releaseT <= 0) {
           this.phase = 'free';
+          this.ri = null;
           this.status = 'FREE FLIGHT · clear of the cradle';
           this.onSound('blast', 0.6);
           this.note('free', 'Cradle clear. The Halcyon is in free flight.', 'good', false);
@@ -355,40 +391,61 @@ export class HalcyonFlight {
     if (this.ctx.cradle(this.p, this.q)) { this.v.set(0, 0, 0); this.w.set(0, 0, 0); }
   }
 
+  /** the zone-frame state from the inertial one, at tOff into the step */
+  private derive(tOff: number) {
+    this.ctx.fromInertialState(this.ri!, this.vi, this.p, this.v, tOff);
+  }
+
   private freeStep(dt: number) {
-    if (this.mode === 'auto' || this.program !== 'none') this.autopilot(dt);
-    // substeps keep thrusting stable under time compression
-    const n = Math.max(1, Math.min(200, Math.ceil(dt / 0.25)));
-    const h = dt / n;
-    const S = HALCYON_SPEC, I = S.inertia;
-    for (let k = 0; k < n; k++) {
-      // attitude: commanded torque, or rate damping when Stability Assist has nothing to do
-      for (let i = 0; i < 3; i++) {
-        const c = i === 0 ? this.rot.x : i === 1 ? this.rot.y : this.rot.z;
-        const w = i === 0 ? this.w.x : i === 1 ? this.w.y : this.w.z;
-        let tq = c * S.torque[i];
-        if (this.assist && Math.abs(c) < 0.02) tq = clamp(-w * I[i] * 1.4, -S.torque[i], S.torque[i]);
-        let nw = w + (tq / I[i]) * h;
-        if (this.assist) nw = clamp(nw, -S.maxRate[i], S.maxRate[i]);
-        if (i === 0) this.w.x = nw; else if (i === 1) this.w.y = nw; else this.w.z = nw;
+    const c = this.ctx, S = HALCYON_SPEC, I = S.inertia;
+    if (!this.ri) { const st = c.toInertial(this.p, this.v); this.ri = st.r; this.vi = st.v; }
+    const busy = this.mode === 'auto' || this.program !== 'none' || this.throttle > 0.001 || this.trans.lengthSq() > 1e-6 || this.rot.lengthSq() > 1e-6 || this.w.lengthSq() > 1e-12;
+    if (!busy) {
+      // a coast: the exact two-body propagation over the whole step
+      const st = propagate(this.ri, this.vi, c.GM, dt);
+      this.ri = st.r; this.vi = st.v;
+      this.derive(dt);
+    } else {
+      // powered (or steering): sub-steps of a quarter second, the autopilot deciding at each
+      const n = Math.max(1, Math.min(6000, Math.ceil(dt / 0.25)));
+      const h = dt / n;
+      for (let k = 0; k < n; k++) {
+        this.tOff = k * h;
+        if (k > 0) this.derive(this.tOff);
+        if (this.mode === 'auto' || this.program !== 'none') this.autopilot(h);
+        if (this.phase !== 'free') { this.tOff = 0; return; }
+        // attitude: commanded torque, or rate damping when Stability Assist has nothing to do
+        for (let i = 0; i < 3; i++) {
+          const cm = i === 0 ? this.rot.x : i === 1 ? this.rot.y : this.rot.z;
+          const w = i === 0 ? this.w.x : i === 1 ? this.w.y : this.w.z;
+          let tq = cm * S.torque[i];
+          if (this.assist && Math.abs(cm) < 0.02) tq = clamp(-w * I[i] * 1.4, -S.torque[i], S.torque[i]);
+          let nw = w + (tq / I[i]) * h;
+          if (this.assist) nw = clamp(nw, -S.maxRate[i], S.maxRate[i]);
+          if (i === 0) this.w.x = nw; else if (i === 1) this.w.y = nw; else this.w.z = nw;
+        }
+        const ang = this.w.length() * h;
+        if (ang > 0) { _q.setFromAxisAngle(_a.copy(this.w).normalize(), ang); this.q.multiply(_q).normalize(); }
+        // forces: reaction control on three axes, the main drive along the bow; gravity of the body
+        const fz = _f.set(this.trans.x * S.rcs, this.trans.y * S.rcs, -this.trans.z * S.rcs - this.throttle * S.main).applyQuaternion(this.q);
+        // gravity exactly (a Kepler drift over the sub-step), the thrust added to it: small relative motions near the
+        // cradle stay true to the centimetre while the ship moves at 7.7 km/s round the planet
+        const fs = c.dirToSystem(fz, this.tOff), im = 1 / S.mass;
+        const st = propagate(this.ri!, this.vi, c.GM, h);
+        this.ri = [st.r[0] + 0.5 * fs[0] * im * h * h, st.r[1] + 0.5 * fs[1] * im * h * h, st.r[2] + 0.5 * fs[2] * im * h * h];
+        this.vi = [st.v[0] + fs[0] * im * h, st.v[1] + fs[1] * im * h, st.v[2] + fs[2] * im * h];
       }
-      const ang = this.w.length() * h;
-      if (ang > 0) { _q.setFromAxisAngle(_a.copy(this.w).normalize(), ang); this.q.multiply(_q).normalize(); }
-      // forces: reaction control on three axes, the main drive along the bow
-      const fl = _f.set(this.trans.x * S.rcs, this.trans.y * S.rcs, -this.trans.z * S.rcs - this.throttle * S.main).applyQuaternion(this.q);
-      const a = this.relAccel(this.p, this.v, _a).addScaledVector(fl, 1 / S.mass);
-      this.v.addScaledVector(a, h);
-      this.p.addScaledVector(this.v, h);
+      this.tOff = 0;
+      this.derive(dt);
     }
     // the ground: a ship that low is lost; the game keeps it safe (fiction: an emergency climb)
     const alt = this.altitude;
     if (alt < 150e3) {
-      const up = _v.set(this.p.x, this.ctx.R0 + this.p.y, this.p.z).normalize();
-      const vr = this.v.dot(up);
-      if (vr < 0) this.v.addScaledVector(up, -vr);
+      const u = unit(this.ri!), vr = dot(this.vi, u);
+      if (vr < 0) { this.vi = sub(this.vi, scale(u, vr)); this.derive(dt); }
       this.note('low', 'Proximity to the atmosphere: emergency climb (the Halcyon is not built for entry).', 'warn');
     }
-    this.status = this.program === 'climb' ? `CLIMB TO STAGING · ${(alt / 1000).toFixed(0)} km` : this.program === 'berth' ? 'APPROACH TO THE CRADLE' : this.program === 'stage' ? 'STAGING · field preparation' : this.drop ? this.status : `FREE FLIGHT · ${(alt / 1000).toFixed(0)} km`;
+    this.status = this.program === 'climb' ? `CLIMB TO STAGING · ${(alt / 1000).toFixed(0)} km` : this.program === 'berth' ? 'APPROACH TO THE CRADLE' : this.program === 'stage' ? (this.routeClear(1.2) ? 'STAGING · field preparation' : 'STAGING · waiting for the route to clear the planet') : this.drop ? this.status : `FREE FLIGHT · ${(alt / 1000).toFixed(0)} km`;
   }
 
   /** field charge, symmetry and stability (fiction with a consistent envelope) */
@@ -396,7 +453,10 @@ export class HalcyonFlight {
     const canCharge = (this.phase === 'free' || (this.phase === 'warp' && this.drop)) && this.hooks.reactorLevel() >= 0.95;
     const target = this.phase === 'warp' && !this.drop ? 1 : canCharge ? this.fieldCmd : 0;
     const rate = (target > this.field ? 1 / CHARGE_T : 1 / 6) * dt;
+    const was = this.field;
     this.field = clamp(this.field + clamp(target - this.field, -rate, rate), 0, 1);
+    // the build-up: layered swells and relay clicks as the field starts to form
+    if (was < 0.02 && this.field >= 0.02 && this.phase !== 'warp') this.onSound('warp_build', 0.9);
     // symmetry drifts with charge; the pilot (or the assist) trims it
     this.drift = this.field * (0.018 * Math.sin(this.t * 0.31) + 0.011 * Math.sin(this.t * 0.83 + 1.3) + 0.006 * Math.sin(this.t * 2.1));
     if (this.assist) this.trim += (this.drift - this.trim) * Math.min(1, dt * 2.5);
@@ -427,7 +487,7 @@ export class HalcyonFlight {
     const target = to === 'sol' ? 'earth' : this.target;
     const off = asterionOffset();
     const offset: V3 = to === 'asterion' ? off : scale(off, -1);
-    const ins = c.toInertial(this.p, this.v);
+    const ins = this.ri ? { r: this.ri } : c.toInertial(this.p, this.v);
     const bp = state(c.bodyId, c.jd).r;
     const r0 = add(bp, ins.r);
     const T = this.warpDays * 86400;
@@ -510,6 +570,7 @@ export class HalcyonFlight {
       this.phase = 'free';
       this.approach = null;
       this.route = null;
+      this.ri = null;
       this.p.set(0, 0, 0); this.v.set(0, 0, 0); this.w.set(0, 0, 0);
       this.program = 'hold';
       this.ctx.arrive(a.target);
@@ -601,8 +662,8 @@ export class HalcyonFlight {
         // a two-burn transfer to a circular staging orbit: raise the apoapsis, coast up, circularize there
         const o = this.orbit();
         const rs = c.Rb + this.stagingAlt * 1.08;
-        const pro = c.dirToZone(unit(o.v), new THREE.Vector3());
-        const up = c.dirToZone(unit(o.r), new THREE.Vector3());
+        const pro = c.dirToZone(unit(o.v), new THREE.Vector3(), this.tOff);
+        const up = c.dirToZone(unit(o.r), new THREE.Vector3(), this.tOff);
         attQ = lookQuat(pro, up);
         this.steer(attQ);
         const bow = _w.copy(FWD).applyQuaternion(this.q);
@@ -623,12 +684,15 @@ export class HalcyonFlight {
       }
       case 'stage': {
         // in the staging orbit: the bow on the route, the field charged; engage when the route clears the planet
-        const d = c.dirToZone(this.routeDir(), new THREE.Vector3());
+        const d = c.dirToZone(this.routeDir(), new THREE.Vector3(), this.tOff);
         attQ = lookQuat(d, _w.set(0, 1, 0));
         this.steer(attQ);
         if (this.mode === 'auto') {
           this.hooks.reactorToFull();
-          if (this.hooks.reactorLevel() >= 0.95 && this.alignError() < 0.4) this.fieldCmd = 1;
+          // the field is charged only once the route clears the planet (charging holds time to real speed)
+          const clear = this.routeClear(1.2);
+          if (!clear) { this.fieldCmd = 0; this.status = 'STAGING · waiting for the route to clear the planet'; }
+          else if (this.hooks.reactorLevel() >= 0.95 && this.alignError() < 0.4) this.fieldCmd = 1;
           if (this.field >= 0.985 && this.stability > 0.9 && this.alignError() < 0.4 && !this.interlocks().length) this.engage();
         }
         return;
@@ -648,6 +712,7 @@ export class HalcyonFlight {
         else { goal = qe < 1 ? cradle : pre; vmax = 0.6; }
         if (this.p.distanceTo(cradle) < 0.4 && this.v.length() < 0.15 && qe < 0.6) {
           this.phase = 'berthed';
+          this.ri = null;
           this.program = 'none';
           this.mode = 'manual';
           this.field = 0; this.fieldCmd = 0;
@@ -684,7 +749,7 @@ export class HalcyonFlight {
 
   /** the ship's orbit round the body: inertial state, apoapsis and periapsis radii */
   orbit() {
-    const ins = this.ctx.toInertial(this.p, this.v);
+    const ins = this.ri ? { r: this.ri, v: this.vi } : this.ctx.toInertial(this.p, this.v);
     const el = stateToElements(ins.r, ins.v, this.ctx.GM);
     const a = el.a, e = el.e;
     return { r: ins.r, v: ins.v, ra: a > 0 ? a * (1 + e) : Infinity, rp: a * (1 - e), e, a };
@@ -696,8 +761,10 @@ export class HalcyonFlight {
       case 'berthed': return 1e9;
       case 'release': return 1;
       case 'free':
-        if (this.field > 0.01 || this.fieldCmd > 0) return 4;
-        if (this.throttle > 0.01 || this.trans.lengthSq() > 1e-4) return this.program === 'climb' ? 20 : 4;
+        // the field forming is watched in real time; a charged field held steady allows waiting at x100
+        if (this.fieldCmd > 0 && Math.abs(this.fieldCmd - this.field) > 0.01) return 4;
+        if (this.field > 0.01 || this.fieldCmd > 0) return 100;
+        if (this.throttle > 0.01 || this.trans.lengthSq() > 1e-4) return this.program === 'climb' ? 50 : 4;
         if (this.program === 'berth' || this.program === 'clear') return this.p.length() < 5e3 ? 4 : 50;
         return 1000;
       case 'warp': {
@@ -730,7 +797,7 @@ export class HalcyonFlight {
       phase: this.phase === 'release' ? 'berthed' : this.phase, mode: this.mode, program: this.program,
       p: this.p.toArray(), v: this.v.toArray(), q: this.q.toArray(), w: this.w.toArray(), assist: this.assist,
       field: this.field, target: this.target, wf: this.wf, route: this.route, approach: this.approach,
-      stagePoint: this.stagePoint, away: this.away, drop: this.drop,
+      stagePoint: this.stagePoint, away: this.away, drop: this.drop, ri: this.ri, vi: this.vi, climb: this.climb,
     };
   }
   deserialize(d: any) {
@@ -750,6 +817,9 @@ export class HalcyonFlight {
     this.stagePoint = d.stagePoint ?? null;
     this.away = !!d.away;
     this.drop = !!d.drop;
+    this.ri = d.ri ?? null;
+    this.vi = d.vi ?? [0, 0, 0];
+    this.climb = d.climb ?? 0;
   }
 }
 

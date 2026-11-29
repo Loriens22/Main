@@ -44,6 +44,17 @@ export class EngineRooms {
   state: ReactorState = 'cold';
   /** reactor output 0..1 */
   level = 0;
+  /** the warp field's charge (0..1, set by the flight): grilles and core pulse in step with it */
+  field = 0;
+  /** the bridge asked for full output: carry on to it once standby is reached */
+  wantFull = false;
+
+  /** from the bridge: bring the plant to full output by whatever steps it needs */
+  requestFull() {
+    this.wantFull = true;
+    if (this.state === 'cold' && !this.locked) this.startUp();
+    else if (this.state === 'standby') this.raise();
+  }
   /** isolation shutter between the gallery and the hall: closed = raised */
   shutterClosed = false;
   private ramp: { from: number; to: number; dur: number; k: number; end: ReactorState; steps: [number, string][] } | null = null;
@@ -177,6 +188,7 @@ export class EngineRooms {
 
   /** controlled shutdown to cold standby */
   shutdown() {
+    this.wantFull = false;
     if (this.state === 'cold' || this.state === 'cooling' || this.state === 'scram') return false;
     this.begin(0, 18, 'cold', 'cooling', [[0.5, 'Reactor: output below 20 % · field core discharging'], [0.95, 'Reactor: cold standby · pumps stopping']]);
     bus.emit('sfx', { id: 'engine_stop', pos: this.reactorPos, gain: 0.8 });
@@ -199,6 +211,7 @@ export class EngineRooms {
 
   scram() {
     this.guard = 0;
+    this.wantFull = false;
     this.begin(0, 2.6, 'cold', 'scram');
     this.alarm = 12;
     this.lockout = 25;
@@ -235,7 +248,11 @@ export class EngineRooms {
       if (r.k >= 1) {
         const end = r.end;
         this.finish(end);
-        if (end === 'standby') { bus.emit('sfx', { id: 'chime', pos: this.reactorPos, gain: 0.6 }); ui.toast('Reactor at standby · 38 % output · field core charged', 'info', 4); }
+        if (end === 'standby') {
+          bus.emit('sfx', { id: 'chime', pos: this.reactorPos, gain: 0.6 });
+          ui.toast('Reactor at standby · 38 % output · field core charged', 'info', 4);
+          if (this.wantFull) this.raise();
+        }
         if (end === 'online') { bus.emit('sfx', { id: 'chime', pos: this.reactorPos, gain: 0.6 }); ui.toast('Reactor at full output · warp-drive power available (the field stays inhibited while berthed)', 'info', 5); }
         if (end === 'cold' && this.alarm <= 0) ui.toast('Reactor: cold standby', 'info', 3);
       }
@@ -252,15 +269,17 @@ export class EngineRooms {
 
   /** the look of the rooms at the current output */
   private apply(dt: number) {
-    const L = this.level, t = this.t;
+    const L = this.level, t = this.t, F = this.field;
     const flick = 0.93 + 0.07 * Math.sin(t * 23.0) * Math.sin(t * 7.3);
-    if (this.grid) this.grid.emissiveIntensity = (0.3 + 4.6 * L) * flick;
-    // the column: a wave of light climbing the segments, faster and brighter with output
-    const speed = 1.2 + 6.5 * L;
+    // with the field forming the grilles ramp further and beat with the core's pulse
+    const beat = F > 0.01 ? 0.85 + 0.15 * Math.sin(t * (6 + 10 * F)) : 1;
+    if (this.grid) this.grid.emissiveIntensity = (0.3 + 4.6 * L + 2.4 * F) * flick * beat;
+    // the column: a wave of light climbing the segments, faster and brighter with output (and the field)
+    const speed = 1.2 + 6.5 * L + 9 * F;
     this.segs.forEach((m, k) => {
       if (!m) return;
       const w = 0.5 + 0.5 * Math.sin(t * speed - k * 0.75);
-      m.emissiveIntensity = (0.3 + 2.7 * L) * (0.5 + 0.5 * w * w);
+      m.emissiveIntensity = (0.3 + 2.7 * L + 1.6 * F) * (0.5 + 0.5 * w * w);
     });
     this.bands.forEach((m, k) => {
       if (!m) return;

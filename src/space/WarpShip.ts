@@ -80,11 +80,11 @@ export class WarpShip {
       fragmentShader: /* glsl */ `uniform float uK, uT; varying vec3 vN; varying vec3 vV; varying vec3 vP;
         void main() {
           float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-          float rim = pow(f, 4.0);
+          float rim = pow(f, 7.0);
           float c = sin(vP.x * 0.11 + uT * 1.3) * sin(vP.y * 0.13 - uT * 0.9) * sin(vP.z * 0.07 + uT * 0.7);
           float caust = pow(abs(c), 6.0) * 2.5;
           vec3 col = mix(vec3(0.35, 0.7, 1.0), vec3(1.0, 0.6, 0.95), 0.5 + 0.5 * sin(vP.z * 0.02 + uT * 0.4));
-          gl_FragColor = vec4(col * (rim * 0.55 + caust * 0.08) * uK, 1.0);
+          gl_FragColor = vec4(col * (rim * 0.16 + caust * 0.025) * uK, 1.0);
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     });

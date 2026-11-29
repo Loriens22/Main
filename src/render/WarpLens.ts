@@ -58,7 +58,7 @@ void main() {
   vec3 n3 = vec3(noise(d * 7.0 + uTime * 0.25), noise(d * 7.0 + 17.3 - uTime * 0.21), noise(d * 7.0 + 41.7 + uTime * 0.17)) - 0.5;
   vec3 dd = normalize(d + n3 * (0.012 * uField + 0.05 * ring * s));
   // graded chromatic separation
-  float cs = 0.012 * s;
+  float cs = 0.003 * s;
   vec3 col;
   col.r = sky(warpDir(dd, D * (1.0 - cs))).r;
   col.g = sky(warpDir(dd, D)).g;
