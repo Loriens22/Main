@@ -54,12 +54,23 @@ export interface CreativeSettings {
   science: 'speculative' | 'conservative';
 }
 
+/** comfort and accessibility for the warp flight and other intense effects */
+export interface ComfortSettings {
+  /** no transient flashes or anisotropic bands; limited brightness swings */
+  reducedFlashing: boolean;
+  /** motion-sickness reduction: no camera shake, gentler external-camera motion, a steadier warp view */
+  motionComfort: boolean;
+  /** "Scientific External Silence": no sound in external camera views of space (there is no air to carry it) */
+  scientificSilence: boolean;
+}
+
 export interface AllSettings {
   version: number;
   graphics: GraphicsSettings;
   audio: AudioSettings;
   controls: ControlSettings;
   creative: CreativeSettings;
+  comfort: ComfortSettings;
 }
 
 export const DEFAULT_BINDINGS: Record<string, string[]> = {
@@ -102,6 +113,7 @@ export class Settings {
       audio: { master: 0.8, music: 0.55, sfx: 0.8, dialogue: 0.9, ambience: 0.7, voice: false },
       controls: { mouseSensitivity: 1.0, gamepadSensitivity: 1.0, invertY: false, invertFlightPitch: false, touchScale: 1.0, bindings: structuredClone(DEFAULT_BINDINGS) },
       creative: { unlimitedResources: false, autoRefuel: true, autoRepair: true, autopilotAssist: true, damageProtection: true, fastTravel: true, freeCamera: false, science: 'speculative' },
+      comfort: { reducedFlashing: false, motionComfort: false, scientificSilence: false },
     };
     try {
       const raw = localStorage.getItem(KEY);
@@ -112,6 +124,7 @@ export class Settings {
           Object.assign(this.data.audio, s.audio);
           Object.assign(this.data.controls, s.controls, { bindings: { ...DEFAULT_BINDINGS, ...(s.controls?.bindings || {}) } });
           Object.assign(this.data.creative, s.creative);
+          Object.assign(this.data.comfort, s.comfort);
         }
       }
     } catch { /* corrupted settings fall back to defaults */ }
@@ -121,6 +134,7 @@ export class Settings {
   get a() { return this.data.audio; }
   get c() { return this.data.controls; }
   get creative() { return this.data.creative; }
+  get comfort() { return this.data.comfort; }
 
   applyPreset(p: PresetName) {
     this.data.graphics = { preset: p, ...PRESETS[p] };
@@ -133,7 +147,7 @@ export class Settings {
     this.changed('graphics');
   }
 
-  changed(section: 'graphics' | 'audio' | 'controls' | 'creative') {
+  changed(section: 'graphics' | 'audio' | 'controls' | 'creative' | 'comfort') {
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch { /* storage unavailable */ }
     bus.emit('settings:' + section, this.data[section]);
     bus.emit('settings', this.data);

@@ -622,6 +622,7 @@ export class PlatformZone extends Zone {
     super.leave();
     const g = this.game, o = this.orbit;
     g.renderer.spaceScene.remove(o.stars.group, o.globe.mesh, o.view.group);
+    o.warpLens?.mesh.removeFromParent();
     o.sky.setVisible(false);
     o.skyRotation = null;
     o.sky.lightRotation = null;

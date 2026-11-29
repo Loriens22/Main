@@ -8,7 +8,7 @@
  * Gargantua's GM; the planets' clocks use the Kerr circular-orbit time dilation (see Relativity.ts).
  */
 export type BodyKind = 'star' | 'rocky' | 'gas' | 'ice' | 'blackhole' | 'wormhole';
-export type SystemId = 'sol' | 'gargantua';
+export type SystemId = 'sol' | 'gargantua' | 'asterion';
 
 export interface JplElements {
   /** a (au), e, I (deg), L (deg), long. perihelion (deg), long. node (deg) and their rates per Julian century */
@@ -82,6 +82,10 @@ export const GM_GARGANTUA = 1.32712440018e20 * 1e8;
 export const R_G = GM_GARGANTUA / (C_LIGHT * C_LIGHT);
 
 const km = 1000;
+
+const GM_SUN = 1.32712440018e20, GM_EARTH = 3.986004418e14, R_SUN = 695700 * km, R_EARTH_KM = 6371;
+/** the red-dwarf pair (see Asterion.ts): masses 0.31 + 0.17 suns, 0.020 au apart on a 1.49-day orbit */
+const AST_BIN = 0.020 * 1.495978707e11, AST_P = 1.49 * 86400;
 
 export const BODIES: BodyDef[] = [
   { id: 'sun', name: 'Sun', kind: 'star', system: 'sol', parent: null, R: 695700 * km, GM: 1.32712440018e20, rotation: 25.38 * DAY, pole: [286.13, 63.87], maps: null, parkingAlt: 0, blurb: 'G2V main-sequence star.' },
@@ -188,6 +192,37 @@ export const BODIES: BodyDef[] = [
     maps: 'mann', parkingAlt: 200 * km, landing: { zone: 'surface:mann', lat: -38, lon: 75, site: "Dr. Mann's shelter" }, insolation: 0.18,
     blurb: '0.8 g. Ice and frozen cloud; ammonia in the air. Not breathable.',
   },
+  // ---------------------------------------------------------------- the Asterion binary system (fiction, Asterion.ts)
+  // Four circumbinary planets, all outside the pair's critical stability radius (Holman & Wiegert: ~2.4 binary
+  // separations for this mass ratio on a circular binary, 0.048 au); orbits are coplanar within a few degrees.
+  { id: 'asterion', name: 'Asterion barycentre', kind: 'star', system: 'asterion', parent: null, R: 1, GM: 0.48 * GM_SUN, rotation: 0, pole: [0, 90], maps: null, parkingAlt: 0, blurb: 'Centre of mass of the red-dwarf pair.' },
+  { id: 'asterion_a', name: 'Asterion A', kind: 'star', system: 'asterion', parent: 'asterion', R: 0.30 * R_SUN, GM: 0.31 * GM_SUN, rotation: 31 * DAY, pole: [0, 90], orbit: { a: AST_BIN * (0.17 / 0.48), period: AST_P, phase: 0 }, maps: null, parkingAlt: 0, blurb: 'M3.5 V red dwarf, 3350 K, 0.011 solar luminosities. The brighter of the pair.' },
+  { id: 'asterion_b', name: 'Asterion B', kind: 'star', system: 'asterion', parent: 'asterion', R: 0.19 * R_SUN, GM: 0.17 * GM_SUN, rotation: 24 * DAY, pole: [0, 90], orbit: { a: AST_BIN * (0.31 / 0.48), period: AST_P, phase: 180 }, maps: null, parkingAlt: 0, blurb: 'M5 V red dwarf, 3050 K, a deeper red companion three million kilometres from A.' },
+  {
+    id: 'cindervale', name: 'Cindervale', kind: 'rocky', system: 'asterion', parent: 'asterion', R: 0.94 * R_EARTH_KM * km, GM: 0.83 * GM_EARTH, rotation: 86 * HOUR, pole: [10, 88], W0: 40,
+    orbit: { a: 0.072 * AU, period: 10.18 * DAY, inc: 0.6, phase: 205 },
+    atmosphere: { rho0: 0.85, H: 7600, top: 70 * km, betaR: [2.4e-6, 3.9e-6, 6.4e-6], HR: 7600, betaM: 6e-5, HM: 6000, g: 0.8, betaD: [3.0e-5, 2.2e-5, 1.2e-5], betaDAbs: [0.4e-5, 0.9e-5, 1.6e-5], HD: 8000, limb: [0.9, 0.45, 0.35] },
+    maps: null, parkingAlt: 400 * km, blurb: 'Dark blue volcanic world: reflective mineral flats, jagged spires, a red-lit horizon. 0.45 bar of CO₂ and SO₂ haze, 40–160 °C.',
+  },
+  {
+    id: 'lyravia', name: 'Lyravia', kind: 'rocky', system: 'asterion', parent: 'asterion', R: 1.08 * R_EARTH_KM * km, GM: 1.12 * GM_EARTH, rotation: 29.5 * HOUR, pole: [40, 74], W0: 110,
+    orbit: { a: 0.118 * AU, period: 21.37 * DAY, inc: 0.3, phase: 20 },
+    atmosphere: { rho0: 1.3, H: 8400, top: 90 * km, betaR: [5.6e-6, 12.2e-6, 29.0e-6], HR: 8000, betaM: 2.4e-5, HM: 1300, g: 0.78, breathable: true, limb: [0.62, 0.72, 1.0] },
+    rings: { inner: 1.55 * 1.08 * R_EARTH_KM * km, outer: 2.35 * 1.08 * R_EARTH_KM * km },
+    maps: null, parkingAlt: 450 * km, blurb: 'Iridescent ringed world: pink and teal forests, floating-island uplands, rainbow shallows. 1.1 bar, breathable; six native animal species.',
+  },
+  {
+    id: 'verdantis', name: 'Verdantis', kind: 'rocky', system: 'asterion', parent: 'asterion', R: 1.21 * R_EARTH_KM * km, GM: 1.6 * GM_EARTH, rotation: 41 * HOUR, pole: [120, 66], W0: 300,
+    orbit: { a: 0.155 * AU, period: 32.2 * DAY, inc: 1.1, phase: 140 },
+    atmosphere: { rho0: 2.8, H: 9000, top: 110 * km, betaR: [5.0e-6, 13.0e-6, 24.0e-6], HR: 9000, betaM: 8e-5, HM: 2500, g: 0.8, limb: [0.45, 1.0, 0.85] },
+    maps: null, parkingAlt: 500 * km, blurb: 'Humid teal-green world of mist, marshes and bioluminescent vegetation. 2.3 bar, 18–42 °C. Plants only.',
+  },
+  {
+    id: 'nivalith', name: 'Nivalith', kind: 'rocky', system: 'asterion', parent: 'asterion', R: 0.86 * R_EARTH_KM * km, GM: 0.62 * GM_EARTH, rotation: 19 * HOUR, pole: [200, 58], W0: 75,
+    orbit: { a: 0.26 * AU, period: 69.9 * DAY, inc: 2.2, phase: 290 },
+    atmosphere: { rho0: 0.12, H: 11000, top: 70 * km, betaR: [1.2e-6, 2.2e-6, 5.5e-6], HR: 11000, betaM: 4e-6, HM: 8000, g: 0.75, limb: [0.7, 0.65, 1.0] },
+    maps: null, parkingAlt: 350 * km, blurb: 'Violet-white glacial silica world: storm-carved glass ridges, salt mirrors, obsidian canyons and polar auroras. 0.08 bar, −160 to −70 °C.',
+  },
   {
     id: 'edmunds', name: "Edmunds' planet", kind: 'rocky', system: 'gargantua', parent: 'gargantua', R: 6200 * km, GM: 3.58e14, rotation: 24.667 * HOUR, pole: [0, 90], orbit: { a: 120 * R_G, period: 0, inc: 5, phase: 260 },
     atmosphere: { rho0: 1.05, H: 8900, top: 85 * km, betaR: [5.6e-6, 12.6e-6, 29.5e-6], HR: 8900, betaM: 2.0e-5, HM: 1300, g: 0.78, betaD: [0.8e-5, 0.7e-5, 0.5e-5], betaDAbs: [0.1e-5, 0.25e-5, 0.6e-5], HD: 2400, breathable: true, limb: [0.55, 0.7, 1.0] },
@@ -211,6 +246,8 @@ for (const b of BODIES) {
 /** Bodies the navigation computer offers. */
 export const SOL_DESTINATIONS = ['mercury', 'venus', 'earth', 'moon', 'mars', 'jupiter', 'europa', 'saturn', 'titan', 'uranus', 'neptune'];
 export const LAZARUS_DESTINATIONS = ['wormhole', 'miller', 'mann', 'edmunds'];
+/** the Asterion system's four worlds (the Halcyon's destinations) */
+export const ASTERION_DESTINATIONS = ['lyravia', 'cindervale', 'verdantis', 'nivalith'];
 /** the wormhole's two mouths */
 export const WORMHOLE_PAIR: Record<string, string> = { wormhole: 'gate', gate: 'wormhole' };
 

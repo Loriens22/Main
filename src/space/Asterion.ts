@@ -23,9 +23,11 @@ export interface PlanetDef {
 export const ASTERION = {
   name: 'ASTERION BINARY SYSTEM',
   distanceLy: 4.24,
-  /** direction from the Sun (J2000 equatorial, deg): a fictional placement in the southern sky */
-  ra: 219.9, dec: -60.8,
-  binary: { separationAu: 0.052, periodDays: 5.9 },
+  /** direction from the Sun (J2000 equatorial, deg): a fictional placement in the southern sky (Ara), clear of any
+   *  real nearby star */
+  ra: 254.3, dec: -48.7,
+  /** a close pair: the planets all orbit outside the binary's critical stability radius (~2.4 separations) */
+  binary: { separationAu: 0.020, periodDays: 1.49 },
   stars: [
     { id: 'asterionA', name: 'Asterion A', spectral: 'M3.5 V', mass: 0.31, radius: 0.30, teff: 3350, lum: 0.0110, color: '#ffb27a' },
     { id: 'asterionB', name: 'Asterion B', spectral: 'M5 V', mass: 0.17, radius: 0.19, teff: 3050, lum: 0.0035, color: '#ff8e5c' },
@@ -70,4 +72,13 @@ export const ASTERION = {
 export function asterionHZ() {
   const L = ASTERION.stars.reduce((s, x) => s + x.lum, 0);
   return { lum: L, inner: Math.sqrt(L / 1.1), outer: Math.sqrt(L / 0.53) };
+}
+
+/** Where the Asterion barycentre lies in the Sun's frame (heliocentric ecliptic, m), and the inverse. The Asterion
+ *  system's own frame keeps the ecliptic's axes, so directions to distant stars are the same in both. */
+import { eqToEcl } from './Ephemeris';
+let _off: [number, number, number] | null = null;
+export function asterionOffset(): [number, number, number] {
+  if (!_off) { const d = eqToEcl(ASTERION.ra, ASTERION.dec), D = ASTERION.distanceLy * LY; _off = [d[0] * D, d[1] * D, d[2] * D]; }
+  return _off;
 }

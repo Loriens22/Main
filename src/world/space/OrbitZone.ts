@@ -10,6 +10,7 @@ import { D2R, LAUNCH_SITE, LocalFrame, meanMotion, OMEGA_EARTH, PARKING_ALT, R_E
 import { cwAccel, cwPropagate, OrbitPlane } from '../../space/Orbit';
 import { EnduranceShip } from '../../space/Endurance';
 import { WarpShip } from '../../space/WarpShip';
+import { HalcyonFlight, HalHooks } from '../../space/HalcyonFlight';
 import { OrbitalPlatform } from '../../space/Platform';
 import { FlightEnv, RANGER_SPEC, Spacecraft } from '../../vehicles/Spacecraft';
 import { DockAutopilot, DockingSystem } from '../../vehicles/Docking';
@@ -26,11 +27,12 @@ import { Smoke } from '../../render/Smoke';
 import { NPC, NPCManager } from '../../npc/NPC';
 import { polarToLvlh } from '../../space/Orbit';
 import { pressureRatio } from '../../space/Earth';
-import { BODY, BodyDef, parkAlt, parkingOverride } from '../../space/Bodies';
+import { BODY, BodyDef, parkAlt, parkingOverride, SystemId } from '../../space/Bodies';
 import { equatorBasis, LAUNCH_JD, state, surfacePoint } from '../../space/Ephemeris';
 import { SystemView } from '../../render/SystemView';
 import { WormholeLens } from '../../render/Wormhole';
-import { atmosphereFor, exposureFor, irradianceAt, toLight } from '../../space/Worlds';
+import { WarpLens } from '../../render/WarpLens';
+import { asterionIrradiance, atmosphereFor, exposureFor, irradianceAt, toLight } from '../../space/Worlds';
 import { distanceRemaining, ENDURANCE_DV, finalizeArrival, finalizeDeparture, fmtDistance, fmtDuration, ParkState, TransferPlan, voyagePosition } from '../../space/Voyage';
 import { AU, DAY, R_G, WORMHOLE_PAIR } from '../../space/Bodies';
 import { dilationAt, MILLER_R, kerrCircularDilation } from '../../space/Relativity';
@@ -119,7 +121,7 @@ export class OrbitZone extends Zone implements OrbitContext {
   phiE0 = 0;
   warp = 1;
   /** 'ascent': the frame rides with the climbing launch vehicle; 'orbit': the Endurance's LVLH frame */
-  mode: 'orbit' | 'ascent' | 'cruise' | 'flight' = 'orbit';
+  mode: 'orbit' | 'ascent' | 'cruise' | 'flight' | 'warp' = 'orbit';
   stack: LaunchStack | null = null;
   sim: AscentSim | null = null;
   npcs!: NPCManager;
@@ -183,6 +185,101 @@ export class OrbitZone extends Zone implements OrbitContext {
 
   setWarp(w: number) { this.warp = w; }
 
+  // ------------------------------------------------------------------------------------------- the Halcyon
+  /** the warp ship in flight: berthed, free (in this frame), in warp or on the approach to another world */
+  hal!: HalcyonFlight;
+  /** the ship's own systems, supplied by the zone that holds her interior (defaults while it is not loaded) */
+  halHooks: HalHooks = { dorsalOpen: () => false, reactorLevel: () => 0, reactorToFull: () => {}, podsAway: () => 0 };
+  /** the Endurance's Earth orbit while the frame belongs to the Halcyon elsewhere */
+  private earthOrbit: { phiE0: number } | null = null;
+  /** position of the drawing frame's origin relative to this frame's (the Halcyon when her interior is drawn) */
+  viewOffset = new THREE.Vector3();
+
+  /** whether the Halcyon (not the Endurance) owns this frame: she has left the Earth */
+  get halcyonAway() { return !!this.hal?.away; }
+
+  private makeHal() {
+    const o = this;
+    this.hal = new HalcyonFlight({
+      get R0() { return o.rE; }, get n() { return o.n; }, get GM() { return o.body.GM; }, get Rb() { return o.body.R; },
+      get bodyId() { return o.body.id; }, get system() { return o.body.system; }, get jd() { return o.jd; },
+      toInertial: (p, v) => o.lvlhToInertial(p, v),
+      fromInertial: (r, out) => o.inertialToLvlh(r, out),
+      dirToZone: (d, out) => { const L = o.lvlh(); return out.set(dot(d, L.X), dot(d, L.Y), dot(d, L.Z)); },
+      cradle: (pos, quat) => {
+        if (o.body.id !== 'earth' || o.halcyonAway || o.mode !== 'orbit') return false;
+        const er = o.endurance.root;
+        const lq = _wq.copy(er.quaternion).multiply(_wqi.copy(o.enduranceBaseQ).invert());
+        pos.copy(OrbitZone.WARP_PARK).applyQuaternion(lq).add(er.position);
+        quat.copy(lq).multiply(OrbitZone.WARP_Q);
+        return true;
+      },
+      parkingPoint: (id, jd) => {
+        if (id === 'earth') {
+          // back to the platform's orbit, 25 km ahead of it: the Endurance's orbit at that time
+          const met = (jd - o.jd0) * 86400 - o.earthOffset;
+          const phi = (o.earthOrbit?.phiE0 ?? o.phiE0) + Math.sqrt(BODY.earth.GM / (R_EARTH + PARKING_ALT) ** 3) * met;
+          const plane = new OrbitPlane(LAUNCH_SITE.lat, LAUNCH_SITE.lon, thetaForLocalTime(o.day, o.hours, LAUNCH_SITE.lon));
+          const r = R_EARTH + PARKING_ALT, ahead = (OrbitZone.WARP_PARK.x + 25000) / r;
+          const e = plane.eci(r, phi + ahead, new THREE.Vector3());
+          const { e1, e2, n } = equatorBasis('earth');
+          return [e.x * e1[0] + e.y * e2[0] + e.z * n[0], e.x * e1[1] + e.y * e2[1] + e.z * n[1], e.x * e1[2] + e.y * e2[2] + e.z * n[2]];
+        }
+        const g = o.parkingGeometry(id, jd);
+        return o.parkState(g, g.phase).r;
+      },
+      arrive: (id) => o.halArrive(id),
+      depart: () => o.halDepart(),
+    }, { dorsalOpen: () => o.halHooks.dorsalOpen(), reactorLevel: () => o.halHooks.reactorLevel(), reactorToFull: () => o.halHooks.reactorToFull(), podsAway: () => o.halHooks.podsAway() });
+    this.hal.onNote = (text, kind) => { mission.note(text); ui.toast(text, kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : 'info', 5); };
+    this.hal.onSound = (id, gain) => bus.emit('sfx', { id, gain: gain ?? 1, ui: true });
+  }
+
+  /** body-centred inertial (system axes) -> zone (LVLH) position */
+  inertialToLvlh(r: V3, out: THREE.Vector3) {
+    const L = this.lvlh();
+    const rel = sub(r, L.e.r);
+    return out.set(dot(rel, L.X), dot(rel, L.Y), dot(rel, L.Z));
+  }
+
+  /** the bubble has formed: the frame leaves the world with the ship */
+  private halDepart() {
+    if (this.body.id === 'earth' && !this.earthOrbit) this.earthOrbit = { phiE0: this.phiE0 };
+    this.mode = 'warp';
+    this.warp = 1;
+    this.sky.dome.visible = false;
+    this.view.exclude.clear();
+    this.view.noShell.clear();
+    this.globe.mesh.removeFromParent();
+    this.viewOffset.set(0, 0, 0);
+    mission.setPhase('transit');
+    bus.emit('halcyon:depart');
+  }
+
+  /** the approach is over: orbit insertion at the target; at the Earth the frame returns to the Endurance's orbit */
+  private halArrive(id: string) {
+    this.mode = 'orbit';
+    this.warp = 1;
+    if (id === 'earth') {
+      this.setBody('earth');
+      if (this.earthOrbit) this.phiE0 = this.earthOrbit.phiE0;
+      this.earthOrbit = null;
+      this.hal.away = false;
+      this.hal.p.copy(OrbitZone.WARP_PARK).add(new THREE.Vector3(25000, 0, 0));
+      this.hal.v.set(0, 0, 0);
+      this.hal.q.copy(OrbitZone.WARP_Q);
+      if (this.game.zone === this || this.game.zone?.id === 'platform') this.game.renderer.spaceScene.add(this.globe.mesh);
+    } else {
+      this.setBody(id);
+      this.hal.p.set(0, 0, 0);
+      this.hal.v.set(0, 0, 0);
+    }
+    this.sky.dome.visible = this.sky.enabled && this.skyDome();
+    if (this.game.zone === this) this.game.renderer.setLook(this.look());
+    mission.setPhase('orbit');
+    bus.emit('halcyon:arrive', id);
+  }
+
   async load(progress?: (f: number, label: string) => void) {
     const g = this.game;
     progress?.(0.1, 'Earth orbit');
@@ -212,6 +309,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     progress?.(0.52, 'Meridian platform');
     this.platform = await new OrbitalPlatform(this.phys).load(this.docking);
     this.root.add(this.platform.root);
+    this.makeHal();
     this.placeWarpShip(true);
     progress?.(0.6, 'Rangers');
     const m2 = await assets.load('ranger');
@@ -278,7 +376,9 @@ export class OrbitZone extends Zone implements OrbitContext {
   /** Advance mission time by dt real seconds (time compression applies in orbit and in cruise). */
   advance(dt: number) {
     if (this.mode === 'ascent' || this.mode === 'flight') return;
+    if (this.hal && this.hal.phase !== 'berthed' && this.warp > this.hal.maxWarp()) this.warp = Math.max(1, this.hal.maxWarp());
     const step = dt * this.warp;
+    this.hal?.step(step);
     this.met += step;
     if (this.pending && this.met >= this.pending.burnMet) { this.earthOffset += step * (this.dilation() - 1); this.startCruise(this.met - this.pending.burnMet); return; }
     this.earthOffset += step * (this.dilation() - 1);
@@ -407,7 +507,7 @@ export class OrbitZone extends Zone implements OrbitContext {
    * Picture the sky around a point of a system (frame: that system's axes) into a cube map: the stars, planets, the
    * Sun or Gargantua, as they are there now. Used by the lens for each universe.
    */
-  private captureSky(system: 'sol' | 'gargantua', posSys: V3): THREE.Texture {
+  private captureSky(system: SystemId, posSys: V3): THREE.Texture {
     const r = this.game.renderer;
     const rt = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cam = new THREE.CubeCamera(1, 1e7, rt);
@@ -434,6 +534,49 @@ export class OrbitZone extends Zone implements OrbitContext {
     if (starsParent) starsParent.add(this.stars.group);
     if (view === this.view) { view.showSun = false; if (prevParent) prevParent.add(view.group); } else view.dispose();
     return rt.texture;
+  }
+
+  // ------------------------------------------------------------------------------------------- the warp view
+  warpLens: WarpLens | null = null;
+  private starCube: THREE.Texture | null = null;
+
+  /** the catalogue's stars as a cube map in system axes (the same from both systems: 4.24 ly is nothing to them) */
+  private captureStars(): THREE.Texture {
+    const r = this.game.renderer;
+    const rt = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const cam = new THREE.CubeCamera(1, 1e7, rt);
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0);
+    const parent = this.stars.group.parent, vis = this.stars.group.visible;
+    const keep = this.rotSys.clone();
+    this.rotSys.identity();
+    this.orientStars();
+    this.rotSys.copy(keep);
+    this.stars.setVisibility(1.8, 6.5);
+    this.stars.group.visible = true;
+    scene.add(this.stars.group);
+    cam.update(r.gl, scene);
+    if (parent) parent.add(this.stars.group);
+    this.stars.group.visible = vis;
+    this.orientStars();
+    return rt.texture;
+  }
+
+  /** the field seen from the ship: the lens replaces the live star field while the field is up */
+  private placeWarpLens() {
+    const h = this.hal;
+    const on = !!h && (this.mode === 'warp' || h.field > 0.004) && (this.game.zone === this || this.game.zone?.id === 'platform');
+    if (!on) { if (this.warpLens?.mesh.parent) this.warpLens.mesh.removeFromParent(); return false; }
+    if (!this.starCube) this.starCube = this.captureStars();
+    if (!this.warpLens) this.warpLens = new WarpLens();
+    if (!this.warpLens.mesh.parent) this.game.renderer.spaceScene.add(this.warpLens.mesh);
+    const m3 = new THREE.Matrix3().setFromMatrix4(_m4.extractRotation(this.rotSys)).transpose();
+    const tr = h.transient > 0 ? Math.sin(Math.min(1, h.transient / (h.transientKind === 'engage' ? 3.5 : 3)) * Math.PI) : 0;
+    const cf = this.game.settings.comfort;
+    // motion comfort: a steadier picture (less compression swing, no shimmer drift)
+    const speed = h.warpSpeed * (cf.motionComfort ? 0.75 : 1);
+    this.warpLens.set(this.starCube, m3, h.field, speed, tr, cf.motionComfort ? 0 : this.sky.clock, cf.reducedFlashing, 1.1);
+    return true;
   }
 
   /** At a mouth: picture both skies and put the lens in the background scene. */
@@ -555,6 +698,39 @@ export class OrbitZone extends Zone implements OrbitContext {
     }
   }
 
+  /**
+   * The Halcyon in warp or on the approach: the frame is the ship's (bow -Z along the motion, +Y toward the system's
+   * north), the system the ship is in drawn from her true position; half way the frame moves to the other system.
+   */
+  private updateSkyWarp() {
+    const sp = this.hal.sysPos(this.jd);
+    if (sp.system !== this.view.system) {
+      this.view.dispose();
+      this.view = new SystemView(sp.system);
+      this.view.showSun = false;
+      if (this.game.zone === this || this.game.zone?.id === 'platform') this.game.renderer.spaceScene.add(this.view.group);
+    }
+    this.cruiseShip = sp.r;
+    const d = this.hal.route ? this.hal.route.dir : unit(sp.v);
+    const Z = this.cruiseAxes.Z.set(-d[0], -d[1], -d[2]).normalize();
+    const north = new THREE.Vector3(0, 0, 1);
+    const Y = this.cruiseAxes.Y.copy(north).addScaledVector(Z, -north.dot(Z));
+    if (Y.lengthSq() < 1e-8) Y.set(0, 1, 0);
+    Y.normalize();
+    const X = this.cruiseAxes.X.crossVectors(Y, Z);
+    this.rotSys.set(X.x, X.y, X.z, 0, Y.x, Y.y, Y.z, 0, Z.x, Z.y, Z.z, 0, 0, 0, 0, 1);
+    this.finishRot();
+    const tl = toLight(sp.r, sp.system, this.jd);
+    const sun = _s.set(tl[0], tl[1], tl[2]).normalize().applyMatrix4(_m4.extractRotation(this.rotSys));
+    this.sunLocal.copy(sun);
+    this.sunView.copy(sun);
+    this.sky.lightRotation = null;
+    this.sky.setSunDirection(sun);
+    this.sky.params.sunE = 20 * Math.max(1e-6, this.irradiance());
+    this.earthCentre.set(0, -1e12, 0);
+    this.orientStars();
+  }
+
   /** Cruise: frame along the velocity, the whole system placed from the ship's true position. */
   private updateSkyCruise() {
     const plan = this.voyage!;
@@ -577,7 +753,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     const Z = this.cruiseAxes.Z;
     this.rotSys.set(X.x, X.y, X.z, 0, Y.x, Y.y, Y.z, 0, Z.x, Z.y, Z.z, 0, 0, 0, 0, 1);
     this.finishRot();
-    const tl = toLight(r, this.voyage ? BODY[this.voyage.to].system : this.body.system);
+    const tl = toLight(r, this.voyage ? BODY[this.voyage.to].system : this.body.system, this.jd);
     const sun = _s.set(tl[0], tl[1], tl[2]).normalize().applyMatrix4(_m4.extractRotation(this.rotSys));
     this.sunLocal.copy(sun);
     this.sunView.copy(sun);
@@ -591,10 +767,10 @@ export class OrbitZone extends Zone implements OrbitContext {
   // ------------------------------------------------------------------------------------------- landing flights
   /** Ranger 1's guided descent or ascent while it is in this zone's view (the frame rides with it) */
   flightProg: FlightProgram | null = null;
-  private enduranceBaseQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
+  enduranceBaseQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
 
   /** the Endurance's LVLH axes (system frame) and state, for converting the Ranger's relative state */
-  private lvlh() {
+  lvlh() {
     const g = this.currentGeometry();
     const e = this.parkState(g, this.phiE);
     const Y = unit(e.r), X = unit(sub(e.v, scale(Y, dot(e.v, Y)))), Z = cross(X, Y);
@@ -831,12 +1007,25 @@ export class OrbitZone extends Zone implements OrbitContext {
    * bow along the track. It is carried with the Endurance's pose in whatever frame the zone is using.
    */
   static readonly WARP_PARK = new THREE.Vector3(1600, 0, 0);
-  private static readonly WARP_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
+  static readonly WARP_Q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -Math.PI / 2);
 
   private placeWarpShip(snap = false) {
     const w = this.warpShip, pf = this.platform;
     if (!w) return;
     const er = this.endurance.root;
+    const h = this.hal;
+    // the field rings follow the field (both copies of the ship, here and in her interior's zone)
+    if (h) { w.field = h.field; w.sweep = h.sweep; w.bubble = h.bubble; }
+    if (h && (h.away || this.mode === 'warp')) {
+      // the frame is the Halcyon's: she flies at its origin (in warp, the frame is her own)
+      if (er.visible) er.visible = false;
+      if (pf?.root.visible) pf.setVisible(false);
+      for (const c of [this.ranger, this.ranger2]) if (c && c.root.visible) c.root.visible = false;
+      if (!w.root.visible) { w.setVisible(true); snap = true; }
+      if (this.mode === 'warp') w.place(_wp.set(0, 0, 0), _wq.identity(), snap);
+      else w.place(h.p, h.q, snap);
+      return;
+    }
     const show = this.body.id === 'earth' && this.mode !== 'cruise' && er.visible;
     // the LVLH orientation in this frame: the Endurance's attitude without its own base rotation
     const lq = _wq.copy(er.quaternion).multiply(_wqi.copy(this.enduranceBaseQ).invert());
@@ -848,8 +1037,10 @@ export class OrbitZone extends Zone implements OrbitContext {
     }
     if (!w.root.visible) { w.setVisible(true); pf?.setVisible(true); snap = true; }
     lq.multiply(OrbitZone.WARP_Q);
-    w.place(pos, lq, snap);
     pf?.place(pos, lq, snap);
+    // the ship in the cradle, or wherever she is flying
+    if (h && h.phase !== 'berthed' && h.phase !== 'release') w.place(h.p, _wq.copy(h.q), snap);
+    else w.place(pos, lq, snap);
   }
 
   /** the platform's pose in this zone (the frame the platform zone is built in) */
@@ -1009,7 +1200,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     const { X, Y, Z } = this.cruiseAxes;
     this.rotSys.set(X.x, X.y, X.z, 0, Y.x, Y.y, Y.z, 0, Z.x, Z.y, Z.z, 0, 0, 0, 0, 1);
     this.finishRot();
-    const tl = toLight(this.cruiseShip, this.body.system);
+    const tl = toLight(this.cruiseShip, this.body.system, this.jd);
     const sun = _s.set(tl[0], tl[1], tl[2]).normalize().applyMatrix4(_m4.extractRotation(this.rotSys));
     this.sunLocal.copy(sun);
     this.sunView.copy(sun);
@@ -1026,6 +1217,10 @@ export class OrbitZone extends Zone implements OrbitContext {
 
   /** sunlight here relative to 1 au (the ship's true position in cruise) */
   irradiance() {
+    if (this.mode === 'warp' && this.hal) {
+      const r = this.cruiseShip;
+      return this.view.system === 'asterion' ? asterionIrradiance(r, this.jd) : (AU / Math.max(1, Math.hypot(r[0], r[1], r[2]))) ** 2;
+    }
     if (this.mode === 'cruise' && this.voyage) {
       const to = BODY[this.voyage.to];
       if (to.system !== 'sol') return to.insolation ?? 0.3;
@@ -1104,6 +1299,11 @@ export class OrbitZone extends Zone implements OrbitContext {
       out.push({ label: 'ETA', value: fmtDuration(Math.max(0, this.voyage.tof - this.voyageT)) });
       out.push({ label: 'TO GO', value: fmtDistance(distanceRemaining(this.voyage, this.voyageT)) });
     }
+    const h = this.hal;
+    if (h && (h.phase === 'warp' || h.phase === 'approach')) {
+      out.push({ label: 'ETA', value: fmtDuration(h.eta) });
+      if (h.phase === 'warp') out.push({ label: 'TO GO', value: `${h.lyToGo.toFixed(3)} ly` });
+    }
     if (this.warp > 1) out.push({ label: 'TIME', value: `×${this.warp}` });
     return out;
   }
@@ -1146,7 +1346,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     const bp = state(id, jd).r;
     if (b.kind === 'wormhole') {
       // hold station on the light's side of the mouth (sunward at Saturn, toward Gargantua beyond)
-      const tl = toLight(bp, b.system);
+      const tl = toLight(bp, b.system, jd);
       const P = toB(new THREE.Vector3(tl[0], tl[1], tl[2]).normalize());
       const E = new THREE.Vector3(0, 0, 1).cross(P);
       if (E.lengthSq() < 1e-6) E.set(1, 0, 0);
@@ -1259,6 +1459,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     const g = this.game;
     g.renderer.spaceScene.remove(this.stars.group, this.globe.mesh, this.view.group);
     if (this.lens) g.renderer.spaceScene.remove(this.lens.mesh);
+    this.warpLens?.mesh.removeFromParent();
     this.sky.setVisible(false);
     g.renderer.preRender = g.renderer.preRender.filter((f) => f !== this.place);
     bus.off('flight:autopilot', this.onAutopilotKey);
@@ -1365,6 +1566,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     // the sky's light hold follows the view stabiliser here, not its own rate test
     this.sky.holdLight = false;
     if (this.mode === 'cruise') { this.updateSkyCruise(); return; }
+    if (this.mode === 'warp') { this.updateSkyWarp(); return; }
     if (this.mode === 'flight') { this.updateSkyFlight(); return; }
     if (this.mode === 'orbit') { this.originR = this.rE; this.originPhi = this.phiE; }
     this.plane.frame(this.originPhi, this.frame);
@@ -1391,7 +1593,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     this.globe.mat.uniforms.uCloudShift.value = this.cloudShown;
     this.stars.orient(this.frame.X, this.frame.Y, this.frame.Z);
     this.stars.group.quaternion.premultiply(this.heldRot.delta);
-    this.earthCentre.set(0, -this.originR, 0);
+    this.earthCentre.set(0, -this.originR, 0).sub(this.viewOffset);
     const R = this.skyRotation;
     this.sky.lightRotation = R;
     if (R) {
@@ -1444,13 +1646,13 @@ export class OrbitZone extends Zone implements OrbitContext {
   private updateSkyGeneric() {
     const pos = state(this.body.id, this.jd).r;
     // light from the system origin (the Sun, or Gargantua's disk)
-    const tl = toLight(pos, this.body.system);
+    const tl = toLight(pos, this.body.system, this.jd);
     const sun = _s.set(tl[0], tl[1], tl[2]).normalize().applyMatrix4(_m4.extractRotation(this.rotSys));
     this.sunLocal.copy(sun);
     this.sunView.copy(sun);
     this.sky.lightRotation = null;
     this.sky.setSunDirection(sun);
-    this.earthCentre.set(0, -this.originR, 0);
+    this.earthCentre.set(0, -this.originR, 0).sub(this.viewOffset);
     if (this.skyRotation) this.earthCentre.applyQuaternion(this.skyRotation);
     // stars: catalogued in J2000 equatorial coordinates
     this.orientStars();
@@ -1489,7 +1691,8 @@ export class OrbitZone extends Zone implements OrbitContext {
     const B = this.bci, F = this.frame;
     const local = _w.copy(_v);
     if (this.skyRotation) local.applyQuaternion(_q.copy(this.skyRotation).invert());
-    if (this.mode === 'cruise' || this.mode === 'flight') {
+    if (this.mode === 'orbit') local.add(this.viewOffset);
+    if (this.mode === 'cruise' || this.mode === 'flight' || this.mode === 'warp') {
       const S = this.cruiseShip, C = this.cruiseAxes;
       this.camSys[0] = S[0] + C.X.x * local.x + C.Y.x * local.y + C.Z.x * local.z;
       this.camSys[1] = S[1] + C.X.y * local.x + C.Y.y * local.y + C.Z.y * local.z;
@@ -1505,7 +1708,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     this.view.exposure = this.game.renderer.look.exposure;
     this.view.update(this.jd, this.camSys, this.rotSys, this.game.renderer.height / ((cam.fov * Math.PI) / 180));
     // beyond the wormhole the sky is another galaxy's (drawn, lensed, by the black hole pass)
-    this.stars.group.visible = this.view.system === 'sol';
+    this.stars.group.visible = this.view.system !== 'gargantua';
     this.placeLens(local);
     this.globe.mesh.position.copy(this.earthCentre).sub(_v);
     // eye adaptation: stars fade when the sunlit Earth or the sun fills the view
@@ -1520,7 +1723,9 @@ export class OrbitZone extends Zone implements OrbitContext {
     const adapt = 0.95 / this.game.renderer.look.exposure;
     this.stars.setVisibility(2.4 * (1 - clamp(day, 0, 0.92)) * adapt, 6.8 - 3.2 * clamp(day, 0, 1));
     // our catalogue's stars are not those of Gargantua's galaxy (its sky is drawn by the black-hole pass)
-    if (this.view.system !== 'sol') this.stars.group.visible = false;
+    if (this.view.system === 'gargantua') this.stars.group.visible = false;
+    // the warp field: the lens draws the distorted sky
+    if (this.placeWarpLens()) this.stars.group.visible = false;
   };
 
   override update(dt: number) {
@@ -1788,7 +1993,7 @@ export class OrbitZone extends Zone implements OrbitContext {
   }
 
   override serialize() {
-    return { met: this.met, earthOffset: this.earthOffset, dvUsed: this.dvUsed, body: this.body.id, voyage: this.voyage, voyageT: this.voyageT, day: this.day, hours: this.hours, phiE0: this.phiE0, endurance: this.endurance.serialize(), ranger: this.ranger?.serialize(), docked: this.ranger ? this.docking.isDocked(this.ranger) : false };
+    return { met: this.met, earthOffset: this.earthOffset, dvUsed: this.dvUsed, body: this.body.id, voyage: this.voyage, voyageT: this.voyageT, day: this.day, hours: this.hours, phiE0: this.phiE0, endurance: this.endurance.serialize(), ranger: this.ranger?.serialize(), docked: this.ranger ? this.docking.isDocked(this.ranger) : false, halcyon: this.hal?.serialize(), earthOrbit: this.earthOrbit };
   }
 }
 

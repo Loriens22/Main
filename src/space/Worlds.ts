@@ -3,17 +3,37 @@ import type { V3 } from './Kepler';
 import { state } from './Ephemeris';
 import { AtmosphereParams, EARTH_ATMOSPHERE } from '../render/Sky';
 
+/** the Asterion pair's luminosities (suns) */
+export const ASTERION_LUM: Record<string, number> = { asterion_a: 0.011, asterion_b: 0.0035 };
+/** colour of Asterion light: a 3350 K / 3050 K pair, seen by an eye adapted to it (warm, not lurid) */
+export const ASTERION_TINT: [number, number, number] = [1.0, 0.78, 0.62];
+
+/** Starlight at a point of the Asterion system (system frame, m) relative to the Sun's at 1 au. */
+export function asterionIrradiance(pos: V3, jd: number) {
+  let e = 0;
+  for (const id in ASTERION_LUM) {
+    const s = state(id, jd).r;
+    e += ASTERION_LUM[id] * (AU / Math.hypot(s[0] - pos[0], s[1] - pos[1], s[2] - pos[2])) ** 2;
+  }
+  return e;
+}
+
 /** Sunlight at a body relative to the Sun's at 1 au (the Gargantua system: light from the accretion disk). */
 export function irradianceAt(id: string, jd: number) {
   const b = BODY[id];
   if (b.system === 'gargantua') return b.insolation ?? 0.5;
   const r = state(id, jd).r;
+  if (b.system === 'asterion') return asterionIrradiance(r, jd);
   return (AU / Math.hypot(r[0], r[1], r[2])) ** 2;
 }
 
 /** Apparent angular radius of the light source seen from a body (rad); 0 where it is not a star. */
 export function sunAngularRadius(id: string, jd: number) {
   const b = BODY[id];
+  if (b.system === 'asterion') {
+    const r = state(id, jd).r, a = state('asterion_a', jd).r;
+    return BODY.asterion_a.R / Math.hypot(r[0] - a[0], r[1] - a[1], r[2] - a[2]);
+  }
   if (b.system !== 'sol') return 0;
   const r = state(id, jd).r;
   return BODY.sun.R / Math.hypot(r[0], r[1], r[2]);
@@ -30,7 +50,7 @@ export function atmosphereFor(b: BodyDef, jd: number, opts: { clouds?: boolean }
   const sunR = sunAngularRadius(b.id, jd);
   const a = b.atmosphere;
   // beyond the wormhole the light comes from Gargantua's disk, which has its own renderer: no sun disc
-  const disc = b.system === 'sol' ? Math.max(sunR, 0.0006) : 1e-5;
+  const disc = b.system !== 'gargantua' ? Math.max(sunR, 0.0006) : 1e-5;
   if (!a) {
     return {
       ...EARTH_ATMOSPHERE, planetRadius: b.R, atmosphereHeight: 1000, betaR: [0, 0, 0], betaM: 0, betaD: [0, 0, 0], betaDAbs: [0, 0, 0],
@@ -42,7 +62,7 @@ export function atmosphereFor(b: BodyDef, jd: number, opts: { clouds?: boolean }
     planetRadius: b.R, atmosphereHeight: Math.min(a.top, 12 * a.HR),
     betaR: a.betaR, betaM: a.betaM, betaD: a.betaD ?? [0, 0, 0], betaDAbs: a.betaDAbs ?? [0, 0, 0],
     HR: a.HR, HM: a.HM, HD: a.HD ?? 2000, g: a.g, sunE: 20 * irr,
-    sunTint: b.system === 'gargantua' ? [1.0, 0.93, 0.82] : EARTH_ATMOSPHERE.sunTint,
+    sunTint: b.system === 'gargantua' ? [1.0, 0.93, 0.82] : b.system === 'asterion' ? ASTERION_TINT : EARTH_ATMOSPHERE.sunTint,
     cloudCoverage: opts.clouds ? EARTH_ATMOSPHERE.cloudCoverage : 0, cirrus: opts.clouds ? 0.4 : 0,
     sunRadius: disc,
   };
@@ -53,7 +73,20 @@ export function atmosphereFor(b: BodyDef, jd: number, opts: { clouds?: boolean }
  * system the brightest part of the accretion disk as seen from there, the inner disk on the side whose gas moves
  * toward the observer (Doppler beaming), at ~4 M from the hole. Returns the vector from pos to the source.
  */
-export function toLight(pos: V3, system: SystemId | string): V3 {
+export function toLight(pos: V3, system: SystemId | string, jd?: number): V3 {
+  if (system === 'asterion') {
+    // two suns: the light-weighted direction of the pair (the brighter A dominates), at the barycentre's distance
+    if (jd === undefined) return [-pos[0], -pos[1], -pos[2]];
+    const out: V3 = [0, 0, 0];
+    for (const id in ASTERION_LUM) {
+      const s = state(id, jd).r;
+      const d: V3 = [s[0] - pos[0], s[1] - pos[1], s[2] - pos[2]];
+      const l = Math.hypot(d[0], d[1], d[2]), w = ASTERION_LUM[id] / (l * l * l);
+      out[0] += d[0] * w; out[1] += d[1] * w; out[2] += d[2] * w;
+    }
+    const k = Math.hypot(pos[0], pos[1], pos[2]) / Math.max(1e-30, Math.hypot(out[0], out[1], out[2]));
+    return [out[0] * k, out[1] * k, out[2] * k];
+  }
   if (system !== 'gargantua') return [-pos[0], -pos[1], -pos[2]];
   const phc = Math.atan2(pos[1], pos[0]);
   const psi = phc - Math.PI / 2;

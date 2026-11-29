@@ -425,7 +425,7 @@ export class SurfaceZone extends Zone {
     const jd = this.program ? this.program.jd : this.orbit.jd;
     this.view.exposure = this.game.renderer.look.exposure;
     this.view.update(jd, this.camSys, this.rot, this.game.renderer.height / ((cam.fov * Math.PI) / 180));
-    this.stars.group.visible = this.view.system === 'sol';
+    this.stars.group.visible = this.view.system !== 'gargantua';
     // stars: their catalogue is J2000 equatorial
     const obl = (23.4392911 * Math.PI) / 180;
     const m = new THREE.Matrix4().multiplyMatrices(this.rot, new THREE.Matrix4().makeRotationX(-obl)).elements;
@@ -436,14 +436,14 @@ export class SurfaceZone extends Zone {
     const sunIn = clamp((look.dot(this.sky.sunDir) - 0.6) / 0.4, 0, 1);
     const adapt = 0.95 / this.game.renderer.look.exposure;
     this.stars.setVisibility(2.2 * (1 - day) * (1 - 0.8 * sunIn) * adapt * (this.body.atmosphere ? 1 : 0.35), 6.5);
-    if (this.view.system !== 'sol') this.stars.group.visible = false;
+    if (this.view.system === 'gargantua') this.stars.group.visible = false;
   };
 
   private updateSun() {
     this.sky.timeLapse = this.warp > 1;
     // light from the system origin (the Sun, or Gargantua's disk)
     // (its own vector: the shared temporaries hold the camera position for the rest of the frame)
-    const sunZ = this.toZone(toLight(this.siteSys, this.body.system), _sunZ).normalize();
+    const sunZ = this.toZone(toLight(this.siteSys, this.body.system, this.program ? this.program.jd : this.orbit.jd), _sunZ).normalize();
     this.sky.setSunDirection(sunZ);
     this.sky.params.sunE = 20 * irradianceAt(this.body.id, this.orbit.jd);
     if (this.sea) this.sea.setSun(sunZ, this.sky.sunColor);

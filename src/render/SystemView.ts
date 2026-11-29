@@ -4,9 +4,23 @@ import { bodyAxes, pole, state } from '../space/Ephemeris';
 import type { V3 } from '../space/Kepler';
 import { PlanetBody } from './Planet';
 import { BlackHoleView } from './BlackHole';
-import { toLight } from '../space/Worlds';
+import { asterionIrradiance, ASTERION_TINT, toLight } from '../space/Worlds';
+import { asterionOffset } from '../space/Asterion';
 
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _m = new THREE.Matrix4();
+
+let _glare: THREE.Texture | null = null;
+/** a soft round glare for a star seen through the eye (shared) */
+function glareTexture() {
+  if (_glare) return _glare;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d')!;
+  const gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.08, 'rgba(255,255,255,0.6)'); gr.addColorStop(0.3, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
+  _glare = new THREE.CanvasTexture(c);
+  return _glare;
+}
 
 /**
  * Scaled space: a body at true distance d is drawn at D(d) along the same direction and scaled by D/d, so its
@@ -66,6 +80,9 @@ export class SystemView {
   blackHole: BlackHoleView | null = null;
   /** current eye adaptation, so the black hole shader keeps the stars at a sensible brightness */
   exposure = 1;
+  /** the Asterion pair (discs and glare), and the Sun seen from there as a bright star */
+  private stars2: { id: string; disc: THREE.Mesh; glow: THREE.Sprite }[] = [];
+  private sol: THREE.Sprite | null = null;
 
   constructor(public system: SystemId, ids?: string[]) {
     this.ids = ids ?? BODIES.filter((b) => b.system === system && b.kind !== 'star' && b.kind !== 'blackhole' && b.kind !== 'wormhole' && b.R > 50e3).map((b) => b.id);
@@ -87,6 +104,21 @@ export class SystemView {
     if (system === 'gargantua') {
       this.blackHole = new BlackHoleView(BODY.gargantua.R);
       this.group.add(this.blackHole.mesh);
+    }
+    if (system === 'asterion') {
+      // two red dwarfs: discs at their true size and place, each with a glare sized to its brightness
+      for (const [id, col, glow] of [['asterion_a', [16, 9.5, 5.2], [3.0, 1.9, 1.15]], ['asterion_b', [11, 5.6, 2.8], [2.4, 1.25, 0.7]]] as [string, number[], number[]][]) {
+        const disc = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 20), new THREE.MeshBasicMaterial({ color: new THREE.Color(col[0], col[1], col[2]), depthTest: false, depthWrite: false, toneMapped: false }));
+        disc.frustumCulled = false;
+        disc.renderOrder = -2995;
+        const g = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareTexture(), color: new THREE.Color(glow[0], glow[1], glow[2]), blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false }));
+        g.renderOrder = -2990;
+        this.group.add(disc, g);
+        this.stars2.push({ id, disc, glow: g });
+      }
+      this.sol = new THREE.Sprite(new THREE.SpriteMaterial({ map: glareTexture(), color: new THREE.Color(1.6, 1.5, 1.3), blending: THREE.AdditiveBlending, depthTest: false, depthWrite: false, toneMapped: false }));
+      this.sol.renderOrder = -2990;
+      this.group.add(this.sol);
     }
     if (system === 'sol') {
       this.sun = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 24), new THREE.MeshBasicMaterial({ color: new THREE.Color(60, 54, 46), depthTest: false, depthWrite: false, toneMapped: false }));
@@ -124,6 +156,22 @@ export class SystemView {
       // glare a fixed fraction of the view, brighter closer in
       this.sunGlow.scale.setScalar(D * 0.12 * Math.min(2.5, Math.sqrt(AU / d)));
     }
+    for (const st of this.stars2) {
+      const s = state(st.id, jd).r;
+      const rel = _a.set(s[0] - camSys[0], s[1] - camSys[1], s[2] - camSys[2]).applyMatrix4(rot);
+      const d = rel.length(), D = compressDistance(d), k = D / d;
+      st.disc.position.copy(rel).multiplyScalar(k);
+      st.disc.scale.setScalar(BODY[st.id].R * k);
+      st.glow.position.copy(st.disc.position);
+      st.glow.scale.setScalar(D * 0.1 * Math.min(3, Math.sqrt(0.12 * AU / d)));
+    }
+    if (this.sol) {
+      // the Sun from 4.24 light-years: a first-magnitude star in the direction we came from
+      const o = asterionOffset();
+      const dir = _a.set(-o[0] - camSys[0], -o[1] - camSys[1], -o[2] - camSys[2]).applyMatrix4(rot).normalize();
+      this.sol.position.copy(dir).multiplyScalar(3.8e6);
+      this.sol.scale.setScalar(3.8e6 * 0.006);
+    }
     let i = 0;
     for (const id of this.ids) {
       const p = this.bodies.get(id)!;
@@ -146,12 +194,13 @@ export class SystemView {
       p.group.quaternion.setFromRotationMatrix(_m);
       const u = p.mat.uniforms;
       // sunlight: direction from the body to the system origin, irradiance falling with distance (or set per world)
-      const tl = toLight(s, this.system);
+      const tl = toLight(s, this.system, jd);
       const toSun = _b.set(tl[0], tl[1], tl[2]);
       const ds = toSun.length();
       (u.uSunDir.value as THREE.Vector3).copy(toSun.applyMatrix4(rot).normalize());
-      const irr = this.system === 'sol' ? (AU / ds) ** 2 : b.insolation ?? 0.5;
-      (u.uSunCol.value as THREE.Vector3).set(1.0, 0.97, 0.92).multiplyScalar(this.sunE * irr * 0.12);
+      const irr = this.system === 'sol' ? (AU / ds) ** 2 : this.system === 'asterion' ? asterionIrradiance(s, jd) : b.insolation ?? 0.5;
+      const lt = this.system === 'asterion' ? ASTERION_TINT : [1.0, 0.97, 0.92];
+      (u.uSunCol.value as THREE.Vector3).set(lt[0], lt[1], lt[2]).multiplyScalar(this.sunE * irr * 0.12);
       const pw = pole(id);
       (u.uPoleW.value as THREE.Vector3).set(pw[0], pw[1], pw[2]).applyMatrix4(rot).normalize();
       u.uTime.value = tRel;

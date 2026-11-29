@@ -47,7 +47,12 @@ export function pole(id: string): V3 {
   let p = poleCache.get(id);
   if (!p) {
     const b = BODY[id];
-    p = b.system === 'gargantua' ? [0, 0, 1] : eqToEcl(b.pole[0], b.pole[1]);
+    if (b.system === 'sol') p = eqToEcl(b.pole[0], b.pole[1]);
+    else {
+      // other systems: the pole given as longitude / latitude in the system's own frame
+      const lo = b.pole[0] * D2R, la = b.pole[1] * D2R;
+      p = [Math.cos(la) * Math.cos(lo), Math.cos(la) * Math.sin(lo), Math.sin(la)];
+    }
     poleCache.set(id, p);
   }
   return p;
@@ -76,7 +81,7 @@ function circularState(b: BodyDef, jd: number): { r: V3; v: V3 } {
   const th = ((o.phase ?? 0) * D2R) + (2 * Math.PI * t) / o.period;
   // reference plane: the parent's equator (the Moon: the ecliptic), tilted by the orbit's own inclination
   const P = b.parent!;
-  const base = b.id === 'moon' || BODY[P].kind === 'blackhole' ? { e1: [1, 0, 0] as V3, e2: [0, 1, 0] as V3, n: [0, 0, 1] as V3 } : equatorBasis(P);
+  const base = b.id === 'moon' || BODY[P].kind === 'blackhole' || BODY[P].kind === 'star' ? { e1: [1, 0, 0] as V3, e2: [0, 1, 0] as V3, n: [0, 0, 1] as V3 } : equatorBasis(P);
   const inc = (o.inc ?? 0) * D2R, node = (o.node ?? 0) * D2R;
   // node line in the reference plane, then the inclined orbit plane
   const nl = add(scale(base.e1, Math.cos(node)), scale(base.e2, Math.sin(node)));

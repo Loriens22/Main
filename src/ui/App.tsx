@@ -153,6 +153,10 @@ function SettingsBody({ game, tab }: { game: Game; tab: string }) {
         <Row label="Damage protection" hint="Hazards (waves, impacts, vacuum) cannot disable you or the vehicles."><Toggle on={cr.damageProtection} onChange={(v) => set('damageProtection', v)} /></Row>
         <Row label="Fast travel" hint="Enables return-to-base and destination shortcuts."><Toggle on={cr.fastTravel} onChange={(v) => set('fastTravel', v)} /></Row>
         <Row label="Free camera" hint="Detach the camera and fly it freely (movement keys, run to speed up)."><Toggle on={cr.freeCamera} onChange={(v) => set('freeCamera', v)} /></Row>
+        <h3>Comfort · warp flight</h3>
+        <Row label="Reduced flashing" hint="No transient flashes or streak bands at warp engagement and exit; gentler brightness swings."><Toggle on={s.comfort.reducedFlashing} onChange={(v) => { s.comfort.reducedFlashing = v; s.changed('comfort'); re(); }} /></Row>
+        <Row label="Motion-sickness reduction" hint="No camera shake; slower, steadier external camera views; a steadier warp view."><Toggle on={s.comfort.motionComfort} onChange={(v) => { s.comfort.motionComfort = v; s.changed('comfort'); re(); }} /></Row>
+        <Row label="Scientific external silence" hint="External camera views of space are silent: there is no air out there to carry sound."><Toggle on={s.comfort.scientificSilence} onChange={(v) => { s.comfort.scientificSilence = v; s.changed('comfort'); re(); }} /></Row>
         <h3>Science presentation</h3>
         <Row label="Speculative biospheres" hint="On: the speculative-evolution life of Mars and Jupiter (original hypothetical species, labelled in the field codex). Off: scientific mode, as known today (no life found there); takes effect on the next landing."><Toggle on={cr.science !== 'conservative'} onChange={(v) => { cr.science = v ? 'speculative' : 'conservative'; s.changed('creative'); re(); }} /></Row>
         <h3>Recovery</h3>

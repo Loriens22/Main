@@ -221,6 +221,33 @@ export const SFX: Record<string, Recipe> = {
     return 4.5;
   },
   whoosh: (e, o, t, v) => noise(e, o, t, { type: 'bandpass', f: 300, f1: 2400, q: 0.8, gain: 0.3 * v, a: 0.5, d: 0.9 }),
+  // ---- the warp field (all synthesised): layered swells, subsystem clicks, a deep activation pulse
+  warp_build: (e, o, t, v) => {
+    // progressive harmonic swell: a fifth and an octave rising over the low hum, relay clicks
+    for (const [f, k] of [[55, 1], [82.5, 0.7], [110, 0.55], [165, 0.35], [220, 0.22]] as [number, number][]) tone(e, o, t, { type: 'sine', f, f1: f * 1.06, gain: 0.07 * k * v, a: 2.2, hold: 2.5, d: 2.0, curve: 'lin' });
+    for (let i = 0; i < 6; i++) noise(e, o, t + 0.4 + i * 0.55 + r(0, 0.15), { type: 'highpass', f: 3000, gain: 0.05 * v, a: 0.001, d: 0.02 });
+    return 6.8;
+  },
+  warp_engage: (e, o, t, v) => {
+    // relay chatter, a sub-bass activation pulse, a transient bloom, then the sustained cabin vibration
+    for (let i = 0; i < 4; i++) noise(e, o, t + i * 0.09, { type: 'highpass', f: 2600, gain: 0.07 * v, a: 0.001, d: 0.025 });
+    tone(e, o, t + 0.35, { type: 'sine', f: 34, f1: 22, gain: 0.55 * v, a: 0.02, hold: 0.25, d: 2.4 });
+    tone(e, o, t + 0.35, { type: 'triangle', f: 68, f1: 41, gain: 0.25 * v, a: 0.01, d: 1.6 });
+    noise(e, o, t + 0.35, { type: 'lowpass', f: 700, f1: 90, gain: 0.35 * v, a: 0.01, hold: 0.2, d: 2.6, brown: true });
+    for (const f of [146.8, 220, 293.7, 440]) tone(e, o, t + 0.6, { type: 'sine', f, f1: f * 0.5, gain: 0.05 * v, a: 0.05, hold: 0.6, d: 2.5 });
+    return tone(e, o, t + 1.2, { type: 'sine', f: 41, gain: 0.12 * v, a: 1.0, hold: 1.5, d: 2.5 });
+  },
+  warp_exit: (e, o, t, v) => {
+    // the reverse: the hum falls away through a descending swell to a soft thud and silence
+    for (const [f, k] of [[220, 0.3], [165, 0.45], [110, 0.6], [55, 1]] as [number, number][]) tone(e, o, t, { type: 'sine', f, f1: f * 0.55, gain: 0.08 * k * v, a: 0.3, hold: 1.2, d: 2.2 });
+    noise(e, o, t + 2.4, { type: 'lowpass', f: 300, gain: 0.25 * v, a: 0.01, d: 1.2, brown: true });
+    return tone(e, o, t + 2.4, { type: 'sine', f: 38, f1: 26, gain: 0.35 * v, a: 0.01, d: 1.4 });
+  },
+  warp_abort: (e, o, t, v) => {
+    for (let i = 0; i < 3; i++) tone(e, o, t + i * 0.3, { type: 'square', f: 880, gain: 0.05 * v, a: 0.005, hold: 0.12, d: 0.03 });
+    noise(e, o, t + 0.1, { type: 'lowpass', f: 1200, f1: 80, gain: 0.3 * v, a: 0.005, d: 1.5, brown: true });
+    return tone(e, o, t + 0.1, { type: 'sawtooth', f: 90, f1: 30, gain: 0.18 * v, a: 0.01, d: 1.4 });
+  },
   beep: (e, o, t, v) => tone(e, o, t, { f: 1046, gain: 0.05 * v, a: 0.004, hold: 0.08, d: 0.04 }),
 };
 
