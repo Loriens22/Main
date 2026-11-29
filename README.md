@@ -48,8 +48,17 @@ the crew access arm in the launch cavern and board there.
   light tubes and the slatted light wall) and, under engineering, the field-core chamber (the segmented luminous
   column rising through engineering's deck, the ring drum, the white-to-magenta emitter, the red-railed pit). The
   reactor is run from the gallery, the core console or engineering: start-up, full output, controlled shutdown and
-  the guarded emergency shutdown, with the glow, pumps, displays and hum following its output. Coming next: the warp
-  flight to the Asterion system, its four planets and the landing pods.
+  the guarded emergency shutdown, with the glow, pumps, displays and hum following its output. **The warp flight**:
+  from the bridge's pilot or co-pilot seat (Use) the Halcyon is flown by hand (attitude, reaction control, main
+  engine, Stability Assist) or by the helm computer (M or Y, Computer on a phone): release from the cradle, clear the
+  platform, the two-burn climb to the staging orbit, wait for the route window, charge the field at full reactor
+  output, ENGAGE, the 4.24-ly crossing to the binary star Asterion (about six days, the sky ahead compressed and
+  tinted through the bubble's lens), the drop-out and the sub-light approach into a parking orbit at Lyravia; FULL
+  AUTOPILOT flies the whole trip, and the same computer brings the ship home and berths it in the cradle. The
+  cameras (V) show the bridge, chase, flank and ring views; the crew can sleep through the crossing in the
+  hibernation capsules (to arrival, to the half-way waypoint or for an interval of your choosing). Settings →
+  Comfort softens the lens and removes the engagement and exit flashes. Coming next: the Asterion system's
+  four planets and the landing pods.
 - **Lazarus worlds**: Miller's wave world (wreck and beacon), Mann's ice world (shelter and robot), Edmunds'
   desert (base and old lander).
 - **Speculative life** (switchable to a conservative science mode in the settings): animals in Miller's ocean
@@ -69,6 +78,7 @@ the crew access arm in the launch cavern and board there.
 | Driving | W A S D, Space brake, H lights, V camera | | stick, Brake, Lights, Cam |
 | Submersible | W S A D, Space / C up / down, Shift boost, L lamps | | stick, Up, Down, Boost, Lamps |
 | Flying | stick or W S A D pitch / yaw, Q E roll, Shift / Ctrl throttle, Z max, X cut, I J K L U O translation, R SAS, N gear, Y autopilot | | stick, Roll L/R, Thr +/-, Max, Cut, RCS pad, SAS, Auto, VTOL; Gear, Lights, Camera in the top strip |
+| Halcyon helm (pilot seat) | W S · A D · Q E pitch · yaw · roll, I K J L U O translation, Shift / Ctrl throttle, Z max, X cut, R Stability Assist, V camera, M or Y helm computer | | stick, Roll L/R, Thr +/-, Max, Cut, RCS pad, SAS, Camera, Computer |
 | Skip the farm–NASA drive (in the pickup, Creative fast travel) | K, or the pause menu | | Skip drive (top strip), or Menu |
 | Pause menu | Esc | Start | Menu |
 
