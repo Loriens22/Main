@@ -101,7 +101,16 @@ export interface Route {
   xt: [number, number]; xtv: [number, number];
 }
 
-export interface Approach { target: string; rel0: V3; rel1: V3; T: number; t: number }
+/**
+ * A sublight leg to a world's parking orbit (eased start and stop): after the drop-out (rel0 relative to the target),
+ * or an in-system transfer under the conventional drive (rel0 relative to the world left, `from`): the path blends
+ * from the departure world's frame into the target's, so the ship leaves with the one's motion and arrives with the
+ * other's; `bend` pushes it outward at mid-course.
+ */
+export interface Approach { target: string; rel0: V3; rel1: V3; T: number; t: number; bend?: V3; from?: string; jd0?: number }
+
+/** an orbital survey of the world the ship is parked at (mission time, s) */
+export interface Survey { id: string; t: number; T: number }
 
 const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _w = new THREE.Vector3(), _a = new THREE.Vector3();
 const _e = new THREE.Vector3(), _f = new THREE.Vector3();
@@ -160,6 +169,11 @@ export class HalcyonFlight {
   private notes = new Set<string>();
 
   constructor(public ctx: HalCtx, public hooks: HalHooks) {}
+
+  /** the orbital survey under way */
+  survey: Survey | null = null;
+  /** a survey finished (the zone records it) */
+  onSurvey: (id: string) => void = () => {};
 
   /** spoken / shown once per event key */
   onNote: (text: string, kind: 'info' | 'warn' | 'good') => void = () => {};
@@ -384,6 +398,85 @@ export class HalcyonFlight {
       case 'approach': this.approachStep(dt); break;
     }
     this.fieldStep(dt);
+    const sv = this.survey;
+    if (sv) {
+      if (this.phase !== 'free' || this.ctx.bodyId !== sv.id) { this.survey = null; this.note('svx' + this.t.toFixed(0), 'Orbital survey interrupted.', 'warn', false); }
+      else if ((sv.t += dt) >= sv.T) { this.survey = null; this.onSurvey(sv.id); }
+    }
+  }
+
+  // ------------------------------------------------------------------------------------------- in-system flight
+  /** time (s) and distance (m) of a transfer to another world of this system, if begun now */
+  transferEstimate(target: string) {
+    const c = this.ctx;
+    const ins = this.ri ? { r: this.ri } : c.toInertial(this.p, this.v);
+    const P0 = add(state(c.bodyId, c.jd).r, ins.r);
+    let T = 2 * Math.sqrt(norm(sub(state(target, c.jd).r, P0)) / APPROACH_ACC), D = 0;
+    for (let k = 0; k < 3; k++) {
+      D = norm(sub(add(state(target, c.jd + T / 86400).r, c.parkingPoint(target, c.jd + T / 86400)), P0));
+      T = 2 * Math.sqrt(D / APPROACH_ACC);
+    }
+    return { T, D, P0 };
+  }
+
+  /**
+   * Fly to another world of the system on the conventional drive (the same fictional 0.3 g torch as the approach):
+   * accelerate to the half-way point, turn, brake, and insert into the parking orbit. The straight course is bent
+   * outward where it would pass within 0.06 au of the binary (radiation and heat).
+   */
+  transfer(target: string): string | null {
+    const c = this.ctx;
+    if (this.phase !== 'free') return 'Transfers start from orbit (free flight).';
+    if (c.system !== 'asterion' || BODY[target]?.system !== 'asterion') return 'In-system transfers are flown between the Asterion worlds.';
+    if (target === c.bodyId) return `Already at ${BODY[target].name}.`;
+    if (this.hooks.podsAway() > 0) return 'A pod is away from its bay: recover it first.';
+    if (this.hooks.dorsalOpen()) return 'The dorsal airlock is open.';
+    if (this.field > 0.01 || this.fieldCmd > 0) return 'Bring the warp field down first.';
+    const { T, P0 } = this.transferEstimate(target);
+    const jd = c.jd;
+    const rel0 = sub(P0, state(c.bodyId, jd).r);
+    const rel1 = c.parkingPoint(target, jd + T / 86400);
+    const a: Approach = { target, rel0, rel1, T, t: 0, from: c.bodyId, jd0: jd };
+    // keep clear of the pair: sample the inertial path, push its closest point out to 0.06 au
+    const AUm = 1.495978707e11, clear = 0.06 * AUm;
+    for (let it = 0; it < 3; it++) {
+      let best = Infinity, bu = 0.5, bp: V3 = [0, 0, 0];
+      for (let i = 1; i < 48; i++) {
+        const u = i / 48;
+        a.t = u * T;
+        const p = add(state(target, jd + a.t / 86400).r, this.approachRelOf(a, jd + a.t / 86400));
+        const d = norm(p);
+        if (d < best) { best = d; bu = u; bp = p; }
+      }
+      if (best >= clear) break;
+      const h = bu < 0.5 ? 2 * bu * bu : 1 - 2 * (1 - bu) ** 2, w = Math.max(0.2, 4 * h * (1 - h));
+      let out = best > 1e3 ? unit(bp) : unit([-(rel1[1] - rel0[1]), rel1[0] - rel0[0], 0]);
+      out = unit([out[0], out[1], out[2] * 0.2]);
+      a.bend = add(a.bend ?? [0, 0, 0], scale(out, (clear * 1.15 - best) / w));
+    }
+    a.t = 0;
+    this.approach = a;
+    this.phase = 'approach';
+    this.program = 'none';
+    this.survey = null;
+    this.ri = null;
+    this.throttle = 0;
+    c.depart();
+    this.away = true;
+    this.status = `TRANSFER · ${BODY[target].name}`;
+    this.onSound('blast', 0.8);
+    this.note('xfer' + target + Math.floor(this.t), `Departure burn: transfer to ${BODY[target].name}, ${fmtDays(T)} at 0.3 g with a turnover half way${a.bend ? ' (course bent clear of the binary)' : ''}.`, 'good', false);
+    return null;
+  }
+
+  /** begin an orbital survey of the world the ship is parked at (half an hour of mission time, mapping swaths) */
+  startSurvey(): string | null {
+    if (this.phase !== 'free') return 'Survey from orbit (free flight).';
+    if (this.ctx.system !== 'asterion') return 'The survey suite is set for the Asterion worlds.';
+    if (this.survey) return 'Survey already under way.';
+    this.survey = { id: this.ctx.bodyId, t: 0, T: 1800 };
+    this.note('sv' + this.ctx.bodyId + Math.floor(this.t), `Orbital survey of ${BODY[this.ctx.bodyId].name} begun: spectrometers, radar and magnetometer.`, 'info', false);
+    return null;
   }
 
   /** in the cradle: pose from the zone */
@@ -565,7 +658,14 @@ export class HalcyonFlight {
   private approachStep(dt: number) {
     const a = this.approach!;
     a.t += dt;
-    this.status = `SUBLIGHT APPROACH · ${BODY[a.target].name} · ${fmtDays(Math.max(0, a.T - a.t))}`;
+    const u = a.t / a.T;
+    this.status = a.from
+      ? `TRANSFER · ${BODY[a.target].name} · ${u < 0.5 ? 'accelerating' : 'braking'} · ${fmtDays(Math.max(0, a.T - a.t))}`
+      : `SUBLIGHT APPROACH · ${BODY[a.target].name} · ${fmtDays(Math.max(0, a.T - a.t))}`;
+    if (a.from && u >= 0.5 && !this.notes.has('turn' + a.target + Math.floor(a.T))) {
+      this.notes.add('turn' + a.target + Math.floor(a.T));
+      this.onSound('blast', 0.5);
+    }
     if (a.t >= a.T) {
       this.phase = 'free';
       this.approach = null;
@@ -584,19 +684,28 @@ export class HalcyonFlight {
   }
 
   /** the ship relative to the approach target (system axes) and its fractional progress */
-  approachRel(): V3 {
-    const a = this.approach!;
+  approachRel(jd: number): V3 { return this.approachRelOf(this.approach!, jd); }
+  /** the ship relative to the target at time a.t of the leg (jd: the date at that time) */
+  approachRelOf(a: Approach, jd: number): V3 {
     const u = clamp(a.t / a.T, 0, 1), h = u < 0.5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u);
-    return add(a.rel0, scale(sub(a.rel1, a.rel0), h));
+    let r: V3;
+    if (a.from) {
+      // blend of "riding with the world left" and "riding with the target"
+      const dep = add(state(a.from, jd).r, a.rel0), arr = add(state(a.target, jd).r, a.rel1);
+      r = sub(add(scale(dep, 1 - h), scale(arr, h)), state(a.target, jd).r);
+    } else r = add(a.rel0, scale(sub(a.rel1, a.rel0), h));
+    return a.bend ? add(r, scale(a.bend, 4 * h * (1 - h))) : r;
   }
 
   /** where the ship is in the system the zone draws now (in warp and on the approach) */
   sysPos(jd: number): { system: SystemId; r: V3; v: V3 } {
     if (this.phase === 'approach' && this.approach) {
       const a = this.approach, tb = state(a.target, jd);
-      const rel = this.approachRel();
-      const u = clamp(a.t / a.T, 0, 1), sp = u < 0.5 ? 4 * u : 4 * (1 - u);
-      return { system: BODY[a.target].system, r: add(tb.r, rel), v: scale(unit(sub(a.rel1, a.rel0)), (sp * norm(sub(a.rel1, a.rel0))) / a.T) };
+      const rel = this.approachRel(jd);
+      // velocity: a central difference along the path (10 s either side)
+      const at = (dt: number) => { const b = { ...a, t: a.t + dt }; return add(state(a.target, jd + dt / 86400).r, this.approachRelOf(b, jd + dt / 86400)); };
+      const pa = at(-10), pb = at(10);
+      return { system: BODY[a.target].system, r: add(tb.r, rel), v: scale(sub(pb, pa), 1 / 20) };
     }
     const r = this.route!;
     const s = this.routeS(r, r.t);
@@ -797,7 +906,7 @@ export class HalcyonFlight {
       phase: this.phase === 'release' ? 'berthed' : this.phase, mode: this.mode, program: this.program,
       p: this.p.toArray(), v: this.v.toArray(), q: this.q.toArray(), w: this.w.toArray(), assist: this.assist,
       field: this.field, target: this.target, wf: this.wf, route: this.route, approach: this.approach,
-      stagePoint: this.stagePoint, away: this.away, drop: this.drop, ri: this.ri, vi: this.vi, climb: this.climb,
+      stagePoint: this.stagePoint, away: this.away, drop: this.drop, ri: this.ri, vi: this.vi, climb: this.climb, survey: this.survey,
     };
   }
   deserialize(d: any) {
@@ -820,6 +929,7 @@ export class HalcyonFlight {
     this.ri = d.ri ?? null;
     this.vi = d.vi ?? [0, 0, 0];
     this.climb = d.climb ?? 0;
+    this.survey = d.survey ?? null;
   }
 }
 

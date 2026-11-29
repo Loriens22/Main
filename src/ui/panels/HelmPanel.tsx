@@ -4,7 +4,9 @@ import type { Game } from '../../core/Game';
 import { bus } from '../../core/events';
 import { PanelFrame } from '../App';
 import { ASTERION_DESTINATIONS, BODY } from '../../space/Bodies';
-import { ASTERION, LY } from '../../space/Asterion';
+import { ASTERION, asterionActivity, LY, PLANET, starFlare } from '../../space/Asterion';
+import { equatorBasis, state } from '../../space/Ephemeris';
+import { story } from '../../core/Story';
 import { fmtDays, WARP_FACTORS } from '../../space/HalcyonFlight';
 import { HELM_CAMS } from '../../world/space/HalcyonHelm';
 import { fmtClock } from '../../world/space/OrbitZone';
@@ -13,7 +15,47 @@ import { ui } from '../store';
 const KV = ({ k, v, warn, good }: { k: string; v: any; warn?: boolean; good?: boolean }) =>
   <div class="kv"><span>{k}</span><b style={warn ? { color: 'var(--warn)' } : good ? { color: 'var(--good, #7fe08a)' } : {}}>{v}</b></div>;
 const Bar = ({ f, warn }: { f: number; warn?: boolean }) => <div class="bar"><i style={{ width: `${Math.max(0, Math.min(1, f)) * 100}%`, background: warn ? 'var(--warn)' : undefined }} /></div>;
-const TABS: [string, string][] = [['flight', 'Helm'], ['warp', 'Warp field'], ['route', 'Route · clocks'], ['view', 'Cameras · comfort']];
+const TABS: [string, string][] = [['flight', 'Helm'], ['warp', 'Warp field'], ['route', 'Route · clocks'], ['system', 'Asterion'], ['view', 'Cameras · comfort']];
+const AU_M = 1.495978707e11;
+const PCOL: Record<string, string> = { lyravia: '#9fe6c8', cindervale: '#6f8fd8', verdantis: '#3fd0a6', nivalith: '#d6d2f4' };
+
+/** the ASTERION BINARY SYSTEM map: the pair, the four orbits and worlds where they are now, the ship and its course */
+function SystemMap({ o, h }: { o: any; h: any }) {
+  const jd = o.jd, B = equatorBasis('asterion');
+  const S = 150 / 0.27;
+  const xy = (r: number[]) => [(r[0] * B.e1[0] + r[1] * B.e1[1] + r[2] * B.e1[2]) / AU_M * S, -(r[0] * B.e2[0] + r[1] * B.e2[1] + r[2] * B.e2[2]) / AU_M * S];
+  const ship = h.phase === 'approach' && h.approach && BODY[h.approach.target].system === 'asterion' ? h.sysPos(jd).r : o.body.system === 'asterion' ? state(o.body.id, jd).r : null;
+  let path = '';
+  if (h.phase === 'approach' && h.approach) {
+    const a = { ...h.approach }, pts: string[] = [];
+    for (let i = 0; i <= 40; i++) {
+      a.t = (i / 40) * a.T;
+      const jdi = jd + (a.t - h.approach.t) / 86400, rel = h.approachRelOf(a, jdi);
+      const p = xy(state(a.target, jdi).r.map((x: number, k: number) => x + rel[k]));
+      pts.push(`${p[0].toFixed(1)},${p[1].toFixed(1)}`);
+    }
+    path = pts.join(' ');
+  }
+  const sp = ship ? xy(ship) : null;
+  return (
+    <svg viewBox="-175 -175 350 350" style={{ width: '100%', maxWidth: '340px', display: 'block', margin: '0 auto', background: '#05070a', border: '1px solid var(--line)' }}>
+      <text x="0" y="-160" fill="#e8eef2" font-size="11" text-anchor="middle" letter-spacing="2">ASTERION BINARY SYSTEM</text>
+      {ASTERION.planets.map((p) => <circle cx="0" cy="0" r={p.a * S} fill="none" stroke="#2a3a44" stroke-width="0.8" />)}
+      <circle cx="0" cy="0" r={0.048 * S} fill="none" stroke="#5a2a20" stroke-width="0.6" stroke-dasharray="2 3" />
+      {['asterion_a', 'asterion_b'].map((id, i) => { const p = xy(state(id, jd).r); return <circle cx={p[0]} cy={p[1]} r={i ? 2.6 : 3.4} fill={i ? '#ff8e5c' : '#ffb27a'} />; })}
+      {ASTERION.planets.map((p) => {
+        const q = xy(state(p.id, jd).r);
+        return <g><circle cx={q[0]} cy={q[1]} r={p.id === o.body.id ? 4.5 : 3.5} fill={PCOL[p.id]} stroke={p.id === o.body.id ? '#fff' : 'none'} />
+          <text x={q[0] + 7} y={q[1] - 6} fill="#cfd8de" font-size="9.5">{p.name.toUpperCase()}</text></g>;
+      })}
+      {path && <polyline points={path} fill="none" stroke="#f2c14e" stroke-width="1" stroke-dasharray="3 2" />}
+      {sp && <path d={`M ${sp[0]} ${sp[1] - 6} L ${sp[0] + 4} ${sp[1] + 4} L ${sp[0] - 4} ${sp[1] + 4} Z`} fill="none" stroke="#f2c14e" stroke-width="1.2" />}
+      <text x="-168" y="166" fill="#6d7c86" font-size="8">0.1 AU</text>
+      <line x1="-168" y1="158" x2={-168 + 0.1 * S} y2="158" stroke="#6d7c86" stroke-width="1" />
+      <text x="168" y="166" fill="#6d7c86" font-size="8" text-anchor="end">dashed: binary stability limit</text>
+    </svg>
+  );
+}
 const WARPS = [1, 10, 100, 1000, 10000, 86400];
 
 /**
@@ -161,6 +203,50 @@ export function HelmPanel({ game, close, tab: first }: { game: Game; close: () =
           <p class="note">Inside the bubble the ship is in free fall: in this fiction no time dilation separates the two clocks (and no known physics allows the trip at all).</p>
           <h4>Hibernation</h4>
           <p class="note">The capsules amidships (port side) sleep the crew through the crossing: SLEEP TO ARRIVAL, WAKE AT THE WAYPOINT (half way) or a custom interval. Hibernation is optional: stay awake and watch from the bridge if you like.</p>
+        </div>
+      </div>
+    );
+  } else if (tab === 'system') {
+    const here = o.body.system === 'asterion' && phase === 'free';
+    const sv = h.survey;
+    const cur = PLANET[o.body.id];
+    const fa = starFlare('asterion_a', o.jd), fb = starFlare('asterion_b', o.jd), mag = asterionActivity(o.jd);
+    body = (
+      <div class="grid2">
+        <div>
+          <SystemMap o={o} h={h} />
+          <h4>The pair</h4>
+          <KV k="Asterion A · B" v={`${ASTERION.stars[0].spectral} ${ASTERION.stars[0].teff} K · ${ASTERION.stars[1].spectral} ${ASTERION.stars[1].teff} K`} />
+          <KV k="Binary" v={`${ASTERION.binary.separationAu} AU apart · ${ASTERION.binary.periodDays} d orbit`} />
+          <KV k="Flare activity" v={`A ${fa.level > 0.01 ? `+${(fa.level * 100).toFixed(0)} %` : 'quiet'} · B ${fb.level > 0.01 ? `+${(fb.level * 100).toFixed(0)} %` : 'quiet'}`} warn={fa.level > 0.3 || fb.level > 0.3} />
+          <KV k="Magnetospheric activity" v={mag > 0.8 ? `STORM (${mag.toFixed(2)})` : mag > 0.45 ? `active (${mag.toFixed(2)})` : `quiet (${mag.toFixed(2)})`} warn={mag > 0.8} />
+        </div>
+        <div>
+          <h4>Worlds</h4>
+          {ASTERION.planets.map((p) => {
+            const est = here && p.id !== o.body.id ? h.transferEstimate(p.id) : null;
+            return (
+              <div style={{ borderTop: '1px solid var(--faint)', padding: '6px 0' }}>
+                <KV k={`${p.index} · ${p.name}`} v={here && p.id === o.body.id ? 'IN ORBIT' : h.approach?.target === p.id ? `EN ROUTE · ${fmtDays(h.eta)}` : est ? `${(est.D / AU_M).toFixed(3)} AU away · ${fmtDays(est.T)}` : `orbit ${p.a} AU · ${p.period} d`} good={(here && p.id === o.body.id) || h.approach?.target === p.id} />
+                <div class="note" style={{ marginTop: '2px' }}>{p.look}. {p.pressure} bar, {p.temp[0]}…{p.temp[1]} °C, {p.gravity.toFixed(1)} m/s².</div>
+                {est && <button class="btn" style={{ marginTop: '4px' }} onClick={act(() => h.transfer(p.id))}>Transfer to {p.name}</button>}
+              </div>
+            );
+          })}
+          <h4>Orbital survey{cur ? ` · ${cur.name}` : ''}</h4>
+          {cur && here ? <>
+            {sv ? <><KV k="Mapping" v={`${((sv.t / sv.T) * 100).toFixed(0)} %`} /><Bar f={sv.t / sv.T} /></>
+              : <button class="btn" disabled={!here} onClick={act(() => h.startSurvey())}>{story.has('survey_' + cur.id) ? 'Run the survey again' : 'Run orbital survey'}</button>}
+            {story.has('survey_' + cur.id) && <>
+              <KV k="Day · tilt · albedo" v={`${cur.dayHours} h · ${cur.tilt}° · ${cur.albedo}`} />
+              <KV k="Equilibrium temperature" v={`${cur.teq} K`} />
+              <KV k="Magnetic field · surface dose" v={`${cur.magnetic} µT · ${cur.radiation} mSv/day`} warn={cur.radiation > 0.3} />
+              <KV k="Moons" v={cur.moons} />
+              <KV k="Landing zones" v={cur.sites.map((x) => `${x.name} (${x.lat}°, ${x.lon}°)`).join(' · ')} />
+              {cur.scan.map((x) => <div class="note" style={{ marginTop: '3px' }}>• {x}</div>)}
+            </>}
+          </> : <p class="note">The survey suite maps an Asterion world from its parking orbit{phase === 'approach' ? ' (under way now)' : ''}.</p>}
+          <p class="note">Transfers between the worlds are flown on the conventional drive (a fictional 0.3 g fusion torch): accelerate, turn over half way, brake into the parking orbit. Time compression up to ×2000.</p>
         </div>
       </div>
     );

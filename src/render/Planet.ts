@@ -17,7 +17,7 @@ function tex(name: string, srgb: boolean, wrap = true) {
   return t;
 }
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
 float h3( vec3 p ) { p = fract( p * 0.3183099 + vec3( 0.71, 0.113, 0.419 ) ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
 float n3( vec3 x ) {
   vec3 i = floor( x ), f = fract( x ); f = f * f * ( 3.0 - 2.0 * f );
@@ -121,6 +121,12 @@ uniform sampler2D uAlbedo, uNormal, uClouds, uRingTex;
 uniform float uHasNormal, uHasClouds, uKind;     // kind: 0 airless rock, 1 rock with air, 2 gas giant, 3 ice giant
 uniform vec3 uSunDir;                            // toward the sun (world)
 uniform vec3 uSunCol;                            // irradiance colour at the body (already includes distance)
+uniform vec3 uSunDir2, uSunCol2;                 // a second star (the Asterion pair), black elsewhere
+uniform float uGloss;                            // 1: the albedo map's alpha is glossiness (brines, ice, lakes)
+uniform float uCloudGain;                        // brightness of the cloud / haze deck (Lyravia's pastel bands)
+uniform float uCloudStreak;                      // 1: the deck's fine detail is streaked along the bands
+uniform vec4 uAurora;                            // strength, oval colatitude (rad), half-width (rad), time (s)
+uniform vec3 uMagPole;                           // magnetic north (object frame)
 uniform float uTime;
 uniform vec3 uBands;                             // differential rotation: equator rate, pole rate (rad/s), cloud drift (rad/s)
 uniform vec4 uRing;                              // inner, outer (in planet radii), has ring, optical-depth scale
@@ -152,6 +158,57 @@ float ringTau( float r ) {
   if ( uRing.z < 0.5 || r < uRing.x || r > uRing.y ) return 0.0;
   return texture2D( uRingTex, vec2( ( r - uRing.x ) / ( uRing.y - uRing.x ), 0.5 ) ).a * 4.0 * uRing.w;
 }
+// the ring's shadow on the globe: follow the ray toward the light to the ring plane
+float ringShadowAt( vec3 N, vec3 L ) {
+  if ( uRing.z < 0.5 ) return 1.0;
+  float lp = dot( L, uPoleW );
+  if ( abs( lp ) < 1e-4 ) return 1.0;
+  float t = -dot( N, uPoleW ) / lp;
+  if ( t <= 0.0 ) return 1.0;
+  return exp( -ringTau( length( N + L * t ) ) / max( abs( lp ), 0.03 ) );
+}
+// one star's light on the globe (N: sphere normal, Nr: with relief; cl: cloud deck at cuv)
+vec3 lightOne( vec3 L, vec3 SC, vec3 alb, float gloss, vec3 N, vec3 Nr, vec3 V, float mu, vec2 cuv, vec4 cl, float craterLit ) {
+  float mu0 = dot( Nr, L ), mus = dot( N, L );
+  // relief only catches the light while the Sun is above the horizon of the surrounding ground (beyond the
+  // terminator a wall facing the Sun is still below its horizon)
+  float horizon = smoothstep( -0.012, 0.01, mus );
+  vec3 col;
+  if ( uKind < 0.5 ) {
+    // airless regolith: Lommel-Seeliger with a little Lambert, and the opposition surge
+    float ls = max( mu0, 0.0 ) / ( max( mu0, 0.0 ) + mu + 1e-3 );
+    float ph = dot( L, V );
+    col = alb * SC * ( ls * 1.6 + max( mu0, 0.0 ) * 0.25 ) * ( 1.0 + 0.25 * pow( max( ph, 0.0 ), 30.0 ) ) * horizon;
+  } else if ( uKind < 1.5 ) {
+    vec3 sunC = SC * mix( vec3( 1.0, 0.55, 0.3 ), vec3( 1.0 ), smoothstep( -0.02, 0.3, mus ) );
+    col = alb * sunC * max( mu0, 0.0 ) * horizon;
+    if ( uHasClouds > 0.5 ) {
+      vec3 tsun = L - N * dot( L, N );
+      float sh = 1.0 - 0.5 * tex2( uClouds, cuv + vec2( dot( tsun, normalize( vTan ) ), -dot( tsun, cross( N, normalize( vTan ) ) ) ) * 0.004 ).a;
+      col *= sh;
+    }
+    float glint = uOcean > 0.5 ? 1.0 : gloss;
+    if ( glint > 0.0 ) {
+      vec3 H = normalize( V + L );
+      float nh = max( dot( N, H ), 0.0 );
+      col += sunC * glint * ( pow( nh, 220.0 ) * 2.2 + pow( nh, 24.0 ) * 0.05 ) * smoothstep( 0.0, 0.2, mus ) * ( 1.0 - cl.a );
+    }
+    if ( uHasClouds > 0.5 ) col = mix( col, cl.rgb * sunC * ( max( mus, 0.0 ) * 0.92 + 0.03 ), cl.a );
+  } else {
+    // giants: soft limb darkening, terminator softened by the deep atmosphere
+    float lambert = max( mus * 0.92 + 0.08, 0.0 );
+    lambert *= smoothstep( -0.08, 0.15, mus );
+    col = alb * SC * lambert * pow( max( mu, 0.02 ), 0.18 );
+  }
+  // crater shadows: no air, but the sunlit far wall lights the shadowed floor a little
+  col *= ringShadowAt( N, L ) * mix( 0.04, 1.0, craterLit );
+  // a hint of the atmosphere at the limb (distant views; the full sky model takes over close in)
+  if ( uKind > 0.5 ) {
+    float rim = pow( 1.0 - mu, 4.0 );
+    col += uLimb * SC * rim * 0.35 * smoothstep( -0.15, 0.3, mus );
+  }
+  return col;
+}
 void main() {
   vec3 N = normalize( vNw );
   vec3 V = normalize( -vPw );
@@ -160,7 +217,9 @@ void main() {
   // gas giants: zonal winds move each latitude at its own rate
   float extra = uKind > 1.5 ? uTime * ( uBands.x + ( uBands.y - uBands.x ) * s2 ) : 0.0;
   vec2 uv = uvOf( vObj, extra );
-  vec3 alb = pow( tex2( uAlbedo, uv ).rgb, vec3( 2.2 ) );
+  vec4 aTex = tex2( uAlbedo, uv );
+  vec3 alb = pow( aTex.rgb, vec3( 2.2 ) );
+  float gloss = uGloss * aTex.a;
   vec3 Nr = N;
   if ( uHasNormal > 0.5 ) {
     vec3 T = normalize( vTan - N * dot( vTan, N ) );
@@ -202,57 +261,46 @@ void main() {
     float d = ( fb( P * 0.05 ) - 0.5 ) * 0.6 * a1 + ( fb( P * 0.4 ) - 0.5 ) * 0.4 * uDetail * a2 + ( fb( P * 2.7 ) - 0.5 ) * 0.25 * uDetail * a3;
     alb *= 1.0 + d * ( uKind > 1.5 ? 0.15 : 0.45 );
   }
-  float mu0 = dot( Nr, L ), mu = max( dot( N, V ), 0.0 ), mus = dot( N, L );
-  // relief only catches the light while the Sun is above the horizon of the surrounding ground (beyond the
-  // terminator a wall facing the Sun is still below its horizon)
-  float horizon = smoothstep( -0.012, 0.01, mus );
-  // ring shadow on the planet: follow the ray toward the sun to the ring plane
-  float ringT = 1.0;
-  if ( uRing.z > 0.5 ) {
-    vec3 Pw = N;     // unit-radius position from the centre, in world orientation (sphere normal)
-    float lp = dot( L, uPoleW );
-    if ( abs( lp ) > 1e-4 ) {
-      float t = -dot( Pw, uPoleW ) / lp;
-      if ( t > 0.0 ) {
-        float r = length( Pw + L * t );
-        ringT = exp( -ringTau( r ) / max( abs( lp ), 0.03 ) );
-      }
+  float mu = max( dot( N, V ), 0.0 );
+  vec4 cl = vec4( 0.0 );
+  vec2 cuv = uv;
+  if ( uHasClouds > 0.5 ) {
+    cuv = vec2( uv.x + uTime * uBands.z, uv.y );
+    cl = tex2( uClouds, cuv ); cl.rgb = pow( cl.rgb, vec3( 2.2 ) ) * uCloudGain;
+    // close in, the deck's texels are kilometres across: fractal detail below them (each octave fading in once it
+    // spans several pixels), streaked east-west on a banded world
+    if ( uDetail > 0.001 ) {
+      vec3 n = normalize( vObj );
+      vec3 P = n * uRadiusKm;
+      float fp = max( length( fwidth( P ) ), 1e-4 );
+      vec3 Q = uCloudStreak > 0.5 ? vec3( P.x * 0.3, P.y * 2.5, P.z * 0.3 ) : P;
+      float b1 = 1.0 - smoothstep( 0.15, 0.4, fp / 14.0 ), b2 = 1.0 - smoothstep( 0.15, 0.4, fp / 2.2 ), b3 = 1.0 - smoothstep( 0.15, 0.4, fp / 0.35 );
+      float dn = ( fb( Q * 0.06 + 3.1 ) - 0.5 ) * b1 + ( fb( Q * 0.45 + 7.3 ) - 0.5 ) * 0.7 * b2 + ( fb( Q * 3.1 + 1.7 ) - 0.5 ) * 0.45 * b3;
+      cl.a = clamp( cl.a + dn * 1.4 * uDetail * min( cl.a, 1.0 - cl.a * 0.6 ), 0.0, 1.0 );
+      cl.rgb *= 1.0 + dn * 0.35 * uDetail;
     }
   }
-  vec3 col;
-  if ( uKind < 0.5 ) {
-    // airless regolith: Lommel-Seeliger with a little Lambert, and the opposition surge
-    float ls = max( mu0, 0.0 ) / ( max( mu0, 0.0 ) + mu + 1e-3 );
-    float ph = dot( L, V );
-    col = alb * uSunCol * ( ls * 1.6 + max( mu0, 0.0 ) * 0.25 ) * ( 1.0 + 0.25 * pow( max( ph, 0.0 ), 30.0 ) ) * horizon;
-  } else if ( uKind < 1.5 ) {
-    vec3 sunC = uSunCol * mix( vec3( 1.0, 0.55, 0.3 ), vec3( 1.0 ), smoothstep( -0.02, 0.3, mus ) );
-    col = alb * sunC * max( mu0, 0.0 ) * horizon;
-    if ( uHasClouds > 0.5 ) {
-      vec2 cuv = vec2( uv.x + uTime * uBands.z, uv.y );
-      vec4 cl = tex2( uClouds, cuv ); cl.rgb = pow( cl.rgb, vec3( 2.2 ) );
-      vec3 tsun = L - N * dot( L, N );
-      float sh = 1.0 - 0.5 * tex2( uClouds, cuv + vec2( dot( tsun, normalize( vTan ) ), -dot( tsun, cross( N, normalize( vTan ) ) ) ) * 0.004 ).a;
-      col *= sh;
-      if ( uOcean > 0.5 ) {
-        vec3 H = normalize( V + L );
-        float nh = max( dot( N, H ), 0.0 );
-        col += sunC * ( pow( nh, 220.0 ) * 2.2 + pow( nh, 24.0 ) * 0.05 ) * smoothstep( 0.0, 0.2, mus ) * ( 1.0 - cl.a );
-      }
-      col = mix( col, cl.rgb * sunC * ( max( mus, 0.0 ) * 0.92 + 0.03 ), cl.a );
-    }
-  } else {
-    // giants: soft limb darkening, terminator softened by the deep atmosphere
-    float lambert = max( mus * 0.92 + 0.08, 0.0 );
-    lambert *= smoothstep( -0.08, 0.15, mus );
-    col = alb * uSunCol * lambert * pow( max( mu, 0.02 ), 0.18 );
-  }
-  // crater shadows: no air, but the sunlit far wall lights the shadowed floor a little
-  col *= ringT * mix( 0.04, 1.0, craterLit );
-  // a hint of the atmosphere at the limb (distant views; the full sky model takes over close in)
-  if ( uKind > 0.5 ) {
-    float rim = pow( 1.0 - mu, 4.0 );
-    col += uLimb * uSunCol * rim * 0.35 * smoothstep( -0.15, 0.3, mus );
+  vec3 col = lightOne( L, uSunCol, alb, gloss, N, Nr, V, mu, cuv, cl, craterLit );
+  if ( dot( uSunCol2, uSunCol2 ) > 0.0 ) col += lightOne( normalize( uSunDir2 ), uSunCol2, alb, gloss, N, Nr, V, mu, cuv, cl, 1.0 );
+  // auroral ovals (magnetospheric emission at ~100-300 km), brightest on the night side; the upper, poleward
+  // edge of the curtains violet, the lower edge green-teal
+  if ( uAurora.x > 0.0 ) {
+    vec3 o = normalize( vObj );
+    float cm = dot( o, uMagPole );
+    float colat = acos( clamp( abs( cm ), 0.0, 1.0 ) );
+    vec3 e1 = normalize( cross( uMagPole, vec3( 0.0, 0.0, 1.0 ) ) + vec3( 1e-5 ) ), e2 = cross( uMagPole, e1 );
+    float ml = atan( dot( o, e2 ), dot( o, e1 ) );
+    float t = uAurora.w;
+    float mus1 = dot( N, L );
+    // the oval sits further poleward on the day side (the field is compressed there), and widens at night
+    float c0 = uAurora.y * ( 1.0 - 0.18 * smoothstep( -0.3, 0.6, mus1 ) );
+    float d = ( colat - c0 ) / ( uAurora.z * ( 1.0 + 0.6 * smoothstep( 0.1, -0.5, mus1 ) ) );
+    float curt = n3( vec3( ml * 7.0 + t * 0.004 + sign( cm ) * 3.0, colat * 22.0 - t * 0.002, t * 0.0015 ) );
+    float fold = n3( vec3( ml * 23.0 - t * 0.01, colat * 60.0, t * 0.003 ) );
+    float band = exp( -d * d ) * ( 0.35 + 1.1 * curt * curt ) * ( 0.75 + 0.5 * fold );
+    float night = smoothstep( 0.12, -0.25, mus1 );
+    vec3 ac = mix( vec3( 0.12, 0.92, 0.70 ), vec3( 0.50, 0.32, 1.0 ), smoothstep( -1.2, 1.0, -d ) );
+    col += ac * band * uAurora.x * ( 0.08 + night );
   }
   gl_FragColor = vec4( col, 1.0 );
 }`;
@@ -269,7 +317,7 @@ void main() {
 const RING_FRAG = /* glsl */ `
 uniform sampler2D uRingTex;
 uniform vec4 uRing;          // inner, outer (planet radii), -, optical-depth scale
-uniform vec3 uSunDir, uSunCol, uPoleW;
+uniform vec3 uSunDir, uSunCol, uPoleW, uSunDir2, uSunCol2;
 uniform vec3 uCenterRel;     // planet centre relative to the camera (scaled units)
 uniform float uRadius;       // planet radius (scaled units)
 uniform float uDark;         // particle albedo multiplier (Uranus's rings are coal-dark)
@@ -279,6 +327,18 @@ float sphereHit( vec3 ro, vec3 rd, vec3 c, float R ) {
   vec3 oc = ro - c; float b = dot( oc, rd ), cc = dot( oc, oc ) - R * R, h = b * b - cc;
   if ( h < 0.0 ) return -1.0;
   return -b - sqrt( h );
+}
+vec3 ringLight( vec3 L, vec3 SC, vec3 P, vec3 V, vec3 n, float tau, float alpha, vec3 c ) {
+  // in the planet's shadow?
+  float tS = sphereHit( P, L, uCenterRel, uRadius * 0.985 );
+  if ( tS > 0.0 ) return vec3( 0.0 );
+  float muL = dot( L, n );
+  bool litFace = sign( dot( V, n ) ) == sign( muL );
+  float ph = dot( -V, L );   // > 0: looking toward the sun (forward scattering)
+  if ( litFace ) return c * SC * ( 0.85 + 0.35 * pow( max( -ph, 0.0 ), 4.0 ) ) * ( 1.0 - exp( -tau / max( abs( muL ), 0.02 ) ) ) / max( alpha, 1e-3 ) * 0.9;
+  // seen from the unlit face: only light diffusing through, strongest in thin rings, forward scattering
+  float through = ( 1.0 - exp( -tau / max( abs( muL ), 0.02 ) ) ) * exp( -tau * 0.6 );
+  return c * SC * through * ( 0.25 + 1.6 * pow( max( ph, 0.0 ), 6.0 ) ) / max( alpha, 1e-3 );
 }
 void main() {
   float r = length( vLocal.xy );
@@ -296,29 +356,17 @@ void main() {
   float tHit = sphereHit( vec3( 0.0 ), -V, uCenterRel, uRadius );
   if ( tHit > 0.0 && tHit < d ) discard;
   vec3 n = normalize( uPoleW );
-  float muV = abs( dot( V, n ) ), muL = dot( uSunDir, n );
+  float muV = abs( dot( V, n ) );
   float alpha = 1.0 - exp( -tau / max( muV, 0.015 ) );
   vec3 P = -V * d;                       // point relative to the camera
-  // in the planet's shadow?
-  float tS = sphereHit( P, normalize( uSunDir ), uCenterRel, uRadius * 0.985 );
-  float shadow = tS > 0.0 ? 0.0 : 1.0;
-  bool litFace = sign( dot( V, n ) ) == sign( muL );
-  float ph = dot( -V, normalize( uSunDir ) );   // > 0: looking toward the sun (forward scattering)
   vec3 c = pow( s.rgb, vec3( 2.2 ) ) * uDark;
-  vec3 col;
-  if ( litFace ) {
-    col = c * uSunCol * ( 0.85 + 0.35 * pow( max( -ph, 0.0 ), 4.0 ) ) * ( 1.0 - exp( -tau / max( abs( muL ), 0.02 ) ) ) / max( alpha, 1e-3 ) * 0.9;
-  } else {
-    // seen from the unlit face: only light diffusing through, strongest in thin rings, forward scattering
-    float through = ( 1.0 - exp( -tau / max( abs( muL ), 0.02 ) ) ) * exp( -tau * 0.6 );
-    col = c * uSunCol * through * ( 0.25 + 1.6 * pow( max( ph, 0.0 ), 6.0 ) ) / max( alpha, 1e-3 );
-  }
-  col *= shadow;
+  vec3 col = ringLight( normalize( uSunDir ), uSunCol, P, V, n, tau, alpha, c );
+  if ( dot( uSunCol2, uSunCol2 ) > 0.0 ) col += ringLight( normalize( uSunDir2 ), uSunCol2, P, V, n, tau, alpha, c );
   gl_FragColor = vec4( col, alpha );
 }`;
 
 const SHELL_FRAG = /* glsl */ `
-uniform vec3 uSunDir, uSunCol, uLimb;
+uniform vec3 uSunDir, uSunCol, uLimb, uSunDir2, uSunCol2;
 uniform vec3 uCenterRel;     // planet centre relative to the camera (scaled units)
 uniform float uRadiusW;      // planet radius (scaled units)
 uniform float uHW;           // visible haze scale height (scaled units)
@@ -334,13 +382,21 @@ void main() {
   float dens = h > 0.0 ? exp( -h / uHW ) : exp( h / ( uHW * 0.35 ) ) * 0.35;
   // light at the tangent point: day side bright, a red rim of forward-scattered light at the terminator
   vec3 n = normalize( cp );
-  float sd = dot( n, normalize( uSunDir ) );
-  float day = smoothstep( -0.3, 0.25, sd );
-  float fwd = pow( max( dot( rd, normalize( uSunDir ) ), 0.0 ), 6.0 );
-  vec3 c = uLimb * uSunCol * ( day + fwd * 2.5 * smoothstep( -0.4, 0.0, sd ) );
+  vec3 c = vec3( 0.0 );
+  for ( int k = 0; k < 2; k++ ) {
+    vec3 L = normalize( k == 0 ? uSunDir : uSunDir2 );
+    vec3 SC = k == 0 ? uSunCol : uSunCol2;
+    float sd = dot( n, L );
+    float day = smoothstep( -0.3, 0.25, sd );
+    float fwd = pow( max( dot( rd, L ), 0.0 ), 6.0 );
+    c += uLimb * SC * ( day + fwd * 2.5 * smoothstep( -0.4, 0.0, sd ) );
+  }
   float a = 1.0 - exp( -dens * uThick * 30.0 );
   gl_FragColor = vec4( c * a * 0.35, 1.0 );
 }`;
+
+/** worlds with a close-up cloud deck (planet_<id>_clouds_hi) */
+const HI_CLOUDS = new Set(['lyravia']);
 
 export interface PlanetLook {
   kind: number;
@@ -360,7 +416,10 @@ function lookOf(b: BodyDef): PlanetLook {
   const kind = b.kind === 'gas' ? 2 : b.kind === 'ice' ? 3 : b.atmosphere && b.atmosphere.rho0 > 0.05 ? 1 : 0;
   // zonal winds (rad/s): Jupiter's equator runs ~100 m/s ahead of the deep rotation
   const bands: [number, number, number] = b.id === 'jupiter' ? [1.4e-6, -0.6e-6, 0] : b.id === 'saturn' ? [3.2e-6, -0.2e-6, 0] : b.id === 'neptune' ? [-1.2e-5, 2e-6, 0] : [0, 0, 2e-6];
-  return { kind, bands, normalK: b.id === 'moon' || b.id === 'mercury' ? 0.3 : kind === 0 ? 0.55 : 1.0, limbThick: b.kind === 'gas' || b.kind === 'ice' ? 0.05 : 0.025, ringDark: b.id === 'uranus' ? 0.25 : 1.0 };
+  // the Asterion worlds: Lyravia's deck drifts with its high winds; Verdantis's green upper haze is deep
+  if (b.id === 'lyravia') bands[2] = 4e-6;
+  const limbThick = b.kind === 'gas' || b.kind === 'ice' ? 0.05 : b.id === 'verdantis' ? 0.075 : b.id === 'lyravia' ? 0.045 : b.id === 'cindervale' ? 0.05 : 0.025;
+  return { kind, bands, normalK: b.id === 'moon' || b.id === 'mercury' ? 0.3 : kind === 0 ? 0.55 : 1.0, limbThick, ringDark: b.id === 'uranus' ? 0.25 : 1.0 };
 }
 
 /**
@@ -385,11 +444,13 @@ export class PlanetBody {
     const id = def.id;
     const maps = def.maps ?? (id === 'earth' ? 'earth' : null);
     const hasNormal = !!maps && def.kind === 'rocky' && !['venus', 'titan', 'miller'].includes(id);
-    const hasClouds = !!maps && ['miller', 'mann', 'edmunds', 'earth'].includes(id);
+    // the four Asterion worlds: RGBA albedo (alpha = gloss) and a coloured cloud / haze deck
+    const asterion = ['lyravia', 'cindervale', 'verdantis', 'nivalith'].includes(id);
+    const hasClouds = !!maps && (['miller', 'mann', 'edmunds', 'earth'].includes(id) || asterion);
     // the Earth's maps come from its own generator (earth_*), the others from planets.py (planet_<id>_*)
     const map = (kind: string) => (id === 'earth' ? `earth_${kind}` : `planet_${maps}_${kind}`);
     const ringDef = def.rings;
-    const ringTex = ringDef ? tex(id === 'uranus' ? 'ring_uranus' : 'ring_saturn', false, false) : null;   // raw: decoded once in the shader
+    const ringTex = ringDef ? tex(id === 'uranus' || id === 'lyravia' ? `ring_${id}` : 'ring_saturn', false, false) : null;   // raw: decoded once in the shader
     this.mat = new THREE.ShaderMaterial({
       uniforms: {
         uAlbedo: { value: maps ? tex(map('albedo'), false) : null },
@@ -398,6 +459,8 @@ export class PlanetBody {
         uRingTex: { value: ringTex },
         uHasNormal: { value: hasNormal ? 1 : 0 }, uHasClouds: { value: hasClouds ? 1 : 0 }, uKind: { value: this.look.kind },
         uSunDir: { value: new THREE.Vector3(1, 0, 0) }, uSunCol: { value: new THREE.Vector3(1, 1, 1) }, uTime: { value: 0 },
+        uSunDir2: { value: new THREE.Vector3(1, 0, 0) }, uSunCol2: { value: new THREE.Vector3(0, 0, 0) },
+        uGloss: { value: asterion ? 1 : 0 }, uCloudGain: { value: id === 'lyravia' ? 0.8 : 1 }, uCloudStreak: { value: id === 'lyravia' ? 1 : 0 }, uAurora: { value: new THREE.Vector4(0, 0.36, 0.05, 0) }, uMagPole: { value: new THREE.Vector3(0, 1, 0) },
         uBands: { value: new THREE.Vector3(...this.look.bands) },
         uRing: { value: new THREE.Vector4(ringDef ? ringDef.inner / def.R : 0, ringDef ? ringDef.outer / def.R : 0, ringDef ? 1 : 0, 1) },
         uPoleW: { value: new THREE.Vector3(0, 1, 0) }, uDetail: { value: 0 }, uRadiusKm: { value: def.R / 1000 },
@@ -414,6 +477,7 @@ export class PlanetBody {
       this.ringMat = new THREE.ShaderMaterial({
         uniforms: {
           uRingTex: { value: ringTex }, uRing: this.mat.uniforms.uRing, uSunDir: this.mat.uniforms.uSunDir, uSunCol: this.mat.uniforms.uSunCol,
+          uSunDir2: this.mat.uniforms.uSunDir2, uSunCol2: this.mat.uniforms.uSunCol2,
           uPoleW: this.mat.uniforms.uPoleW, uCenterRel: { value: new THREE.Vector3() }, uRadius: { value: 1 }, uDark: { value: this.look.ringDark },
         },
         vertexShader: RING_VERT, fragmentShader: RING_FRAG, transparent: true, depthWrite: false, depthTest: false, side: THREE.DoubleSide,
@@ -432,6 +496,7 @@ export class PlanetBody {
       this.shellMat = new THREE.ShaderMaterial({
         uniforms: {
           uSunDir: this.mat.uniforms.uSunDir, uSunCol: this.mat.uniforms.uSunCol, uLimb: this.mat.uniforms.uLimb, uThick: { value: this.look.limbThick },
+          uSunDir2: this.mat.uniforms.uSunDir2, uSunCol2: this.mat.uniforms.uSunCol2,
           uOblate: this.mat.uniforms.uOblate, uCenterRel: { value: new THREE.Vector3() }, uRadiusW: { value: 1 }, uHW: { value: 0.01 },
         },
         vertexShader: VERT, fragmentShader: SHELL_FRAG, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, side: THREE.FrontSide,
@@ -439,6 +504,30 @@ export class PlanetBody {
       this.shell = new THREE.Mesh(new THREE.SphereGeometry(top, 96, 48), this.shellMat);
       this.shell.frustumCulled = false;
       this.group.add(this.shell);
+    }
+  }
+
+  /**
+   * Close-up maps: a world with a high-resolution cloud deck (Lyravia's marbled bands) loads it only while it fills
+   * much of the view, and frees it again when far (four worlds of 4096-px maps would not fit a phone's memory).
+   */
+  private hi: THREE.Texture | null = null;
+  private hiWant = false;
+  setHiRes(on: boolean) {
+    if (!HI_CLOUDS.has(this.def.id) || on === this.hiWant) return;
+    this.hiWant = on;
+    const u = this.mat.uniforms;
+    if (on) {
+      loader.load(TEX(`planet_${this.def.id}_clouds_hi`), (t) => {
+        if (!this.hiWant) { t.dispose(); return; }
+        t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
+        this.hi = t;
+        u.uClouds.value = t;
+      });
+    } else {
+      u.uClouds.value = tex(`planet_${this.def.id}_clouds`, false);
+      this.hi?.dispose();
+      this.hi = null;
     }
   }
 
@@ -450,6 +539,8 @@ export class PlanetBody {
   }
 
   dispose() {
+    this.hiWant = false;
+    this.hi?.dispose();
     this.group.removeFromParent();
     this.globe.geometry.dispose(); this.mat.dispose();
     this.ring?.geometry.dispose(); this.ringMat?.dispose();

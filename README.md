@@ -57,8 +57,18 @@ the crew access arm in the launch cavern and board there.
   AUTOPILOT flies the whole trip, and the same computer brings the ship home and berths it in the cradle. The
   cameras (V) show the bridge, chase, flank and ring views; the crew can sleep through the crossing in the
   hibernation capsules (to arrival, to the half-way waypoint or for an interval of your choosing). Settings →
-  Comfort softens the lens and removes the engagement and exit flashes. Coming next: the Asterion system's
-  four planets and the landing pods.
+  Comfort softens the lens and removes the engagement and exit flashes. **The Asterion binary system**: two red
+  dwarfs (Asterion A and B, a day and a half round each other) drawn as limb-darkened, spotted red-orange discs
+  that flare a few times a day (radiation alerts; Nivalith's auroras brighten a day later), each lighting the
+  worlds and the ship with its own direction and colour. Four worlds on stable circumbinary orbits, seen from
+  orbit as in the references: Lyravia (IMAGE 09: marbled pastel bands under a high haze, an octagonal polar
+  vortex, slender pink-violet ringlets that shadow the globe), Cindervale (IMAGE 23: navy crust under white
+  sulphate haze), Verdantis (IMAGE 25: turquoise seas, mottled green land, a green upper atmosphere, two small
+  moons) and the original Nivalith (silver-violet ice, indigo terrain, black glass fractures, storm belts,
+  auroral ovals). The helm computer's Asterion page shows the live system map, each world's data, transfers
+  between the worlds on the conventional drive (accelerate, turn over, brake into the parking orbit, bent clear
+  of the binary) and an orbital survey that files scan results. Coming next: the four landing pods (IMAGES
+  27–28) and the surfaces.
 - **Lazarus worlds**: Miller's wave world (wreck and beacon), Mann's ice world (shelter and robot), Edmunds'
   desert (base and old lander).
 - **Speculative life** (switchable to a conservative science mode in the settings): animals in Miller's ocean

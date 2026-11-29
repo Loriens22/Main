@@ -18,6 +18,10 @@ export interface AtmosphereParams {
   g: number;
   sunE: number;
   sunTint: [number, number, number];
+  /** colour and brightness of the star's visible disc and glare, when they differ from its light (the Asterion pair:
+   *  vivid red-orange discs, while the eye adapted to their light sees it nearly white) */
+  sunDisc?: [number, number, number];
+  sunDiscGain?: number;
   /** multiple-scattering fill colour factor */
   ambient: [number, number, number];
   cloudCoverage: number;
@@ -49,7 +53,8 @@ const SKY_COMMON = /* glsl */ `
 precision highp float;
 uniform vec3 uSunDir;
 uniform float uSunE;
-uniform vec3 uSunTint;
+uniform vec3 uSunTint, uSunDisc;
+uniform float uSunDiscGain;
 uniform vec3 uBetaR;
 uniform float uBetaM;
 uniform vec3 uBetaD;
@@ -267,8 +272,8 @@ vec3 skyColor( vec3 rd, bool withSun ) {
       float c = dot( rd, uSunDir );
       float ang = acos( clamp( c, -1.0, 1.0 ) );
       float disc = smoothstep( uSunRadius, uSunRadius * 0.82, ang );
-      sky += disc * uSunTint * a.T * uSunE * 9.0 * ( 1.0 - up.a );
-      sky += uSunTint * a.T * uSunE * 0.03 * pow( max( c, 0.0 ), 400.0 ) * step( 1e-4, uSunRadius );
+      sky += disc * uSunDisc * a.T * uSunE * uSunDiscGain * ( 1.0 - up.a );
+      sky += uSunDisc * a.T * uSunE * 0.03 * pow( max( c, 0.0 ), 400.0 ) * step( 1e-4, uSunRadius );
     }
     return mix( sky, up.rgb, up.a );
   }
@@ -285,9 +290,9 @@ vec3 skyColor( vec3 rd, bool withSun ) {
       float ang = acos( clamp( c, -1.0, 1.0 ) );
       float disc = smoothstep( uSunRadius, uSunRadius * 0.82, ang );
       float limb = 1.0 - 0.45 * pow( clamp( ang / uSunRadius, 0.0, 1.0 ), 2.0 );
-      col += disc * limb * uSunTint * a.T * uSunE * 9.0;
+      col += disc * limb * uSunDisc * a.T * uSunE * uSunDiscGain;
       // the glow around a star's disc (none for Gargantua: its light comes from the disk, drawn by its own pass)
-      col += uSunTint * a.T * uSunE * 0.02 * pow( max( c, 0.0 ), 900.0 ) * step( 1e-4, uSunRadius );
+      col += uSunDisc * a.T * uSunE * 0.02 * pow( max( c, 0.0 ), 900.0 ) * step( 1e-4, uSunRadius );
     }
     if ( uCloud.w > 0.001 ) {
       vec4 ci = cloudLayer( rd, 9000.0, 26000.0, 0.42 + 0.3 * uCloud.w, 0.5 * uCloud.w, vec2( 1.0, 0.28 ), sunCol, skyAmb );
@@ -356,6 +361,10 @@ export class Sky {
   private bakeMat: THREE.ShaderMaterial;
   private uniforms: Record<string, THREE.IUniform>;
   sun = new THREE.DirectionalLight(0xffffff, 3);
+  /** a second star (the Asterion pair's B): no shadow map, its own direction (same frame as sunDir), brightness
+   *  relative to the first and colour; the sky's scattering follows the first star alone */
+  sun2 = new THREE.DirectionalLight(0xffffff, 0);
+  second: { dir: THREE.Vector3; ratio: number; tint: [number, number, number] } | null = null;
   fill = new THREE.HemisphereLight(0xffffff, 0x444444, 0);
   sunDir = new THREE.Vector3(0.3, 0.7, 0.4).normalize();
   /** linear RGB of direct sunlight after atmospheric extinction */
@@ -399,6 +408,7 @@ export class Sky {
       uSunDir: { value: this.sunDir },
       uSunE: { value: p.sunE },
       uSunTint: { value: new THREE.Vector3(...p.sunTint) },
+      uSunDisc: { value: new THREE.Vector3(...(p.sunDisc ?? p.sunTint)) }, uSunDiscGain: { value: p.sunDiscGain ?? 9 },
       uBetaR: { value: new THREE.Vector3(...p.betaR) },
       uBetaM: { value: p.betaM },
       uBetaD: { value: new THREE.Vector3(...p.betaD) },
@@ -441,7 +451,8 @@ export class Sky {
     this.sun.castShadow = true;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.05;
-    r.scene.add(this.sun, this.sun.target, this.fill);
+    r.scene.add(this.sun, this.sun.target, this.fill, this.sun2, this.sun2.target);
+    this.sun2.castShadow = false;
     this.setShadowQuality(2);
   }
 
@@ -509,6 +520,8 @@ export class Sky {
     const p = this.params, u = this.uniforms;
     u.uSunE.value = p.sunE;
     (u.uSunTint.value as THREE.Vector3).set(...p.sunTint);
+    (u.uSunDisc.value as THREE.Vector3).set(...(p.sunDisc ?? p.sunTint));
+    u.uSunDiscGain.value = p.sunDiscGain ?? 9;
     (u.uBetaR.value as THREE.Vector3).set(...p.betaR);
     u.uBetaM.value = p.betaM;
     (u.uBetaD.value as THREE.Vector3).set(...p.betaD);
@@ -592,6 +605,17 @@ export class Sky {
     this.sun.target.position.copy(_t);
     this.sun.position.copy(_t).addScaledVector(lightDir, 300);
     this.sun.target.updateMatrixWorld();
+    if (this.second && this.sun.visible) {
+      const d2 = this.lightRotation ? _sd2.copy(this.second.dir).applyQuaternion(this.lightRotation) : this.second.dir;
+      // the same path through the air as the first star (they are a few degrees apart), the second star's colour
+      const t = this.second.tint, pt = this.params.sunTint;
+      this.sun2.color.setRGB((this.sunColor.r / pt[0]) * t[0], (this.sunColor.g / pt[1]) * t[1], (this.sunColor.b / pt[2]) * t[2]);
+      this.sun2.intensity = this.sun.intensity * this.second.ratio;
+      this.sun2.target.position.copy(_t);
+      this.sun2.position.copy(_t).addScaledVector(d2, 300);
+      this.sun2.target.updateMatrixWorld();
+      this.sun2.visible = true;
+    } else this.sun2.visible = false;
     W.uSunDir.value.copy(sd);
     if (this.lightRotation) {
       this.dome.matrix.makeRotationFromQuaternion(this.lightRotation);
@@ -666,7 +690,7 @@ export class Sky {
 
   dispose() {
     this.r.spaceScene.remove(this.dome);
-    this.r.scene.remove(this.sun, this.sun.target, this.fill);
+    this.r.scene.remove(this.sun, this.sun.target, this.fill, this.sun2, this.sun2.target);
     this.bakeRT.dispose();
     this.probeRT.dispose();
     this.envRT?.dispose();
@@ -678,4 +702,5 @@ export class Sky {
 
 const _v = new THREE.Vector3(), _t = new THREE.Vector3(), _right = new THREE.Vector3(), _upL = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
 const _sd = new THREE.Vector3();
+const _sd2 = new THREE.Vector3();
 void damp;

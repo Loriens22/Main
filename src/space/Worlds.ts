@@ -5,8 +5,22 @@ import { AtmosphereParams, EARTH_ATMOSPHERE } from '../render/Sky';
 
 /** the Asterion pair's luminosities (suns) */
 export const ASTERION_LUM: Record<string, number> = { asterion_a: 0.011, asterion_b: 0.0035 };
-/** colour of Asterion light: a 3350 K / 3050 K pair, seen by an eye adapted to it (warm, not lurid) */
-export const ASTERION_TINT: [number, number, number] = [1.0, 0.78, 0.62];
+/**
+ * Colour of Asterion light as seen by an eye adapted to it: a 3350 K star and a 3050 K one. Chromatic adaptation
+ * takes most of the orange out of a single dominant light (a 3300 K lamp looks warm, not orange, after a while);
+ * what is left is a warm cast, stronger in B's light. The combined tint is for sky and ship lighting.
+ */
+export const ASTERION_TINTS: Record<string, [number, number, number]> = { asterion_a: [1.0, 0.93, 0.86], asterion_b: [1.0, 0.84, 0.72] };
+export const ASTERION_TINT: [number, number, number] = [1.0, 0.91, 0.83];
+
+/** Each star's light at a point of the Asterion system: the vector to it (m), irradiance (Sun at 1 au = 1), tint. */
+export function asterionLights(pos: V3, jd: number) {
+  return Object.keys(ASTERION_LUM).map((id) => {
+    const s = state(id, jd).r;
+    const v: V3 = [s[0] - pos[0], s[1] - pos[1], s[2] - pos[2]];
+    return { id, v, irr: ASTERION_LUM[id] * (AU / Math.hypot(v[0], v[1], v[2])) ** 2, tint: ASTERION_TINTS[id] };
+  });
+}
 
 /** Starlight at a point of the Asterion system (system frame, m) relative to the Sun's at 1 au. */
 export function asterionIrradiance(pos: V3, jd: number) {
@@ -55,6 +69,7 @@ export function atmosphereFor(b: BodyDef, jd: number, opts: { clouds?: boolean }
     return {
       ...EARTH_ATMOSPHERE, planetRadius: b.R, atmosphereHeight: 1000, betaR: [0, 0, 0], betaM: 0, betaD: [0, 0, 0], betaDAbs: [0, 0, 0],
       HR: 8000, HM: 1200, HD: 1000, sunE: 20 * irr, ambient: [0.05, 0.05, 0.05], cloudCoverage: 0, cirrus: 0, sunRadius: disc, fogDensity: 0, fogFalloff: 0.001,
+      ...(b.system === 'asterion' ? { sunDisc: [1.0, 0.42, 0.16] as [number, number, number], sunDiscGain: 0.11 } : {}),
     };
   }
   return {
@@ -63,6 +78,8 @@ export function atmosphereFor(b: BodyDef, jd: number, opts: { clouds?: boolean }
     betaR: a.betaR, betaM: a.betaM, betaD: a.betaD ?? [0, 0, 0], betaDAbs: a.betaDAbs ?? [0, 0, 0],
     HR: a.HR, HM: a.HM, HD: a.HD ?? 2000, g: a.g, sunE: 20 * irr,
     sunTint: b.system === 'gargantua' ? [1.0, 0.93, 0.82] : b.system === 'asterion' ? ASTERION_TINT : EARTH_ATMOSPHERE.sunTint,
+    // the pair's discs: vivid red-orange (their light, to the adapted eye, is only warm)
+    ...(b.system === 'asterion' ? { sunDisc: [1.0, 0.42, 0.16] as [number, number, number], sunDiscGain: 0.11 } : {}),
     cloudCoverage: opts.clouds ? EARTH_ATMOSPHERE.cloudCoverage : 0, cirrus: opts.clouds ? 0.4 : 0,
     sunRadius: disc,
   };

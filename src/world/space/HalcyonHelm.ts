@@ -199,7 +199,7 @@ export class HalcyonHelm {
         break;
       }
       case 'approach':
-        out.push({ label: 'APPROACH', value: BODY[h.approach!.target].name });
+        out.push({ label: h.approach!.from ? 'TRANSFER' : 'APPROACH', value: BODY[h.approach!.target].name });
         out.push({ label: 'ETA', value: fmtDays(h.eta) });
         break;
     }

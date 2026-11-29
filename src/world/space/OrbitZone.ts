@@ -20,6 +20,8 @@ import { bus } from '../../core/events';
 import { clamp } from '../../core/math';
 import { ui } from '../../ui/store';
 import { mission } from '../../mission/Mission';
+import { story } from '../../core/Story';
+import { PLANET, starFlare } from '../../space/Asterion';
 import { AscentSim } from '../../mission/Ascent';
 import { LaunchStack } from '../../mission/LaunchStack';
 import { Model } from '../../render/Assets';
@@ -32,7 +34,7 @@ import { equatorBasis, LAUNCH_JD, state, surfacePoint } from '../../space/Epheme
 import { SystemView } from '../../render/SystemView';
 import { WormholeLens } from '../../render/Wormhole';
 import { WarpLens } from '../../render/WarpLens';
-import { asterionIrradiance, atmosphereFor, exposureFor, irradianceAt, toLight } from '../../space/Worlds';
+import { asterionIrradiance, asterionLights, atmosphereFor, exposureFor, irradianceAt, toLight } from '../../space/Worlds';
 import { distanceRemaining, ENDURANCE_DV, finalizeArrival, finalizeDeparture, fmtDistance, fmtDuration, ParkState, TransferPlan, voyagePosition } from '../../space/Voyage';
 import { AU, DAY, R_G, WORMHOLE_PAIR } from '../../space/Bodies';
 import { dilationAt, MILLER_R, kerrCircularDilation } from '../../space/Relativity';
@@ -241,6 +243,14 @@ export class OrbitZone extends Zone implements OrbitContext {
       depart: () => o.halDepart(),
     }, { dorsalOpen: () => o.halHooks.dorsalOpen(), reactorLevel: () => o.halHooks.reactorLevel(), reactorToFull: () => o.halHooks.reactorToFull(), podsAway: () => o.halHooks.podsAway() });
     this.hal.onNote = (text, kind) => { mission.note(text); ui.toast(text, kind === 'good' ? 'good' : kind === 'warn' ? 'warn' : 'info', 5); };
+    this.hal.onSurvey = (id) => {
+      story.set('survey_' + id, 1);
+      const p = PLANET[id];
+      const text = `Orbital survey of ${p?.name ?? id} complete: ${p ? p.scan.length : 0} findings filed to the science log.`;
+      mission.note(text);
+      ui.toast(text, 'good', 6);
+      bus.emit('sfx', { id: 'ui_confirm', gain: 0.6, ui: true });
+    };
     this.hal.onSound = (id, gain) => {
       // "Scientific External Silence": no sound carried to an external camera in vacuum
       const pz = this.game.zones.get('platform') as any;
@@ -397,6 +407,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     if (this.hal && this.hal.phase !== 'berthed' && this.warp > this.hal.maxWarp()) this.warp = Math.max(1, this.hal.maxWarp());
     const step = dt * this.warp;
     this.hal?.step(step);
+    if (this.view?.system === 'asterion') this.flareWatch();
     this.met += step;
     if (this.pending && this.met >= this.pending.burnMet) { this.earthOffset += step * (this.dilation() - 1); this.startCruise(this.met - this.pending.burnMet); return; }
     this.earthOffset += step * (this.dilation() - 1);
@@ -583,7 +594,8 @@ export class OrbitZone extends Zone implements OrbitContext {
   /** the field seen from the ship: the lens replaces the live star field while the field is up */
   private placeWarpLens() {
     const h = this.hal;
-    const on = !!h && (this.mode === 'warp' || h.field > 0.004) && (this.game.zone === this || this.game.zone?.id === 'platform');
+    // only in the bubble (or while the field forms): sublight legs show the live sky
+    const on = !!h && ((this.mode === 'warp' && h.phase === 'warp') || h.field > 0.004) && (this.game.zone === this || this.game.zone?.id === 'platform');
     if (!on) { if (this.warpLens?.mesh.parent) this.warpLens.mesh.removeFromParent(); return false; }
     if (!this.starCube) this.starCube = this.captureStars();
     if (!this.warpLens) this.warpLens = new WarpLens();
@@ -738,13 +750,13 @@ export class OrbitZone extends Zone implements OrbitContext {
     const X = this.cruiseAxes.X.crossVectors(Y, Z);
     this.rotSys.set(X.x, X.y, X.z, 0, Y.x, Y.y, Y.z, 0, Z.x, Z.y, Z.z, 0, 0, 0, 0, 1);
     this.finishRot();
-    const tl = toLight(sp.r, sp.system, this.jd);
+    const tl = this.starLights(sp.r, sp.system);
     const sun = _s.set(tl[0], tl[1], tl[2]).normalize().applyMatrix4(_m4.extractRotation(this.rotSys));
     this.sunLocal.copy(sun);
     this.sunView.copy(sun);
     this.sky.lightRotation = null;
     this.sky.setSunDirection(sun);
-    this.sky.params.sunE = 20 * Math.max(1e-6, this.irradiance());
+    if (sp.system !== 'asterion') this.sky.params.sunE = 20 * Math.max(1e-6, this.irradiance());
     this.earthCentre.set(0, -1e12, 0);
     this.orientStars();
   }
@@ -1417,7 +1429,7 @@ export class OrbitZone extends Zone implements OrbitContext {
       this.view.dispose();
       this.view = new SystemView(b.system);
       this.view.showSun = false;
-      if (this.game.zone === this || this.game.zone?.id === 'endurance') this.game.renderer.spaceScene.add(this.view.group);
+      if (this.game.zone === this || this.game.zone?.id === 'endurance' || this.game.zone?.id === 'platform') this.game.renderer.spaceScene.add(this.view.group);
     }
     this.view.exclude.clear();
     if (id === 'earth') this.view.exclude.add('earth');
@@ -1664,8 +1676,8 @@ export class OrbitZone extends Zone implements OrbitContext {
   /** sun, sky and stars around a body other than the Earth (its globe is drawn by the system view) */
   private updateSkyGeneric() {
     const pos = state(this.body.id, this.jd).r;
-    // light from the system origin (the Sun, or Gargantua's disk)
-    const tl = toLight(pos, this.body.system, this.jd);
+    // light from the system origin (the Sun, or Gargantua's disk); at Asterion, each star its own light
+    const tl = this.starLights(pos, this.body.system);
     const sun = _s.set(tl[0], tl[1], tl[2]).normalize().applyMatrix4(_m4.extractRotation(this.rotSys));
     this.sunLocal.copy(sun);
     this.sunView.copy(sun);
@@ -1675,6 +1687,50 @@ export class OrbitZone extends Zone implements OrbitContext {
     if (this.skyRotation) this.earthCentre.applyQuaternion(this.skyRotation);
     // stars: catalogued in J2000 equatorial coordinates
     this.orientStars();
+  }
+
+  /** big flares of the pair: a radiation alert (the ship's storm shelter is the hibernation bay; EVAs wait) */
+  private flareSeen = 0;
+  private flareWatch() {
+    if (this.jd - this.flareSeen < 0.04) return;
+    for (const id of ['asterion_a', 'asterion_b']) {
+      const f = starFlare(id, this.jd);
+      if (f.level > 0.45) {
+        this.flareSeen = this.jd;
+        const t = `${BODY[id].name} flare (+${(f.level * 100).toFixed(0)} % in visible light): X-ray and proton alert. Surface dose rates up for a few hours; auroras expected in about a day.`;
+        mission.note(t);
+        ui.toast(t, 'warn', 6);
+        return;
+      }
+    }
+  }
+
+  /**
+   * The direction to the light from pos (system frame). At Asterion the first star (A) is the sky's sun and B a
+   * second, shadowless light with its own direction, brightness and colour; elsewhere a single source.
+   */
+  private starLights(pos: V3, system: string): V3 {
+    if (system !== 'asterion') {
+      // leaving the pair's light: the single star's own colour again
+      if (this.sky.second) {
+        this.sky.second = null;
+        this.sky.params.sunTint = system === 'gargantua' ? [1.0, 0.93, 0.82] : [...EARTH_ATMOSPHERE.sunTint] as [number, number, number];
+        delete this.sky.params.sunDisc; delete this.sky.params.sunDiscGain;
+      }
+      return toLight(pos, system, this.jd);
+    }
+    const [a, b] = asterionLights(pos, this.jd);
+    const rot = _m4b.extractRotation(this.rotSys);
+    this.sky.params.sunE = 20 * a.irr;
+    this.sky.params.sunTint = a.tint;
+    // the system view draws both discs (spots, flares, glare): the sky model draws none here
+    this.sky.params.sunDisc = [0, 0, 0];
+    this.sky.params.sunDiscGain = 0;
+    const d2 = (this.sky.second ??= { dir: new THREE.Vector3(), ratio: 0, tint: b.tint }).dir;
+    d2.set(b.v[0], b.v[1], b.v[2]).normalize().applyMatrix4(rot);
+    this.sky.second.ratio = b.irr / a.irr;
+    this.sky.second.tint = b.tint;
+    return a.v;
   }
 
   private orientStars() {

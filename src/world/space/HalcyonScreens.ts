@@ -132,15 +132,16 @@ export class HalcyonScreens {
     if (!h) return;
     const lock = h.interlocks();
     const frame = h.phase === 'warp' ? (h.progress < 0.02 ? 'SOL · BUBBLE' : h.progress > 0.98 ? 'ASTERION · BUBBLE' : 'INTERSTELLAR · BUBBLE')
-      : h.phase === 'approach' ? `${o.view.system === 'asterion' ? 'ASTERION' : 'SOL'} · APPROACH`
+      : h.phase === 'approach' ? `${o.view.system === 'asterion' ? 'ASTERION' : 'SOL'} · ${h.approach?.from ? 'TRANSFER' : 'APPROACH'}`
       : `${o.body.name.toUpperCase()} · LVLH · ${(h.altitude / 1000).toFixed(0)} km`;
-    const dest = h.route ? h.route.target : o.halcyonAway ? 'earth' : h.target;
+    const dest = h.approach ? h.approach.target : h.route ? h.route.target : o.halcyonAway && o.body.system !== 'asterion' ? 'earth' : o.body.system === 'asterion' ? o.body.id : h.target;
+    const relD = h.phase === 'approach' && h.approach ? Math.hypot(...h.approachRel(o.jd)) : 0;
     this.rows(ctx, 14 * s, 50 * s, W - 28 * s, s, [
       ['FRAME OF REFERENCE', frame],
       ['STATE', h.status, h.phase === 'berthed' ? C.green : h.phase === 'warp' ? C.cyan : C.amber],
       ['MODE', `${h.mode === 'auto' ? 'FULL AUTOPILOT' : 'MANUAL'}${h.assist ? ' · ASSIST' : ''}`],
       ['DESTINATION', (dest === 'earth' ? 'SOL · EARTH' : `ASTERION · ${String(dest).toUpperCase()}`)],
-      ['DISTANCE', h.phase === 'warp' ? `${h.lyToGo.toFixed(3)} ly to go` : `${ASTERION.distanceLy.toFixed(2)} ly · ${(ASTERION.distanceLy * 63241).toFixed(0)} AU`],
+      ['DISTANCE', h.phase === 'warp' ? `${h.lyToGo.toFixed(3)} ly to go` : h.phase === 'approach' ? `${relD > 1e9 ? (relD / 1.496e11).toFixed(4) + ' AU' : (relD / 1e3).toFixed(0) + ' km'} to go` : `${ASTERION.distanceLy.toFixed(2)} ly · ${(ASTERION.distanceLy * 63241).toFixed(0)} AU`],
       ['ARRIVAL ESTIMATE', h.phase === 'warp' || h.phase === 'approach' ? `${(h.eta / 86400).toFixed(2)} d` : 'ROUTE NOT ARMED'],
       ['BUBBLE', h.field > 0.001 ? `FIELD ${(h.field * 100).toFixed(0)} % · SYM ${(h.symmetry * 100).toFixed(2)} % · STAB ${(h.stability * 100).toFixed(0)} %` : 'FIELD STANDBY'],
       ['SAFETY', h.phase === 'warp' ? 'IN WARP' : lock.length ? `WARP INHIBIT · ${lock[0].toUpperCase().slice(0, 34)}` : 'INTERLOCKS CLEAR', lock.length && h.phase !== 'warp' ? C.amber : C.green],

@@ -201,27 +201,36 @@ export const BODIES: BodyDef[] = [
   {
     id: 'cindervale', name: 'Cindervale', kind: 'rocky', system: 'asterion', parent: 'asterion', R: 0.94 * R_EARTH_KM * km, GM: 0.83 * GM_EARTH, rotation: 86 * HOUR, pole: [10, 88], W0: 40,
     orbit: { a: 0.072 * AU, period: 10.18 * DAY, inc: 0.6, phase: 205 },
-    atmosphere: { rho0: 0.85, H: 7600, top: 70 * km, betaR: [2.4e-6, 3.9e-6, 6.4e-6], HR: 7600, betaM: 6e-5, HM: 6000, g: 0.8, betaD: [3.0e-5, 2.2e-5, 1.2e-5], betaDAbs: [0.4e-5, 0.9e-5, 1.6e-5], HD: 8000, limb: [0.9, 0.45, 0.35] },
-    maps: null, parkingAlt: 400 * km, blurb: 'Dark blue volcanic world: reflective mineral flats, jagged spires, a red-lit horizon. 0.45 bar of CO₂ and SO₂ haze, 40–160 °C.',
+    // the pink dust hugs the ground (IMAGE 24's fog) and the sulphate haze is high and thin: from orbit the navy
+    // crust shows through (IMAGE 23)
+    atmosphere: { rho0: 0.85, H: 7600, top: 70 * km, betaR: [2.4e-6, 3.9e-6, 6.4e-6], HR: 7600, betaM: 3e-5, HM: 2500, g: 0.8, betaD: [3.0e-5, 2.2e-5, 1.2e-5], betaDAbs: [0.4e-5, 0.9e-5, 1.6e-5], HD: 2200, limb: [0.62, 0.76, 1.0] },
+    maps: 'cindervale', parkingAlt: 400 * km, blurb: 'Dark blue volcanic world: reflective mineral flats, jagged spires, a red-lit horizon. 0.45 bar of CO₂ and SO₂ haze, 40–160 °C.',
   },
   {
     id: 'lyravia', name: 'Lyravia', kind: 'rocky', system: 'asterion', parent: 'asterion', R: 1.08 * R_EARTH_KM * km, GM: 1.12 * GM_EARTH, rotation: 29.5 * HOUR, pole: [40, 74], W0: 110,
     orbit: { a: 0.118 * AU, period: 21.37 * DAY, inc: 0.3, phase: 20 },
     atmosphere: { rho0: 1.3, H: 8400, top: 90 * km, betaR: [5.6e-6, 12.2e-6, 29.0e-6], HR: 8000, betaM: 2.4e-5, HM: 1300, g: 0.78, breathable: true, limb: [0.62, 0.72, 1.0] },
-    rings: { inner: 1.55 * 1.08 * R_EARTH_KM * km, outer: 2.35 * 1.08 * R_EARTH_KM * km },
-    maps: null, parkingAlt: 450 * km, blurb: 'Iridescent ringed world: pink and teal forests, floating-island uplands, rainbow shallows. 1.1 bar, breathable; six native animal species.',
+    // slender ringlets (IMAGE 09) at 1.64-1.84 radii over a faint dusty sheet: inside the Roche limit for ice,
+    // far inside the planet's Hill sphere (230 000 km)
+    rings: { inner: 1.55 * 1.08 * R_EARTH_KM * km, outer: 2.10 * 1.08 * R_EARTH_KM * km },
+    maps: 'lyravia', parkingAlt: 450 * km, blurb: 'Iridescent ringed world: pink and teal forests, floating-island uplands, rainbow shallows. 1.1 bar, breathable; six native animal species.',
   },
   {
     id: 'verdantis', name: 'Verdantis', kind: 'rocky', system: 'asterion', parent: 'asterion', R: 1.21 * R_EARTH_KM * km, GM: 1.6 * GM_EARTH, rotation: 41 * HOUR, pole: [120, 66], W0: 300,
     orbit: { a: 0.155 * AU, period: 32.2 * DAY, inc: 1.1, phase: 140 },
-    atmosphere: { rho0: 2.8, H: 9000, top: 110 * km, betaR: [5.0e-6, 13.0e-6, 24.0e-6], HR: 9000, betaM: 8e-5, HM: 2500, g: 0.8, limb: [0.45, 1.0, 0.85] },
-    maps: null, parkingAlt: 500 * km, blurb: 'Humid teal-green world of mist, marshes and bioluminescent vegetation. 2.3 bar, 18–42 °C. Plants only.',
+    // a green-scattering high haze (fiction: organic aerosols from the forests, absorbing red and blue) over a humid
+    // lower air: the cyan-green sky of IMAGE 26 and the green limb of IMAGE 25
+    atmosphere: { rho0: 2.8, H: 9000, top: 110 * km, betaR: [5.0e-6, 13.0e-6, 24.0e-6], HR: 9000, betaM: 8e-5, HM: 2500, g: 0.8, betaD: [0.7e-5, 1.6e-5, 1.0e-5], betaDAbs: [0.9e-5, 0.1e-5, 0.7e-5], HD: 7000, limb: [0.40, 1.0, 0.62] },
+    maps: 'verdantis', parkingAlt: 500 * km, blurb: 'Humid teal-green world of mist, marshes and bioluminescent vegetation. 2.3 bar, 18–42 °C. Plants only.',
   },
+  // Verdantis's two moons (the pale crescents over the Crescent Lookout): well inside its Hill sphere (350 000 km)
+  { id: 'ostra', name: 'Ostra', kind: 'rocky', system: 'asterion', parent: 'verdantis', R: 1450 * km, GM: 1.6e12, rotation: 0, pole: [120, 66], orbit: { a: 95000 * km, period: 0, inc: 1.5, phase: 60 }, maps: 'rhea', parkingAlt: 60 * km, blurb: 'Verdantis I: a pale, icy moon.' },
+  { id: 'pell', name: 'Pell', kind: 'rocky', system: 'asterion', parent: 'verdantis', R: 520 * km, GM: 7.1e10, rotation: 0, pole: [120, 66], orbit: { a: 148000 * km, period: 0, inc: 3.0, phase: 250 }, maps: 'callisto', parkingAlt: 30 * km, blurb: 'Verdantis II: small and dark.' },
   {
     id: 'nivalith', name: 'Nivalith', kind: 'rocky', system: 'asterion', parent: 'asterion', R: 0.86 * R_EARTH_KM * km, GM: 0.62 * GM_EARTH, rotation: 19 * HOUR, pole: [200, 58], W0: 75,
     orbit: { a: 0.26 * AU, period: 69.9 * DAY, inc: 2.2, phase: 290 },
     atmosphere: { rho0: 0.12, H: 11000, top: 70 * km, betaR: [1.2e-6, 2.2e-6, 5.5e-6], HR: 11000, betaM: 4e-6, HM: 8000, g: 0.75, limb: [0.7, 0.65, 1.0] },
-    maps: null, parkingAlt: 350 * km, blurb: 'Violet-white glacial silica world: storm-carved glass ridges, salt mirrors, obsidian canyons and polar auroras. 0.08 bar, −160 to −70 °C.',
+    maps: 'nivalith', parkingAlt: 350 * km, blurb: 'Violet-white glacial silica world: storm-carved glass ridges, salt mirrors, obsidian canyons and polar auroras. 0.08 bar, −160 to −70 °C.',
   },
   {
     id: 'edmunds', name: "Edmunds' planet", kind: 'rocky', system: 'gargantua', parent: 'gargantua', R: 6200 * km, GM: 3.58e14, rotation: 24.667 * HOUR, pole: [0, 90], orbit: { a: 120 * R_G, period: 0, inc: 5, phase: 260 },

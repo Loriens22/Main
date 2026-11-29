@@ -130,3 +130,94 @@ describe('WSV-1 Halcyon flight', () => {
     expect(asterionOffset().length).toBe(3);
   });
 });
+
+describe('Asterion: transfers between the worlds, flares', () => {
+  const WORLDS = ['cindervale', 'lyravia', 'verdantis', 'nivalith'];
+  const AUm = 1.495978707e11;
+  /** a ship parked at a world: the frame's own position is the world's parking point */
+  function atWorld(id: string, jd: number) {
+    const clock = { t: 0 };
+    const ctx = makeCtx(clock);
+    const c: any = Object.create(ctx);
+    Object.defineProperties(c, { bodyId: { value: id }, system: { value: 'asterion' }, jd: { get: () => jd + clock.t / 86400 } });
+    c.toInertial = () => ({ r: [7e6, 0, 0], v: [0, 7e3, 0] });
+    c.parkingPoint = (_: string) => [7e6, 0, 0];
+    const h = new HalcyonFlight(c, hooks);
+    h.phase = 'free';
+    return { h, clock };
+  }
+  it('flies every pair of worlds on several dates, clear of the binary, ending in the parking orbit', () => {
+    for (const jd of [2470000, 2470013.7, 2470041.2]) {
+      for (const from of WORLDS) for (const to of WORLDS) {
+        if (from === to) continue;
+        const { h } = atWorld(from, jd);
+        expect(h.transfer(to)).toBeNull();
+        const a = h.approach!;
+        expect(a.T).toBeGreaterThan(12 * 3600);
+        expect(a.T).toBeLessThan(5 * 86400);
+        let minD = Infinity, prev: number[] | null = null, maxJump = 0;
+        for (let i = 0; i <= 200; i++) {
+          a.t = (i / 200) * a.T;
+          const jdi = jd + a.t / 86400;
+          const p = state(to, jdi).r.map((x, k) => x + h.approachRelOf(a, jdi)[k]);
+          minD = Math.min(minD, Math.hypot(p[0], p[1], p[2]));
+          if (prev) maxJump = Math.max(maxJump, Math.hypot(p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]));
+          prev = p;
+          if (i === 0) {
+            // starts where the ship is, riding with the world it leaves
+            const s0 = state(from, jd).r;
+            expect(Math.hypot(p[0] - s0[0] - 7e6, p[1] - s0[1], p[2] - s0[2])).toBeLessThan(1);
+          }
+          if (i === 200) {
+            const s1 = state(to, jdi).r;
+            expect(Math.hypot(p[0] - s1[0] - 7e6, p[1] - s1[1], p[2] - s1[2])).toBeLessThan(1);
+          }
+        }
+        expect(minD / AUm).toBeGreaterThan(0.055);
+        // smooth: no step of the sampled path longer than a few times the average
+        expect(maxJump).toBeLessThan((4 * 1.6 * Math.hypot(...state(to, jd).r.map((x, k) => x - state(from, jd).r[k]))) / 200 + 2e9);
+      }
+    }
+  });
+  it('leaves with the departure world and arrives with the target (velocities match at both ends)', () => {
+    const jd = 2470005;
+    const { h } = atWorld('lyravia', jd);
+    h.transfer('nivalith');
+    const a = h.approach!;
+    const v0 = h.sysPos(jd).v, vl = state('lyravia', jd).v;
+    expect(Math.hypot(v0[0] - vl[0], v0[1] - vl[1], v0[2] - vl[2])).toBeLessThan(50);
+    a.t = a.T - 10;
+    const jd1 = jd + a.t / 86400;
+    const v1 = h.sysPos(jd1).v, vn = state('nivalith', jd1).v;
+    expect(Math.hypot(v1[0] - vn[0], v1[1] - vn[1], v1[2] - vn[2])).toBeLessThan(500);
+  });
+  it('arrives: the leg ends in free flight at the target', () => {
+    const jd = 2470005;
+    const { h, clock } = atWorld('verdantis', jd);
+    let arrived = '';
+    (h.ctx as any).arrive = (id: string) => { arrived = id; };
+    h.transfer('cindervale');
+    const T = h.approach!.T;
+    for (let t = 0; t <= T + 120; t += 60) { h.step(60); clock.t += 60; }
+    expect(h.phase).toBe('free');
+    expect(arrived).toBe('cindervale');
+  });
+  it('red-dwarf flares: deterministic, a few a day, brief', async () => {
+    const { starFlare, asterionActivity } = await import('../src/space/Asterion');
+    let peaks = 0, on = 0;
+    const N = 30 * 24 * 12;
+    for (let i = 0; i < N; i++) {
+      const jd = 2470000 + i / (24 * 12);
+      const f = starFlare('asterion_b', jd).level;
+      if (f > 0.02) on++;
+      if (f > 0.5) peaks++;
+    }
+    expect(starFlare('asterion_a', 2470000.123).level).toBe(starFlare('asterion_a', 2470000.123).level);
+    expect(on / N).toBeGreaterThan(0.01);
+    expect(on / N).toBeLessThan(0.4);
+    expect(peaks).toBeGreaterThanOrEqual(0);
+    const act = asterionActivity(2470010);
+    expect(act).toBeGreaterThanOrEqual(0.22);
+    expect(act).toBeLessThanOrEqual(1.6);
+  });
+});

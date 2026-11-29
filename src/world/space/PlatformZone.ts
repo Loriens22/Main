@@ -478,7 +478,7 @@ export class PlatformZone extends Zone {
          ['safe', 'Is it safe?', 'The stabilisers watch symmetry a thousand times a second. If anything drifts, the field drops and we are back in ordinary flight. The ship never warps berthed, with a pod out, or with a hatch open.']])],
       ['navigator', 'haldane', 'Dr. Isaac Haldane', 'Navigator · Astrometrist', { shirt: 'cloth_khaki', pants: 'cloth_navy', hair: 'hair_gray', scale: 1.0 }, talk(
         'Astrometry. Four point two four light-years, give or take a comet.',
-        [['target', 'Tell me about Asterion.', 'Two red dwarfs on a six-day orbit round each other, four planets round the pair. Lyravia is the one with life — six species confirmed by the probes. Cindervale, Verdantis and Nivalith have none that we know of.'],
+        [['target', 'Tell me about Asterion.', 'Two red dwarfs a day and a half round each other, three million kilometres apart, and four planets circling the pair. Lyravia is the one with life — six species confirmed by the probes. Cindervale, Verdantis and Nivalith have none that we know of.'],
          ['route', 'Our route?', 'Staging two thousand kilometres above Earth, clear of traffic; the field carries us the rest; we drop out short of the system and fly a conventional insertion into Lyravia orbit.']])],
       ['medic', 'brandt', 'Dr. Sofia Brandt', 'Medical Officer', { shirt: 'cloth_white', pants: 'cloth_white', hair: 'hair_blond', scale: 0.96, width: 0.93 }, talk(
         'Medical. Sit, breathe, let the arch take a look at you.',
