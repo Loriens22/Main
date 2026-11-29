@@ -26,9 +26,14 @@ export class WarpShip {
   /** the bubble's boundary: a faint caustic shell round the ship */
   bubbleMesh: THREE.Mesh | null = null;
   private time = 0;
+  /** the four ventral pod-bay doors seen from outside (two leaves each, sliding apart into the hull pockets) */
+  private podDoors: { leaves: { node: THREE.Object3D; base: THREE.Vector3; dir: THREE.Vector3; travel: number }[]; t: number; target: number }[] = [];
 
-  /** collide: false where the ship is walked through from inside (its exterior hulls would wall in the rooms) */
-  constructor(private phys: PhysicsWorld, private collide = true) { this.root.name = 'warpship'; }
+  /**
+   * collide: false where the ship is walked through from inside (its exterior hulls would wall in the rooms);
+   * doors: false where the pod bay's own stations (PodBay) stand in the openings
+   */
+  constructor(private phys: PhysicsWorld, private collide = true, private doors = true) { this.root.name = 'warpship'; }
 
   async load() {
     this.model = await assets.load('warpship');
@@ -94,12 +99,45 @@ export class WarpShip {
     this.bubbleMesh.visible = false;
     this.bubbleMesh.frustumCulled = false;
     this.root.add(this.bubbleMesh);
+    if (this.doors) await this.loadPodDoors();
     this.root.updateMatrixWorld(true);
     this.body = this.phys.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
     const inv = new THREE.Matrix4().copy(this.root.matrixWorld).invert();
     if (this.collide) this.phys.addTrimesh(this.model.colliders, { body: this.body, frameInv: inv, friction: 0.6, group: GROUP.WORLD });
     this.sync(true);
     return this;
+  }
+
+  /** the leaves of the bay stations' doors (pod_station.glb) in the four openings along the keel */
+  private async loadPodDoors() {
+    const st = await assets.load('pod_station');
+    const src = ['door_p', 'door_s'].map((n) => st.part(n)).filter(Boolean) as THREE.Object3D[];
+    for (const mk of this.model.ofKind('podbay').sort((a, b) => a.id.localeCompare(b.id))) {
+      const g = new THREE.Group();
+      g.position.copy(mk.node.position);
+      (mk.node.parent ?? this.model.root).add(g);
+      const leaves = src.map((n) => {
+        const c = n.clone(true);
+        g.add(c);
+        const ax = (n.userData.axis as number[] | undefined) ?? [1, 0, 0];
+        return { node: c, base: c.position.clone(), dir: new THREE.Vector3(ax[0], ax[2], -ax[1]).normalize(), travel: Number(n.userData.travel ?? 3) };
+      });
+      this.podDoors.push({ leaves, t: 0, target: 0 });
+    }
+  }
+
+  /** open or close a pod-bay door (slot 0..3); `snap` sets it at once */
+  setPodDoor(slot: number, open: boolean, snap = false) {
+    const d = this.podDoors[slot];
+    if (!d) return;
+    d.target = open ? 1 : 0;
+    if (snap) d.t = d.target;
+    this.poseDoors(d);
+  }
+
+  private poseDoors(d: WarpShip['podDoors'][number]) {
+    const e = d.t * d.t * (3 - 2 * d.t);
+    for (const l of d.leaves) l.node.position.copy(l.base).addScaledVector(l.dir, l.travel * e);
   }
 
   /** a marker's pose in zone space */
@@ -126,6 +164,11 @@ export class WarpShip {
 
   update(dt: number) {
     this.time += dt;
+    for (const d of this.podDoors) {
+      if (d.t === d.target) continue;
+      d.t = d.t + Math.sign(d.target - d.t) * Math.min(Math.abs(d.target - d.t), dt / 4.0);
+      this.poseDoors(d);
+    }
     // standby: a slow breath in the light channels; with the field up they burn steadily and brighter
     const breath = 0.5 + 0.5 * Math.sin(this.time * 0.9);
     const k = (1 - this.field) * (1.1 + 0.9 * breath) + this.field * 4.5;

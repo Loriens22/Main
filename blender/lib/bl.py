@@ -851,8 +851,39 @@ def bake_ao(objs, rays=20, local_dist=1.6, sky_dist=45.0, ground_z=None, occlude
                 colors[k + 2] = vis / rays
                 colors[k + 3] = 1.0 - math.sqrt(min(1.0, max(0.0, e)))
             total += len(poly.loop_indices)
+        _smooth_coplanar_corners(me, colors)
         ca.data.foreach_set("color", colors)
     print(f"  baked AO/visibility: {len(objs)} objects, {total} corners, {len(tris)} occluder tris, {len(L)} lights, {time.time() - t0:.1f}s")
+
+
+def _smooth_coplanar_corners(me, colors, cos_max=0.985):
+    """Average the baked occlusion, visibility and light (R, B, A) over the corners that share a vertex and lie in
+    (nearly) the same plane. A flat surface triangulated into long fan triangles (a plate round a window or a hatch)
+    otherwise gets a different value at each corner of the same vertex (each sample is pulled toward its own face
+    centre) and shades in a saw-tooth of light and dark wedges; across a real edge the corners stay distinct."""
+    by_v = {}
+    for poly in me.polygons:
+        n = poly.normal
+        for li in poly.loop_indices:
+            by_v.setdefault(me.loops[li].vertex_index, []).append((li, n))
+    for lst in by_v.values():
+        if len(lst) < 2:
+            continue
+        groups_ = []
+        for li, n in lst:
+            for gr in groups_:
+                if gr[0].dot(n) > cos_max:
+                    gr[1].append(li)
+                    break
+            else:
+                groups_.append((n.copy(), [li]))
+        for _n, lis in groups_:
+            if len(lis) < 2:
+                continue
+            for ch in (0, 2, 3):
+                m = sum(colors[li * 4 + ch] for li in lis) / len(lis)
+                for li in lis:
+                    colors[li * 4 + ch] = m
 
 
 def scene_lights(scale=1.0):

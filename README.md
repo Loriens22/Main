@@ -67,8 +67,22 @@ the crew access arm in the launch cavern and board there.
   moons) and the original Nivalith (silver-violet ice, indigo terrain, black glass fractures, storm belts,
   auroral ovals). The helm computer's Asterion page shows the live system map, each world's data, transfers
   between the worlds on the conventional drive (accelerate, turn over, brake into the parking orbit, bent clear
-  of the binary) and an orbital survey that files scan results. Coming next: the four landing pods (IMAGES
-  27–28) and the surfaces.
+  of the binary) and an orbital survey that files scan results. **The four landing pods** (IMAGES 27–28: an
+  orange core with the big spoked front window, white side tubes with their own wheel windows, a hatch at the back,
+  four rugged wheel legs and the nose leg, a cabin for a pilot and two passengers with a touchscreen console): they
+  hang in four stations along the keel, each on its docking column in the latch claws, behind a glass pressure wall
+  with a gate onto the crew walkway and an access bridge to the hatch. Walk aboard, close the hatch, take the pilot
+  seat (Use) and the pod computer opens (M or Y, Computer on a phone; thirteen pages: mission, navigation with the
+  landing zones and their hazards, auto land, manual descent, terrain radar, systems, environment, fuel and energy,
+  comms, autopilot, docking, repair and creative assist). **AUTOMATIC PLANETARY LANDING**: the hatch locks, the
+  checks run, the bridge retracts and the gate seals, an exact ten-second countdown (the launch well vents and the
+  ventral doors part), the claws release and the pod drops out under the hull, then deorbit, a belly-first entry,
+  powered descent and touchdown on the chosen zone, all within two minutes of real time. On the ground the hatch
+  opens and you step out. **AUTOMATIC RETURN / DOCK WITH WARP STARSHIP** climbs to a rendezvous behind the
+  Halcyon, flies the capture approach up through the open bay doors into the station, and the claws, doors,
+  pressure, bridge and gate cycle back (again within two minutes). The Halcyon holds her orbit while any pod is
+  away; RECOVER POD, RESTORE SAFE ORBIT and RETURN TO STARSHIP are the fail-safes. The pods' identities, stations,
+  propellant, condition and whereabouts are kept in the save. Coming next: the surfaces of the four worlds.
 - **Lazarus worlds**: Miller's wave world (wreck and beacon), Mann's ice world (shelter and robot), Edmunds'
   desert (base and old lander).
 - **Speculative life** (switchable to a conservative science mode in the settings): animals in Miller's ocean
@@ -89,6 +103,7 @@ the crew access arm in the launch cavern and board there.
 | Submersible | W S A D, Space / C up / down, Shift boost, L lamps | | stick, Up, Down, Boost, Lamps |
 | Flying | stick or W S A D pitch / yaw, Q E roll, Shift / Ctrl throttle, Z max, X cut, I J K L U O translation, R SAS, N gear, Y autopilot | | stick, Roll L/R, Thr +/-, Max, Cut, RCS pad, SAS, Auto, VTOL; Gear, Lights, Camera in the top strip |
 | Halcyon helm (pilot seat) | W S · A D · Q E pitch · yaw · roll, I K J L U O translation, Shift / Ctrl throttle, Z max, X cut, R Stability Assist, V camera, M or Y helm computer | | stick, Roll L/R, Thr +/-, Max, Cut, RCS pad, SAS, Camera, Computer |
+| Landing pod (seated) | M or Y pod computer (AUTO LAND, AUTOMATIC RETURN, recovery aids), F stand up (locked from the countdown until touchdown), V camera in flight | | Computer, Stand, Use; in flight the flying controls |
 | Skip the farm–NASA drive (in the pickup, Creative fast travel) | K, or the pause menu | | Skip drive (top strip), or Menu |
 | Pause menu | Esc | Start | Menu |
 

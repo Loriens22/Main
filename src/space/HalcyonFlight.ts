@@ -405,6 +405,27 @@ export class HalcyonFlight {
     }
   }
 
+  /**
+   * Mission time passing while the ship is not being flown in this zone (a pod's flight, a stay on the surface): in
+   * free flight she coasts on her orbit exactly (two-body); berthed or in warp nothing moves here.
+   */
+  coast(dt: number) {
+    if (dt <= 0 || this.phase !== 'free') return;
+    if (!this.ri) { const st = this.ctx.toInertial(this.p, this.v); this.ri = st.r; this.vi = st.v; }
+    const st = propagate(this.ri, this.vi, this.ctx.GM, dt);
+    this.ri = st.r; this.vi = st.v;
+    this.t += dt;
+    if (this.survey && (this.survey.t += dt) >= this.survey.T) { const id = this.survey.id; this.survey = null; this.onSurvey(id); }
+  }
+
+  /** her inertial (body-centred) orbit from now: where a pod's ascent must meet her */
+  orbitFn(): ((t: number) => { r: V3; v: V3 }) | null {
+    if (this.phase !== 'free') return null;
+    if (!this.ri) { const st = this.ctx.toInertial(this.p, this.v); this.ri = st.r; this.vi = st.v; }
+    const r0 = this.ri, v0 = this.vi, GM = this.ctx.GM;
+    return (t: number) => propagate(r0, v0, GM, t);
+  }
+
   // ------------------------------------------------------------------------------------------- in-system flight
   /** time (s) and distance (m) of a transfer to another world of this system, if begun now */
   transferEstimate(target: string) {

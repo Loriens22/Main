@@ -776,11 +776,11 @@ def pod_bay(F):
     y0, y1 = PB
     F.floor(2.9, y0, 4.6, y1, ZW, "grating")
     D.box((1.8, y1 - y0, 0.05), at=(3.75, (y0 + y1) / 2, ZW - 0.42), mat="metal_dark", bevel=0)   # tray under the grating
-    F.rail([(2.92, y0 + 0.3, ZW), (2.92, y1 - 0.3, ZW)], h=1.05)
+    # (the handrail along the glass wall is laid with the wall, broken at the gates)
     F.rail([(4.62, -12.8, ZW), (4.62, y1 - 0.3, ZW)], h=1.05)
-    # bay floor: the ventral doors (yellow borders), between them deck plates
+    # bay floor: the ventral doors (their leaves are the station hardware, pod_station.glb), yellow borders, deck
+    # plates between them
     for y in POD_Y:
-        D.box((5.6, 7.2, 0.1), at=(0, y, ZB0 - 0.05), mat="hull_gray", bevel=0.02)
         for (dx, dy, sx, sy) in ((0, 3.62, 5.8, 0.16), (0, -3.62, 5.8, 0.16), (2.88, 0, 0.16, 7.4), (-2.88, 0, 0.16, 7.4)):
             D.box((sx, sy, 0.04), at=(dx, y + dy, ZB0 + 0.02), mat="paint_yellow")
     edges = sorted((y - 3.6, y + 3.6) for y in POD_Y)
@@ -799,18 +799,43 @@ def pod_bay(F):
     for y in (y0, y1):
         F.wall((-4.7, y), (4.7, y), ZB0, ZB1, (), "padding_gray", t=0.2)
     ceil_rect_holes(F, -4.7, y0, 4.7, y1, ZB1, "padding_gray", [(2.85, -18.7, 4.7, -13.0)])
-    # the stations: collar overhead, cradle arms, number, preflight display at the walkway, an access bridge gate
+    # the stations (their docking column, latch claws, access bridge and door leaves are pod_station.glb at the
+    # `podbay` markers): number, preflight display at the walkway, the pressure gate in the glass wall
+    GX, GW, GH = 2.90, 1.2, 2.1
     for i, y in enumerate(POD_Y):
-        D.tube(1.9, 1.6, 0.5, at=(0, y, ZB1 - 0.45), mat="metal_gunmetal", segs=40)
-        for k in range(4):
-            a = math.radians(45 + 90 * k)
-            D.box((0.25, 0.25, 2.2), at=(1.8 * math.cos(a), y + 1.8 * math.sin(a), ZB1 - 1.6), mat="paint_yellow", bevel=0.03)
         D.text(f"0{i + 1}", size=1.2, M=T((-2.78, y, ZW + 1.0)) @ RZ(-90) @ RX(90), mat="paint_yellow", depth=0.01)
         F.screen(f"pod{i + 1}", T((4.56, y + 1.6, ZW + 1.4)) @ RZ(-90), w=0.7, h=0.42)
         marker("terminal", f"pod{i + 1}", at=(4.3, y + 1.6, ZW + 1.2), label=f"POD 0{i + 1} · preflight")
-        D.box((0.05, 1.2, 1.05), at=(2.92, y, ZW + 0.55), mat="paint_yellow", bevel=0.01)
-        marker("podbay", f"0{i + 1}", at=(0, y, ZB0), gate=[2.92, y, ZW])
+        F.slide(f"podgate{i + 1}", T((GX - 0.12, y + GW / 2, 0)) @ RZ(-90), 0.0, ZW, GW, GH,
+                t=0.24, thick=0.08, label=f"Pod {i + 1} gate", mat="paint_gray", auto=1.8, time=0.9, sound="hatch")
+        marker("podbay", f"0{i + 1}", at=(0, y, ZB0), gate=[GX, y, ZW])
         light(F.uid("hal_l"), at=(3.6, y, ZB1 - 0.5), color=(1.0, 0.95, 0.85), power=12, dist=9, bake=36, group="hal", room="podbay")
+    # the glass pressure wall between the crew walkway and the launch wells (the wells are depressurised for a
+    # launch; the walkway never is): framed panes above the walkway, solid below, gates at the stations
+    gates = sorted((y - GW / 2 - 0.08, y + GW / 2 + 0.08) for y in POD_Y)
+    spans = []
+    ya = y0
+    for (g0, g1) in gates:
+        spans.append((ya, g0))
+        ya = g1
+    spans.append((ya, y1))
+    for (a, b) in spans:
+        if b - a < 0.05:
+            continue
+        n = max(1, int((b - a) / 1.8))
+        for k in range(n):
+            pa, pb = a + (b - a) * k / n, a + (b - a) * (k + 1) / n
+            D.box((0.03, pb - pa - 0.08, ZB1 - ZW - 0.12), at=(GX, (pa + pb) / 2, (ZW + ZB1) / 2), mat="glass", bevel=0)
+        for k in range(n + 1):
+            D.box((0.1, 0.08, ZB1 - ZW), at=(GX, a + (b - a) * k / n, (ZW + ZB1) / 2), mat="metal_dark", bevel=0.01)
+        D.box((0.12, b - a, 0.1), at=(GX, (a + b) / 2, ZW + 0.05), mat="metal_dark", bevel=0.01)
+        D.box((0.12, b - a, 0.1), at=(GX, (a + b) / 2, ZB1 - 0.05), mat="metal_dark", bevel=0.01)
+        C.box((0.1, b - a, ZB1 - ZW), at=(GX, (a + b) / 2, (ZW + ZB1) / 2), mat="concrete")
+        if b - a > 0.8:
+            F.rail([(GX + 0.14, a + 0.2, ZW), (GX + 0.14, b - 0.2, ZW)], h=1.0)
+    for (g0, g1) in gates:
+        D.box((0.12, g1 - g0, ZB1 - ZW - GH - 0.1), at=(GX, (g0 + g1) / 2, (ZW + GH + 0.1 + ZB1) / 2), mat="metal_dark", bevel=0.01)
+        C.box((0.1, g1 - g0, ZB1 - ZW - GH), at=(GX, (g0 + g1) / 2, (ZW + GH + ZB1) / 2), mat="concrete")
     for k in range(int((y1 - y0) / 3.0)):
         E.box((0.05, 0.6, 0.02), at=(4.55, y0 + 1.5 + k * 3.0, ZW + 0.05), mat="emit_amber")
     F.sign(T((4.56, -22.5, ZW + 2.0)) @ RZ(-90), "POD BAY · BAY DOORS INTERLOCKED · NO ENTRY BELOW THE WALKWAY DURING LAUNCH", w=3.0, h=0.2, bg="paint_yellow")

@@ -29,6 +29,7 @@ from mathutils import Matrix, Vector  # noqa: E402
 RING_RO, RING_RI, RING_W2 = 60.0, 50.5, 8.0
 Y_RF, Y_RA = 30.0, -45.0
 CORE_R = 7.0
+POD_YS = (8.0, -1.0, -10.0, -19.0)   # the four pod stations along the keel (the interior's POD_Y)
 Y_S, S_R = 50.0, 30.0              # saucer centre and radius
 NAME = "WSV-1 HALCYON"
 
@@ -399,7 +400,10 @@ def bridge(P, G):
 # ----------------------------------------------------------------------------- the spine and its modules
 def spine(P, G):
     # the main hull cylinder, narrowing into the back of the saucer hub (no end discs: the decks run through)
-    ycyl(P, CORE_R, 22.0, -50.0, segs=64, caps=False)
+    # (in sections, broken at the four pod-bay doors so the ventral openings can be cut through)
+    cuts = sorted([-50.0, 22.0] + [y + d for y in POD_YS for d in (-3.8, 3.8)])
+    for a, b in zip(cuts[:-1], cuts[1:]):
+        ycyl(P, CORE_R, b, a, segs=64, caps=False)
     ycyl(P, CORE_R, 38.0, 22.0, r2=5.0, segs=64, caps=False)
     # joint bands
     for y in range(-46, 22, 8):
@@ -436,14 +440,21 @@ def spine(P, G):
     for k in range(3):
         a = 120 * k
         P.box((0.5, 0.5, 0.9), M=T((dock.x, dock.y, dock.z + 2.9)) @ R(a, "Z") @ T((2.7, 0, 0)), mat="paint_yellow", bevel=0.05)
-    # four ventral pod-bay doors along the keel, numbered
-    for i, y in enumerate((8.0, -1.0, -10.0, -19.0)):
+    # four ventral pod-bay doors along the keel (the leaves are the stations' own hardware, pod_station.glb): the
+    # hull is open above them (cut in build()); a door well joins the flat doors to the round hull; numbered
+    for i, y in enumerate(POD_YS):
         c = Vector((0, y, -CORE_R - 0.02))
-        P.box((6.0, 7.6, 0.2), at=(c.x, c.y, c.z - 0.06), mat="hull_gray", bevel=0.05)
         for (dx, dy, sx, sy) in ((0, 3.85, 6.2, 0.14), (0, -3.85, 6.2, 0.14), (3.05, 0, 0.14, 7.8), (-3.05, 0, 0.14, 7.8)):
             P.box((sx, sy, 0.22), at=(c.x + dx, c.y + dy, c.z - 0.06), mat="paint_yellow")
-        P.box((0.1, 7.4, 0.22), at=(c.x, c.y, c.z - 0.07), mat="hull_seam")
-        text_on(P, f"0{i + 1}", 1.6, (2.0, y, c.z - 0.18), (0, 1, 0), (0, 0, -1), mat="paint_black")
+        zh = -math.sqrt(CORE_R ** 2 - 3.02 ** 2)
+        for sx in (-1, 1):
+            P.box((0.08, 7.64, zh - (-7.08) + 0.1), at=(sx * 3.04, y, (zh - 7.08) / 2 + 0.05), mat="hull_gray", bevel=0)
+        arc = [(x, -math.sqrt(CORE_R ** 2 - x * x) + 0.05) for x in [3.04 - 6.08 * k / 16 for k in range(17)]]
+        for sy in (-1, 1):
+            P.prism([(-3.04, -7.08), (3.04, -7.08)] + arc, 0.08, plane="XZ", M=T((0, y + sy * 3.82 - 0.04, 0)), mat="hull_gray", bevel=0)
+        nrm = Vector((4.35, 0, -math.sqrt(CORE_R ** 2 - 4.35 ** 2))).normalized()
+        p = nrm * (CORE_R + 0.02)
+        text_on(P, f"0{i + 1}", 1.4, (p.x, y, p.z), (0, 1, 0), nrm[:], mat="paint_black")
     # registration sleeve with the ship's name and project patches
     ycyl(P, CORE_R + 0.9, -15.0, -25.0, mat="hull_white", segs=64, bevel=0.15, caps=False)
     for y in (-15.0, -25.0):
@@ -594,6 +605,8 @@ def build():
     n = H.cut_faces(lambda c: 13.0 < c.y < 24.5 and c.x * c.x + c.z * c.z < 6.9 * 6.9)
     # ... and under the companionway housing the stair from the hall rises through the saucer's top
     n += H.cut_faces(lambda c: -5.9 < c.x < -2.8 and 41.3 < c.y < 45.3 and 2.5 < c.z < 7.44)
+    # ... and over the four pod-bay doors the pods leave and return through
+    n += H.cut_faces(lambda c: abs(c.x) < 3.05 and c.z < -5.0 and any(abs(c.y - y) < 3.82 for y in POD_YS))
     print(f"  hull opened where the decks pass through: {n} faces")
     hull = H.finish(col=0)
     glass = G.finish(col=0, shadow=0)
@@ -602,8 +615,8 @@ def build():
     collision()
     marker("engine", "main", at=(0, -74.0, 0))
     marker("dock", "dorsal", at=(0, -32.0, CORE_R + 3.0), dir=[0, 0, 1], up=[0, 1, 0], label="Dorsal docking collar")
-    for i, y in enumerate((8.0, -1.0, -10.0, -19.0)):
-        marker("podbay", f"0{i + 1}", at=(0, y, -CORE_R - 0.2))
+    for i, y in enumerate(POD_YS):
+        marker("podbay", f"0{i + 1}", at=(0, y, -6.6))
     marker("view", "bow", at=(48.0, 118.0, 26.0))
     bake_ao([hull, rf, ra], local_dist=6.0)
     return hull, glass, rf, ra

@@ -22,6 +22,8 @@ import { ui } from '../../ui/store';
 import { mission } from '../../mission/Mission';
 import { story } from '../../core/Story';
 import { PLANET, starFlare } from '../../space/Asterion';
+import { planPodDescent, podPerf, pods, POD_SPEC } from '../../space/Pods';
+import { podDecals } from './PodVisuals';
 import { AscentSim } from '../../mission/Ascent';
 import { LaunchStack } from '../../mission/LaunchStack';
 import { Model } from '../../render/Assets';
@@ -46,6 +48,9 @@ import { EntryPlasma, PlasmaGas } from '../../render/EntryPlasma';
 import type { SurfaceZone } from './SurfaceZone';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion();
+/** the capture approach of a returning pod: from the rendezvous point to 45 m under its station, then up to the doors */
+interface PodCapture { p0: THREE.Vector3; v0: THREE.Vector3; q0: THREE.Quaternion; below: THREE.Vector3; end: THREE.Vector3; qEnd: THREE.Quaternion; slot: number }
+
 const _x = new THREE.Vector3(), _z = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _c = new THREE.Color(), _c2 = new THREE.Color();
 const _qI = new THREE.Quaternion(), _qa = new THREE.Quaternion(), _qb = new THREE.Quaternion(), _m4b = new THREE.Matrix4();
 const _wp = new THREE.Vector3(), _wq = new THREE.Quaternion(), _wqi = new THREE.Quaternion();
@@ -922,10 +927,212 @@ export class OrbitZone extends Zone implements OrbitContext {
     return null;
   }
 
+  // ------------------------------------------------------------------------------------------- the Halcyon's pods
+  /** the landing pod flying in this zone (built from the same model as the bay's four) */
+  pod: Spacecraft | null = null;
+  private podLoading: Promise<Spacecraft> | null = null;
+  /** which pod, and what it is doing here: separating from the bay, flying its program, or the capture approach */
+  podOps: { i: number; stage: 'separate' | 'flight' | 'capture'; t: number; cap?: PodCapture } | null = null;
+  /** the craft the flight programs drive: Ranger 1, or a pod */
+  get flyer(): Spacecraft { return this.podOps && this.pod ? this.pod : this.ranger!; }
+
+  private ensurePod(): Promise<Spacecraft> {
+    if (this.pod) return Promise.resolve(this.pod);
+    if (!this.podLoading) {
+      this.podLoading = assets.load('landing_pod').then((m) => {
+        const c = new Spacecraft('pod', POD_SPEC, m, this.phys, this.lights);
+        c.root.visible = false;
+        c.setGear(false);
+        c.gearT = 0;
+        this.root.add(c.root);
+        this.pod = c;
+        return c;
+      });
+    }
+    return this.podLoading;
+  }
+
+  /** A pod dropped clear of the Halcyon's bay (zone pose and velocity): separation, then the automatic landing. */
+  async podFly(i: number, p: THREE.Vector3, q: THREE.Quaternion, v: THREE.Vector3) {
+    const c = await this.ensurePod();
+    const r = pods.get(i);
+    pods.active = i;
+    podDecals(c.model, `0${i + 1}`);
+    c.model.root.userData.podId = r.id;
+    c.fuel = r.fuel;
+    c.infiniteFuel = this.game.settings.creative.unlimitedResources;
+    c.root.visible = true;
+    c.setCarried(false);
+    c.setGear(false); c.gearT = 0;
+    c.place(p, q, v);
+    r.state = 'descent'; r.body = this.body.id; r.hatch = 'locked'; r.gear = 'up'; r.docked = false;
+    const flight = this.game.services.flight as Flight;
+    if (flight.craft) flight.leave(true);
+    this.podOps = { i, stage: 'separate', t: 0 };
+    // she has just dropped through the open doors (they close behind her)
+    this.warpShip?.setPodDoor(r.slot, true, true);
+    flight.enter(c, this.env, 'pod_pilot');
+    flight.canLeave = () => 'The harness stays locked until the pod is down (or docked).';
+    ui.toast(`${r.id} clear of the Halcyon · separation`, 'info', 3);
+  }
+
+  /** the pod's steps in this zone outside the programs: separation coast, then the capture approach */
+  private podStep(dt: number) {
+    const ops = this.podOps, c = this.pod!;
+    if (!ops) return;
+    ops.t += dt;
+    if (ops.stage !== 'capture' && ops.t > 3) this.warpShip?.setPodDoor(pods.get(ops.i).slot, false);
+    if (ops.stage === 'separate') {
+      // reaction control holds the attitude while the drop carries her clear (~25 m in three seconds)
+      c.rot.set(0, 0, 0); c.trans.set(0, 0, 0); c.sas = 'hold';
+      if (ops.t > 2.6) {
+        const e = this.podBeginDescent();
+        if (e) { ui.toast(e, 'warn', 6); mission.note(`${pods.get(ops.i).id}: ${e} Returning to the bay.`); this.podCaptureStart(c.position(new THREE.Vector3()), c.velocity(new THREE.Vector3())); }
+      }
+    } else if (ops.stage === 'capture') this.podCaptureStep(dt);
+  }
+
+  /** the landing program for the pod: to the chosen landing zone of the world below */
+  private podBeginDescent(): string | null {
+    const ops = this.podOps!, c = this.pod!, b = this.body, r = pods.get(ops.i);
+    const sites = PLANET[b.id]?.sites ?? [];
+    const site = sites.find((x) => x.id === r.site) ?? sites[0];
+    if (!site) return `No certified landing zone at ${b.name}.`;
+    r.site = site.id;
+    b.landing = { zone: `surface:${b.id}`, lat: site.lat, lon: site.lon, site: `${site.name} (${site.id.toUpperCase()})` };
+    const pos = c.position(new THREE.Vector3()).sub(c.comModel.clone().applyQuaternion(c.quaternion(new THREE.Quaternion())));
+    const s0 = this.lvlhToInertial(pos, c.velocity(new THREE.Vector3()));
+    const jd0 = this.jd;
+    const sf = siteFunction(b, jd0);
+    const perf = podPerf(r.fuel);
+    // a window over the site in daylight if there is one soon (the wait is compressed to a few seconds)
+    const daylight = (t: number) => {
+      const jd = jd0 + t / 86400, st = sf(t), bp = state(b.id, jd).r;
+      const toSun = unit(scale(add(bp, st.r), -1));
+      return dot(toSun, st.up) > Math.sin((4 * Math.PI) / 180) && t < 2 * 86400;
+    };
+    const plan = planPodDescent(b, s0.r, s0.v, perf, sf, daylight);
+    if (!plan) return 'No landing window: the site does not pass under the orbit.';
+    const f = new GuidedFlight(b, s0.r, s0.v, perf, 'descent', sf);
+    f.infiniteFuel = this.game.settings.creative.unlimitedResources;
+    f.armDescent(plan.tDeorbit, plan.rp);
+    const pr = new FlightProgram('descent', f, b, jd0, this.met);
+    pr.pod = true;
+    ops.stage = 'flight';
+    this.startFlight(pr);
+    mission.note(`${r.id}: automatic landing at ${b.landing.site}, ${b.name}: deorbit burn in ${(plan.tDeorbit / 60).toFixed(0)} min (time compressed).`);
+    return null;
+  }
+
+  /**
+   * RECOVER POD (fail-safe aid): whatever the pod is doing in this zone, it is brought home: the program is ended,
+   * the pod set 600 m behind the Halcyon on her orbit (an assisted step, said so), and the capture approach flown.
+   */
+  podRecoverAssist(): string | null {
+    const ops = this.podOps, c = this.pod;
+    if (!ops || !c) return 'No pod in flight here.';
+    if (ops.stage === 'capture') return 'Already on the capture approach.';
+    if (this.flightProg) {
+      this.flightProg = null;
+      this.mode = 'orbit';
+      this.game.renderer.shake = 0;
+      this.resetEndurancePose();
+      this.sky.dome.visible = this.sky.enabled && this.skyDome();
+    }
+    const L = this.lvlh();
+    const back = new THREE.Vector3(-600, 0, 0);
+    void L;
+    c.setCarried(false);
+    c.place(back, c.quaternion(new THREE.Quaternion()), new THREE.Vector3(0, 0, 0));
+    c.throttle = 0; c.lift = 0; c.plumeWhileCarried = false;
+    mission.note(`${pods.get(ops.i).id}: RECOVER POD (assisted): set 600 m behind the Halcyon; capture approach.`);
+    ui.toast('RECOVER POD · assisted recovery to the Halcyon', 'warn', 5);
+    this.podCaptureStart(back, new THREE.Vector3(0, 0, 0));
+    return null;
+  }
+
+  /** The ascent of a pod arrives behind the Halcyon: the capture approach up into its station. */
+  private podCaptureStart(p: THREE.Vector3, v: THREE.Vector3) {
+    const ops = this.podOps!, c = this.pod!, h = this.hal;
+    const r = pods.get(ops.i);
+    const slot = pods.slotFor(ops.i);
+    r.slot = slot;
+    r.state = 'capture';
+    // the station in the ship's frame (three): the pod hangs 2.38 m above the bay floor at -6.6 m, its station
+    // along the keel; the approach ends 9 m below that, under the open doors
+    const yb = [8.0, -1.0, -10.0, -19.0][slot];
+    const restShip = new THREE.Vector3(0, -6.6 + 2.38, -yb);
+    const endShip = restShip.clone().add(new THREE.Vector3(0, -9, 0));
+    const toZone = (x: THREE.Vector3) => x.clone().applyQuaternion(h.q).add(h.p);
+    const qEnd = h.q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2));
+    const below = toZone(endShip.clone().add(new THREE.Vector3(0, -45, 0)));
+    c.setCarried(true);
+    c.setGear(false);
+    ops.stage = 'capture';
+    ops.t = 0;
+    ops.cap = { p0: p.clone(), v0: v.clone(), q0: c.quaternion(new THREE.Quaternion()), below, end: toZone(endShip), qEnd, slot };
+    const flight = this.game.services.flight as Flight;
+    flight.engage({ name: 'Automatic return', carriedOk: true, step: () => false, status: () => `Capture approach · station 0${slot + 1}` } as any);
+    mission.note(`${r.id}: rendezvous ${(p.distanceTo(h.p) / 1000).toFixed(2)} km from the Halcyon. Capture approach to station 0${slot + 1}; bay doors opening.`);
+    this.warpShip?.setPodDoor(slot, true);
+  }
+
+  private podCaptureStep(dt: number) {
+    const ops = this.podOps!, c = this.pod!, k = ops.cap!;
+    const T1 = 16, T2 = 7;
+    const t = ops.t;
+    const ease = (x: number) => { const u = clamp(x, 0, 1); return u * u * (3 - 2 * u); };
+    const pos = new THREE.Vector3(), vel = new THREE.Vector3();
+    if (t < T1) {
+      // from the rendezvous point to 45 m under the station: a smooth reaction-control translation
+      const u = t / T1, e = ease(u);
+      // carried velocity blends out of the arrival drift
+      const drift = k.v0.clone().multiplyScalar(t * (1 - u) * 0.5);
+      pos.copy(k.p0).lerp(k.below, e).add(drift);
+      vel.copy(k.below).sub(k.p0).multiplyScalar(6 * u * (1 - u) / T1);
+    } else {
+      const u = (t - T1) / T2, e = ease(u);
+      pos.copy(k.below).lerp(k.end, e);
+      vel.copy(k.end).sub(k.below).multiplyScalar(6 * u * (1 - u) / T2);
+    }
+    const q = k.q0.clone().slerp(k.qEnd, ease(t / (T1 * 0.7)));
+    // the model origin is the belly centre: carry() takes the centre of mass
+    c.carry(pos.clone().add(c.comModel.clone().applyQuaternion(q)), q, vel);
+    c.plumeWhileCarried = false;
+    c.trans.set(0, t < T1 ? 0.4 : 0.2, 0);
+    if (t >= T1 + T2) {
+      // under the station: the bay takes her in (the player comes back aboard in the pod)
+      const i = ops.i;
+      this.podOps = null;
+      c.root.visible = false;
+      c.trans.set(0, 0, 0);
+      const flight = this.game.services.flight as Flight;
+      flight.canLeave = null;
+      flight.leave(true);
+      void this.game.gotoZone('platform', { fade: false, onEnter: (z) => (z as any).podArrived(i) });
+    }
+  }
+
   /** The ascent program arriving from the surface a few kilometres up. */
   takeFlight(pr: FlightProgram) {
     // the Endurance has stayed in its parking orbit (re-laying it would move the ship)
     if (this.body.id !== pr.body.id) this.setBody(pr.body.id);
+    if (pr.pod) {
+      // a landing pod climbing back to the Halcyon: the pod craft flies the program, the capture follows
+      const i = pr.podIndex, r = pods.get(i);
+      pods.active = i;
+      r.state = 'ascent'; r.body = pr.body.id; r.docked = false; r.hatch = 'locked'; r.gear = 'up';
+      void this.ensurePod().then((c) => {
+        podDecals(c.model, `0${i + 1}`);
+        c.model.root.userData.podId = r.id;
+        c.fuel = r.fuel;
+        c.infiniteFuel = this.game.settings.creative.unlimitedResources;
+        c.setGear(false); c.gearT = 0;
+        this.podOps = { i, stage: 'flight', t: 10 };
+        this.startFlight(pr);
+      });
+      return;
+    }
     this.startFlight(pr);
   }
 
@@ -965,7 +1172,7 @@ export class OrbitZone extends Zone implements OrbitContext {
   }
 
   private startFlight(pr: FlightProgram) {
-    const c = this.ranger!;
+    const c = this.flyer;
     const id = pr.body.id;
     void this.showBooster(pr);
     this.plasma?.setGas((id === 'titan' ? 'titan' : id === 'venus' || id === 'mars' ? 'co2' : 'air') as PlasmaGas);
@@ -975,7 +1182,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     c.root.visible = true;
     c.setCarried(true);
     const flight = this.game.services.flight as Flight;
-    if (flight.craft !== c) { if (flight.craft) flight.leave(true); flight.enter(c, this.env, 'pilot_l'); }
+    if (flight.craft !== c) { if (flight.craft) flight.leave(true); flight.enter(c, this.env, this.podOps ? 'pod_pilot' : 'pilot_l'); }
     flight.engage(new ProgramPilot(pr));
     this.flightPose(true);
   }
@@ -989,8 +1196,9 @@ export class OrbitZone extends Zone implements OrbitContext {
       // the ground is close enough to be drawn in detail: the surface zone takes over
       this.flightProg = null;
       this.mode = 'orbit';
-      this.rangerFuel = f.fuel;
-      this.ranger!.root.visible = false;
+      if (this.podOps) { pods.get(this.podOps.i).fuel = Math.max(0, f.fuel); this.podOps = null; }
+      else this.rangerFuel = f.fuel;
+      this.flyer.root.visible = false;
       this.game.renderer.shake = 0;
       this.plasma?.update(0, 0, _v.set(0, 0, 0), _v, 1);
       this.resetEndurancePose();
@@ -1002,13 +1210,13 @@ export class OrbitZone extends Zone implements OrbitContext {
 
   /** Back in the Endurance's frame a kilometre or so behind it: the docking autopilot takes over. */
   private finishAscent() {
-    const pr = this.flightProg!, f = pr.f, c = this.ranger!;
+    const pr = this.flightProg!, f = pr.f, c = this.flyer;
     const L = this.lvlh();
     const rel = sub(f.r, L.e.r);
     const vr = sub(sub(f.v, L.e.v), cross(L.w, rel));
     const p = new THREE.Vector3(dot(rel, L.X), dot(rel, L.Y), dot(rel, L.Z));
     const v = new THREE.Vector3(dot(vr, L.X), dot(vr, L.Y), dot(vr, L.Z));
-    this.rangerFuel = f.fuel;
+    if (this.podOps) pods.get(this.podOps.i).fuel = Math.max(0, f.fuel); else this.rangerFuel = f.fuel;
     this.flightProg = null;
     this.mode = 'orbit';
     this.game.renderer.shake = 0;
@@ -1018,6 +1226,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     c.place(p, q, v);
     c.throttle = 0; c.lift = 0; c.plumeWhileCarried = false;
     this.sky.dome.visible = this.sky.enabled && this.skyDome();
+    if (this.podOps) { this.podCaptureStart(p, v); return; }
     const pre = OrbitZone.nextDestination;
     OrbitZone.nextDestination = null;
     if (pre || this.body.id !== 'earth' || !this.platform) {
@@ -1042,6 +1251,8 @@ export class OrbitZone extends Zone implements OrbitContext {
   private placeWarpShip(snap = false) {
     const w = this.warpShip, pf = this.platform;
     if (!w) return;
+    // a pod flying its program: the flight pose places her (the frame is the pod's)
+    if (this.mode === 'flight' && this.podOps) return;
     const er = this.endurance.root;
     const h = this.hal;
     // the field rings follow the field (both copies of the ship, here and in her interior's zone)
@@ -1169,7 +1380,7 @@ export class OrbitZone extends Zone implements OrbitContext {
 
   /** zone frame on the flying Ranger: Y up from the body centre, X along the horizontal velocity */
   private flightPose(snap = false) {
-    const f = this.flightProg!.f, c = this.ranger!;
+    const f = this.flightProg!.f, c = this.flyer;
     const Y = unit(f.r);
     let X = sub(f.v, scale(Y, dot(f.v, Y)));
     X = norm(X) > 1e-3 ? unit(X) : unit(cross([0, 0, 1], Y));
@@ -1186,11 +1397,27 @@ export class OrbitZone extends Zone implements OrbitContext {
     const p0 = new THREE.Vector3(0, 0, 0);
     if (snap) c.place(p0, q); else c.carry(p0, q, p0);
     c.plumeWhileCarried = f.throttle > 0.002;
+    // the craft's own gauges read the program's propellant
+    if (!f.infiniteFuel) c.fuel = clamp(f.fuel, 0, c.spec.fuelMax);
     c.throttle = att.engines === 'main' ? f.throttle : 0;
     c.lift = att.engines === 'lift' ? f.throttle : 0;
     this.entryHeat = f.heat;
-    // the Endurance where it really is, relative to the Ranger (hidden beyond 60 km)
     const L = this.lvlh();
+    if (this.podOps) {
+      // a pod's flight: the Halcyon where she really is (her slot is the frame's reference orbit), hidden far off
+      const w = this.warpShip, h = this.hal;
+      this.endurance.root.visible = false;
+      if (w && h) {
+        const hr = add(L.e.r, add(add(scale(L.X, h.p.x), scale(L.Y, h.p.y)), scale(L.Z, h.p.z)));
+        const rel = sub(hr, f.r), d = norm(rel);
+        const mL = new THREE.Matrix4().set(dot(L.X, X), dot(L.Y, X), dot(L.Z, X), 0, dot(L.X, Y), dot(L.Y, Y), dot(L.Z, Y), 0, dot(L.X, Z), dot(L.Y, Z), dot(L.Z, Z), 0, 0, 0, 0, 1);
+        const wq = new THREE.Quaternion().setFromRotationMatrix(mL).multiply(h.q);
+        if (d < 80000) { if (!w.root.visible) w.setVisible(true); w.place(toZ(rel, new THREE.Vector3()), wq, snap); }
+        else if (w.root.visible) w.setVisible(false);
+      }
+      return;
+    }
+    // the Endurance where it really is, relative to the Ranger (hidden beyond 60 km)
     const rel = sub(L.e.r, f.r);
     const d = norm(rel);
     const er = this.endurance.root;
@@ -1215,7 +1442,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     const f = pr.f, { X, Y, Z } = this.cruiseAxes;
     const a = f.airVel();
     const flow = new THREE.Vector3(a[0] * X.x + a[1] * X.y + a[2] * X.z, a[0] * Y.x + a[1] * Y.y + a[2] * Y.z, a[0] * Z.x + a[1] * Z.y + a[2] * Z.z);
-    pl.update(dt, f.heat, flow, this.ranger!.root.position, g.renderer.look.exposure);
+    pl.update(dt, f.heat, flow, this.flyer.root.position, g.renderer.look.exposure);
     // the hull lit by the sheath (from the cockpit the light would leak through the cabin walls)
     if ((g.services.flight as Flight).cam === 'cockpit') pl.light.intensity = 0;
     // buffeting with the dynamic pressure (peaks of ~10-20 kPa in a lifting entry)
@@ -1291,6 +1518,8 @@ export class OrbitZone extends Zone implements OrbitContext {
     const d = metNew - this.met;
     if (d <= 0) return;
     const D = this.localDilation(bodyId, height), De = this.dilation();
+    // the Halcyon coasts on her orbit meanwhile (she is not flown while a pod flies or the crew is on the ground)
+    this.hal?.coast(d);
     this.met = metNew;
     this.earthOffset += d * (D - 1);
     this.endOffset += d * (D / De - 1);
@@ -1559,6 +1788,7 @@ export class OrbitZone extends Zone implements OrbitContext {
 
   private onAutopilotKey = () => {
     const flight = this.game.services.flight as Flight;
+    if (this.pod && flight.craft === this.pod) { this.game.openPanel('pod', { pod: this.podOps?.i ?? null }); return; }
     if (flight.craft !== this.ranger) return;
     if (flight.autopilot) { flight.engage(null); return; }
     this.game.openPanel('docking');
@@ -1584,6 +1814,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     }
     this.ranger2?.fixedUpdate(dt, this.env);
     this.ranger?.fixedUpdate(dt, this.env);
+    if (this.pod && this.pod.root.visible) { this.podStep(dt); this.pod.fixedUpdate(dt, this.env); }
   }
 
   override gravityAt(_p: THREE.Vector3, out: THREE.Vector3) { return out.set(0, 0, 0); }
@@ -1816,6 +2047,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     this.platform?.update(dt);
     this.ranger2?.update(dt, g.alpha, 0);
     this.ranger?.update(dt, g.alpha, 0);
+    if (this.pod?.root.visible) this.pod.update(dt, g.alpha, 0);
     this.updateSky();
     const cam = g.renderer.camera;
     cam.getWorldPosition(_v);
@@ -2058,6 +2290,13 @@ export class OrbitZone extends Zone implements OrbitContext {
     }
     if (this.traverse) return Math.abs(this.traverse.l) < 3 * this.body.R ? 'Wormhole · throat' : `Wormhole · ${(this.traverse.l / 1000).toFixed(1)} km from the throat · ${this.traverse.v.toFixed(0)} m/s`;
     if (this.mode === 'ascent' && this.sim) return `Ascent · ${(this.sim.h / 1000).toFixed(0)} km · ${(this.sim.downrange / 1000).toFixed(0)} km downrange`;
+    if (this.podOps && this.pod) {
+      // a landing pod flying here
+      const r = pods.get(this.podOps.i);
+      if (this.flightProg) return `${r.id} · ${this.body.name} · ${this.flightProg.status()}`;
+      const d = this.hal ? this.pod.position(_v).distanceTo(this.hal.p) : 0;
+      return `${r.id} · ${this.body.name} orbit · ${this.podOps.stage === 'capture' ? `capture approach, station 0${(this.podOps.cap?.slot ?? 0) + 1}` : 'separation'} · ${d < 2000 ? d.toFixed(0) + ' m' : (d / 1000).toFixed(1) + ' km'} from the Halcyon`;
+    }
     const c = this.ranger;
     if (c && this.docking.isDocked(c)) return this.docking.linkOf(c)!.port.host === this.platform ? 'Ranger 1 · berthed at the Meridian platform' : 'Ranger 1 · docked to Endurance';
     const d = c ? c.position(_v).length() : 0;
@@ -2068,7 +2307,7 @@ export class OrbitZone extends Zone implements OrbitContext {
   }
 
   override serialize() {
-    return { met: this.met, earthOffset: this.earthOffset, dvUsed: this.dvUsed, body: this.body.id, voyage: this.voyage, voyageT: this.voyageT, day: this.day, hours: this.hours, phiE0: this.phiE0, endurance: this.endurance.serialize(), ranger: this.ranger?.serialize(), docked: this.ranger ? this.docking.isDocked(this.ranger) : false, halcyon: this.hal?.serialize(), earthOrbit: this.earthOrbit };
+    return { met: this.met, earthOffset: this.earthOffset, dvUsed: this.dvUsed, body: this.body.id, voyage: this.voyage, voyageT: this.voyageT, day: this.day, hours: this.hours, phiE0: this.phiE0, endurance: this.endurance.serialize(), ranger: this.ranger?.serialize(), docked: this.ranger ? this.docking.isDocked(this.ranger) : false, halcyon: this.hal?.serialize(), earthOrbit: this.earthOrbit, pods: pods.serialize() };
   }
 }
 

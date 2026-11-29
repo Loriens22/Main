@@ -36,6 +36,8 @@ import type { WorldLife } from '../../life/worlds/WorldLife';
 import { W } from '../../render/patch';
 import type { SiteFn } from '../../space/Descent';
 import { GROUP, groups, type RAPIER } from '../../physics/Physics';
+import { podPerf, pods, POD_SPEC } from '../../space/Pods';
+import { podDecals, podHatch, setPodHatch } from './PodVisuals';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _z = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0), _down = new THREE.Vector3(0, -1, 0), _qi = new THREE.Quaternion(), _sunZ = new THREE.Vector3();
@@ -120,6 +122,23 @@ const LOOK: Record<string, WorldLook> = {
     layers: { sets: ['snow', 'ice', 'snow', 'ice', 'rock'], tiles: [4, 6, 4, 6, 9], tints: [[1.04, 0.94, 0.9], [0.92, 0.88, 0.86], [1, 1, 1], [1, 1, 1], [0.7, 0.66, 0.64]], aux: 'none', rockSlope: [0.55, 0.8] },
     ground: [0.6, 0.55, 0.52],
   },
+  // the Asterion worlds (pink meadows and turquoise patches; dark mineral flats; marsh; silver ice), first looks
+  lyravia: {
+    layers: { sets: ['grass_dry', 'grass_dry', 'dirt', 'gravel', 'rock'], tiles: [3.2, 4.6, 3, 2.4, 8], tints: [[1.35, 0.62, 0.92], [0.42, 1.12, 1.05], [0.85, 0.6, 0.62], [0.9, 0.86, 0.95], [0.72, 0.7, 0.82]], aux: 'none', rockSlope: [0.6, 0.85] },
+    ground: [0.42, 0.22, 0.32],
+  },
+  cindervale: {
+    layers: { sets: ['sand', 'gravel', 'rock', 'desert_rock', 'rock'], tiles: [3, 2.2, 6, 7, 8], tints: [[0.3, 0.34, 0.46], [0.36, 0.38, 0.48], [0.5, 0.26, 0.22], [0.28, 0.3, 0.38], [0.22, 0.22, 0.28]], aux: 'none', rockSlope: [0.45, 0.7] },
+    ground: [0.12, 0.13, 0.18],
+  },
+  verdantis: {
+    layers: { sets: ['grass_dry', 'dirt', 'gravel', 'sand', 'rock'], tiles: [3, 3.5, 2.2, 3, 8], tints: [[0.32, 0.62, 0.46], [0.26, 0.3, 0.3], [0.4, 0.5, 0.46], [0.45, 0.5, 0.45], [0.4, 0.45, 0.44]], aux: 'none', rockSlope: [0.55, 0.8] },
+    ground: [0.08, 0.16, 0.12],
+  },
+  nivalith: {
+    layers: { sets: ['snow', 'ice', 'ice', 'snow', 'rock'], tiles: [4, 6, 5, 4, 9], tints: [[0.92, 0.92, 1.04], [0.8, 0.84, 1.02], [0.62, 0.56, 0.8], [1, 1, 1], [0.32, 0.28, 0.42]], aux: 'none', rockSlope: [0.55, 0.8] },
+    ground: [0.55, 0.55, 0.66],
+  },
   edmunds: {
     layers: { sets: ['sand', 'desert_gravel', 'dirt', 'desert_rock', 'desert_rock'], tiles: [3.4, 2.6, 4.5, 7, 9], tints: [[1.04, 0.96, 0.86], [1, 0.95, 0.88], [1.02, 0.9, 0.78], [1, 0.9, 0.8], [0.95, 0.86, 0.76]], aux: 'none', rockSlope: [0.5, 0.74] },
     ground: [0.42, 0.34, 0.25],
@@ -159,6 +178,16 @@ export class SurfaceZone extends Zone {
   program: FlightProgram | null = null;
   /** height of the Ranger's model origin above the ground on its gear (m) */
   touchH = 1.1;
+  /** the Halcyon's landing pod (the Asterion worlds), its height on its gear, and which pod it is (null: the craft
+   *  here is Ranger 1) */
+  pod: Spacecraft | null = null;
+  podTouchH = 1.0;
+  podIdx: number | null = null;
+  /** the craft the landing and ascent programs fly here */
+  get craft(): Spacecraft { return this.podIdx !== null && this.pod ? this.pod : this.ranger; }
+  get craftH() { return this.podIdx !== null ? this.podTouchH : this.touchH; }
+  private get craftName() { return this.podIdx !== null ? pods.get(this.podIdx).id : 'Ranger 1'; }
+  private get craftSeat() { return this.podIdx !== null ? 'pod_pilot' : 'pilot_l'; }
   private rot = new THREE.Matrix4();
   private camSys: V3 = [0, 0, 0];
   private siteSys: V3 = [0, 0, 0];
@@ -235,11 +264,19 @@ export class SurfaceZone extends Zone {
     this.ranger.onImpact = (dv) => { if (dv > 1.2) ui.toast(`Hard contact: ${dv.toFixed(1)} m/s`, 'warn', 3); };
     // board from anywhere close to the hull
     const board = g.interactions.add({
-      position: (out) => out.copy(this.ranger.root.position).add(_up),
-      radius: 3.6, range: 7.5,
-      label: () => ((g.services.flight as Flight).craft ? '' : 'Board Ranger 1'),
+      position: (out) => (this.podIdx !== null ? out.set(0, 0, 1.9).applyQuaternion(this.craft.quaternion(_q)).add(this.craft.root.position).add(_up) : out.copy(this.ranger.root.position).add(_up)),
+      radius: this.podIdx !== null ? 1.6 : 3.6, range: 7.5,
+      label: () => ((g.services.flight as Flight).craft ? '' : `Board ${this.craftName}`),
       use: () => this.board(),
     });
+    // the Halcyon's landing pod (a second instance of the bay's model)
+    const pm = await assets.load('landing_pod');
+    this.pod = new Spacecraft('pod', POD_SPEC, pm, this.phys, this.lights);
+    const pv = pm.marker('vehicle', 'pod');
+    if (pv && typeof pv.data.ground === 'number') this.podTouchH = -pv.data.ground;
+    this.root.add(this.pod.root);
+    this.pod.setCarried(true);
+    this.pod.root.visible = false;
     (board as any).__scope = 'surface';
     // back aboard Ranger 1 from the Earth zone (it stands on NASA's landing field)
     bus.on('ranger:board', (w: string) => {
@@ -454,25 +491,39 @@ export class SurfaceZone extends Zone {
   takeOver(program: FlightProgram) {
     this.program = program;
     this.setBody(program.body.id);
-    program.f.touchH = this.touchH;
+    this.useCraft(program.pod ? pods.active : null);
+    program.f.touchH = this.craftH;
     this.landed = false;
     this.landedAt = -1;
     const flight = this.game.services.flight as Flight;
-    const c = this.ranger;
+    const c = this.craft;
     c.setCarried(true);
     c.setGear(false);
     c.gearT = 0;
     this.updateFrame();
     this.driveRanger(true);
-    if (flight.craft !== c) { if (flight.craft) flight.leave(true); flight.enter(c, this.env, 'pilot_l'); }
+    if (flight.craft !== c) { if (flight.craft) flight.leave(true); flight.enter(c, this.env, this.craftSeat); }
     flight.engage(new ProgramPilot(program));
-    flight.target = { name: this.body.landing!.site, pos: (out) => out.set(0, this.touchH, 0), vel: (out) => out.set(0, 0, 0) };
-    this.terrain?.update(this.ranger.root.position);
+    flight.target = { name: this.body.landing!.site, pos: (out) => out.set(0, this.craftH, 0), vel: (out) => out.set(0, 0, 0) };
+    this.terrain?.update(c.root.position);
+  }
+
+  /** which craft is on this surface: a Halcyon pod (Asterion) or Ranger 1 */
+  useCraft(podIdx: number | null) {
+    this.podIdx = podIdx;
+    const pod = podIdx !== null && this.pod;
+    if (this.pod) {
+      this.pod.root.visible = !!pod;
+      this.pod.setSolidForPeople(false);
+      if (pod) { podDecals(this.pod.model, `0${podIdx! + 1}`); this.pod.model.root.userData.podId = pods.get(podIdx!).id; }
+    }
+    this.ranger.root.visible = !pod;
+    this.ranger.setSolidForPeople(!pod);
   }
 
   /** Pose the Ranger from the guided flight (body-centred inertial -> zone, rotating with the ground). */
   private driveRanger(snap = false) {
-    const f = this.program!.f, c = this.ranger;
+    const f = this.program!.f, c = this.craft;
     const st = (this.padSite ?? f.site)(f.t);
     const p = this.toZone(sub(f.r, st.r), new THREE.Vector3());
     const w = spinVector(this.body, this.program!.jd);
@@ -490,6 +541,7 @@ export class SurfaceZone extends Zone {
     if (!snap) _q.copy(cur.slerp(_q, Math.min(1, 0.06 * Math.max(1, this.program!.warp()))));
     if (snap) c.place(p, _q, v);
     c.carry(p, _q, v);
+    if (!f.infiniteFuel) c.fuel = clamp(f.fuel, 0, c.spec.fuelMax);
     const firing = f.throttle > 0.002;
     c.plumeWhileCarried = firing;
     c.throttle = att.engines === 'main' ? f.throttle : 0;
@@ -523,9 +575,9 @@ export class SurfaceZone extends Zone {
       this.ranger.carry({ x: this.rideStart.x + d.x * r.x, y: r.z, z: this.rideStart.z + d.z * r.x }, this.rideQ, { x: d.x * r.vx, y: r.vz, z: d.z * r.vx });
     } else if (!this.program || this.landed) {
       // standing on the pad (or where the wave set it down)
-      this.ranger.carry({ x: this.padOffset.x, y: this.touchH, z: this.padOffset.z }, this.ranger.quaternion(_q), { x: 0, y: 0, z: 0 });
+      this.craft.carry({ x: this.padOffset.x, y: this.craftH, z: this.padOffset.z }, this.craft.quaternion(_q), { x: 0, y: 0, z: 0 });
     }
-    this.ranger.fixedUpdate(dt, this.env);
+    this.craft.fixedUpdate(dt, this.env);
     this.sites.fixedUpdate(dt);
     this.life?.fixedUpdate(dt);
     const p = g.player.pos;
@@ -604,8 +656,22 @@ export class SurfaceZone extends Zone {
     const f = this.program!.f;
     const flight = this.game.services.flight as Flight;
     flight.engage(null);
-    this.ranger.throttle = 0; this.ranger.lift = 0; this.ranger.plumeWhileCarried = false;
-    bus.emit('sfx', { id: 'thud', node: this.ranger.root, gain: 0.8 });
+    const cr = this.craft;
+    cr.throttle = 0; cr.lift = 0; cr.plumeWhileCarried = false;
+    bus.emit('sfx', { id: 'thud', node: cr.root, gain: 0.8 });
+    if (this.podIdx !== null) {
+      // a pod down: pressure equalised with the outside (suits on), the hatch unlocked
+      const r = pods.get(this.podIdx);
+      r.state = 'landed'; r.body = this.body.id; r.gear = 'down'; r.hatch = 'closed'; r.fuel = Math.max(0, f.fuel);
+      cr.setSolidForPeople(true);
+      mission.note(`${r.id}: safe landing at ${this.body.landing!.site}, ${this.body.name}. Pressure equalised, hatch unlocked. Propellant ${(f.fuel / POD_SPEC.fuelMax * 100).toFixed(0)} %.`);
+      ui.toast(`${r.id} · safe landing · ${this.body.landing!.site} · hatch unlocked`, 'good', 6);
+      mission.setPhase('surface');
+      if (this.game.settings.creative.autoRefuel) r.fuel = POD_SPEC.fuelMax;
+      bus.emit('pod:landed', this.podIdx);
+      this.program = null;
+      return;
+    }
     mission.note(`Touchdown at ${this.body.landing!.site}, ${this.body.name}. Fuel ${(f.fuel / f.perf.fuel * 100).toFixed(0)}%.`);
     ui.toast(`Touchdown · ${this.body.landing!.site}`, 'good', 5);
     mission.setPhase('surface');
@@ -627,6 +693,7 @@ export class SurfaceZone extends Zone {
     if (this.flooded > 0) return `Engines flooded: ${Math.ceil(this.flooded / 60)} min (local) until they have drained.`;
     const o = this.orbit;
     const jd0 = o.jd, met0 = o.met;
+    if (this.podIdx !== null) return this.launchPod();
     // from wherever the Ranger stands (the wave may have moved it off the pad): x east, z south in the zone
     const site = siteFunction(this.body, jd0, this.padOffset.x, -this.padOffset.z);
     this.padSite = this.padOffset.lengthSq() > 1 ? siteFunction(this.body, jd0) : null;
@@ -670,27 +737,36 @@ export class SurfaceZone extends Zone {
     const pr = this.program!;
     this.attachBooster(false);
     this.program = null;
-    this.orbit.rangerFuel = pr.f.fuel;
+    if (pr.pod && this.podIdx !== null) { pods.get(this.podIdx).fuel = Math.max(0, pr.f.fuel); this.pod?.setSolidForPeople(false); }
+    else this.orbit.rangerFuel = pr.f.fuel;
     void this.game.gotoZone('orbit', { fade: false, onEnter: (z) => (z as OrbitZone).takeFlight(pr) });
   }
 
   private onAutopilotKey = () => {
     const flight = this.game.services.flight as Flight;
-    if (flight.craft !== this.ranger) return;
+    if (flight.craft !== this.craft) return;
     if (this.program && flight.autopilot) { ui.toast(this.program.status(), 'info', 3); return; }
+    if (this.podIdx !== null) { this.game.openPanel('pod', { pod: this.podIdx }); return; }
     this.game.openPanel('surfaceops');
   };
 
   /** Out of the seat: down the rear ramp onto the ground beside the Ranger. */
   private onLeaveSeat = (c: Spacecraft) => {
-    if (this.game.zone !== this || c !== this.ranger) return;
-    const q = this.ranger.quaternion(_q);
+    if (this.game.zone !== this || c !== this.craft) return;
+    const q = this.craft.quaternion(_q);
+    const pod = this.podIdx !== null;
+    if (pod) {
+      // out through the rear hatch (it stays open behind you)
+      const h = podHatch(this.craft.model);
+      if (h) setPodHatch(h, 1);
+      pods.get(this.podIdx!).hatch = 'open';
+    }
     // behind the ramp, far enough back that a person standing there is clear of the hull
     const p = new THREE.Vector3();
     const floor = (x: number, z: number) => (this.giant ? 0.1 : (this.terrain?.source.height(x, z) ?? 0) + 0.05);
     const PG = groups(GROUP.PLAYER, GROUP.WORLD | GROUP.VEHICLE | GROUP.DYNAMIC);
-    for (let back = 6.2; back < 14; back += 0.4) {
-      p.set(0, 0, back).applyQuaternion(q).add(this.ranger.root.position);
+    for (let back = pod ? 2.3 : 6.2; back < 14; back += 0.4) {
+      p.set(0, 0, back).applyQuaternion(q).add(this.craft.root.position);
       p.y = floor(p.x, p.z);
       let clear = true;
       for (const [dx, dz] of [[0, 0], [0.35, 0], [-0.35, 0], [0, 0.35], [0, -0.35]]) {
@@ -701,7 +777,7 @@ export class SurfaceZone extends Zone {
       if (clear) break;
     }
     this.game.player.suited = true;
-    this.game.player.stand(p, Math.atan2(-(p.x - this.ranger.root.position.x), -(p.z - this.ranger.root.position.z)) + Math.PI);
+    this.game.player.stand(p, Math.atan2(-(p.x - this.craft.root.position.x), -(p.z - this.craft.root.position.z)) + Math.PI);
     ui.set({ mode: 'foot' });
   };
 
@@ -725,19 +801,73 @@ export class SurfaceZone extends Zone {
   /** Board: back into the pilot's seat. */
   board() {
     const flight = this.game.services.flight as Flight;
-    flight.enter(this.ranger, this.env, 'pilot_l');
+    if (this.podIdx !== null) {
+      const h = podHatch(this.craft.model);
+      if (h) setPodHatch(h, 0);
+      const r = pods.get(this.podIdx);
+      r.hatch = 'closed';
+      if (!r.occupants.includes('player')) r.occupants.push('player');
+      r.harness = true;
+    }
+    flight.enter(this.craft, this.env, this.craftSeat);
+  }
+
+  /**
+   * AUTOMATIC RETURN / DOCK WITH WARP STARSHIP, the surface part: the hatch seals, gear, propellant and the target
+   * are checked, and the ascent program flies to a rendezvous behind the Halcyon (her parking orbit is the orbital
+   * zone's reference orbit); the orbital zone flies the capture approach into the bay.
+   */
+  private launchPod(): string | null {
+    const o = this.orbit, i = this.podIdx!, r = pods.get(i);
+    if (r.state !== 'landed') return `${r.id} is not standing on the ground.`;
+    const flight = this.game.services.flight as Flight;
+    if (flight.craft !== this.craft) return 'Take the pilot seat first.';
+    const jd0 = o.jd, met0 = o.met;
+    const site = siteFunction(this.body, jd0, this.padOffset.x, -this.padOffset.z);
+    this.padSite = this.padOffset.lengthSq() > 1 ? siteFunction(this.body, jd0) : null;
+    const g = o.currentGeometry();
+    const phi0 = o.phiE, n = o.n;
+    // the Halcyon's own orbit (she may not be on the reference parking orbit)
+    const halcyon = o.hal?.orbitFn() ?? ((t: number) => o.parkState(g, phi0 + n * t));
+    const target = behindTarget(halcyon, 600);
+    const unlimited = this.game.settings.creative.unlimitedResources;
+    const perf = podPerf(r.fuel);
+    let plan = planAscent(this.body, site, target, perf);
+    if (!plan) return 'No launch window within the next few days: the site is too far from the Halcyon\'s orbit plane.';
+    if (!plan.fuelOk) {
+      if (!unlimited) return `Not enough propellant to reach the Halcyon: the climb needs ${(plan.fuelNeed / 1000).toFixed(2)} t, the tanks hold ${(r.fuel / 1000).toFixed(2)} t. (REPAIR / CREATIVE ASSIST can refuel.)`;
+      plan = planAscent(this.body, site, target, perf, { infiniteFuel: true })!;
+    }
+    const h = podHatch(this.craft.model);
+    if (h) setPodHatch(h, 0);
+    r.hatch = 'locked'; r.state = 'ascent';
+    const s0 = site(0);
+    const f = new GuidedFlight(this.body, add(s0.r, scale(s0.up, this.craftH)), s0.v, perf, 'ascent', site, target);
+    f.touchH = this.craftH;
+    f.phase = 'landed';
+    f.infiniteFuel = unlimited;
+    const pr = new FlightProgram('ascent', f, this.body, jd0, met0);
+    pr.launchAt = plan.tLaunch;
+    pr.pod = true;
+    pr.podIndex = i;
+    this.program = pr;
+    this.landed = false;
+    this.craft.setSolidForPeople(false);
+    flight.engage(new ProgramPilot(pr));
+    mission.note(`${r.id}: automatic return to the Halcyon. Hatch sealed, gear and propellant checked; launch window in ${(plan.tLaunch / 60).toFixed(0)} min (time compressed).`);
+    return null;
   }
 
   override update(dt: number) {
     const g = this.game;
-    this.ranger.update(dt, g.alpha, this.body.atmosphere ? clamp(this.body.atmosphere.rho0 / 1.225, 0, 1) : 0);
+    this.craft.update(dt, g.alpha, this.body.atmosphere ? clamp(this.body.atmosphere.rho0 / 1.225, 0, 1) : 0);
     const cam = g.renderer.camera;
     cam.getWorldPosition(_v);
     this.terrain?.update(_v);
     this.updateSun();
     this.sea?.update(dt, _v);
     if (this.wave) this.updateWave(dt);
-    this.sky.shadowFocus.copy(_v.distanceTo(this.ranger.root.position) < 80 ? this.ranger.root.position : g.player.pos);
+    this.sky.shadowFocus.copy(_v.distanceTo(this.craft.root.position) < 80 ? this.craft.root.position : g.player.pos);
     this.sky.shadowRange = 40;
     const ground = this.terrain ? this.terrain.source.height(_v.x, _v.z) : 0;
     this.sky.update(dt, _v, Math.max(2, _v.y - ground + 2));

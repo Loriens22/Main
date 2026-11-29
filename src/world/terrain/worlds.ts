@@ -557,6 +557,67 @@ for (const [id, src] of Object.entries({ mercury, venus, phobos, deimos, io, eur
   registerTerrainSource(`surface:${id}`, () => curved(id, src));
 }
 
+// ------------------------------------------------------------------------------------------- the Asterion worlds
+// (first ground for the landing pods; the biomes, plants and animals are built on these in Parts 8-9)
+/** Lyravia: rolling meadow country, a few low plateaus with steep sides, shallow hollows that hold pools */
+const lyravia: TerrainSource = {
+  height(x, z) {
+    let h = (fbm2(x / 1800, z / 1800, 4) - 0.5) * 60 + (fbm2(x / 300, z / 300, 3) - 0.5) * 7;
+    const pl = fbm2(x / 2600 + 7.1, z / 2600 - 3.3, 3);
+    h += smoothstep(0.58, 0.62, pl) * 38;
+    h -= smoothstep(0.62, 0.7, fbm2(x / 500 + 3.7, z / 500 + 1.9, 3)) * 4;
+    return padBlend(x, z, h);
+  },
+  splat(x, z, out) {
+    const n = fbm2(x / 90, z / 90, 3), t = fbm2(x / 260 + 5, z / 260 - 2, 3);
+    out[0] = clamp(1 - smoothstep(0.55, 0.7, t), 0, 1) * (0.7 + 0.3 * n); out[1] = smoothstep(0.55, 0.7, t); out[2] = smoothstep(0.62, 0.75, n) * 0.6; out[3] = 0;
+  },
+  aux: () => 0,
+};
+/** Cindervale: dark mineral flats, smooth and reflective, with black spires standing out of them and a fractured
+ *  plateau edge to the north */
+const cindervale: TerrainSource = {
+  height(x, z) {
+    let h = (fbm2(x / 2400, z / 2400, 4) - 0.5) * 16 + (fbm2(x / 220, z / 220, 2) - 0.5) * 1.2;
+    const cell = 140, cx = Math.floor(x / cell), cz = Math.floor(z / cell);
+    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+      const ix = cx + i, iz = cz + j;
+      if (hash2(ix * 5 + 71, iz * 3 - 17) > 0.45) continue;
+      const px = (ix + 0.2 + 0.6 * hash2(ix + 3, iz)) * cell, pz = (iz + 0.2 + 0.6 * hash2(ix, iz + 9)) * cell;
+      const r = 7 + 16 * hash2(ix - 5, iz + 2), hh = 25 + 70 * Math.pow(hash2(ix + 11, iz - 7), 1.6);
+      const d = Math.hypot(x - px, z - pz) / r;
+      if (d < 1) h += hh * Math.pow(1 - d, 1.7) * (0.85 + 0.15 * vnoise(x * 0.2, z * 0.2));
+    }
+    h += smoothstep(-2500, -4500, z) * (60 + ridged(x / 900, z / 900, 3) * 40);
+    return padBlend(x, z, h);
+  },
+  splat(x, z, out) { const n = fbm2(x / 70, z / 70, 3); out[0] = 0.7 - 0.3 * n; out[1] = 0.3 + 0.3 * n; out[2] = smoothstep(0.6, 0.72, fbm2(x / 300, z / 300, 2)) * 0.8; out[3] = 0; },
+  aux: () => 0,
+};
+/** Verdantis: wet lowlands, marsh flats and root-mat shelves, a ridge (the Crescent Lookout) to the east */
+const verdantis: TerrainSource = {
+  height(x, z) {
+    let h = (fbm2(x / 1500, z / 1500, 4) - 0.5) * 18 + (fbm2(x / 160, z / 160, 3) - 0.5) * 2.2;
+    h -= smoothstep(0.6, 0.68, fbm2(x / 400 + 2.2, z / 400 - 6.1, 3)) * 2.5;
+    h += smoothstep(1500, 3500, x) * (70 + ridged(x / 700, z / 700, 3) * 50);
+    return padBlend(x, z, h);
+  },
+  splat(x, z, out) { const n = fbm2(x / 80, z / 80, 3), w = fbm2(x / 400 + 2.2, z / 400 - 6.1, 3); out[0] = 0.75 - 0.3 * n; out[1] = smoothstep(0.56, 0.64, w); out[2] = 0.25 * n; out[3] = 0; },
+  aux: () => 0,
+};
+/** Nivalith: a glacier plain of smooth ice cut by fractures, silica dune ridges, glass ridges on the horizon */
+const nivalith: TerrainSource = {
+  height(x, z) {
+    let h = (fbm2(x / 3000, z / 3000, 4) - 0.5) * 30 + (fbm2(x / 260, z / 260, 2) - 0.5) * 1.5;
+    h += Math.pow(lineations(x, z, 140, 0.35, 0.2, 60, 19), 2) * 3.5 * smoothstep(300, 900, Math.hypot(x, z));
+    h += smoothstep(2500, 5000, Math.hypot(x, z)) * ridged(x / 1200, z / 1200, 4) * 160;
+    return padBlend(x, z, h);
+  },
+  splat(x, z, out) { const n = fbm2(x / 120, z / 120, 3); out[0] = 0.55 + 0.3 * n; out[1] = 0.45 - 0.3 * n; out[2] = smoothstep(0.66, 0.78, fbm2(x / 500, z / 500, 2)) * 0.6; out[3] = 0; },
+  aux: () => 0,
+};
+for (const [id, src] of Object.entries({ lyravia, cindervale, verdantis, nivalith })) registerTerrainSource(`surface:${id}`, () => curved(id, src));
+
 /** Earth: the farmland round NASA's landing field, from the same map as the Earth zone (pad at the origin) */
 registerTerrainSource('surface:earth', () => {
   const m = earthMap(), L = LANDING_FIELD;

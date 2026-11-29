@@ -27,6 +27,8 @@ import { EnduranceZone } from './world/space/EnduranceZone';
 import { PlatformZone } from './world/space/PlatformZone';
 import { PlatformPanel } from './ui/panels/PlatformPanel';
 import { HelmPanel } from './ui/panels/HelmPanel';
+import { PodPanel } from './ui/panels/PodPanel';
+import { pods } from './space/Pods';
 import { ViewerZone } from './world/space/ViewerZone';
 import { ShipPanel } from './ui/panels/ShipPanel';
 import { CryoPanel } from './ui/panels/CryoPanel';
@@ -61,6 +63,7 @@ async function boot() {
   registerPanel('cryo', CryoPanel);
   registerPanel('platform', PlatformPanel);
   registerPanel('helm', HelmPanel);
+  registerPanel('pod', PodPanel);
   registerPanel('surfaceops', SurfacePanel);
   registerPanel('reader', ReaderPanel);
   registerPanel('codex', CodexPanel);
@@ -106,8 +109,11 @@ async function boot() {
     let id = 'mission', props: Record<string, unknown> | null = null;
     if (launching && what !== 'crew' && (z === earth || z === orbit)) id = 'launch';
     else if (z === earth || z === game.zones.get('test')) props = { tab: what === 'crew' ? 'crew' : what === 'craft' ? 'config' : mission.choice === 'endurance' ? 'countdown' : 'decision' };
+    else if (z === orbit && what !== 'crew' && fl.craft && fl.craft === orbit.pod) { id = 'pod'; props = { pod: orbit.podOps?.i ?? null }; }
     else if (z === orbit && what === 'computer' && fl.craft && fl.craft === orbit.ranger) id = 'docking';
+    else if (z === surface && what !== 'crew' && surface.podIdx !== null) { id = 'pod'; props = { pod: surface.podIdx }; }
     else if (z === surface && what !== 'crew') id = 'surfaceops';
+    else if (z?.id === 'platform' && what !== 'crew' && (z as any).podSeat) { id = 'pod'; props = { pod: (z as any).podSeat.pod }; }
     else if (z?.id === 'platform' && what !== 'crew') {
       // aboard the Halcyon the computer is the ship's; in its engine rooms it opens on the plant
       const where = z.locationName();
@@ -129,7 +135,7 @@ async function boot() {
     ui.set({ sheetTab: 'creative' });
     bus.emit('ui:pause');
   });
-  if (import.meta.env.DEV) Object.assign(window as any, { __life: { Creature, SPECIES, BRAINS, assets, codex }, __codex: codex, __THREE: THREE, __RAPIER: RAPIER, __parkOv: (b: { id: string; surveyAlt?: number }) => { if (b.surveyAlt) parkingOverride[b.id] = b.surveyAlt; } });   // test scripts
+  if (import.meta.env.DEV) Object.assign(window as any, { __life: { Creature, SPECIES, BRAINS, assets, codex }, __codex: codex, __THREE: THREE, __RAPIER: RAPIER, __pods: pods, __parkOv: (b: { id: string; surveyAlt?: number }) => { if (b.surveyAlt) parkingOverride[b.id] = b.surveyAlt; } });   // test scripts
 
   if (params.get('zone') === 'viewer') {
     // developer entry: look at any body from space (appearance checks)

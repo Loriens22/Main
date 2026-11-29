@@ -316,7 +316,7 @@ export class Flight implements System {
     const add = (id: string, draw: (ctx: CanvasRenderingContext2D, W: number, H: number) => void, px = 512) => {
       const m = c.model.marker('screen', id);
       if (!m) return;
-      const s = new ScreenSurface(m.node, m.data.w, m.data.h, draw, px, 1.35);
+      const s = new ScreenSurface(m.node, m.data.w ?? 0.5, m.data.h ?? 0.3, draw, px, 1.35);
       s.interval = 0.1;
       this.screens.push(s);
     };
@@ -331,6 +331,41 @@ export class Flight implements System {
       add(`side_b_${side}0`, (x, W, H) => this.drawNav(x, W, H));
       add(`side_b_${side}1`, (x, W, H) => this.drawSys(x, W, H));
     }
+    // a landing pod: the pilot's touchscreen (attitude, the program and the figures) and the cabin display
+    add('pod_mfd', (x, W, H) => this.drawPod(x, W, H), 768);
+    add('pod_aux', (x, W, H) => this.drawSys(x, W, H), 384);
+  }
+
+  /** The landing pod's flight page: attitude on the left, the automatic program and the figures on the right. */
+  private drawPod(ctx: CanvasRenderingContext2D, W: number, H: number) {
+    const c = this.craft;
+    if (!c) return;
+    const r = this.readout();
+    scr.bg(ctx, W, H, '#03070a');
+    const A = Math.min(H, W * 0.48);
+    ctx.save();
+    ctx.translate(0, (H - A) / 2);
+    this.drawAdi(ctx, A, A);
+    ctx.restore();
+    const x0 = A + 14, x1 = W - 14, s = H / 300;
+    scr.text(ctx, c.model.root.userData.podId ?? 'LANDING POD', x0, 20 * s, 15 * s, '#ff7a3a', 'left', '600');
+    const status = this.autopilot ? (this.autopilot.status?.() ?? this.autopilot.name) : 'MANUAL';
+    scr.text(ctx, status.toUpperCase().slice(0, 40), x0, 42 * s, 11 * s, '#ffb347');
+    const rows: [string, string, string?][] = [
+      ['ALTITUDE', r.alt === null ? '—' : r.alt < 10000 ? `${r.alt.toFixed(0)} m` : `${(r.alt / 1000).toFixed(1)} km`],
+      ['SPEED', r.speed < 1000 ? `${r.speed.toFixed(1)} m/s` : `${(r.speed / 1000).toFixed(2)} km/s`],
+      ['VERTICAL', `${r.vs >= 0 ? '+' : ''}${r.vs.toFixed(1)} m/s`, r.vs < -12 && (r.alt ?? 1e9) < 400 ? '#ff5a43' : undefined],
+      ['PROPELLANT', `${Math.round(r.fuel * 100)} %`, r.fuel < 0.15 ? '#ff5a43' : undefined],
+      ['ENGINES', `${Math.round(Math.max(c.throttle, c.lift) * 100)} %`],
+      ['GEAR', c.gearT > 0.99 ? 'DOWN' : c.gearT < 0.01 ? 'UP' : 'MOVING'],
+      ['G LOAD', c.gLoad.toFixed(2)],
+    ];
+    if (r.tgt) rows.push(['TARGET', r.tgt.dist < 2000 ? `${r.tgt.dist.toFixed(0)} m` : `${(r.tgt.dist / 1000).toFixed(1)} km`]);
+    rows.forEach(([k, v, col], i) => {
+      const y = (70 + i * 30) * s;
+      scr.text(ctx, k, x0, y, 12 * s, 'rgba(207,233,230,0.6)');
+      scr.mono(ctx, v, x1, y, 15 * s, col ?? '#d8eef2', 'right');
+    });
   }
 
   /** Attitude indicator with speed and altitude tapes. */

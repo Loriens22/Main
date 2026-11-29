@@ -158,6 +158,13 @@ canvas.map { width: 100%; height: auto; display: block; border: 1px solid var(--
   .row input[type='range'] { width: 130px; }
 }
 
+/* phones held sideways: the tab strip scrolls sideways in one row instead of wrapping over the content */
+@media (max-height: 520px) {
+  .panel .tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .panel .tabs::-webkit-scrollbar { display: none; }
+  .panel .tabs button { flex: 0 0 auto; padding: 9px 11px; }
+}
+
 /* ---------- dialogue */
 .panel-wrap:has(.dialogue) { background: linear-gradient(to top, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0) 60%); place-items: end center; padding-bottom: 4vh; }
 .panel.dialogue { width: min(900px, 95vw); max-height: 72vh; background: rgba(9, 12, 14, 0.82); }

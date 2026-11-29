@@ -15,6 +15,8 @@ import { HalcyonScreens } from './HalcyonScreens';
 import { CryoBay } from './Hypersleep';
 import { EngineRooms } from './EngineRooms';
 import { HalcyonHelm } from './HalcyonHelm';
+import { PodBay } from './PodBay';
+import { pods } from '../../space/Pods';
 import { bus } from '../../core/events';
 import { clamp } from '../../core/math';
 import { ui } from '../../ui/store';
@@ -146,6 +148,10 @@ export class PlatformZone extends Zone {
   private sections: { name: string; nodes: THREE.Object3D[]; box: THREE.Box3 }[] = [];
   private cullT = 0;
   private sitting: THREE.Object3D | null = null;
+  /** the pod bay: four stations and their pods */
+  bay!: PodBay;
+  /** seated in a pod (in its station) */
+  podSeat: { pod: number; pilot: boolean } | null = null;
   private q = new THREE.Quaternion();
   private qi = new THREE.Quaternion();
   private where = '';
@@ -169,7 +175,7 @@ export class PlatformZone extends Zone {
     this.platCols.push(...this.phys.addTrimesh(this.int.colliders));
     this.lights = new LightPool(this.root, 10, 2);
     progress?.(0.4, 'WSV-1 Halcyon');
-    this.ship = await new WarpShip(this.phys, false).load();
+    this.ship = await new WarpShip(this.phys, false, false).load();
     this.root.add(this.ship.root);
     // seen from inside, the windows show the real rooms: the exterior-only backdrops go
     this.ship.model.root.traverse((o) => { if (o.userData.extonly) o.visible = false; });
@@ -218,7 +224,7 @@ export class PlatformZone extends Zone {
       dorsalOpen: () => this.dorsal.open || this.dorsal.want !== null,
       reactorLevel: () => this.eng.level,
       reactorToFull: () => { if (!this.eng.wantFull || this.eng.state === 'cold') this.eng.requestFull(); },
-      podsAway: () => 0,
+      podsAway: () => pods.away(),
     };
     const lo = this.bld.slides.get('lock_out'), li = this.bld.slides.get('lock_in');
     if (lo && li) this.airlock = new Airlock(this, lo, li);
@@ -237,6 +243,21 @@ export class PlatformZone extends Zone {
         enabled: () => this.cryo.state === 'idle', use: () => this.game.openPanel('cryo', { pod: k }) });
     }
     bus.on('cryo:sleep', (e: { pod?: number; until: number | null }) => { if (this.game.zone === this) this.cryo.sleep(e.pod ?? 0, e.until); });
+    progress?.(0.75, 'Pod bay');
+    this.bay = new PodBay({
+      game: g, phys: this.phys, root: this.root, lights: this.lights,
+      stations: this.hal.ofKind('podbay').map((m) => ({ id: m.id, node: m.node })),
+      gate: (i) => this.halB.slides.get(`podgate${i + 1}`) ?? null,
+      addI: (i) => this.addI(i),
+      sit: (node, eye, _label, pilot, pod) => {
+        g.player.sit({ node, eye, yawLimit: 1.9 });
+        this.sitting = node;
+        this.podSeat = { pod, pilot };
+        ui.set({ mode: 'seat', hints: pilot ? ['Y or M  pod computer', 'F  stand up'] : ['F  stand up'] });
+      },
+      depart: (i, pos, quat, vel) => this.podDeparted(i, pos, quat, vel),
+    });
+    await this.bay.load();
     this.screens = new HalcyonScreens(this);
     this.screens.build(this.int, this.hal, engM);
     progress?.(0.8, 'Crew');
@@ -733,6 +754,33 @@ export class PlatformZone extends Zone {
     }
   }
 
+  /**
+   * A pod has dropped clear of the hull: from here the flight is the orbital zone's (the ship's frame there has the
+   * Halcyon at hal.p with attitude hal.q). The player stays seated in the same pod.
+   */
+  private podDeparted(i: number, pos: THREE.Vector3, quat: THREE.Quaternion, vel: THREE.Vector3) {
+    const o = this.orbit, h = o.hal;
+    const p = pos.clone().applyQuaternion(h.q).add(h.p);
+    const q = h.q.clone().multiply(quat);
+    const v = vel.clone().applyQuaternion(h.q).add(h.v);
+    this.sitting = null;
+    this.podSeat = null;
+    void this.game.gotoZone('orbit', { fade: false, onEnter: (z) => (z as OrbitZone).podFly(i, p, q, v) });
+  }
+
+  /** a pod back under the hull: into its station (the zone switch brings the player back aboard, in the pod) */
+  podArrived(i: number) {
+    this.bay.receive(i);
+    const p = this.bay.pods[i];
+    const seat = p?.model.marker('seat', 'pod_pilot');
+    if (seat) {
+      this.game.player.sit({ node: seat.node, eye: seat.data.eye ?? 0.74, yawLimit: 1.9 });
+      this.sitting = seat.node;
+      this.podSeat = { pod: i, pilot: true };
+      ui.set({ mode: 'seat', hints: ['Y or M  pod computer', 'F  stand up'] });
+    }
+  }
+
   /** the exterior-only backdrops behind the bridge glass: shown when the camera is outside the ship */
   showBackdrops(v: boolean) { this.ship?.model.root.traverse((o) => { if (o.userData.extonly) o.visible = v; }); }
 
@@ -779,8 +827,19 @@ export class PlatformZone extends Zone {
     this.screens.update(dt);
     this.eng.update(dt);
     this.cryo.update(dt);
-    // standing up from a seat
-    if (this.sitting && g.player.mode === 'seated' && g.input.pressed('exit')) {
+    this.bay.update(dt);
+    this.bay.screensUpdate(dt);
+    // standing up from a seat (not while a pod is sealed for its launch)
+    const sealed = this.podSeat && this.bay.seq && this.bay.seq.i === this.podSeat.pod;
+    if (sealed && g.input.pressed('exit')) ui.toast('Harness locked for the launch (abort the countdown from the pod computer)', 'warn', 3);
+    else if (this.sitting && g.player.mode === 'seated' && g.input.pressed('exit')) {
+      if (this.podSeat) {
+        const r = pods.get(this.podSeat.pod);
+        r.occupants = r.occupants.filter((x) => x !== 'player');
+        r.harness = false;
+        if (pods.active === this.podSeat.pod && !this.bay.rec) pods.active = null;
+        this.podSeat = null;
+      }
       const p = this.sitting.getWorldPosition(new THREE.Vector3());
       const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(this.sitting.getWorldQuaternion(new THREE.Quaternion()));
       fwd.y = 0;
@@ -803,9 +862,13 @@ export class PlatformZone extends Zone {
     this.hudT -= dt;
     if (this.hudT <= 0) {
       this.hudT = 0.2;
-      const w = this.weight(g.player.pos);
+      // strapped into a pod: its seat (the body may still be where it was when it sat down)
+      const seat = this.podSeat;
+      const at = seat && this.sitting ? this.sitting.getWorldPosition(_v) : g.player.pos;
+      const w = this.weight(at);
       ui.set({ clocks: [...o.missionClocks(), { label: 'GRAVITY', value: w < 0.1 ? 'WEIGHTLESS' : `DECK ${w.toFixed(2)} g` }] });
-      this.where = this.locate(g.player.pos);
+      const r = seat ? pods.get(seat.pod) : null;
+      this.where = seat && r ? `WSV-1 Halcyon · ${r.id} · ${seat.pilot ? 'pilot seat' : 'passenger seat'} · ${r.state === 'bay' ? `station 0${r.slot + 1}` : r.state}` : this.locate(at);
     }
   }
 
