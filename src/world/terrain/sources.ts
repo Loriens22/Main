@@ -18,6 +18,8 @@ export function registerTerrainSource(id: string, make: () => TerrainSource) {
   factories[id] = make;
 }
 
+export function hasTerrainSource(id: string) { return id in factories; }
+
 export function terrainSource(id: string): TerrainSource {
   let s = cache.get(id);
   if (!s) {

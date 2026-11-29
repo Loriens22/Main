@@ -58,17 +58,19 @@ export function podPerf(fuel = POD_SPEC.fuelMax): Perf {
 }
 
 /**
- * The deorbit plan of a pod's automatic landing. A belly-first capsule (L/D 0.3) steers out only a few tens of
- * kilometres of cross-range in the entry, so it waits (up to two days, time-compressed) for a pass close over the
- * site, in daylight there if there is one; then up to four days for a wider one; and only then takes any pass and flies
- * the rest under power.
+ * The deorbit plan of a pod's automatic landing. A belly-first capsule (L/D 0.3) steers out only a few kilometres of
+ * cross-range in the entry, so the deorbit burn carries a plane change that brings the site under the descent (its
+ * cost is small on the pods' high-exhaust-velocity drive). It waits (up to two days, time-compressed) for a pass
+ * within 60 km of the site, in daylight there if there is one; then takes the first daylight pass of the day within
+ * 500 km; then any pass.
  */
 export function planPodDescent(b: BodyDef, r: V3, v: V3, perf: Perf, sf: SiteFn, daylight?: (t: number) => boolean) {
   const km = (x: number) => (x * 1000) / b.R, days = (d: number) => d * 86400;
-  return (daylight ? planDescent(b, r, v, perf, sf, { ok: daylight, maxCross: km(25), horizon: days(2) }) : null)
-    ?? planDescent(b, r, v, perf, sf, { maxCross: km(25), horizon: days(2) })
-    ?? planDescent(b, r, v, perf, sf, { maxCross: km(80), horizon: days(4) })
-    ?? planDescent(b, r, v, perf, sf);
+  const o = { lateral: true };
+  return (daylight ? planDescent(b, r, v, perf, sf, { ...o, ok: daylight, maxCross: km(60), horizon: days(2) }) : null)
+    ?? planDescent(b, r, v, perf, sf, { ...o, maxCross: km(60), horizon: days(2) })
+    ?? (daylight ? planDescent(b, r, v, perf, sf, { ...o, ok: daylight, maxCross: km(500), horizon: days(1) }) : null)
+    ?? planDescent(b, r, v, perf, sf, o);
 }
 
 export const POD_IDS = ['POD 01', 'POD 02', 'POD 03', 'POD 04'];

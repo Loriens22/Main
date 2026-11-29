@@ -29,6 +29,9 @@ import { PlatformPanel } from './ui/panels/PlatformPanel';
 import { HelmPanel } from './ui/panels/HelmPanel';
 import { PodPanel } from './ui/panels/PodPanel';
 import { pods } from './space/Pods';
+import { BODY } from './space/Bodies';
+import { PLANET } from './space/Asterion';
+import { hasTerrainSource } from './world/terrain/sources';
 import { ViewerZone } from './world/space/ViewerZone';
 import { ShipPanel } from './ui/panels/ShipPanel';
 import { CryoPanel } from './ui/panels/CryoPanel';
@@ -203,6 +206,18 @@ async function boot() {
     // developer entry: standing beside Ranger 1 on the pad of a world (body=moon|mars|miller|mann|edmunds)
     await game.gotoZone('orbit', { fade: false });
     orbit.met = 3600;
+    {
+      // an Asterion world: its landing zone (site=lz1|lz2|lz3), as a pod's automatic landing sets it
+      const bd = BODY[params.get('body') ?? 'moon'], P = PLANET[bd?.id];
+      if (bd && P) {
+        const st = P.sites.find((x) => x.id === (params.get('site') ?? 'lz1')) ?? P.sites[0];
+        const zid = `surface:${bd.id}@${st.id}`;
+        bd.landing = { zone: hasTerrainSource(zid) ? zid : `surface:${bd.id}`, lat: st.lat, lon: st.lon, site: `${st.name} (${st.id.toUpperCase()})` };
+        const r = pods.get(0);
+        r.state = 'landed'; r.docked = false; r.body = bd.id; r.site = st.id; r.gear = 'down'; r.hatch = 'open';
+        pods.active = 0;
+      }
+    }
     orbit.setBody(params.get('body') ?? 'moon');
     if (params.has('sun')) {
       // advance the clock to the first time the Sun stands at this elevation (deg) over the site, rising
@@ -221,7 +236,7 @@ async function boot() {
     // Ranger 1 is down on the pad: in the orbit zone it is out of the picture until the ascent hands it back
     orbit.ranger!.setCarried(true);
     orbit.ranger!.root.visible = false;
-    await game.gotoZone('surface', { fade: false, onEnter: (z) => { const s = z as SurfaceZone; s.setBody(orbit.body.id); s.landed = true; } });
+    await game.gotoZone('surface', { fade: false, onEnter: (z) => { const s = z as SurfaceZone; s.setBody(orbit.body.id); s.landed = true; if (PLANET[orbit.body.id]) s.useCraft(0); } });
     game.setState('playing');
     if (params.get('start') !== 'seat') {
       game.player.suited = true;

@@ -23,6 +23,8 @@ import { mission } from '../../mission/Mission';
 import { story } from '../../core/Story';
 import { PLANET, starFlare } from '../../space/Asterion';
 import { planPodDescent, podPerf, pods, POD_SPEC } from '../../space/Pods';
+import { hasTerrainSource } from '../terrain/sources';
+import '../terrain/worlds';
 import { podDecals } from './PodVisuals';
 import { AscentSim } from '../../mission/Ascent';
 import { LaunchStack } from '../../mission/LaunchStack';
@@ -847,7 +849,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     if (dark) mission.note(`No daylight landing window at ${b.landing.site} within a month (polar night or a slow day): landing in darkness.`);
     const f = new GuidedFlight(b, s.r, s.v, perf, 'descent', site);
     f.infiniteFuel = this.game.settings.creative.unlimitedResources;
-    f.armDescent(plan.tDeorbit, plan.rp);
+    f.armDescent(plan.tDeorbit, plan.rp, plan.latDv);
     const pr = new FlightProgram('descent', f, b, jd0, this.met);
     this.startFlight(pr);
     mission.note(`Automatic landing at ${b.landing.site}: deorbit burn in ${(plan.tDeorbit / 60).toFixed(0)} min (periapsis ${((plan.rp - b.R) / 1000).toFixed(0)} km).`);
@@ -999,7 +1001,9 @@ export class OrbitZone extends Zone implements OrbitContext {
     const site = sites.find((x) => x.id === r.site) ?? sites[0];
     if (!site) return `No certified landing zone at ${b.name}.`;
     r.site = site.id;
-    b.landing = { zone: `surface:${b.id}`, lat: site.lat, lon: site.lon, site: `${site.name} (${site.id.toUpperCase()})` };
+    // (a world with a ground model per landing clearing: that clearing's)
+    const zid = hasTerrainSource(`surface:${b.id}@${site.id}`) ? `surface:${b.id}@${site.id}` : `surface:${b.id}`;
+    b.landing = { zone: zid, lat: site.lat, lon: site.lon, site: `${site.name} (${site.id.toUpperCase()})` };
     const pos = c.position(new THREE.Vector3()).sub(c.comModel.clone().applyQuaternion(c.quaternion(new THREE.Quaternion())));
     const s0 = this.lvlhToInertial(pos, c.velocity(new THREE.Vector3()));
     const jd0 = this.jd;
@@ -1015,7 +1019,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     if (!plan) return 'No landing window: the site does not pass under the orbit.';
     const f = new GuidedFlight(b, s0.r, s0.v, perf, 'descent', sf);
     f.infiniteFuel = this.game.settings.creative.unlimitedResources;
-    f.armDescent(plan.tDeorbit, plan.rp);
+    f.armDescent(plan.tDeorbit, plan.rp, plan.latDv);
     const pr = new FlightProgram('descent', f, b, jd0, this.met);
     pr.pod = true;
     ops.stage = 'flight';

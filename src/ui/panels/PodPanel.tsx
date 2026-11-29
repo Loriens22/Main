@@ -6,6 +6,7 @@ import { BODY } from '../../space/Bodies';
 import { PLANET } from '../../space/Asterion';
 import { pods, POD_SPEC } from '../../space/Pods';
 import { terrainSource } from '../../world/terrain/sources';
+import { lyZoneFigures } from '../../world/lyravia/LyraviaMap';
 import { fmtClock } from '../../world/space/OrbitZone';
 import { ui } from '../store';
 
@@ -20,9 +21,13 @@ const TABS: [string, string][] = [['mission', 'Mission'], ['nav', 'Navigation'],
  * footprint (60 m round the pad, over 6 m baselines), the relief of the surroundings out to 400 m, and the surface
  * radiation of the world (quiet stars). 0 % is a flat pad in open country; 100 % is not landable.
  */
-function zonePreview(body: string, siteIdx: number) {
+function zonePreview(body: string, siteIdx: number, siteId?: string) {
   let slope = 0, relief = 0;
-  try {
+  if (body === 'lyravia' && siteId) {
+    // Lyravia's region model has each clearing at its own place
+    const f = lyZoneFigures(siteId);
+    slope = (f.slope * Math.PI) / 180; relief = f.relief;
+  } else try {
     const src = terrainSource(`surface:${body}`);
     const h0 = src.height(0, 0);
     for (let r = 10; r <= 60; r += 10) for (let a = 0; a < 12; a++) {
@@ -93,7 +98,7 @@ export function PodPanel({ game, close, pod, tab: first }: { game: Game; close: 
       <div>
         <h4>Landing zones · {BODY[body]?.name}</h4>
         {P ? P.sites.map((s, k) => {
-          const pv = zonePreview(body, k);
+          const pv = zonePreview(body, k, s.id);
           return (
             <div style={{ borderTop: '1px solid var(--faint)', padding: '6px 0' }}>
               <div class="row" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>

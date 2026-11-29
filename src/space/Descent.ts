@@ -81,6 +81,10 @@ export class GuidedFlight {
   private mu: number;
   private rp = 0;
   tDeorbit = 0;
+  /** out-of-plane velocity change folded into the deorbit burn (m/s, along the orbit normal at the burn): a plane
+   *  change that brings a site lying off the ground track under the descent before the entry */
+  latDv = 0;
+  private n0: V3 | null = null;
   /** surface altitude above the reference sphere at the site (m) */
   siteH = 0;
   /** planned time of arrival at the rendezvous point (ascent) */
@@ -236,10 +240,12 @@ export class GuidedFlight {
     return { fwd: f, up: ortho(f, radial), engines: 'none' };
   }
 
-  /** Arm the descent: deorbit at tD into an orbit with periapsis radius rp. */
-  armDescent(tD: number, rp: number) {
+  /** Arm the descent: deorbit at tD into an orbit with periapsis radius rp (and a plane change of latDv m/s). */
+  armDescent(tD: number, rp: number, latDv = 0) {
     this.tDeorbit = tD;
     this.rp = rp;
+    this.latDv = latDv;
+    this.n0 = null;
     this.phase = 'wait';
   }
 
@@ -290,13 +296,23 @@ export class GuidedFlight {
         if (this.t >= this.tDeorbit) this.phase = 'deorbit'; else return zero;
       // falls through
       case 'deorbit': {
-        // retrograde burn sized to put the periapsis at rp half an orbit on (no overshoot: the last step is trimmed)
+        // retrograde burn sized to put the periapsis at rp half an orbit on (no overshoot: the last step is trimmed),
+        // with the plane change (if any) burned at the same time out of the original orbit plane
         const r = norm(this.r), up = scale(this.r, 1 / r);
+        if (!this.n0) this.n0 = unit(cross(this.r, this.v));
+        const n0 = this.n0;
         const vh = norm(sub(this.v, scale(up, dot(this.v, up))));
         const vNew = Math.sqrt((2 * this.mu * this.rp) / (r * (r + this.rp)));
         const need = vh - vNew;
-        if (need <= 0.05 || this.periapsis() <= this.rp) { this.phase = 'coast'; return zero; }
-        return scale(unit(this.v), -Math.min(this.aMax, need / 0.25));
+        const latLeft = this.latDv - dot(this.v, n0);
+        const retroDone = need <= 0.05 || this.periapsis() <= this.rp;
+        const latDone = Math.abs(latLeft) <= 0.05;
+        if (retroDone && latDone) { this.phase = 'coast'; return zero; }
+        const vIn = sub(this.v, scale(n0, dot(this.v, n0)));
+        let a: V3 = retroDone ? zero : scale(unit(vIn), -Math.min(this.aMax, need / 0.25));
+        if (!latDone) a = add(a, scale(n0, Math.sign(latLeft) * Math.min(this.aMax, Math.abs(latLeft) / 0.25)));
+        const m = norm(a);
+        return m > this.aMax ? scale(a, this.aMax / m) : a;
       }
       case 'coast': {
         const air = this.body.atmosphere;
@@ -679,7 +695,7 @@ export class GuidedFlight {
  * ahead (and close enough to the ground track: the site turns under the orbit with the body's rotation) gives the
  * burn time, which is then refined by bisection on the simulated miss.
  */
-export function planDescent(body: BodyDef, r: V3, v: V3, perf: Perf, site: SiteFn, opts: { maxCross?: number; horizon?: number; siteH?: number; ok?: (t: number) => boolean } = {}) {
+export function planDescent(body: BodyDef, r: V3, v: V3, perf: Perf, site: SiteFn, opts: { maxCross?: number; horizon?: number; siteH?: number; ok?: (t: number) => boolean; lateral?: boolean } = {}) {
   const mu = body.GM;
   const rr = norm(r), n = Math.sqrt(mu / rr ** 3), P = (2 * Math.PI) / n;
   const air = body.atmosphere;
@@ -693,10 +709,10 @@ export function planDescent(body: BodyDef, r: V3, v: V3, perf: Perf, site: SiteF
   /** signed angle from a to b about the orbit normal (positive ahead), -pi..pi */
   const angle = (a: V3, b: V3) => Math.atan2(dot(cross(a, b), hHat), dot(a, b));
   // fly the descent from a burn at tD: travel angle, duration and the miss (range left minus range wanted)
-  const fly = (tD: number) => {
+  const fly = (tD: number, lat = 0) => {
     const f = new GuidedFlight(body, r, v, perf, 'descent', site);
     f.siteH = opts.siteH ?? 0;
-    f.armDescent(tD, rp);
+    f.armDescent(tD, rp, lat);
     let guard = 0, travel = 0, prev: V3 | null = null;
     while (f.phase !== 'braking' && f.phase !== 'gate' && guard++ < 200000) {
       f.step(f.phase === 'wait' ? Math.max(1, tD - f.t) : 2);
@@ -733,24 +749,46 @@ export function planDescent(body: BodyDef, r: V3, v: V3, perf: Perf, site: SiteF
   }
   if (tCand < 0) return null;
   // bracket on the simulated miss (a later burn moves the braking start further on: the miss falls), then bisect
-  const miss = (t: number) => fly(Math.max(0, t)).miss;
-  let lo = tCand, mLo = miss(lo);
-  let hi = lo + mLo / n, mHi = miss(hi);
-  for (let k = 0; k < 10 && Math.sign(mLo) === Math.sign(mHi); k++) {
-    const stepT = (mHi / n) * 1.3 + Math.sign(mHi) * 10;
-    lo = hi; mLo = mHi;
-    hi = Math.max(0, hi + stepT); mHi = miss(hi);
-  }
-  let t1 = Math.abs(mLo) < Math.abs(mHi) ? lo : hi, m1 = Math.min(Math.abs(mLo), Math.abs(mHi));
-  if (Math.sign(mLo) !== Math.sign(mHi) && Math.abs(mLo - mHi) < 1) {
-    for (let k = 0; k < 40; k++) {
-      const mid = (lo + hi) / 2, mm = miss(mid);
-      t1 = mid; m1 = mm;
-      if (Math.abs(mm) * body.R < 100) break;
-      if (Math.sign(mm) === Math.sign(mLo)) { lo = mid; mLo = mm; } else { hi = mid; mHi = mm; }
+  const solve = (t0: number, lat: number) => {
+    const miss = (t: number) => fly(Math.max(0, t), lat).miss;
+    let lo = t0, mLo = miss(lo);
+    let hi = lo + mLo / n, mHi = miss(hi);
+    for (let k = 0; k < 10 && Math.sign(mLo) === Math.sign(mHi); k++) {
+      const stepT = (mHi / n) * 1.3 + Math.sign(mHi) * 10;
+      lo = hi; mLo = mHi;
+      hi = Math.max(0, hi + stepT); mHi = miss(hi);
+    }
+    let t1 = Math.abs(mLo) < Math.abs(mHi) ? lo : hi, m1 = Math.min(Math.abs(mLo), Math.abs(mHi));
+    if (Math.sign(mLo) !== Math.sign(mHi) && Math.abs(mLo - mHi) < 1) {
+      for (let k = 0; k < 40; k++) {
+        const mid = (lo + hi) / 2, mm = miss(mid);
+        t1 = mid; m1 = mm;
+        if (Math.abs(mm) * body.R < 100) break;
+        if (Math.sign(mm) === Math.sign(mLo)) { lo = mid; mLo = mm; } else { hi = mid; mHi = mm; }
+      }
+    }
+    return { t1, m1 };
+  };
+  let { t1, m1 } = solve(tCand, 0);
+  let latDv = 0;
+  if (opts.lateral) {
+    // the plane change folded into the deorbit burn: secant iteration on the cross-track miss at the start of the
+    // braking (the entry glide steers the rest), re-timing the burn along the track each time
+    const crossMiss = (t: number, lat: number) => {
+      const f = fly(Math.max(0, t), lat).f, s = f.site(f.t);
+      return dot(sub(s.r, f.r), unit(cross(f.r, f.v)));
+    };
+    for (let it = 0; it < 4; it++) {
+      const c0 = crossMiss(t1, latDv);
+      if (Math.abs(c0) < 400) break;
+      const c1 = crossMiss(t1, latDv + 40);
+      const slope = (c1 - c0) / 40;
+      if (Math.abs(slope) < 1) break;
+      latDv = Math.max(-2000, Math.min(2000, latDv - c0 / slope));
+      ({ t1, m1 } = solve(t1, latDv));
     }
   }
-  return { tDeorbit: t1, rp, missM: m1 * body.R, cross: geo(t1).cross };
+  return { tDeorbit: t1, rp, missM: m1 * body.R, cross: geo(t1).cross, latDv };
 }
 
 /**

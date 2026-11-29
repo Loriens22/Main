@@ -92,7 +92,7 @@ describe('pod automatic landing and return', () => {
       const plan = planPodDescent(b, r0, v0, perf, sf, daylight)!;
       expect(plan).not.toBeNull();
       const f = new GuidedFlight(b, r0, v0, perf, 'descent', sf);
-      f.armDescent(plan.tDeorbit, plan.rp);
+      f.armDescent(plan.tDeorbit, plan.rp, plan.latDv);
       const pr = new FlightProgram('descent', f, b, LAUNCH_JD, 0);
       pr.pod = true;
       let ticks = 0, brake: { range: number; h: number } | null = null;
@@ -105,9 +105,12 @@ describe('pod automatic landing and return', () => {
       }
       const landS = BAY_LAUNCH_S + ticks / 60;
       const miss = norm(sub(f.r, add(sf(f.t).r, scale(sf(f.t).up, f.touchH))));
-      const out: any = { id, off, wait_h: +(plan.tDeorbit / 3600).toFixed(1), cross_km: +(plan.cross * b.R / 1000).toFixed(0), planMiss_km: +(plan.missM / 1000).toFixed(1), land_s: +landS.toFixed(1), brakeRange_km: +((brake?.range ?? 0) / 1000).toFixed(1), brakeH_km: +((brake?.h ?? 0) / 1000).toFixed(1), miss_m: +miss.toFixed(0), fuel: +(f.fuel / perf.fuel).toFixed(2), phases: Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, +v.toFixed(1)])) };
+      const out: any = { id, off, wait_h: +(plan.tDeorbit / 3600).toFixed(1), cross_km: +(plan.cross * b.R / 1000).toFixed(0), latDv: +plan.latDv.toFixed(0), planMiss_km: +(plan.missM / 1000).toFixed(1), land_s: +landS.toFixed(1), brakeRange_km: +((brake?.range ?? 0) / 1000).toFixed(1), brakeH_km: +((brake?.h ?? 0) / 1000).toFixed(1), miss_m: +miss.toFixed(0), fuel: +(f.fuel / perf.fuel).toFixed(2), phases: Object.fromEntries(Object.entries(phases).map(([k, v]) => [k, +v.toFixed(1)])) };
       expect(f.phase).toBe('landed');
       expect(miss).toBeLessThan(60);
+      // the deorbit plane change brings the site under the descent: the powered phase starts close to the pad, not
+      // a long traverse away (the braking distance itself is a few tens of kilometres at most)
+      expect(brake!.range).toBeLessThan(40000);
       expect(landS).toBeLessThan(110);
       // --- AUTOMATIC RETURN: from the pad to 600 m behind the Halcyon
       const jd1 = LAUNCH_JD + f.t / 86400;

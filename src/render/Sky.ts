@@ -66,6 +66,8 @@ uniform vec3 uCloudOff; // xz offset (wind + camera), time
 uniform vec3 uAmbient;
 uniform float uSunRadius;
 uniform float uStars;
+/* night airglow of a world's upper air (rgb, strength): Lyravia's violet nights */
+uniform vec4 uNightGlow;
 uniform vec4 uGiant;      // on, deck altitude, upper cloud altitude, upper cover
 uniform vec3 uGiantA, uGiantB, uGiantC, uGiantDeep;
 uniform vec4 uGiantHaze;  // colour, e-folding distance
@@ -285,6 +287,7 @@ vec3 skyColor( vec3 rd, bool withSun ) {
       float st = step( 0.9965, hs ) * smoothstep( 0.6, 0.0, length( fract( sd ) - 0.5 ) );
       col += st * uStars * a.T * ( 0.4 + 2.0 * fract( hs * 91.7 ) );
     }
+    if ( uNightGlow.w > 0.0 ) col += uNightGlow.rgb * uNightGlow.w * mix( 1.0, 0.42, clamp( rd.y, 0.0, 1.0 ) );
     if ( withSun ) {
       float c = dot( rd, uSunDir );
       float ang = acos( clamp( c, -1.0, 1.0 ) );
@@ -420,6 +423,7 @@ export class Sky {
       uAmbient: { value: new THREE.Vector3(...p.ambient) },
       uSunRadius: { value: p.sunRadius },
       uStars: { value: 0 },
+      uNightGlow: { value: new THREE.Vector4(0, 0, 0, 0) },
       uOverGlobe: { value: 0 },
       uGroundColor: { value: this.groundColor },
       uGiant: { value: new THREE.Vector4(0, -25000, 9000, 0.5) },
@@ -681,6 +685,12 @@ export class Sky {
   }
 
   setStars(v: number | null) { this.starsOverride = v; }
+
+  /** a night airglow (linear rgb, strength 0 = none); changes rebake the environment */
+  setNightGlow(r: number, g: number, b: number, w: number) {
+    const u = this.uniforms.uNightGlow.value as THREE.Vector4;
+    if (Math.abs(u.w - w) > 0.002 || Math.abs(u.x - r) > 1e-3) { u.set(r, g, b, w); this.dirty = true; }
+  }
 
   setVisible(v: boolean) {
     this.enabled = v;

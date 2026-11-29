@@ -397,6 +397,127 @@ def mars_soil(t):
     t.normal_strength = 5.5
 
 
+# ============================================================================= LYRAVIA (Part 2, IMAGES 10-14)
+@tex("ly_meadow")
+def ly_meadow(t):
+    """Lyravia's meadow soil (IMAGE 10): luminous salmon-pink fibrous mat of fine rootlets and fallen grass blades
+    over rose earth, with paler dry tufts and small darker pits."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.6, 901), fbm(n, 1.6, 902, fmin=5), fbm(n, 0.7, 903, fmin=40)
+    fib = fbm(n, 0.8, 904, fmin=48, aniso=(1.0, 0.3)) * 0.55 + fbm(n, 0.8, 905, fmin=48, aniso=(0.3, 1.0)) * 0.45
+    f1, f2, ids = voronoi(n, 2200, 906)
+    pit = smoothstep(0.16, 0.05, f1) * smoothstep(0.85, 0.95, cell_random(ids, 907))
+    tuft = smoothstep(0.58, 0.8, mf)
+    base = mix(solid(n, rgb("#d9606e")), solid(n, rgb("#f08a8f")), _norm_(fib * 0.7 + lf * 0.3))
+    base = mix(base, solid(n, rgb("#f6b3b0")), tuft * 0.55 * _norm_(fib)[..., None][..., 0])
+    base = mix(base, solid(n, rgb("#b84a5c")), smoothstep(0.6, 0.85, lf) * 0.35)
+    base = base * (0.86 + 0.28 * hf[..., None]) * (1 - pit[..., None] * 0.12)
+    t.albedo = base
+    t.height = np.clip(fib * 0.55 + mf * 0.3 + hf * 0.1 - pit * 0.3, 0, 1)
+    t.rough = np.clip(0.86 + hf * 0.1, 0, 1)
+    t.normal_strength = 6.5
+
+
+@tex("ly_turf")
+def ly_turf(t):
+    """Dark teal moss turf of Lyravia's ridges and woods (IMAGE 11): dense cushions of teal and green-teal moss with
+    paler cyan tips, darker hollows between the cushions."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.6, 911), fbm(n, 1.5, 912, fmin=6), fbm(n, 0.6, 913, fmin=56)
+    f1, f2, ids = voronoi(n, 900, 914)
+    cush = smoothstep(0.62, 0.05, f1)
+    r = cell_random(ids, 915)
+    base = mix(solid(n, rgb("#1f5a57")), solid(n, rgb("#2f7f74")), _norm_(r * 0.6 + lf * 0.4))
+    base = mix(base, solid(n, rgb("#5fb5a8")), smoothstep(0.62, 0.92, hf * 0.6 + cush * 0.4) * 0.5)
+    base = mix(base, solid(n, rgb("#123634")), (1 - cush) * 0.55)
+    base = base * (0.85 + 0.3 * mf[..., None])
+    t.albedo = base
+    t.height = np.clip(cush * 0.6 + hf * 0.25 + mf * 0.15, 0, 1)
+    t.rough = np.clip(0.88 + hf * 0.1, 0, 1)
+    t.normal_strength = 7.0
+
+
+@tex("ly_mineral")
+def ly_mineral(t):
+    """Turquoise mineral crust of Lyravia's flats and pool margins (IMAGES 10-14 turquoise patches): polygonal
+    evaporite plates with brighter crystalline rims and small glinting facets."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.4, 921), fbm(n, 1.6, 922, fmin=5), fbm(n, 0.6, 923, fmin=60)
+    f1, f2, ids = voronoi(n, 140, 924)
+    edge = smoothstep(0.05, 0.0, f2 - f1)
+    f1c, f2c, idc = voronoi(n, 6000, 925)
+    glint = smoothstep(0.2, 0.05, f1c) * smoothstep(0.82, 0.95, cell_random(idc, 926))
+    r = cell_random(ids, 927)
+    base = mix(solid(n, rgb("#2fb7b0")), solid(n, rgb("#62d9cf")), _norm_(r * 0.5 + lf * 0.5))
+    base = mix(base, solid(n, rgb("#b7f1e8")), edge * 0.6 + glint * 0.8)
+    base = mix(base, solid(n, rgb("#1d8a88")), smoothstep(0.55, 0.85, mf) * 0.3)
+    t.albedo = base * (0.9 + 0.2 * hf[..., None])
+    t.height = np.clip(0.55 + r * 0.15 - edge * 0.25 + glint * 0.2 + hf * 0.08, 0, 1)
+    t.rough = np.clip(0.55 + hf * 0.2 - glint * 0.4 + edge * 0.1, 0, 1)
+    t.normal_strength = 6.0
+
+
+@tex("ly_litter")
+def ly_litter(t):
+    """The bioluminescent forest's floor (IMAGES 12-13): red-brown and plum leaf litter over dark soil, fibrous root
+    strands, scattered pale spore dust."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.6, 931), fbm(n, 1.6, 932, fmin=5), fbm(n, 0.7, 933, fmin=40)
+    f1, f2, ids = voronoi(n, 1400, 934)
+    leaf = smoothstep(0.55, 0.12, f1)
+    r = cell_random(ids, 935)
+    root = smoothstep(0.08, 0.0, np.abs(fbm(n, 2.0, 936, fmin=3, aniso=(1.0, 0.25)) - 0.5)) * 0.8
+    base = mix(solid(n, rgb("#3a1d24")), solid(n, rgb("#7a3b35")), _norm_(r * 0.6 + lf * 0.4) * leaf[..., None][..., 0])
+    base = mix(base, solid(n, rgb("#5b2a4a")), smoothstep(0.6, 0.9, mf) * 0.35)
+    base = mix(base, solid(n, rgb("#2b1416")), root[..., None][..., 0] * 0.8)
+    dust = smoothstep(0.86, 0.97, hf)
+    base = mix(base, solid(n, rgb("#bfe8e2")), dust * 0.25)
+    t.albedo = base
+    t.height = np.clip(leaf * 0.45 + root * 0.35 + mf * 0.2, 0, 1)
+    t.rough = np.clip(0.8 + hf * 0.12, 0, 1)
+    t.normal_strength = 7.0
+
+
+@tex("ly_rock")
+def ly_rock(t):
+    """Lyravia's rock: banded mauve and rose sandstone with darker plum strata, weathered smooth on the bands."""
+    n = t.n
+    u, v = grid_uv(n)
+    lf, mf, hf = fbm(n, 2.4, 941), fbm(n, 1.5, 942, fmin=5), fbm(n, 0.6, 943, fmin=50)
+    w = fbm(n, 2.2, 944)
+    band = 0.5 + 0.5 * np.sin((v * 9 + w * 2.5) * math.tau)
+    f1, f2, ids = voronoi(n, 260, 945)
+    crack = smoothstep(0.04, 0.0, f2 - f1)
+    base = mix(solid(n, rgb("#8c5a72")), solid(n, rgb("#c48a95")), _norm_(band * 0.6 + lf * 0.4))
+    base = mix(base, solid(n, rgb("#57304a")), smoothstep(0.75, 0.95, band) * 0.4)
+    base = base * (0.88 + 0.24 * hf[..., None]) * (1 - crack[..., None] * 0.45)
+    t.albedo = base
+    t.height = np.clip(band * 0.35 + mf * 0.4 + hf * 0.15 - crack * 0.3, 0, 1)
+    t.rough = np.clip(0.8 + hf * 0.15, 0, 1)
+    t.normal_strength = 8.0
+
+
+@tex("ly_foliage")
+def ly_foliage(t):
+    """Lyravia's pale crowns (IMAGES 10, 12, 14): overlapping rounded leaves in clusters, white with cyan and pale
+    lilac tints, darker gaps between the clusters. Neutral-bright: tint with the material colour."""
+    n = t.n
+    lf, mf = fbm(n, 2.4, 951), fbm(n, 1.4, 952, fmin=6)
+    f1, f2, ids = voronoi(n, 2600, 953)
+    leaf = smoothstep(0.62, 0.0, f1)
+    r = cell_random(ids, 954)
+    g1, g2, gids = voronoi(n, 120, 955)
+    gap = smoothstep(0.0, 0.08, g2 - g1)
+    base = mix(solid(n, rgb("#d7e8ea")), solid(n, rgb("#ffffff")), _norm_(r * 0.7 + lf * 0.3))
+    base = mix(base, solid(n, rgb("#bfe9ef")), smoothstep(0.6, 0.85, mf) * 0.5)
+    base = mix(base, solid(n, rgb("#e6dcf2")), smoothstep(0.75, 0.95, r) * 0.4)
+    base = base * (0.55 + 0.45 * leaf[..., None]) * (0.6 + 0.4 * gap[..., None])
+    t.albedo = base
+    t.height = np.clip(leaf * 0.6 + gap * 0.3 + r * 0.1, 0, 1)
+    t.rough = np.clip(0.7 + (1 - leaf) * 0.2, 0, 1)
+    t.normal_strength = 7.0
+
+
 @tex("ice")
 def ice(t):
     n = t.n

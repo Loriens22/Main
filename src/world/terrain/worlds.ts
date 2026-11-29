@@ -3,6 +3,7 @@ import { earthMap, registerTerrainSource, TerrainSource } from './sources';
 import { LANDING_FIELD } from '../earth/EarthMap';
 import { BODY } from '../../space/Bodies';
 import { LAZARUS_SITE, MARS_CAVE, MILLER_BASIN, MILLER_ROCKS, MILLER_SANDS, riftQuery } from './sites';
+import { LY_PADS, lyHeight, lySplat } from '../lyravia/LyraviaMap';
 
 /*
  * Procedural ground for the landing sites, in a local frame centred on the landing pad (y up, metres). Each is a
@@ -559,21 +560,17 @@ for (const [id, src] of Object.entries({ mercury, venus, phobos, deimos, io, eur
 
 // ------------------------------------------------------------------------------------------- the Asterion worlds
 // (first ground for the landing pods; the biomes, plants and animals are built on these in Parts 8-9)
-/** Lyravia: rolling meadow country, a few low plateaus with steep sides, shallow hollows that hold pools */
-const lyravia: TerrainSource = {
-  height(x, z) {
-    let h = (fbm2(x / 1800, z / 1800, 4) - 0.5) * 60 + (fbm2(x / 300, z / 300, 3) - 0.5) * 7;
-    const pl = fbm2(x / 2600 + 7.1, z / 2600 - 3.3, 3);
-    h += smoothstep(0.58, 0.62, pl) * 38;
-    h -= smoothstep(0.62, 0.7, fbm2(x / 500 + 3.7, z / 500 + 1.9, 3)) * 4;
-    return padBlend(x, z, h);
-  },
-  splat(x, z, out) {
-    const n = fbm2(x / 90, z / 90, 3), t = fbm2(x / 260 + 5, z / 260 - 2, 3);
-    out[0] = clamp(1 - smoothstep(0.55, 0.7, t), 0, 1) * (0.7 + 0.3 * n); out[1] = smoothstep(0.55, 0.7, t); out[2] = smoothstep(0.62, 0.75, n) * 0.6; out[3] = 0;
-  },
-  aux: () => 0,
-};
+/** Lyravia: the explorable region of the biomes (world/lyravia/LyraviaMap.ts), entered at one of its landing
+ *  clearings: the frame is centred on the chosen pad */
+function lyraviaAt(site: string): TerrainSource {
+  const [px, pz] = LY_PADS[site];
+  const h0 = lyHeight(px, pz);
+  return {
+    height: (x, z) => lyHeight(x + px, z + pz) - h0,
+    splat: (x, z, out) => lySplat(x + px, z + pz, out),
+    aux: () => 0,
+  };
+}
 /** Cindervale: dark mineral flats, smooth and reflective, with black spires standing out of them and a fractured
  *  plateau edge to the north */
 const cindervale: TerrainSource = {
@@ -616,7 +613,10 @@ const nivalith: TerrainSource = {
   splat(x, z, out) { const n = fbm2(x / 120, z / 120, 3); out[0] = 0.55 + 0.3 * n; out[1] = 0.45 - 0.3 * n; out[2] = smoothstep(0.66, 0.78, fbm2(x / 500, z / 500, 2)) * 0.6; out[3] = 0; },
   aux: () => 0,
 };
-for (const [id, src] of Object.entries({ lyravia, cindervale, verdantis, nivalith })) registerTerrainSource(`surface:${id}`, () => curved(id, src));
+for (const [id, src] of Object.entries({ cindervale, verdantis, nivalith })) registerTerrainSource(`surface:${id}`, () => curved(id, src));
+// Lyravia: one region, a frame per landing clearing (`surface:lyravia` is LZ1's)
+registerTerrainSource('surface:lyravia', () => curved('lyravia', lyraviaAt('lz1')));
+for (const site of Object.keys(LY_PADS)) registerTerrainSource(`surface:lyravia@${site}`, () => curved('lyravia', lyraviaAt(site)));
 
 /** Earth: the farmland round NASA's landing field, from the same map as the Earth zone (pad at the origin) */
 registerTerrainSource('surface:earth', () => {

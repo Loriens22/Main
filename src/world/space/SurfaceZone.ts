@@ -7,6 +7,10 @@ import { assets } from '../../render/Assets';
 import { SystemView } from '../../render/SystemView';
 import type { Soundscape } from '../../audio/Audio';
 import { Terrain, TerrainLayers } from '../terrain/Terrain';
+import { hasTerrainSource } from '../terrain/sources';
+import { LyraviaEnv } from '../lyravia/LyraviaEnv';
+import { asterionActivity } from '../../space/Asterion';
+import { asterionLights } from '../../space/Worlds';
 import '../terrain/worlds';
 import { BODY, BodyDef, surfaceGravity } from '../../space/Bodies';
 import { pole, state, surfacePoint } from '../../space/Ephemeris';
@@ -124,8 +128,9 @@ const LOOK: Record<string, WorldLook> = {
   },
   // the Asterion worlds (pink meadows and turquoise patches; dark mineral flats; marsh; silver ice), first looks
   lyravia: {
-    layers: { sets: ['grass_dry', 'grass_dry', 'dirt', 'gravel', 'rock'], tiles: [3.2, 4.6, 3, 2.4, 8], tints: [[1.35, 0.62, 0.92], [0.42, 1.12, 1.05], [0.85, 0.6, 0.62], [0.9, 0.86, 0.95], [0.72, 0.7, 0.82]], aux: 'none', rockSlope: [0.6, 0.85] },
-    ground: [0.42, 0.22, 0.32],
+    // pink meadow soil, teal moss turf, turquoise mineral crust, red forest litter; mauve rock on the steep
+    layers: { sets: ['ly_meadow', 'ly_turf', 'ly_mineral', 'ly_litter', 'ly_rock'], tiles: [3.4, 3.0, 4.2, 3.2, 7], aux: 'none', rockSlope: [0.62, 0.86] },
+    ground: [0.62, 0.3, 0.36],
   },
   cindervale: {
     layers: { sets: ['sand', 'gravel', 'rock', 'desert_rock', 'rock'], tiles: [3, 2.2, 6, 7, 8], tints: [[0.3, 0.34, 0.46], [0.36, 0.38, 0.48], [0.5, 0.26, 0.22], [0.28, 0.3, 0.38], [0.22, 0.22, 0.28]], aux: 'none', rockSlope: [0.45, 0.7] },
@@ -223,6 +228,10 @@ export class SurfaceZone extends Zone {
   sites = new LazarusSites(this);
   /** the life of the world (Miller's planet, Mars): its animals, the crew's vehicles for it, the view under water */
   life: WorldLife | null = null;
+  /** the ground model in use (a world can have one per landing clearing) */
+  terrainId = '';
+  /** Lyravia's sky, air and water (Part 8) */
+  ly: LyraviaEnv | null = null;
   /** the suit's helmet lamp (L on foot) */
   helmetOn = false;
   private helmet: THREE.SpotLight | null = null;
@@ -290,7 +299,10 @@ export class SurfaceZone extends Zone {
   /** Build the ground and sky of a world (once per world visited). */
   setBody(id: string) {
     const b = BODY[id];
-    const same = this.body.id === id && this.terrain;
+    // the ground model: the world's, or (Lyravia) the frame of the chosen landing clearing in its region
+    const lz = BODY[id]?.landing?.zone;
+    const tid = lz && lz.startsWith(`surface:${id}`) && hasTerrainSource(lz) ? lz : `surface:${id}`;
+    const same = this.body.id === id && this.terrain && this.terrainId === tid;
     this.body = b;
     if (!same && b.station) {
       this.terrain?.dispose();
@@ -315,7 +327,8 @@ export class SurfaceZone extends Zone {
       // small bodies: the patch of ground stays within about the body's radius (the curve takes over beyond)
       let root = 65536;
       while (root > 4096 && root > 1.3 * b.R) root /= 2;
-      this.terrain = new Terrain(this.phys, { source: `surface:${id}`, layers: look.layers, rootSize: root, minSize: Math.min(64, root / 64) });
+      this.terrain = new Terrain(this.phys, { source: tid, layers: look.layers, rootSize: root, minSize: Math.min(64, root / 64) });
+      this.terrainId = tid;
       this.terrain.setDetail(this.game.settings.g.viewDistance);
       this.root.add(this.terrain.group);
       this.sky.groundColor.setRGB(...look.ground);
@@ -354,7 +367,24 @@ export class SurfaceZone extends Zone {
       // Titan's surface: a dim orange twilight under the haze (about 0.1% of Earth's sunlight)
       p = { ...p, sunRadius: 0.03, sunE: air.sunE * 0.4, fogDensity: 1.1e-4, fogFalloff: 0.0005, sunTint: [1.0, 0.68, 0.36] };
     }
+    if (id === 'lyravia') {
+      // the turquoise day sky of the upper haze (IMAGE 10), flat-based white clouds, a light haze over the country
+      p = { ...p, betaR: [2.4e-6, 14.2e-6, 18.6e-6], betaM: 1.5e-5, HM: 1400, betaD: [0.5e-5, 0.25e-5, 0.9e-5], betaDAbs: [0.1e-5, 0.15e-5, 0.05e-5], HD: 2600,
+        ambient: [0.8, 0.95, 1.0], cloudCoverage: 0.46, cloudDensity: 0.78, cloudAltitude: 2200, cirrus: 0.1, fogDensity: 7e-5, fogFalloff: 0.0008 };
+    }
     this.sky.setParams(p);
+    // Lyravia's air and water (one per landing clearing)
+    const lySite = id === 'lyravia' ? (tid.split('@')[1] ?? 'lz1') : null;
+    if (this.ly && this.ly.site !== lySite) { this.ly.dispose(); this.ly = null; }
+    if (!this.ly && lySite) {
+      const ly = this.ly = new LyraviaEnv(lySite, this.sky, this.game.renderer.spaceScene, () => asterionActivity(this.orbit.jd));
+      this.root.add(ly.group);
+      void assets.load('lyravia_flora').then((m) => {
+        if (this.ly !== ly || !this.terrain) return;
+        const src = this.terrain.source;
+        ly.addFlora(m, (x, z) => src.height(x, z), this.phys, this.game.settings.g.vegetation);
+      });
+    }
     this.sites.setWorld(id);
     if (this.life && this.life.planet !== id) { this.life.dispose(); this.life = null; }
     if (!this.life && id === 'miller') this.life = new MillerLife(this);
@@ -418,6 +448,7 @@ export class SurfaceZone extends Zone {
   }
 
   override leave() {
+    this.ly?.hide();
     super.leave();
     const g = this.game;
     g.renderer.spaceScene.remove(this.stars.group, this.view.group);
@@ -480,9 +511,25 @@ export class SurfaceZone extends Zone {
     this.sky.timeLapse = this.warp > 1;
     // light from the system origin (the Sun, or Gargantua's disk)
     // (its own vector: the shared temporaries hold the camera position for the rest of the frame)
-    const sunZ = this.toZone(toLight(this.siteSys, this.body.system, this.program ? this.program.jd : this.orbit.jd), _sunZ).normalize();
+    const jd = this.program ? this.program.jd : this.orbit.jd;
+    let sunZ: THREE.Vector3;
+    if (this.body.system === 'asterion') {
+      // the pair: A is the sky's sun, B a second light from its own direction with its own colour
+      const [a, b] = asterionLights(this.siteSys, jd);
+      sunZ = this.toZone(a.v, _sunZ).normalize();
+      this.sky.params.sunE = 20 * a.irr;
+      this.sky.params.sunTint = a.tint;
+      const sec = (this.sky.second ??= { dir: new THREE.Vector3(), ratio: 0, tint: b.tint });
+      this.toZone(b.v, sec.dir).normalize();
+      // B below the horizon lights nothing
+      sec.ratio = (b.irr / a.irr) * clamp(sec.dir.y * 8 + 0.3, 0, 1);
+      sec.tint = b.tint;
+    } else {
+      sunZ = this.toZone(toLight(this.siteSys, this.body.system, jd), _sunZ).normalize();
+      this.sky.params.sunE = 20 * irradianceAt(this.body.id, this.orbit.jd);
+      this.sky.second = null;
+    }
     this.sky.setSunDirection(sunZ);
-    this.sky.params.sunE = 20 * irradianceAt(this.body.id, this.orbit.jd);
     if (this.sea) this.sea.setSun(sunZ, this.sky.sunColor);
   }
 
@@ -871,6 +918,8 @@ export class SurfaceZone extends Zone {
     this.sky.shadowRange = 40;
     const ground = this.terrain ? this.terrain.source.height(_v.x, _v.z) : 0;
     this.sky.update(dt, _v, Math.max(2, _v.y - ground + 2));
+    this.ly?.update(dt, _v, this.sky.sunDir.y);
+    this.ly?.flora?.update(_v, g.player.pos);
     this.life?.update(dt);
     if (this.giant) this.lightning(dt);
     this.lights.update(_v, dt);
