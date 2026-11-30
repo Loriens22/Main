@@ -1,4 +1,5 @@
 import { DockHud } from './DockHud';
+import { Science } from './Science';
 import type { SaveMeta } from '../core/SaveStore';
 import { SLOTS } from '../core/SaveSchema';
 import { render } from 'preact';
@@ -199,7 +200,7 @@ function Sheet({ game, title, only, onClose }: { game: Game; title: string; only
   useEffect(() => { if (ui.get().sheetTab) ui.set({ sheetTab: null }); }, []);
   const skip = useUI((s) => s.skip);
   const settingsTabs: [string, string][] = [['graphics', 'Graphics'], ['audio', 'Audio'], ['controls', 'Controls']];
-  const item = (id: string, label: string, fn?: () => void) => <button class={`mbtn ${tab === id ? 'on' : ''}`} onClick={() => { bus.emit('ui:click'); fn ? fn() : setTab(id); }}>{label}</button>;
+  const item = (id: string, label: string, fn?: () => void) => <button class={`mbtn ${tab === id || tab.startsWith(id + ':') ? 'on' : ''}`} onClick={() => { bus.emit('ui:click'); fn ? fn() : setTab(id); }}>{label}</button>;
   return (
     <div class="sheet interactive">
       <aside>
@@ -212,6 +213,7 @@ function Sheet({ game, title, only, onClose }: { game: Game; title: string; only
         {!only && item('computer', 'Mission computer', () => { onClose(); bus.emit('ui:computer', 'computer'); })}
         {!only && item('craft', 'Spacecraft management', () => { onClose(); bus.emit('ui:computer', 'craft'); })}
         {!only && item('creative', 'Creative Mode options')}
+        {!only && item('science', 'Science database')}
         {!only && item('save', 'Save game')}
         {!only && item('load', 'Load game')}
         {!only && item('exit', 'Return to main menu', () => bus.emit('ui:mainmenu'))}
@@ -219,7 +221,7 @@ function Sheet({ game, title, only, onClose }: { game: Game; title: string; only
       </aside>
       <main>
         {!only && ['graphics', 'audio', 'controls'].includes(tab) && <div class="btnrow" style={{ marginTop: 0, marginBottom: 18 }}>{settingsTabs.map(([id, l]) => <button class="btn" style={tab === id ? { background: 'var(--ink)', color: '#0b0c0d' } : {}} onClick={() => setTab(id)}>{l}</button>)}</div>}
-        {tab === 'root' ? <Help /> : tab === 'save' || tab === 'load' ? <Saves game={game} mode={tab} /> : <SettingsBody game={game} tab={tab} />}
+        {tab === 'root' ? <Help /> : tab === 'save' || tab === 'load' ? <Saves game={game} mode={tab} /> : tab === 'science' || tab.startsWith('science:') ? <Science first={tab.split(':')[1]} /> : <SettingsBody game={game} tab={tab} />}
       </main>
     </div>
   );

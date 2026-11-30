@@ -53,7 +53,7 @@ export const ASTERION = {
       dayHours: 29.5, tilt: 16, albedo: 0.38, teq: 250, magnetic: 41, radiation: 0.012,
       crust: 'Granitic continents and basalt seafloor; 61 % ocean; soils rich in iron-poor clays',
       climate: 'Temperate, humid; a 1.1-bar air under a high photochemical haze deck (8-14 km) whose aerosol sizes paint the pastel bands; the deck thins to a veil over the equatorial highlands',
-      sky: 'Cyan by day under the veil, violet at dusk; the ring a pale arch across the southern sky; both stars rise together, a degree or two apart',
+      sky: 'Cyan by day under the veil, violet at dusk; the ring a pale arch across the southern sky; the two stars move together, never more than ten degrees apart as they circle each other every day and a half',
       moons: 'None; slender ringlets of ice and silicate at 1.64-1.84 radii (coloured by tholin-like coatings)',
       sites: [
         { id: 'lz1', name: 'Meadow Basin', lon: 38, lat: 14, note: 'Pink meadow plain, firm ground, open sky; under the ring arch' },

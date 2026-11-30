@@ -136,6 +136,13 @@ async function boot() {
   bus.on('key:computer', () => computer('computer'));
   bus.on('key:crew', () => computer('crew'));
   bus.on('ui:computer', (what?: 'computer' | 'craft' | 'crew') => computer(what ?? 'computer'));
+  // the science database (pause menu page), opened at an article from the helm, platform and codex screens
+  bus.on('ui:science', (id?: string) => {
+    if (game.state !== 'playing') return;
+    if (ui.get().panel) bus.emit('ui:closePanel');
+    ui.set({ sheetTab: id ? `science:${id}` : 'science' });
+    bus.emit('ui:pause');
+  });
   bus.on('key:creative', () => {
     if (game.state !== 'playing') return;
     if (ui.get().panel) bus.emit('ui:closePanel');

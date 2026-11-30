@@ -2,6 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import type { Game } from '../../core/Game';
 import { bus } from '../../core/events';
 import { PanelFrame } from '../App';
+import { SciLink } from '../Science';
 import { ASTERION, asterionHZ } from '../../space/Asterion';
 
 const KV = ({ k, v, warn, good }: { k: string; v: any; warn?: boolean; good?: boolean }) =>
@@ -45,6 +46,7 @@ export function PlatformPanel({ game, close, tab: first }: { game: Game; close: 
           <h4>About the drive</h4>
           <p>The Halcyon's two field rings are built to shape a warp field: space contracted ahead of the ship and expanded behind it, the ship itself at rest inside a bubble. This is <b>speculative physics</b> — an Alcubierre-style metric needs negative energy density and nobody has shown it can be built. The game treats it as a fictional engineering assumption; orbital flight around it stays real.</p>
           <p class="note">Departure, the warp flight and the pods are flown from the ship's bridge.</p>
+          <SciLink id="warp" label="the warp drive" />
         </div>
       </div>
     );
@@ -117,6 +119,7 @@ export function PlatformPanel({ game, close, tab: first }: { game: Game; close: 
           </div>
           <div>
             <p class="note">Game fiction: the names, the stars and the planets are invented for this story. The distance is real-world scale (4.24 ly) and is flown as such; the drive that covers it is speculative.</p>
+            <SciLink id="distance" label="4.24 light-years" />
           </div>
         </div>
         <div class="grid2">

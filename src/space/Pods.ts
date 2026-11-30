@@ -95,6 +95,26 @@ export class PodRegistry {
     for (let s = 0; s < 4; s++) if (!taken.has(s)) return s;
     return own;
   }
+  /**
+   * REPAIR NOW (fail-safe aid): hull, propellant and power restored. In its station any pod is serviced; away from it
+   * only with Creative Mode's automatic repair (the documented physics mode does not mend hulls in the field).
+   * Returns why it could not, or null.
+   */
+  repair(i: number, creativeRepair: boolean): string | null {
+    const r = this.pods[i];
+    if (!r.docked && !creativeRepair) return 'Repairs are done in the bay (or with Creative Mode\'s automatic repair).';
+    r.condition = 1; r.fuel = POD_SPEC.fuelMax; r.energy = 1;
+    return null;
+  }
+  /**
+   * The emergency reserve RETURN TO STARSHIP draws on when a landed pod's tanks are too low for the climb (the pods
+   * carry a sealed reserve for exactly this): the tanks are brought to 60 %, enough for the ascent and the capture.
+   */
+  emergencyReserve(i: number, unlimited: boolean) {
+    const r = this.pods[i];
+    if (!unlimited && r.fuel < POD_SPEC.fuelMax * 0.3) { r.fuel = POD_SPEC.fuelMax * 0.6; return true; }
+    return false;
+  }
   /** the landing sites of a world, for the pods' navigation */
   sites(body: string): Site[] { return PLANET[body]?.sites ?? []; }
 

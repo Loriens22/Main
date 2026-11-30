@@ -45,6 +45,21 @@ const BODY_R = (id: string) => (id === 'lyravia' ? 1.08 * 6371e3 : 6371e3);
 const hooks = { dorsalOpen: () => false, reactorLevel: () => 1, reactorToFull: () => {}, podsAway: () => 0 };
 
 describe('WSV-1 Halcyon flight', () => {
+  it('will not jump while a pod is away or the dorsal airlock is open (directive section 30)', () => {
+    const clock = { t: 0 };
+    let away = 1, dorsal = false;
+    const h = new HalcyonFlight(makeCtx(clock), { ...hooks, podsAway: () => away, dorsalOpen: () => dorsal });
+    h.phase = 'free';
+    expect(h.interlocks().some((m) => /pod\(s\) away/.test(m))).toBe(true);
+    expect(h.engage()).toMatch(/pod\(s\) away|staging|route|Meridian/);
+    expect(h.phase).toBe('free');
+    away = 0; dorsal = true;
+    expect(h.interlocks()).toContain('Dorsal airlock open');
+    // berthed: never
+    h.phase = 'berthed';
+    expect(h.engage()).toMatch(/not in free flight/);
+  });
+
   it('rests at the frame origin with no thrust (exact relative dynamics)', () => {
     const clock = { t: 0 };
     const h = new HalcyonFlight(makeCtx(clock), hooks);

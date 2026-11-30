@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { bus } from '../../core/events';
 import { PanelFrame } from '../App';
+import { SciLink } from '../Science';
 import { BEHAVIOUR, codex } from '../../life/Codex';
 import { SPECIES, type Planet, type SpeciesDef } from '../../life/species';
 import { REGION_WORLDS } from '../../world/region/index';
@@ -35,6 +36,7 @@ export function CodexPanel({ close, planet }: { close: () => void; planet?: stri
             );
           })}
           <p class="note">Every species here is an original speculative design for this game: no such organisms are known. Sizes are design estimates.{tab === 'lyravia' ? ' Lyravia and its animals are fiction: observe, photograph and scan them; none of it is real-world science.' : ''}</p>
+          <SciLink id="life" label="life beyond the Earth" />
         </div>
         <div class="codex-entry">{cur ? <Entry s={cur} /> : <p class="note">Select a record. Scan animals (R) at close range and watch what they do to fill the database.</p>}</div>
       </div>}

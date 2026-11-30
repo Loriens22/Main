@@ -69,6 +69,10 @@ export class Game {
     });
     canvas.addEventListener('click', () => { if (this.state === 'playing' && !this.uiFocus) this.input.requestPointerLock(); });
     window.addEventListener('touchstart', () => ui.set({ touch: true }), { passive: true, once: true });
+    // a phone or tablet: the touch controls from the start (also after a load restarts the page)
+    try {
+      if (matchMedia('(pointer: coarse) and (hover: none)').matches) { ui.set({ touch: true }); this.input.usingTouch = true; }
+    } catch { /* no media queries */ }
   }
 
   async init() {

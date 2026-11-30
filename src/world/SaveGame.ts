@@ -62,7 +62,7 @@ export function saveBlocker(g: Game): string | null {
 function thumbnail(g: Game): Promise<string | undefined> {
   return new Promise((res) => {
     let done = false;
-    const t = setTimeout(() => { if (!done) { done = true; res(undefined); } }, 700);
+    const t = setTimeout(() => { if (!done) { done = true; res(undefined); } }, 1500);
     try {
       g.renderer.capture((canvas: HTMLCanvasElement) => {
         if (done) return;
@@ -75,7 +75,9 @@ function thumbnail(g: Game): Promise<string | undefined> {
           res(cv.toDataURL('image/jpeg', 0.7));
         } catch { res(undefined); }
       });
-    } catch { clearTimeout(t); res(undefined); }
+      // draw a frame now (the pause menu may be open, or the page throttled): the picture is read right after it
+      g.renderer.render(0);
+    } catch { clearTimeout(t); if (!done) { done = true; res(undefined); } }
   });
 }
 
@@ -122,7 +124,8 @@ export async function saveGame(g: Game, slot: string, kind: 'manual' | 'auto' = 
 /** load a slot: the page restarts and rebuilds the saved moment */
 export function loadGame(slot: string) {
   try { sessionStorage.setItem(PENDING, slot); } catch { /* none */ }
-  location.reload();
+  // a clean start (any developer parameters dropped)
+  location.href = location.pathname;
 }
 
 /** a load requested before this page started (or null) */
@@ -224,7 +227,7 @@ export function installSaves(g: Game) {
   bus.on('pod:landed', soon);
   bus.on('pod:docked', soon);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && g.state === 'playing') void auto('hidden'); });
-  bus.on('ui:mainmenu', async () => { await auto('menu'); location.reload(); });
+  bus.on('ui:mainmenu', async () => { await auto('menu'); location.href = location.pathname; });
   g.services.save = { saveGame: (slot: string) => saveGame(g, slot), loadGame, blocker: () => saveBlocker(g), list: () => saveStore.list(), remove: (s: string) => saveStore.remove(s) };
   void THREE;
 }

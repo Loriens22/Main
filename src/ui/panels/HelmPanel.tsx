@@ -11,6 +11,7 @@ import { fmtDays, WARP_FACTORS } from '../../space/HalcyonFlight';
 import { HELM_CAMS } from '../../world/space/HalcyonHelm';
 import { fmtClock } from '../../world/space/OrbitZone';
 import { ui } from '../store';
+import { SciLink } from '../Science';
 
 const KV = ({ k, v, warn, good }: { k: string; v: any; warn?: boolean; good?: boolean }) =>
   <div class="kv"><span>{k}</span><b style={warn ? { color: 'var(--warn)' } : good ? { color: 'var(--good, #7fe08a)' } : {}}>{v}</b></div>;
@@ -175,6 +176,7 @@ export function HelmPanel({ game, close, tab: first }: { game: Game; close: () =
           <h4>Interlocks</h4>
           {h.interlocks().length && !inWarp ? h.interlocks().map((x: string) => <KV k="⚠" v={x} warn />) : <KV k="Warp interlocks" v={inWarp ? 'IN WARP' : 'CLEAR'} good />}
           <p class="note">The warp drive is speculative physics: an Alcubierre-style field needs negative energy density that nobody knows how to make. The game treats it as a fictional engineering assumption with a consistent envelope; the 4.24 light-years are real. Warp is inhibited while berthed, with the dorsal airlock open, with a pod away, below the staging altitude or within 500 km of the platform.</p>
+          <SciLink id="warp" label="the warp drive" />
         </div>
       </div>
     );
@@ -247,6 +249,7 @@ export function HelmPanel({ game, close, tab: first }: { game: Game; close: () =
             </>}
           </> : <p class="note">The survey suite maps an Asterion world from its parking orbit{phase === 'approach' ? ' (under way now)' : ''}.</p>}
           <p class="note">Transfers between the worlds are flown on the conventional drive (a fictional 0.3 g fusion torch): accelerate, turn over half way, brake into the parking orbit. Time compression up to ×2000.</p>
+          <SciLink id={cur ? cur.id : 'binary'} label={cur ? cur.name : 'planets of two suns'} />
         </div>
       </div>
     );

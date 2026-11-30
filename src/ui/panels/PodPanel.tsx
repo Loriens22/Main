@@ -264,10 +264,10 @@ export function PodPanel({ game, close, pod, tab: first }: { game: Game; close: 
       <div>
         <KV k="Condition" v={`${(r.condition * 100).toFixed(0)} %`} warn={r.condition < 0.6} />
         <div class="row" style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '6px' }}>
-          <button class="btn" onClick={act(() => { if (!r.docked && !game.settings.creative.autoRepair) return 'Repairs are done in the bay (or with Creative Mode\'s automatic repair).'; r.condition = 1; r.fuel = POD_SPEC.fuelMax; r.energy = 1; return null; })}>REPAIR NOW · refuel</button>
+          <button class="btn" onClick={act(() => pods.repair(i, !!game.settings.creative.autoRepair))}>REPAIR NOW · refuel</button>
           <button class="btn" onClick={act(() => (where === 'orbit' ? o.podRecoverAssist() : where === 'surface' ? sz.launch() : 'The pod is in its station.'))}>RECOVER POD</button>
           <button class="btn" onClick={act(() => { if (!h) return null; h.setProgram('hold'); ui.toast('Halcyon: orbit held (station-keeping)', 'info', 4); return null; })}>RESTORE SAFE ORBIT</button>
-          <button class="btn" onClick={act(() => (where === 'surface' ? (r.fuel < POD_SPEC.fuelMax * 0.3 && !game.settings.creative.unlimitedResources ? (r.fuel = POD_SPEC.fuelMax * 0.6, sz.launch()) : sz.launch()) : 'Already in space: use RECOVER POD.'))}>RETURN TO STARSHIP</button>
+          <button class="btn" onClick={act(() => (where === 'surface' ? (pods.emergencyReserve(i, !!game.settings.creative.unlimitedResources), sz.launch()) : 'Already in space: use RECOVER POD.'))}>RETURN TO STARSHIP</button>
         </div>
         <p class="note">Fail-safe aids: nobody is stranded. RECOVER POD flies the pod home from wherever it is; RETURN TO STARSHIP launches from the surface (with an emergency propellant reserve if the tanks are low).</p>
       </div>
