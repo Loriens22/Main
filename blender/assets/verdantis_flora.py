@@ -89,12 +89,12 @@ def jaw_limb(P, rnd, C, azim, elev, L, R0, far=False, jaw=True):
     """A long spined limb from the crown, its far end split into two prongs (the 'jaw') with pale serrated inner
     edges; a pale ribbon along its underside."""
     d = Vector((math.cos(azim) * math.cos(elev), math.sin(azim) * math.cos(elev), math.sin(elev)))
-    n = 8 if far else 14
+    n = 5 if far else 14
     split = 0.62
     pts = path(C, d, L * split, int(n * split) + 1, bend=(-0.25, rnd.uniform(-0.2, 0.2)), wob=0.3, seed=rnd.random() * 9)
     rv = [R0 * (1 - 0.55 * i / (len(pts) - 1)) for i in range(len(pts))]
     rh = [r * 1.45 for r in rv]
-    flat_tube(P, pts, rv, rh, "vd_frond", segs=7 if far else 10)
+    flat_tube(P, pts, rv, rh, "vd_frond", segs=4 if far else 10)
     end = pts[-1]
     T = (pts[-1] - pts[-2]).normalized()
     S, U = frame(T)
@@ -104,11 +104,11 @@ def jaw_limb(P, rnd, C, azim, elev, L, R0, far=False, jaw=True):
         up_d = (T + U * 0.18).normalized()
         lo_d = (T - U * rnd.uniform(0.35, 0.55)).normalized()
         L2 = L * (1 - split)
-        upper = path(end, up_d, L2, 8 if not far else 5, bend=(0.35, 0.0), seed=rnd.random())
-        lower = path(end - U * R1 * 0.3, lo_d, L2 * rnd.uniform(0.75, 0.95), 7 if not far else 4, bend=(0.25, 0.0), seed=rnd.random())
+        upper = path(end, up_d, L2, 8 if not far else 3, bend=(0.35, 0.0), seed=rnd.random())
+        lower = path(end - U * R1 * 0.3, lo_d, L2 * rnd.uniform(0.75, 0.95), 7 if not far else 3, bend=(0.25, 0.0), seed=rnd.random())
         for prong, sign in ((upper, -1), (lower, 1)):
             rr = [R1 * (1 - 0.85 * i / (len(prong) - 1)) for i in range(len(prong))]
-            flat_tube(P, prong, rr, [r * 1.3 for r in rr], "vd_frond", segs=7 if far else 9)
+            flat_tube(P, prong, rr, [r * 1.3 for r in rr], "vd_frond", segs=4 if far else 9)
             if not far:
                 # teeth along the inner edge (toward the other prong): pale serrations
                 for i in range(1, len(prong) - 1):
@@ -149,10 +149,12 @@ def jaw_limb(P, rnd, C, azim, elev, L, R0, far=False, jaw=True):
 
 
 def frond_spike(P, rnd, base, d, L, R0, mat="vd_frond", spines=True):
-    """a stiff spiny frond pointing up and out (the crowns' upper growth)"""
-    pts = path(base, d, L, 6, bend=(rnd.uniform(-0.2, 0.3), 0.0))
-    rv = [R0 * (1 - 0.92 * i / 6) for i in range(7)]
-    flat_tube(P, pts, rv, [r * 1.2 for r in rv], mat, segs=7)
+    """a stiff spiny frond pointing up and out (the crowns' upper growth); without spines (the far stand-in) it is
+    a plain four-sided spike"""
+    n = 6 if spines else 3
+    pts = path(base, d, L, n, bend=(rnd.uniform(-0.2, 0.3), 0.0))
+    rv = [R0 * (1 - 0.92 * i / n) for i in range(n + 1)]
+    flat_tube(P, pts, rv, [r * 1.2 for r in rv], mat, segs=7 if spines else 4)
     if spines:
         for i in range(1, 6):
             Tq = (pts[i + 1] - pts[i - 1]).normalized()
@@ -199,7 +201,7 @@ def spirefern(name, seed, H=45.0, far=False):
     P = Part(name)
     th = H * rnd.uniform(0.52, 0.6)
     top, d = trunk(P, rnd, th, 2.3, 1.3, lean=(rnd.uniform(-0.04, 0.04), rnd.uniform(-0.04, 0.04)), curve=rnd.uniform(-1, 1),
-                   segs=10 if far else 14, rings=8 if far else 12, knobs=not far)
+                   segs=6 if far else 14, rings=5 if far else 12, knobs=not far)
     # the great jaw limbs, in three tiers, reaching out level and a little down: an enormous crown (IMAGE 26)
     nl = rnd.randint(8, 10)
     for k in range(nl):
@@ -209,7 +211,7 @@ def spirefern(name, seed, H=45.0, far=False):
         jaw_limb(P, rnd, c, a, math.radians(rnd.uniform(-8, 14) + tier * 6), rnd.uniform(15, 23) * (1 - tier * 0.18), rnd.uniform(1.3, 1.8) * (1 - tier * 0.2),
                  far=far, jaw=rnd.random() < 0.7)
     # the upper crown: a dense mass of stiff spiny fronds up and out
-    for k in range(rnd.randint(16, 22) if not far else 8):
+    for k in range(rnd.randint(16, 22) if not far else 5):
         a = rnd.uniform(0, TAU)
         e = math.radians(rnd.uniform(20, 78))
         dd = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e)))
