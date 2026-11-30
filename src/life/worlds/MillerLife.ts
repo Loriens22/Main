@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lifeSlot } from './lifeStore';
 import type { SurfaceZone } from '../../world/space/SurfaceZone';
 import { assets, type Model } from '../../render/Assets';
 import { hashRand, type Creature } from '../Creature';
@@ -21,7 +22,7 @@ import type { Interactable } from '../../player/Interaction';
 const _v = new THREE.Vector3(), _u = new THREE.Vector3();
 
 /** what stays of Miller's life between visits (the same animals, the sub where it was left, the nest walls) */
-const SAVED: { eco?: any; sub?: { p: number[]; yaw: number; hull: number } | null; nests?: number[] } = {};
+const SAVED = lifeSlot<{ eco?: any; sub?: { p: number[]; yaw: number; hull: number } | null; nests?: number[] }>('miller');
 
 /** water optics of Miller's sea: extinction along a sight line (1/m), downwelling attenuation with depth (1/m) */
 const ATT = 0.03;

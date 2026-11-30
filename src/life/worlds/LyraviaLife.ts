@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lifeSlot } from './lifeStore';
 import type { SurfaceZone } from '../../world/space/SurfaceZone';
 import { RAPIER, GROUP, groups } from '../../physics/Physics';
 import { hashRand, type Creature, type Habitat } from '../Creature';
@@ -18,7 +19,7 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _u = new THREE.Vector3
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** what stays of each landing zone's animals between visits */
-const SAVED: Record<string, any> = {};
+const SAVED = lifeSlot<Record<string, any>>('lyravia');
 
 /** collision volumes (half extents and the height of their centre, as built) */
 const BODY: Record<string, { half: [number, number, number]; y: number }> = {

@@ -263,6 +263,13 @@ export class OrbitZone extends Zone implements OrbitContext {
       const pz = this.game.zones.get('platform') as any;
       if (this.game.settings.comfort.scientificSilence && pz?.helm?.external && this.game.zone === pz) return;
       bus.emit('sfx', { id, gain: gain ?? 1, ui: true });
+      // aboard: the original transition motif with the field's big moments, and the computer's voice
+      const aboard = this.game.zone === pz || this.game.zone === this;
+      if (!aboard) return;
+      if (id === 'warp_engage') { bus.emit('sfx', { id: 'warp_motif_in', ui: true, gain: 0.8, delay: 0.4 }); bus.emit('voice:alert', { text: 'Warp field engaged. Bubble stable.' }); }
+      else if (id === 'warp_exit') { bus.emit('sfx', { id: 'warp_motif_out', ui: true, gain: 0.8, delay: 0.2 }); bus.emit('voice:alert', { text: 'Drop-out complete. Normal space.' }); }
+      else if (id === 'warp_build') bus.emit('voice:alert', { text: 'Field charging.' });
+      else if (id === 'warp_abort') bus.emit('voice:alert', { text: 'Warp abort. Field collapsing safely.', cut: true });
     };
   }
 
@@ -309,6 +316,7 @@ export class OrbitZone extends Zone implements OrbitContext {
     if (this.game.zone === this) this.game.renderer.setLook(this.look());
     mission.setPhase('orbit');
     bus.emit('halcyon:arrive', id);
+    if (this.game.zone?.id === 'platform') bus.emit('voice:alert', { text: `Orbit insertion complete. ${BODY[id]?.name ?? id} orbit.` });
   }
 
   async load(progress?: (f: number, label: string) => void) {
@@ -2311,7 +2319,62 @@ export class OrbitZone extends Zone implements OrbitContext {
   }
 
   override serialize() {
-    return { met: this.met, earthOffset: this.earthOffset, dvUsed: this.dvUsed, body: this.body.id, voyage: this.voyage, voyageT: this.voyageT, day: this.day, hours: this.hours, phiE0: this.phiE0, endurance: this.endurance.serialize(), ranger: this.ranger?.serialize(), docked: this.ranger ? this.docking.isDocked(this.ranger) : false, halcyon: this.hal?.serialize(), earthOrbit: this.earthOrbit, pods: pods.serialize() };
+    const link = this.ranger ? this.docking.linkOf(this.ranger) : null;
+    const dock = link && link.state === 'docked' ? { host: link.port.host === this.platform ? 'platform' : 'endurance', port: link.port.id } : null;
+    return {
+      met: this.met, earthOffset: this.earthOffset, dvUsed: this.dvUsed, body: this.body.id, voyage: this.voyage, voyageT: this.voyageT, day: this.day, hours: this.hours, phiE0: this.phiE0,
+      endurance: this.endurance.serialize(), ranger: this.ranger?.serialize(), docked: !!dock, dock, halcyon: this.hal?.serialize(), earthOrbit: this.earthOrbit, pods: pods.serialize(),
+    };
+  }
+
+  /**
+   * Restore a saved game's space state (the zone is loaded and current; called once, on loading a save): the
+   * mission clock and the Earth frame, the Ranger at its port or berth, the warp ship and, when she has left the
+   * Earth, the frame round the world she orbits, and the pods. Saves are made in orbit-holding states only (no
+   * flight, launch, warp or cruise in progress).
+   */
+  restore(d: any) {
+    if (!d) return;
+    this.met = d.met ?? this.met;
+    this.earthOffset = d.earthOffset ?? 0;
+    this.dvUsed = d.dvUsed ?? 0;
+    this.setLaunch(d.day ?? this.day, d.hours ?? this.hours);
+    this.mode = 'orbit';
+    this.warp = 1;
+    this.voyage = null;
+    this.voyageT = 0;
+    const away = !!d.halcyon?.away;
+    // the Earth frame first: the platform and (usually) the Endurance are there
+    this.setBody('earth');
+    this.phiE0 = away ? (d.earthOrbit?.phiE0 ?? d.phiE0) : d.body === 'earth' ? d.phiE0 : this.phiE0;
+    this.endurance.deserialize(d.endurance);
+    if (this.ranger && d.ranger) this.ranger.fuel = d.ranger.fuel ?? this.ranger.fuel;
+    // the Ranger at its berth or port (where the walk into the platform or the Endurance starts)
+    const dockAt = (dk: { host: string; port: string } | null) => {
+      if (!dk || !this.ranger) return;
+      const port = dk.host === 'platform' ? this.platform?.port(dk.port) : this.endurance.port(dk.port);
+      if (!port) return;
+      if (dk.host === 'platform') this.setDestination('platform');
+      const pp = port.node.getWorldPosition(new THREE.Vector3());
+      this.startInRanger(pp.clone().add(new THREE.Vector3(-30, 0, 0)), new THREE.Vector3(), 'tail');
+      this.docking.attachNow(this.ranger, port);
+      this.ranger.setGear(dk.host === 'platform');
+    };
+    if (d.dock?.host === 'platform' || away) dockAt(d.dock);
+    // the warp ship's state; away from the Earth the frame is hers, round the world she orbits
+    this.hal.deserialize(d.halcyon);
+    if (away) {
+      this.earthOrbit = d.earthOrbit ?? { phiE0: this.phiE0 };
+      this.globe.mesh.removeFromParent();
+      this.setBody(d.body);
+      this.phiE0 = d.phiE0;
+      this.sky.dome.visible = this.sky.enabled && this.skyDome();
+    } else {
+      this.earthOrbit = null;
+      if (d.body !== 'earth') { this.setBody(d.body); this.phiE0 = d.phiE0; }
+      if (d.dock?.host === 'endurance') dockAt(d.dock);
+    }
+    pods.deserialize(d.pods);
   }
 }
 

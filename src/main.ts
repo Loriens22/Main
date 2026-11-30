@@ -44,6 +44,9 @@ import { SPECIES } from './life/species';
 import { BRAINS } from './life/brains';
 import { codex } from './life/Codex';
 import { surveyLog } from './world/region/Survey';
+import { seatRangerCrew } from './mission/crew';
+import { installSaves, pendingLoad, restoreGame } from './world/SaveGame';
+import { saveStore } from './core/SaveStore';
 import { SurfaceZone } from './world/space/SurfaceZone';
 import { state, surfacePoint } from './space/Ephemeris';
 
@@ -141,6 +144,22 @@ async function boot() {
   });
   if (import.meta.env.DEV) Object.assign(window as any, { __life: { Creature, SPECIES, BRAINS, assets, codex }, __codex: codex, __survey: surveyLog, __ui: ui, __THREE: THREE, __RAPIER: RAPIER, __pods: pods, __parkOv: (b: { id: string; surveyAlt?: number }) => { if (b.surveyAlt) parkingOverride[b.id] = b.surveyAlt; } });   // test scripts
 
+  installSaves(game);
+  // a saved game asked for before this page started (Load, Continue): rebuild it instead of the opening
+  const pendingSlot = pendingLoad();
+  if (pendingSlot) {
+    try {
+      const f = await saveStore.get(pendingSlot);
+      if (!f) throw new Error('the save is gone');
+      await restoreGame(game, f);
+      return;
+    } catch (e) {
+      console.error(e);
+      ui.set({ loading: { active: false, label: '', f: 1 } });
+      setTimeout(() => ui.toast(`Could not load the save: ${(e as Error).message}`, 'warn', 8), 1500);
+    }
+  }
+
   if (params.get('zone') === 'viewer') {
     // developer entry: look at any body from space (appearance checks)
     const num = (k: string, d: number) => (params.has(k) ? Number(params.get(k)) : d);
@@ -160,13 +179,7 @@ async function boot() {
     orbit.startInRanger(new THREE.Vector3(-60, 0, 0));
     orbit.docking.attachNow(orbit.ranger!, orbit.endurance.port('axial_fwd')!);
     // the crew of three in their Ranger seats, as after the launch
-    const crew: NPC[] = [];
-    for (const [id, name, role, look] of [
-      ['reyes', 'Tomas Reyes', 'Flight Systems Engineer', { shirt: 'cloth_khaki', pants: 'cloth_khaki', hair: 'hair_black', skin: 'skin', scale: 1.01 }],
-      ['hartmann', 'Dr. Lena Hartmann', 'Mission & Medical Specialist', { shirt: 'cloth_khaki', pants: 'cloth_khaki', hair: 'hair_blond', skin: 'skin', scale: 0.97, width: 0.94 }],
-      ['okoye', 'Dr. Imani Okoye', 'Planetary Scientist', { shirt: 'cloth_khaki', pants: 'cloth_khaki', hair: 'hair_black', skin: 'skin_dark', scale: 0.95, width: 0.93 }],
-    ] as [string, string, string, any][]) crew.push(await orbit.npcs.spawn({ id, name, role, model: 'char_civilian', look }, new THREE.Vector3(), 0));
-    orbit.seatCrew(crew, [['reyes', 'pilot_r'], ['hartmann', 'crew_l'], ['okoye', 'crew_r']]);
+    await seatRangerCrew(orbit);
     await game.preload('endurance');
     game.setState('playing');
     // settle the docked pose and the seat camera before unbuckling, as after a real docking

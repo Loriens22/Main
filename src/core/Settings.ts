@@ -30,7 +30,13 @@ export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset'>> = {
   performance: { resolutionScale: 0.6, textureQuality: 0, shadowQuality: 0, reflections: 0, ambientOcclusion: 0, volumetrics: 0, atmosphere: 0, water: 0, viewDistance: 0.6, vegetation: 0.4, antialiasing: 0, bloom: false, motionBlur: false, filmGrain: false, lensEffects: false, fpsCap: 0 },
 };
 
-export interface AudioSettings { master: number; music: number; sfx: number; dialogue: number; ambience: number; voice: boolean }
+export interface AudioSettings {
+  master: number; music: number; sfx: number; dialogue: number; ambience: number; voice: boolean;
+  /** the directive's categories: engines and machinery, animal voices, warnings and alarms, interface and accessibility cues */
+  engines: number; creatures: number; warnings: number; ui: number;
+  /** spoken countdowns and navigation alerts (the ship's computer voice), independent of spoken dialogue */
+  voiceAlerts: boolean;
+}
 
 export interface ControlSettings {
   mouseSensitivity: number;
@@ -112,7 +118,7 @@ export class Settings {
     this.data = {
       version: 1,
       graphics: { preset, ...PRESETS[preset] },
-      audio: { master: 0.8, music: 0.55, sfx: 0.8, dialogue: 0.9, ambience: 0.7, voice: false },
+      audio: { master: 0.8, music: 0.55, sfx: 0.8, dialogue: 0.9, ambience: 0.7, voice: false, engines: 0.85, creatures: 0.9, warnings: 0.9, ui: 0.8, voiceAlerts: true },
       controls: { mouseSensitivity: 1.0, gamepadSensitivity: 1.0, invertY: false, invertFlightPitch: false, touchScale: 1.0, bindings: structuredClone(DEFAULT_BINDINGS) },
       creative: { unlimitedResources: false, autoRefuel: true, autoRepair: true, autopilotAssist: true, damageProtection: true, fastTravel: true, freeCamera: false, science: 'speculative' },
       comfort: { reducedFlashing: false, motionComfort: false, scientificSilence: false },

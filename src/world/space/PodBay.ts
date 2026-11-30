@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+
 import { assets, Model } from '../../render/Assets';
 import { GROUP, groups, PhysicsWorld, RAPIER } from '../../physics/Physics';
 import type { SlideDoor } from '../Building';
@@ -13,6 +14,9 @@ import { mission } from '../../mission/Mission';
 import { BODY } from '../../space/Bodies';
 import { pods, POD_SPEC } from '../../space/Pods';
 import { bdir, podDecals, podHatch, PodHatch, setPodGear, setPodHatch } from './PodVisuals';
+
+/** the pods' spoken countdown */
+const COUNT_WORDS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 
 /*
  * The pod launch and recovery bay of the WSV-1 Halcyon (Part 2 directive, sections 06 item 12, 25-30): four
@@ -320,6 +324,8 @@ export class PodBay {
         r.hatch = 'locked';
         mission.note(`${r.id}: hatch closed and locked. Harness fastened, cabin pressure holding, flight controls checked.`);
         bus.emit('sfx', { id: 'clamp', gain: 0.6, ui: true });
+        bus.emit('sfx', { id: 'buckle', gain: 0.6, ui: true });
+        bus.emit('sfx', { id: 'hiss', gain: 0.5, ui: true, delay: 0.25 });
       }
       if (s.t >= 1.6) {
         s.phase = 'count';
@@ -334,7 +340,12 @@ export class PodBay {
     if (s.phase === 'count') {
       // one tone per second, exactly ten seconds from T-10 to T-0
       const left = Math.ceil(10 - s.t);
-      if (left < s.beeps && left >= 1) { s.beeps = left; bus.emit('sfx', { id: left <= 3 ? 'caution' : 'chime', ui: true, gain: 0.5 }); }
+      if (left < s.beeps && left >= 1) {
+        s.beeps = left;
+        bus.emit('sfx', { id: left <= 3 ? 'caution' : 'chime', ui: true, gain: 0.5 });
+        // the spoken countdown, from ten (each word cuts off anything left of the last, so the voice keeps time)
+        bus.emit('voice:alert', { text: COUNT_WORDS[left], cut: true });
+      }
       if (s.t >= 4 && p.doorTarget === 0) { p.doorTarget = 1; bus.emit('sfx', { id: 'blast', pos: p.station.root.position, gain: 0.6 }); }
       if (s.t >= 9) p.clawTarget = 1;
       if (s.t >= 10) {
@@ -344,6 +355,7 @@ export class PodBay {
         r.docked = false;
         p.dropV = 0;
         bus.emit('sfx', { id: 'clamp', ui: true, gain: 0.9 });
+        bus.emit('voice:alert', { text: 'Release.', cut: true });
         mission.note(`${r.id}: T-0, released. Dropping through the bay doors on reaction control.`);
       }
       return;

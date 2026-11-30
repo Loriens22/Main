@@ -627,7 +627,7 @@ export class SurfaceZone extends Zone {
     c.throttle = att.engines === 'main' ? f.throttle : 0;
     c.lift = att.engines === 'lift' ? f.throttle : 0;
     // gear down for the last few hundred metres
-    if (this.program!.kind === 'descent' && f.height < 400 && !c.gearDown) c.setGear(true);
+    if (this.program!.kind === 'descent' && f.height < 400 && !c.gearDown) { c.setGear(true); bus.emit('sfx', { id: 'gear', ui: true, gain: 0.7 }); }
     if (this.program!.kind === 'ascent' && f.height > 120 && c.gearDown) c.setGear(false);
   }
 
@@ -839,6 +839,7 @@ export class SurfaceZone extends Zone {
       // out through the rear hatch (it stays open behind you)
       const h = podHatch(this.craft.model);
       if (h) setPodHatch(h, 1);
+      if (pods.get(this.podIdx!).hatch !== 'open') bus.emit('sfx', { id: 'hiss', ui: true, gain: 0.5 });
       pods.get(this.podIdx!).hatch = 'open';
     }
     // behind the ramp, far enough back that a person standing there is clear of the hull

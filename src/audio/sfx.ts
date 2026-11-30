@@ -339,6 +339,37 @@ export const SFX: Record<string, Recipe> = {
   shutter: (e, o, t, v) => { noise(e, o, t, { type: 'highpass', f: 2500, gain: 0.25 * v, d: 0.025 }); tone(e, o, t, { type: 'square', f: 900, gain: 0.02 * v, d: 0.02 }); return noise(e, o, t + 0.09, { type: 'highpass', f: 2000, gain: 0.2 * v, d: 0.03 }); },
   wipe: (e, o, t, v) => { tone(e, o, t, { type: 'triangle', f: 900, f1: 1450, gain: 0.03 * v, a: 0.03, d: 0.2 }); return noise(e, o, t, { type: 'bandpass', f: 3000, q: 1.5, gain: 0.08 * v, a: 0.04, hold: 0.12, d: 0.1 }); },
   tap_ground: (e, o, t, v) => { for (const dt of [0, 0.32, 0.48, 0.96]) { noise(e, o, t + dt, { type: 'lowpass', f: 300, gain: 0.5 * v, d: 0.07, brown: true }); tone(e, o, t + dt, { f: 85, f1: 55, gain: 0.25 * v, d: 0.1 }); } return 1.1; },
+  // ---- ships and stations (Part 2 directive, section 31)
+  // a seat or helm servo: a short geared motor whine rising and settling
+  servo: (e, o, t, v) => { tone(e, o, t, { type: 'sawtooth', f: r(140, 180), f1: r(260, 320), gain: 0.025 * v, a: 0.05, hold: 0.25, d: 0.2 }); return noise(e, o, t, { type: 'bandpass', f: 1800, f1: 2600, q: 6, gain: 0.04 * v, a: 0.05, hold: 0.25, d: 0.2 }); },
+  // relay switches: a quick double click with a little ring
+  relay: (e, o, t, v) => { noise(e, o, t, { type: 'bandpass', f: 3200, q: 9, gain: 0.18 * v, d: 0.012 }); tone(e, o, t + 0.004, { type: 'square', f: 1100, gain: 0.012 * v, d: 0.03 }); return noise(e, o, t + r(0.05, 0.09), { type: 'bandpass', f: 2600, q: 9, gain: 0.14 * v, d: 0.012 }); },
+  // gangway or berth hydraulics: a pump surge, the ram moving, the stop
+  hydraulic: (e, o, t, v) => {
+    tone(e, o, t, { type: 'sawtooth', f: 62, f1: 78, gain: 0.06 * v, a: 0.15, hold: 1.1, d: 0.3 });
+    noise(e, o, t, { type: 'bandpass', f: 520, q: 2, gain: 0.12 * v, a: 0.2, hold: 1.0, d: 0.3 });
+    return noise(e, o, t + 1.45, { type: 'lowpass', f: 380, gain: 0.35 * v, d: 0.12, brown: true });
+  },
+  // pressure check or equalisation: a valve's hiss settling
+  hiss: (e, o, t, v) => noise(e, o, t, { type: 'highpass', f: 2400, f1: 5200, gain: 0.16 * v, a: 0.08, hold: 0.6, d: 0.9 }),
+  // landing gear: the doors' clunk, the legs running out, the lock
+  gear: (e, o, t, v) => {
+    noise(e, o, t, { type: 'lowpass', f: 420, gain: 0.3 * v, d: 0.08, brown: true });
+    tone(e, o, t + 0.1, { type: 'sawtooth', f: 90, f1: 140, gain: 0.04 * v, a: 0.1, hold: 0.9, d: 0.2 });
+    return noise(e, o, t + 1.25, { type: 'bandpass', f: 900, q: 3, gain: 0.3 * v, d: 0.05 });
+  },
+  // the warp transition motif (original): on engaging, four notes rising in fifths over a swell; on dropping out the
+  // same figure falling back, slower
+  warp_motif_in: (e, o, t, v) => {
+    const notes = [146.8, 220, 329.6, 493.9];
+    notes.forEach((f, i) => { tone(e, o, t + i * 0.22, { type: 'triangle', f, gain: 0.05 * v, a: 0.04, hold: 0.5 - i * 0.05, d: 1.4 }); tone(e, o, t + i * 0.22, { f: f * 2, gain: 0.012 * v, a: 0.04, d: 1.0 }); });
+    return noise(e, o, t, { type: 'bandpass', f: 400, f1: 3200, q: 1.2, gain: 0.06 * v, a: 0.9, d: 0.8 });
+  },
+  warp_motif_out: (e, o, t, v) => {
+    const notes = [493.9, 329.6, 220, 146.8];
+    notes.forEach((f, i) => { tone(e, o, t + i * 0.32, { type: 'triangle', f, gain: 0.05 * v, a: 0.04, hold: 0.4, d: 1.6 }); });
+    return noise(e, o, t, { type: 'bandpass', f: 3200, f1: 300, q: 1.2, gain: 0.05 * v, a: 0.1, d: 1.6 });
+  },
   // ---- the lifeless worlds' ambience (no animal voices)
   // Cindervale: distant geological crackle (thermal cracking of rock), loose stones settling
   geo_crackle: (e, o, t, v) => {

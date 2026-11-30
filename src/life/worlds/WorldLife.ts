@@ -525,8 +525,10 @@ export abstract class WorldLife implements LifeWorld {
     return out;
   }
 
-  /** what the world keeps for the next visit */
+  /** what the world keeps for the next visit (also called before a game is saved) */
   protected abstract save(): void;
+  /** write what the world keeps into its store now (a game is being saved) */
+  flush() { if (this.eco && !this.disposed) this.save(); }
 
   dispose() {
     this.disposed = true;

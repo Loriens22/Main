@@ -1,4 +1,6 @@
 import { DockHud } from './DockHud';
+import type { SaveMeta } from '../core/SaveStore';
+import { SLOTS } from '../core/SaveSchema';
 import { render } from 'preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Game } from '../core/Game';
@@ -29,14 +31,28 @@ function Loading() {
 
 function MainMenu({ game }: { game: Game }) {
   const ready = useUI((s) => s.menuReady);
-  const [view, setView] = useState<'root' | 'play' | 'settings'>('root');
+  const [view, setView] = useState<'root' | 'play' | 'settings' | 'load'>('root');
+  const [latest, setLatest] = useState<SaveMeta | null>(null);
+  useEffect(() => { void game.services.save?.list().then((l: SaveMeta[]) => setLatest(l[0] ?? null)); }, [view]);
   if (view === 'settings') return <div class="layer shade interactive"><Sheet game={game} title="Settings" only="settings" onClose={() => setView('root')} /></div>;
+  if (view === 'load') {
+    return (
+      <div class="layer shade interactive">
+        <div class="sheet interactive">
+          <aside><h2>Load game</h2><button class="mbtn" onClick={() => { bus.emit('ui:click'); setView('root'); }}>Back</button></aside>
+          <main><Saves game={game} mode="load" /></main>
+        </div>
+      </div>
+    );
+  }
   return (
     <div class={`layer menu ${ready ? 'show' : ''}`}>
       <h1>INTERSTELLAR<small>BEYOND ENDURANCE</small></h1>
       <nav>
-        <button class="mbtn" onClick={() => { bus.emit('ui:click'); setView(view === 'play' ? 'root' : 'play'); }}>Play</button>
+        {latest && <button class="mbtn" onClick={() => { bus.emit('ui:click'); game.services.save.loadGame(latest.slot); }}>Continue<small class="sub-note">{latest.where}</small></button>}
+        <button class="mbtn" onClick={() => { bus.emit('ui:click'); setView(view === 'play' ? 'root' : 'play'); }}>{latest ? 'New game' : 'Play'}</button>
         {view === 'play' && <button class="mbtn sub" onClick={() => { bus.emit('ui:click'); bus.emit('ui:start', 'creative'); }}>Creative Mode</button>}
+        {latest && <button class="mbtn" onClick={() => { bus.emit('ui:click'); setView('load'); }}>Load game</button>}
         <button class="mbtn" onClick={() => { bus.emit('ui:click'); setView('settings'); }}>Settings</button>
       </nav>
       <div class="foot">UNOFFICIAL FAN PROJECT — NOT AFFILIATED WITH THE FILM'S RIGHTS HOLDERS<span class="build">build {__BUILD__}</span></div>
@@ -103,10 +119,15 @@ function SettingsBody({ game, tab }: { game: Game; tab: string }) {
         <h3>Volume</h3>
         <Row label="Master volume"><Slider value={a.master} min={0} max={1} step={0.01} onChange={(v) => set('master', v)} fmt={pct} /></Row>
         <Row label="Music"><Slider value={a.music} min={0} max={1} step={0.01} onChange={(v) => set('music', v)} fmt={pct} /></Row>
-        <Row label="Sound effects"><Slider value={a.sfx} min={0} max={1} step={0.01} onChange={(v) => set('sfx', v)} fmt={pct} /></Row>
-        <Row label="Dialogue"><Slider value={a.dialogue} min={0} max={1} step={0.01} onChange={(v) => set('dialogue', v)} fmt={pct} /></Row>
-        <Row label="Ambience"><Slider value={a.ambience} min={0} max={1} step={0.01} onChange={(v) => set('ambience', v)} fmt={pct} /></Row>
+        <Row label="Ambience" hint="Wind, rooms, ventilation, water, the worlds' own background sounds"><Slider value={a.ambience} min={0} max={1} step={0.01} onChange={(v) => set('ambience', v)} fmt={pct} /></Row>
+        <Row label="Engines and machinery" hint="Rockets, thrusters, the warp drive, the reactor, pumps, vehicles"><Slider value={a.engines} min={0} max={1} step={0.01} onChange={(v) => set('engines', v)} fmt={pct} /></Row>
+        <Row label="Creature sounds" hint="The animals' calls and movements"><Slider value={a.creatures} min={0} max={1} step={0.01} onChange={(v) => set('creatures', v)} fmt={pct} /></Row>
+        <Row label="Sound effects" hint="Doors, footsteps, tools, impacts, everything else in the world"><Slider value={a.sfx} min={0} max={1} step={0.01} onChange={(v) => set('sfx', v)} fmt={pct} /></Row>
+        <Row label="Warnings and alarms" hint="Alarms, caution tones, environmental warnings"><Slider value={a.warnings} min={0} max={1} step={0.01} onChange={(v) => set('warnings', v)} fmt={pct} /></Row>
+        <Row label="Dialogue and voice alerts"><Slider value={a.dialogue} min={0} max={1} step={0.01} onChange={(v) => set('dialogue', v)} fmt={pct} /></Row>
+        <Row label="Interface and accessibility cues" hint="Clicks, confirmations, scanner and countdown tones"><Slider value={a.ui} min={0} max={1} step={0.01} onChange={(v) => set('ui', v)} fmt={pct} /></Row>
         <h3>Speech</h3>
+        <Row label="Voice alerts" hint="The ship's computer voice: the pods' spoken ten-second countdown, warp and navigation alerts (the browser's speech synthesis)"><Toggle on={a.voiceAlerts} onChange={(v) => set('voiceAlerts', v)} /></Row>
         <Row label="Spoken dialogue" hint="Uses the browser's built-in speech synthesis when available. Subtitles are always shown."><Toggle on={a.voice} onChange={(v) => set('voice', v)} /></Row>
       </>
     );
@@ -191,15 +212,64 @@ function Sheet({ game, title, only, onClose }: { game: Game; title: string; only
         {!only && item('computer', 'Mission computer', () => { onClose(); bus.emit('ui:computer', 'computer'); })}
         {!only && item('craft', 'Spacecraft management', () => { onClose(); bus.emit('ui:computer', 'craft'); })}
         {!only && item('creative', 'Creative Mode options')}
-        {!only && item('save', 'Save game', () => bus.emit('ui:save'))}
-        {!only && item('load', 'Load game', () => { bus.emit('ui:load'); onClose(); })}
+        {!only && item('save', 'Save game')}
+        {!only && item('load', 'Load game')}
         {!only && item('exit', 'Return to main menu', () => bus.emit('ui:mainmenu'))}
         {only && item('back', 'Back', onClose)}
       </aside>
       <main>
         {!only && ['graphics', 'audio', 'controls'].includes(tab) && <div class="btnrow" style={{ marginTop: 0, marginBottom: 18 }}>{settingsTabs.map(([id, l]) => <button class="btn" style={tab === id ? { background: 'var(--ink)', color: '#0b0c0d' } : {}} onClick={() => setTab(id)}>{l}</button>)}</div>}
-        {tab === 'root' ? <Help /> : <SettingsBody game={game} tab={tab} />}
+        {tab === 'root' ? <Help /> : tab === 'save' || tab === 'load' ? <Saves game={game} mode={tab} /> : <SettingsBody game={game} tab={tab} />}
       </main>
+    </div>
+  );
+}
+
+/** the save slots: save into one (pause menu) or load one (pause menu, main menu) */
+function Saves({ game, mode }: { game: Game; mode: 'save' | 'load' }) {
+  const svc = game.services.save;
+  const [list, setList] = useState<SaveMeta[] | null>(null);
+  const [msg, setMsg] = useState('');
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const refresh = () => { void svc.list().then(setList); };
+  useEffect(refresh, []);
+  const blocker = mode === 'save' ? svc.blocker() : null;
+  const byId = new Map((list ?? []).map((m) => [m.slot, m]));
+  const fmtMet = (t: number) => { const d = Math.floor(t / 86400), h = Math.floor((t % 86400) / 3600), m = Math.floor((t % 3600) / 60); return `MET ${d}d ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`; };
+  const save = async (slot: string) => {
+    setConfirm(null); setMsg('Saving…');
+    const r = await svc.saveGame(slot);
+    setMsg(r ?? 'Saved.');
+    if (!r) bus.emit('sfx', { id: 'ui_confirm', ui: true });
+    refresh();
+  };
+  const slots = SLOTS.filter((s) => mode === 'load' ? byId.has(s.id) : true);
+  return (
+    <div class="saves">
+      <h3>{mode === 'save' ? 'Save game' : 'Load game'}</h3>
+      {mode === 'save' && <p class="note">{blocker ?? 'Saves keep where you stand, the ships\' orbits, the four pods, the crew, the mission log, the field codex with its photographs and the survey log. The game also autosaves every two minutes and after each milestone while it is at rest.'}</p>}
+      {mode === 'load' && list && !list.length && <p class="note">No saved games yet.</p>}
+      {list === null && <p class="note">Reading saves…</p>}
+      {slots.map(({ id, label }) => {
+        const m = byId.get(id);
+        return (
+          <div class="saveslot">
+            {m?.thumb ? <img src={m.thumb} alt="" /> : <div class="nothumb" />}
+            <div class="info">
+              <b>{label}{m ? ` · ${m.where}` : ' · empty'}</b>
+              {m && <small>{new Date(m.time).toLocaleString()} · {fmtMet(m.met)} · {m.kind === 'auto' ? 'autosave' : 'saved'}</small>}
+            </div>
+            <div class="acts">
+              {mode === 'save' && id !== 'auto' && (confirm === id
+                ? <><button class="btn warn" onClick={() => void save(id)}>Overwrite</button><button class="btn" onClick={() => setConfirm(null)}>Cancel</button></>
+                : <button class="btn" disabled={!!blocker} onClick={() => { bus.emit('ui:click'); if (m) setConfirm(id); else void save(id); }}>Save here</button>)}
+              {mode === 'load' && m && <button class="btn" onClick={() => { bus.emit('ui:click'); svc.loadGame(id); }}>Load</button>}
+              {mode === 'load' && m && id !== 'auto' && <button class="btn" onClick={() => { bus.emit('ui:click'); void svc.remove(id).then(refresh); }}>Delete</button>}
+            </div>
+          </div>
+        );
+      })}
+      {msg && <p class="note">{msg}</p>}
     </div>
   );
 }

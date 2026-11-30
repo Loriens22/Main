@@ -39,6 +39,16 @@ interface EmitterRec { voice: Voice; panner: PannerNode | null; pos: (() => THRE
 
 const _p = new THREE.Vector3(), _f = new THREE.Vector3(), _u = new THREE.Vector3();
 
+/** the looped voices that are engines and machinery (their own volume) */
+const ENGINE_LOOPS = new Set(['engine', 'rocket', 'pump', 'reactor', 'fieldcore']);
+/** a one-shot's category (the directive's independently adjustable sound categories) */
+export function sfxCategory(id: string): 'engines' | 'creatures' | 'warnings' | 'effects' {
+  if (/^(engine_|rcs|warp_|thruster|servo$|hydraulic$|gear$)/.test(id)) return 'engines';
+  if (/^(blub|bloom|chor|mono|veil|slab)_/.test(id)) return 'creatures';
+  if (/^(alarm|alarm_soft|caution|siren|relay_alarm)$/.test(id)) return 'warnings';
+  return 'effects';
+}
+
 /**
  * WebAudio sound engine. Five mix buses (master, music, effects, dialogue, ambience), positional one-shots
  * and loops, environment reverb, vacuum / helmet / indoor filtering, and the generative score.
@@ -51,6 +61,14 @@ export class AudioEngine {
   private ambBus!: GainNode;
   private musicBus!: GainNode;
   private dialogBus!: GainNode;
+  /** the directive's categories: engines and machinery, creatures and warnings in the world (before the vacuum and
+   *  helmet filtering), warnings heard as cues (alarms on the panels) */
+  private engBus!: GainNode;
+  private creBus!: GainNode;
+  private warnWorld!: GainNode;
+  private warnCue!: GainNode;
+  /** everything else in the world (doors, steps, tools, impacts) */
+  private fxBus!: GainNode;
   private worldFilter!: BiquadFilterNode;
   private worldGain!: GainNode;
   private ambFilter!: BiquadFilterNode;
@@ -87,6 +105,7 @@ export class AudioEngine {
     bus.on('player:sit', () => this.play('seat', { gain: 0.6 }));
     bus.on('player:stand', () => this.play('seat', { gain: 0.4 }));
     bus.on('settings', () => this.applyVolumes());
+    bus.on('voice:alert', (e: { text: string; cut?: boolean }) => { this.announce(e.text, { cut: e.cut }); });
     bus.on('npc:say', (e: any) => this.speak(e.text, e.npc?.def?.look));
     // radio traffic: a squelch click, then the line (spoken when voices are enabled)
     bus.on('radio:say', (e: any) => { this.play('comm', { ui: true, gain: 0.5 }); this.speak(e.text, { radio: true, longHair: e.female }); });
@@ -109,6 +128,11 @@ export class AudioEngine {
     this.worldFilter = ctx.createBiquadFilter(); this.worldFilter.type = 'lowpass'; this.worldFilter.frequency.value = 20000;
     this.worldGain = ctx.createGain();
     this.worldGain.connect(this.worldFilter).connect(this.sfxBus);
+    // the categories mix into the world chain (the effects slider then leaves them alone: see applyVolumes)
+    this.engBus = ctx.createGain(); this.creBus = ctx.createGain(); this.warnWorld = ctx.createGain();
+    this.fxBus = ctx.createGain();
+    for (const b of [this.fxBus, this.engBus, this.creBus, this.warnWorld]) b.connect(this.worldGain);
+    this.warnCue = ctx.createGain(); this.warnCue.connect(this.master);
     this.ambFilter = ctx.createBiquadFilter(); this.ambFilter.type = 'lowpass'; this.ambFilter.frequency.value = 20000;
     this.ambFilter.connect(this.ambBus);
     this.reverb = ctx.createConvolver();
@@ -142,8 +166,14 @@ export class AudioEngine {
     if (!this.ctx) return;
     const a = this.game.settings.a, t = this.ctx.currentTime;
     this.master.gain.setTargetAtTime(a.master, t, 0.05);
-    this.sfxBus.gain.setTargetAtTime(a.sfx, t, 0.05);
-    this.uiBus.gain.setTargetAtTime(a.sfx * 0.8, t, 0.05);
+    // each category before the shared vacuum / helmet filter (sfxBus is the world chain's output)
+    this.sfxBus.gain.setTargetAtTime(1, t, 0.05);
+    this.fxBus.gain.setTargetAtTime(a.sfx, t, 0.05);
+    this.engBus.gain.setTargetAtTime(a.engines ?? 0.85, t, 0.05);
+    this.creBus.gain.setTargetAtTime(a.creatures ?? 0.9, t, 0.05);
+    this.warnWorld.gain.setTargetAtTime(a.warnings ?? 0.9, t, 0.05);
+    this.warnCue.gain.setTargetAtTime((a.warnings ?? 0.9) * 0.9, t, 0.05);
+    this.uiBus.gain.setTargetAtTime((a.ui ?? 0.8), t, 0.05);
     this.ambBus.gain.setTargetAtTime(a.ambience, t, 0.05);
     this.musicBus.gain.setTargetAtTime(a.music * 0.9, t, 0.05);
     this.dialogBus.gain.setTargetAtTime(a.dialogue, t, 0.05);
@@ -177,7 +207,9 @@ export class AudioEngine {
     if (!rec) return 0;
     const t = ctx.currentTime + 0.005 + (o.delay ?? 0);
     const ui = o.ui || id.startsWith('ui_');
-    let out: AudioNode = ui ? this.uiBus : this.worldGain;
+    const cat = sfxCategory(id);
+    let out: AudioNode = ui ? (cat === 'warnings' ? this.warnCue : this.uiBus)
+      : cat === 'engines' ? this.engBus : cat === 'creatures' ? this.creBus : cat === 'warnings' ? this.warnWorld : this.fxBus;
     let dur = 0;
     if (!ui && (o.node || o.pos)) {
       if (o.node) o.node.getWorldPosition(_p); else _p.set(o.pos!.x, o.pos!.y, o.pos!.z);
@@ -202,6 +234,23 @@ export class AudioEngine {
     } catch { /* speech synthesis unavailable */ }
   }
 
+  /**
+   * The ship's computer voice (voice alerts): the pods' spoken countdown, warp and navigation alerts. Spoken by the
+   * browser's speech synthesis when voice alerts are on; `cut` drops anything still queued (a countdown keeps time).
+   */
+  announce(text: string, opts: { cut?: boolean } = {}) {
+    const a = this.game.settings.a;
+    if (!a.voiceAlerts || !('speechSynthesis' in window)) return false;
+    try {
+      if (opts.cut) window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.volume = clamp(a.master * a.dialogue, 0, 1);
+      u.rate = 1.08; u.pitch = 0.92;
+      window.speechSynthesis.speak(u);
+      return true;
+    } catch { return false; }
+  }
+
   // ------------------------------------------------------------------------------------------ loops
   /**
    * A continuous positional (or ambient, when `pos` is omitted) sound whose parameters follow the game:
@@ -212,8 +261,9 @@ export class AudioEngine {
     const build = () => {
       if (rec.dead) return;
       rec.voice = this.voice(kind);
-      if (pos) { rec.panner = this.panner(pos() ?? _p.set(0, -1000, 0), opts.ref ?? 4, 1.0); rec.voice.out.connect(rec.panner).connect(this.worldGain); }
-      else rec.voice.out.connect(this.worldGain);
+      const dest = ENGINE_LOOPS.has(kind) ? this.engBus : this.fxBus;
+      if (pos) { rec.panner = this.panner(pos() ?? _p.set(0, -1000, 0), opts.ref ?? 4, 1.0); rec.voice.out.connect(rec.panner).connect(dest); }
+      else rec.voice.out.connect(dest);
       this.emitters.push(rec);
     };
     if (this.ctx) build(); else this.pending.push(build);
@@ -385,6 +435,38 @@ export class AudioEngine {
         const o1 = osc('triangle', 118), g = gn(0.05); o1.connect(g).connect(out);
         nz().connect(bq('bandpass', 1500, 0.5)).connect(gn(0.05)).connect(out);
         set = (p, t) => { ramp(out.gain, p.level ?? 0, t, 0.4); ramp(o1.frequency, 60 + 90 * (p.speed ?? 0.6), t, 0.5); };
+        break;
+      }
+      case 'reactor': {
+        // heavy industrial harmonics: a mains-like fundamental and its partials, the power oscillating slowly through
+        // them, coolant rush under it; everything climbs a little with output
+        const f0 = 46;
+        const parts = [1, 2, 3, 5].map((k, i) => { const o = osc(i % 2 ? 'triangle' : 'sawtooth', f0 * k); const g = gn([0.18, 0.1, 0.06, 0.03][i]); o.connect(bq('lowpass', 900)).connect(g).connect(out); return { o, g }; });
+        const osc1 = this.lfoNoise(0.004, 0.06, parts[1].g.gain); nodes.push(osc1.s);
+        const rush = gn(0.05); nz(true).connect(bq('bandpass', 420, 0.8)).connect(rush).connect(out);
+        set = (p, t) => {
+          const L = clamp(p.level ?? 0, 0, 1), F = clamp(p.field ?? 0, 0, 1);
+          ramp(out.gain, L > 0.001 ? (0.25 + 0.75 * L) * (p.on ?? 1) : 0, t, 0.6);
+          parts.forEach((x, i) => ramp(x.o.frequency, f0 * [1, 2, 3, 5][i] * (0.85 + 0.15 * L + 0.04 * F), t, 0.8));
+          ramp(rush.gain, 0.03 + 0.08 * L, t, 0.6);
+        };
+        break;
+      }
+      case 'fieldcore': {
+        // the field core: a deep resonant drone whose pitch ramps with the field's charge, a beating pair of tones
+        // pulsing with it (the "breathing" of the column), a high faint shimmer near full charge
+        const a1 = osc('sine', 32), a2 = osc('sine', 32.6), hi = osc('triangle', 220);
+        const gA = gn(0.32), gH = gn(0);
+        a1.connect(gA); a2.connect(gA); gA.connect(bq('lowpass', 260)).connect(out);
+        hi.connect(bq('bandpass', 880, 6)).connect(gH).connect(out);
+        set = (p, t) => {
+          const L = clamp(p.level ?? 0, 0, 1), F = clamp(p.field ?? 0, 0, 1);
+          ramp(out.gain, (0.15 * L + 0.85 * Math.max(L * 0.4, F)) * (p.on ?? 1), t, 0.5);
+          const f = 30 + 26 * F + 6 * L;
+          ramp(a1.frequency, f, t, 0.9); ramp(a2.frequency, f * (1.012 + 0.02 * F), t, 0.9);
+          ramp(hi.frequency, 180 + 520 * F, t, 0.9);
+          ramp(gH.gain, 0.025 * Math.pow(F, 2), t, 0.6);
+        };
         break;
       }
     }

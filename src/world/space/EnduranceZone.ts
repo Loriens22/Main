@@ -479,7 +479,7 @@ export class EnduranceZone extends Zone {
     pl.lookEnabled = true;
     ui.set({ mode: 'foot', hints: [] });
     const pg = this.ports.find((p) => p.craft === craft);
-    if (pg && !pg.open) setTimeout(() => ui.toast('The docking hatch is at the back of the cabin: float to it and Use it to open the way into the Endurance', 'info', 6), 700);
+    if (pg && !pg.open && !this.game.services.restoring) setTimeout(() => ui.toast('The docking hatch is at the back of the cabin: float to it and Use it to open the way into the Endurance', 'info', 6), 700);
     const o = this.orbit;
     // the crew climbs out with the commander
     const mdl = craft === 'r1' ? this.r1 : this.r2;

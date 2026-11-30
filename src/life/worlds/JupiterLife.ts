@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lifeSlot } from './lifeStore';
 import type { SurfaceZone } from '../../world/space/SurfaceZone';
 import { assets } from '../../render/Assets';
 import { hashRand, type Creature } from '../Creature';
@@ -10,7 +11,7 @@ import { mission } from '../../mission/Mission';
 import { story } from '../../core/Story';
 import { clamp } from '../../core/math';
 
-const SAVED: { eco?: any } = {};
+const SAVED = lifeSlot<{ eco?: any }>('jupiter');
 
 const GLINT_VERT = /* glsl */ `
 attribute float aSeed;

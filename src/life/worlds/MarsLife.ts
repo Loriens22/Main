@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { lifeSlot } from './lifeStore';
 import type { SurfaceZone } from '../../world/space/SurfaceZone';
 import { assets, type Model } from '../../render/Assets';
 import { hashRand, type Creature } from '../Creature';
@@ -17,7 +18,7 @@ import { story } from '../../core/Story';
 const _v = new THREE.Vector3();
 
 /** what stays of Mars' life between visits */
-const SAVED: { eco?: any; rov?: { p: number[]; yaw: number; hull: number } | null; nests?: number[] } = {};
+const SAVED = lifeSlot<{ eco?: any; rov?: { p: number[]; yaw: number; hull: number } | null; nests?: number[] }>('mars');
 
 // the cave model's frame (blender/assets/mars_cave.py): x east, y along the trench (+y its surface end), z up
 const LEVEL = -42.0, STREAM = -41.0;

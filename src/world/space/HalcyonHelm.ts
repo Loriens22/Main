@@ -37,6 +37,7 @@ export class HalcyonHelm {
     this.seat = /pilot/.test(id) ? 'pilot' : 'captain';
     const g = this.z.game;
     g.interactions.suspended = true;
+    bus.emit('sfx', { id: 'servo', ui: true, gain: 0.7 });
     ui.set({ mode: this.seat === 'pilot' ? 'fly' : 'seat', hints: this.hints() });
     const h = this.hal;
     ui.toast(this.seat === 'pilot'

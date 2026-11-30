@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { AudioEngine } from '../../audio/Audio';
 import { Zone } from '../Zone';
 import { assets, Model } from '../../render/Assets';
 import { LightPool } from '../../render/LightPool';
@@ -78,7 +79,8 @@ class Airlock {
   cycle(reason = 'Airlock 1 cycling · equalising pressure') {
     if (this.cycling > 0) return;
     this.cycling = 3.2;
-    bus.emit('sfx', { id: 'airlock', node: this.outer.node, gain: 0.8 });
+    bus.emit('sfx', { id: 'relay', node: this.outer.node, gain: 0.7 });
+    bus.emit('sfx', { id: 'airlock', node: this.outer.node, gain: 0.8, delay: 0.15 });
     ui.toast(reason, 'info', 3);
   }
 
@@ -218,6 +220,17 @@ export class PlatformZone extends Zone {
     const engB = new Building('halcyon_eng', engM, this.phys, g.interactions, this.lights, { lightsOn: true, actors: () => this.actors() });
     for (const d of engB.doors.values()) (d.interactable as any).__scope = this.id;
     this.eng = new EngineRooms(engM, engB, (x, y, z) => B(x, y, z));
+    // the plant heard where it is: the reactor's harmonics, the field core's drone climbing with the field, the
+    // coolant pumps (positional loops, silent outside this zone)
+    const audio = g.services.audio as AudioEngine | undefined;
+    if (audio) {
+      const here = () => (g.zone === this ? 1 : 0);
+      const fieldNow = () => { const h = this.orbit.hal; return h ? Math.max(h.field, h.bubble) : 0; };
+      audio.loop('reactor', () => ({ level: this.eng.level, field: fieldNow(), on: here() }), () => this.eng.reactorPos, { ref: 7 });
+      audio.loop('fieldcore', () => ({ level: this.eng.level, field: fieldNow(), on: here() }), () => this.eng.corePos, { ref: 6 });
+      const pumpAt = this.eng.reactorPos.clone().add(new THREE.Vector3(0, -4, 0));
+      audio.loop('pump', () => ({ level: here() * this.eng.level * 0.45 }), () => pumpAt, { ref: 4 });
+    }
     // the ship's own systems for her flight (the interlocks, the reactor the field needs)
     const o = this.orbit;
     o.halHooks = {
@@ -402,6 +415,7 @@ export class PlatformZone extends Zone {
       return;
     }
     d.want = open;
+    bus.emit('sfx', { id: 'hydraulic', gain: 0.6, ui: true });
     d.busy = 1.5;
     bus.emit('sfx', { id: 'airlock', pos: B(0, -32, 9.0), gain: 0.8 });
     ui.toast(open ? 'Dorsal airlock: equalising with the gangway · hatches opening' : 'Dorsal airlock: hatches closing', 'info', 3);
@@ -505,7 +519,7 @@ export class PlatformZone extends Zone {
         'Medical. Sit, breathe, let the arch take a look at you.',
         [['sleep', 'Hibernation?', 'Four capsules amidships. Climb in, the canopy closes, the scanner reads you, and you wake when we arrive. You will feel cold for an hour. Everyone does.']])],
     ];
-    crew.push(['reactortech', 'reyes', 'Tomás Reyes', 'Reactor Technician', { shirt: 'suit_orange', pants: 'cloth_navy', hair: 'hair_brown', scale: 1.0 }, talk(
+    crew.push(['reactortech', 'navarro', 'Diego Navarro', 'Reactor Technician', { shirt: 'suit_orange', pants: 'cloth_navy', hair: 'hair_brown', scale: 1.0 }, talk(
       'Reactor gallery. Beautiful, isn\'t she? Ugly, too. Both.',
       [['what', 'What am I looking at?', 'The main reactor: the plant that feeds the field core and the ship. The orange behind the grilles is the inner shroud — it brightens as she comes up. Catwalks either side, the maintenance deck below, the stairs aft of the gallery.'],
        ['core', 'Where is the field core?', 'Under engineering, on deck two — the door at the bottom of this hall, under the gallery. The column you see in engineering\'s well is the same column. When the reactor is up the light climbs it like a heartbeat.'],
@@ -591,6 +605,7 @@ export class PlatformZone extends Zone {
     this.radioT = 50 + Math.random() * 30;
     const [who, line] = PlatformZone.RADIO[this.radioK++ % PlatformZone.RADIO.length];
     ui.say(who, line, 7);
+    bus.emit('radio:say', { text: line, female: who === 'Halcyon Yard' && this.radioK % 2 === 0 });
   }
 
   // ------------------------------------------------------------------------------------------- arrival and departure
@@ -607,7 +622,7 @@ export class PlatformZone extends Zone {
       .sort((a, b) => a.distanceToSquared(pos) - b.distanceToSquared(pos));
     pl.lookEnabled = true;
     ui.set({ mode: 'foot', hints: [] });
-    if (!this.hatches.open) setTimeout(() => ui.toast('The hatch is at the back of the cabin: float to it and Use it to open the way onto the platform', 'info', 6), 700);
+    if (!this.hatches.open && !this.game.services.restoring) setTimeout(() => ui.toast('The hatch is at the back of the cabin: float to it and Use it to open the way onto the platform', 'info', 6), 700);
     // the crew climbs out with the commander (they stay aboard the Ranger, in their seats)
     const o = this.orbit;
     for (const n of o.npcs.list.slice()) {
