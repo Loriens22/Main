@@ -843,6 +843,12 @@ export class PlatformZone extends Zone {
     this.eng.update(dt);
     this.cryo.update(dt);
     this.bay.update(dt);
+    // pods recalled from the bridge come home on their automatic return; the bay receives them as after a capture
+    if (pods.recalls.size) for (const i of pods.tickRecalls(dt, !!this.game.settings.creative.unlimitedResources)) {
+      this.bay.receive(i);
+      ui.toast(`${pods.get(i).id} recovered: coming up into station ${pods.get(i).slot + 1}`, 'good', 5);
+      bus.emit('voice:alert', { text: `${pods.get(i).id.replace('POD 0', 'Pod ')} recovered.` });
+    }
     this.bay.screensUpdate(dt);
     // standing up from a seat (not while a pod is sealed for its launch)
     const sealed = this.podSeat && this.bay.seq && this.bay.seq.i === this.podSeat.pod;

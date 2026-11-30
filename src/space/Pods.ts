@@ -49,6 +49,10 @@ export const POD_SPEC: CraftSpec = {
   liftSlope: 3,
 };
 
+/** how long an unseen automatic return takes from a recall on the bridge (s), and the share of full tanks it burns */
+export const RECALL_S = 95;
+const ASCENT_SHARE = 0.37;
+
 /** the guided-flight model of a pod: belly-first capsule entry (L/D 0.3), the base engines for the burns */
 export function podPerf(fuel = POD_SPEC.fuelMax): Perf {
   const s = POD_SPEC;
@@ -114,6 +118,37 @@ export class PodRegistry {
     const r = this.pods[i];
     if (!unlimited && r.fuel < POD_SPEC.fuelMax * 0.3) { r.fuel = POD_SPEC.fuelMax * 0.6; return true; }
     return false;
+  }
+  /** pods recalled from the bridge, on their way home (pod index -> seconds until the bay receives it) */
+  recalls = new Map<number, number>();
+  /**
+   * RECALL POD (bridge command): a pod standing on the surface with nobody aboard climbs back on its automatic return
+   * program (the same ascent and capture as a crewed return, flown unseen) and the bay receives it RECALL_S seconds
+   * later. With low tanks it draws on its sealed reserve, as RETURN TO STARSHIP does. Returns why not, or null.
+   */
+  recall(i: number, unlimited: boolean): string | null {
+    const r = this.pods[i];
+    if (!r) return 'No such pod.';
+    if (this.recalls.has(i)) return `${r.id} is already on its way back.`;
+    if (r.state !== 'landed') return r.state === 'bay' ? `${r.id} is in its station.` : `${r.id} is in flight.`;
+    if (r.occupants.includes('player')) return `You are aboard ${r.id}: use AUTOMATIC RETURN in the pod.`;
+    this.emergencyReserve(i, unlimited);
+    r.state = 'ascent'; r.hatch = 'locked'; r.gear = 'up';
+    this.recalls.set(i, RECALL_S);
+    return null;
+  }
+  /** advance the recalled pods: the ones reaching the ship now (their propellant spent on the climb) */
+  tickRecalls(dt: number, unlimited: boolean): number[] {
+    const done: number[] = [];
+    for (const [i, t] of this.recalls) {
+      if (t - dt > 0) { this.recalls.set(i, t - dt); continue; }
+      this.recalls.delete(i);
+      const r = this.pods[i];
+      if (!unlimited) r.fuel = Math.max(0, r.fuel - POD_SPEC.fuelMax * ASCENT_SHARE);
+      r.body = null;
+      done.push(i);
+    }
+    return done;
   }
   /** the landing sites of a world, for the pods' navigation */
   sites(body: string): Site[] { return PLANET[body]?.sites ?? []; }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASTERION, PLANET } from '../src/space/Asterion';
 import { BODIES, BODY } from '../src/space/Bodies';
-import { pods, POD_IDS, POD_SPEC } from '../src/space/Pods';
+import { pods, POD_IDS, POD_SPEC, RECALL_S } from '../src/space/Pods';
 
 /*
  * Acceptance tests of the Part 2 directive (section 35) that need no browser: I (the system map's content) and R (the
@@ -72,5 +72,24 @@ describe('test R and section 30: no dead ends', () => {
     // a hatch open in flight is flagged
     Object.assign(pods.get(3), { state: 'descent', docked: false, hatch: 'open' });
     expect(pods.check().some((m) => /hatch open in flight/.test(m))).toBe(true);
+  });
+
+  it('RECALL POD (bridge) brings an unmanned landed pod home, never one with the commander aboard', () => {
+    pods.deserialize(null);
+    const r = pods.get(1);
+    Object.assign(r, { state: 'landed', docked: false, body: 'verdantis', site: 'lz1', occupants: ['player'], fuel: POD_SPEC.fuelMax * 0.2 });
+    expect(pods.recall(1, false)).toMatch(/aboard/);
+    r.occupants = [];
+    expect(pods.recall(1, false)).toBeNull();
+    // low tanks: the sealed reserve first (60 %), then the climb spends its share
+    expect(r.state).toBe('ascent');
+    expect(r.hatch).toBe('locked');
+    expect(pods.recall(1, false)).toMatch(/on its way/);
+    expect(pods.tickRecalls(RECALL_S - 1, false)).toEqual([]);
+    expect(pods.away()).toBe(1);
+    expect(pods.tickRecalls(2, false)).toEqual([1]);
+    expect(r.fuel).toBeGreaterThan(0);
+    expect(r.fuel).toBeLessThan(POD_SPEC.fuelMax * 0.6);
+    expect(pods.recall(0, false)).toMatch(/in its station/);
   });
 });

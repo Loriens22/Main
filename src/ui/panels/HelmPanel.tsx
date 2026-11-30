@@ -12,11 +12,13 @@ import { HELM_CAMS } from '../../world/space/HalcyonHelm';
 import { fmtClock } from '../../world/space/OrbitZone';
 import { ui } from '../store';
 import { SciLink } from '../Science';
+import { pods, POD_SPEC } from '../../space/Pods';
+import { mission } from '../../mission/Mission';
 
 const KV = ({ k, v, warn, good }: { k: string; v: any; warn?: boolean; good?: boolean }) =>
   <div class="kv"><span>{k}</span><b style={warn ? { color: 'var(--warn)' } : good ? { color: 'var(--good, #7fe08a)' } : {}}>{v}</b></div>;
 const Bar = ({ f, warn }: { f: number; warn?: boolean }) => <div class="bar"><i style={{ width: `${Math.max(0, Math.min(1, f)) * 100}%`, background: warn ? 'var(--warn)' : undefined }} /></div>;
-const TABS: [string, string][] = [['flight', 'Helm'], ['warp', 'Warp field'], ['route', 'Route · clocks'], ['system', 'Asterion'], ['view', 'Cameras · comfort']];
+const TABS: [string, string][] = [['commands', 'Bridge commands'], ['flight', 'Helm'], ['warp', 'Warp field'], ['route', 'Route · clocks'], ['system', 'Asterion'], ['view', 'Cameras · comfort']];
 const AU_M = 1.495978707e11;
 const PCOL: Record<string, string> = { lyravia: '#9fe6c8', cindervale: '#6f8fd8', verdantis: '#3fd0a6', nivalith: '#d6d2f4' };
 
@@ -65,7 +67,8 @@ const WARPS = [1, 10, 100, 1000, 10000, 86400];
  * termination), the route with its clocks, and the cinematic cameras.
  */
 export function HelmPanel({ game, close, tab: first }: { game: Game; close: () => void; tab?: string }) {
-  const [tab, setTab] = useState(first ?? 'flight');
+  const [tab, setTab] = useState(first ?? 'commands');
+  const [monitor, setMonitor] = useState(false);
   const [, setN] = useState(0);
   useEffect(() => { const t = setInterval(() => setN((n) => n + 1), 250); return () => clearInterval(t); }, []);
   const o: any = game.zones.get('orbit');
@@ -78,7 +81,96 @@ export function HelmPanel({ game, close, tab: first }: { game: Game; close: () =
   const atEarth = o.body.id === 'earth' && !o.halcyonAway;
   let body: any = null;
 
-  if (tab === 'flight') {
+  if (tab === 'commands') {
+    // the bridge's command list (Part 2 directive, section 33), each wired to the systems the other pages run
+    const world: string | null = PLANET[o.body.id] && o.body.system === 'asterion' ? o.body.id : null;
+    const sites = world ? PLANET[world].sites : [];
+    const home = o.body.system === 'asterion' || o.halcyonAway;
+    const bay = pz?.bay;
+    const unl = !!game.settings.creative.unlimitedResources;
+    const cmd = (label: string, f: () => string | null | void, ok?: string, warn?: boolean) =>
+      <button class={`btn ${warn ? 'warn' : ''}`} onClick={act(() => { const e = f(); if (!e && ok) ui.toast(ok, 'info', 5); return e; })}>{label}</button>;
+    const dispatch = (i: number) => {
+      const r = pods.get(i), bp = bay?.pods?.[i];
+      if (!world) return 'Pods fly to the Asterion worlds: enter a parking orbit there first.';
+      if (phase !== 'free') return 'Hold a parking orbit first.';
+      if (!bp) return 'The pod bay is aboard the Halcyon.';
+      if (r.state !== 'bay' || !r.docked) return `${r.id} is not in its station.`;
+      if (bay.seq || bay.rec) return 'A launch or recovery is under way in the bay.';
+      if (r.condition < 0.4 || (r.fuel < POD_SPEC.fuelMax * 0.55 && !unl)) return `${r.id} needs servicing first: REPAIR SYSTEMS.`;
+      if (!sites.some((x) => x.id === r.site)) r.site = sites[0].id;
+      if (bp.gate) { bp.gate.enabled = true; bp.gate.setOpen(true); }
+      const e = bay.setHatch(bp, true);
+      if (e) return e;
+      const st = sites.find((x) => x.id === r.site)!;
+      mission.note(`${r.id} dispatched for ${PLANET[world].name}, ${st.name}: gate and hatch open.`);
+      ui.toast(`${r.id} ready for ${PLANET[world].name} · ${st.name} (${st.id.toUpperCase()}): board it in station ${r.slot + 1}, take the pilot seat and confirm AUTOMATIC PLANETARY LANDING`, 'info', 9);
+      return null;
+    };
+    const openBay = () => {
+      if (!bay?.pods?.length) return 'The pod bay is aboard the Halcyon.';
+      if (bay.seq || bay.rec) return 'A launch or recovery is under way in the bay.';
+      let n = 0;
+      for (const bp of bay.pods) {
+        const r = pods.get(bp.i);
+        if (bp.gate && r.docked && r.state === 'bay' && bp.well === 'pressurised') { bp.gate.enabled = true; bp.gate.setOpen(true); n++; }
+      }
+      return n ? null : 'No station is ready to open.';
+    };
+    const recall = () => {
+      const landed = pods.pods.map((r, i) => [r, i] as const).filter(([r]) => r.state === 'landed');
+      if (!landed.length) return pods.recalls.size ? 'The recalled pod is already on its way back.' : 'No pod is on a surface.';
+      for (const [, i] of landed) { const e = pods.recall(i, unl); if (e) return e; }
+      return null;
+    };
+    const repair = () => {
+      const fixed = pods.pods.map((r, i) => [r, i] as const).filter(([r]) => r.docked && r.state === 'bay' && (r.condition < 1 || r.fuel < POD_SPEC.fuelMax || r.energy < 1));
+      for (const [, i] of fixed) pods.repair(i, false);
+      const reactor = eng ? (eng.state === 'off' || eng.level < 0.05 ? 'reactor cold (start it from engineering)' : `reactor ${(eng.level * 100).toFixed(0)} %`) : 'reactor nominal';
+      ui.toast(`Systems check: ${fixed.length ? `${fixed.map(([r]) => r.id).join(', ')} serviced and refuelled` : 'pods serviced'} · ${reactor} · field ${h.field > 0.01 ? (h.field * 100).toFixed(0) + ' %' : 'off'} · life support nominal`, 'good', 6);
+      return null;
+    };
+    const fmtPod = (r: any, i: number) => {
+      const away = pods.recalls.get(i);
+      const where = away !== undefined ? `returning · docks in ${Math.ceil(away)} s` : r.state === 'bay' ? `station ${r.slot + 1}` : r.state === 'landed' ? `landed · ${BODY[r.body]?.name ?? r.body} ${String(r.site ?? '').toUpperCase()}` : r.state;
+      const crew = r.occupants.length ? r.occupants.map((x: string) => (x === 'player' ? 'Commander (you)' : x)).join(', ') : 'nobody aboard';
+      return <KV k={r.id} v={`${where} · ${crew} · propellant ${(r.fuel / POD_SPEC.fuelMax * 100).toFixed(0)} % · condition ${(r.condition * 100).toFixed(0)} %`} warn={r.state !== 'bay' && r.state !== 'landed'} good={r.state === 'bay'} />;
+    };
+    const onSurface = pods.pods.filter((r) => r.state === 'landed');
+    body = (
+      <div class="grid2">
+        <div>
+          <h4>Departure and warp</h4>
+          <div class="btnrow cmds">
+            {cmd('DEPART PLATFORM', () => { if (phase !== 'berthed') return 'Not in the Meridian cradle.'; const e = h.release(); if (e) return e; h.program = 'clear'; return null; }, 'Cradle release: the ship clears the platform on thrusters.')}
+            {cmd('SET TARGET SYSTEM', () => { if (home) { ui.toast('Target system: Sol · the Earth and the Meridian cradle', 'info', 5); return null; } h.target = h.target && ASTERION_DESTINATIONS.includes(h.target) ? h.target : 'lyravia'; setTab('warp'); return null; }, home ? undefined : `Target system: Asterion binary, 4.24 ly · arrival world ${BODY[h.target]?.name ?? 'Lyravia'}`)}
+            {cmd('ENGAGE WARP PREPARATION', () => { if (phase === 'warp') return 'Already in warp.'; o.halHooks.reactorToFull(); const e = h.setProgram('stage'); if (e) return e; if (o.halHooks.reactorLevel() >= 0.95) h.ramp(true); return null; }, 'Warp preparation: reactor to full, aligning with the route; the field charges at full output.')}
+            {cmd('MANUAL WARP CONTROL', () => { h.mode = 'manual'; h.program = 'none'; setTab('warp'); return null; })}
+            {cmd('FULL AUTOPILOT', () => h.autoDepart(), home ? 'Full autopilot: the ship flies home and berths in the cradle.' : 'Full autopilot: departure, field, warp and orbit insertion.')}
+            {cmd('SLEEP TO ARRIVAL', () => (phase === 'warp' || phase === 'approach' || h.program !== 'none' ? null : 'Set a course first: the capsules sleep the crew through a crossing or a transfer.'), 'Hibernation capsules amidships, port side: lie down in one and choose Sleep to arrival.')}
+            {cmd('ENTER PLANETARY ORBIT', () => { if (phase === 'approach' || phase === 'warp') { h.mode = 'auto'; return null; } if (!world) return 'Enter orbit at an Asterion world: the warp crossing ends in one.'; if (h.target && h.target !== o.body.id && ASTERION_DESTINATIONS.includes(h.target)) return h.transfer(h.target); return h.setProgram('hold'); }, 'Orbit insertion programmed: parking orbit held.')}
+            {cmd('RETURN TO EARTH', () => { if (!home) return 'Already in Earth orbit.'; if (pods.away()) return 'Recover every pod first.'; return h.autoDepart(); }, 'Course for Sol: field, warp and the approach to the Meridian cradle on autopilot.')}
+          </div>
+          <h4>Pods and surface crew</h4>
+          <div class="btnrow cmds">
+            {cmd('OPEN POD BAY', openBay, 'Pod bay open: gates open onto the walkway.')}
+            {[0, 1, 2, 3].map((i) => cmd(`DISPATCH POD 0${i + 1}`, () => dispatch(i)))}
+            {cmd('MONITOR SURFACE CREW', () => { setMonitor(!monitor); return null; })}
+            {cmd('RECALL POD', recall, `Recall: automatic return under way (about ${Math.round(95 / 60 * 10) / 10} minutes).`)}
+            {cmd('REPAIR SYSTEMS', repair)}
+          </div>
+        </div>
+        <div>
+          <h4>Status</h4>
+          <KV k="Ship" v={`${phase.toUpperCase()} · ${h.mode === 'auto' ? 'FULL AUTOPILOT' : 'MANUAL'}${h.program !== 'none' ? ' · program ' + h.program.toUpperCase() : ''}`} />
+          <KV k="Orbit" v={world ? `${PLANET[world].name} parking orbit${pods.away() ? ' · held while a pod is away' : ''}` : atEarth ? 'Earth · Meridian platform' : o.body.name ?? '—'} />
+          <KV k="Surface crew" v={onSurface.length ? onSurface.map((r) => `${r.id}: ${r.occupants.length ? r.occupants.map((x) => (x === 'player' ? 'Commander' : x)).join(', ') : 'unmanned'}`).join(' · ') : 'nobody on a surface'} />
+          {(monitor || onSurface.length > 0 || pods.recalls.size > 0) && pods.pods.map(fmtPod)}
+          <p class="note">These are the bridge's standing commands. The Helm, Warp field, Route and Asterion pages hold the detailed controls; each pod is flown from its own pilot seat (AUTOMATIC PLANETARY LANDING, AUTOMATIC RETURN, RECOVER POD, RETURN TO STARSHIP). Nothing here bypasses the warp interlocks: no warp with a pod away or the dorsal airlock open.</p>
+        </div>
+      </div>
+    );
+  } else if (tab === 'flight') {
     const free = phase === 'free';
     const orb = free ? h.orbit() : null;
     const R = o.body.R;
