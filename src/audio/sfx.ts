@@ -92,6 +92,28 @@ const step = (e: SfxEnv, out: AudioNode, t: number, v: number, kind: string) => 
     case 'sand':
       noise(e, out, t, { type: 'bandpass', f: r(1100, 1700), q: 0.7, gain: 0.24 * v, a: 0.012, d: 0.14 });
       return 0.2;
+    case 'ice':
+      // a hard glassy knock conducted up through the boot, a little granular crunch of frost on top
+      noise(e, out, t, { type: 'lowpass', f: 420, gain: 0.32 * v, d: 0.06, brown: true });
+      tone(e, out, t, { type: 'triangle', f: r(180, 230), f1: 120, gain: 0.12 * v, d: 0.09 });
+      noise(e, out, t + 0.01, { type: 'bandpass', f: r(3200, 4400), q: 2.2, gain: 0.08 * v, a: 0.008, d: 0.07 });
+      return 0.2;
+    case 'mud':
+      // a wet squelch and the suck of the boot coming out
+      noise(e, out, t, { type: 'lowpass', f: r(500, 700), q: 2.5, gain: 0.4 * v, a: 0.02, d: 0.14, brown: true });
+      tone(e, out, t + 0.06, { f: r(160, 220), f1: r(380, 460), gain: 0.05 * v, a: 0.02, d: 0.1 });
+      noise(e, out, t + 0.1, { type: 'bandpass', f: r(900, 1300), q: 3, gain: 0.08 * v, a: 0.02, d: 0.08 });
+      return 0.3;
+    case 'gravel':
+      for (let i = 0; i < 4; i++) noise(e, out, t + i * r(0.012, 0.03), { type: 'bandpass', f: r(1800, 3600), q: 4, gain: 0.12 * v, d: 0.03 });
+      noise(e, out, t, { type: 'lowpass', f: 380, gain: 0.3 * v, d: 0.07, brown: true });
+      return 0.2;
+    case 'crust':
+      // salt plates crunching and cracking under the weight
+      noise(e, out, t, { type: 'bandpass', f: r(2200, 3200), q: 1.6, gain: 0.22 * v, a: 0.006, d: 0.09 });
+      noise(e, out, t + r(0.02, 0.05), { type: 'highpass', f: 3500, gain: 0.08 * v, d: 0.03 });
+      noise(e, out, t, { type: 'lowpass', f: 320, gain: 0.28 * v, d: 0.06, brown: true });
+      return 0.2;
     case 'suit':
       noise(e, out, t, { type: 'lowpass', f: 260, gain: 0.5 * v, d: 0.09, brown: true });
       noise(e, out, t + 0.02, { type: 'bandpass', f: 1500, q: 2, gain: 0.05 * v, a: 0.02, d: 0.1 });
@@ -317,14 +339,50 @@ export const SFX: Record<string, Recipe> = {
   shutter: (e, o, t, v) => { noise(e, o, t, { type: 'highpass', f: 2500, gain: 0.25 * v, d: 0.025 }); tone(e, o, t, { type: 'square', f: 900, gain: 0.02 * v, d: 0.02 }); return noise(e, o, t + 0.09, { type: 'highpass', f: 2000, gain: 0.2 * v, d: 0.03 }); },
   wipe: (e, o, t, v) => { tone(e, o, t, { type: 'triangle', f: 900, f1: 1450, gain: 0.03 * v, a: 0.03, d: 0.2 }); return noise(e, o, t, { type: 'bandpass', f: 3000, q: 1.5, gain: 0.08 * v, a: 0.04, hold: 0.12, d: 0.1 }); },
   tap_ground: (e, o, t, v) => { for (const dt of [0, 0.32, 0.48, 0.96]) { noise(e, o, t + dt, { type: 'lowpass', f: 300, gain: 0.5 * v, d: 0.07, brown: true }); tone(e, o, t + dt, { f: 85, f1: 55, gain: 0.25 * v, d: 0.1 }); } return 1.1; },
+  // ---- the lifeless worlds' ambience (no animal voices)
+  // Cindervale: distant geological crackle (thermal cracking of rock), loose stones settling
+  geo_crackle: (e, o, t, v) => {
+    for (let i = 0; i < 7; i++) noise(e, o, t + Math.random() * 0.9, { type: 'bandpass', f: r(600, 1400), q: 2, gain: r(0.1, 0.3) * v, d: r(0.02, 0.06) });
+    return noise(e, o, t + 0.1, { type: 'lowpass', f: 160, gain: 0.35 * v, a: 0.05, d: 0.9, brown: true });
+  },
+  gravel_settle: (e, o, t, v) => {
+    let d = 0;
+    for (let i = 0; i < 9; i++) { d += r(0.04, 0.16); noise(e, o, t + d, { type: 'bandpass', f: r(1500, 3200), q: 5, gain: r(0.06, 0.16) * v * (1 - i / 11), d: 0.025 }); }
+    return d + 0.1;
+  },
+  // Verdantis: drops off the thorns and leaves, gas bubbling out of the peat, fronds creaking, wind through spines
+  water_drop: (e, o, t, v) => { tone(e, o, t, { f: r(900, 1400), f1: r(1800, 2600), gain: 0.06 * v, a: 0.002, d: 0.06 }); return noise(e, o, t + 0.005, { type: 'bandpass', f: r(2500, 3500), q: 4, gain: 0.05 * v, d: 0.03 }); },
+  bubble: (e, o, t, v) => {
+    let d = 0;
+    for (let i = 0; i < 3; i++) { d += r(0.08, 0.3); tone(e, o, t + d, { f: r(180, 320), f1: r(420, 700), gain: 0.07 * v, a: 0.005, d: 0.07 }); }
+    return d + 0.1;
+  },
+  frond_creak: (e, o, t, v) => {
+    const f0 = r(70, 110);
+    tone(e, o, t, { type: 'sawtooth', f: f0, f1: f0 * r(1.1, 1.4), gain: 0.018 * v, a: 0.3, hold: 0.5, d: 0.5 });
+    return noise(e, o, t, { type: 'bandpass', f: r(500, 800), f1: r(700, 1100), q: 8, gain: 0.05 * v, a: 0.3, hold: 0.5, d: 0.5 });
+  },
+  spine_wind: (e, o, t, v) => { tone(e, o, t, { f: r(500, 760), f1: r(560, 820), gain: 0.012 * v, a: 0.8, hold: 0.6, d: 1.0 }); return noise(e, o, t, { type: 'bandpass', f: r(900, 1400), q: 12, gain: 0.05 * v, a: 0.8, hold: 0.6, d: 1.0 }); },
+  // Nivalith: the ice shelf groaning far off (conducted through the ice), crystal shards tinkling in the wind
+  ice_groan: (e, o, t, v) => {
+    tone(e, o, t, { type: 'sawtooth', f: r(38, 55), f1: r(28, 40), gain: 0.05 * v, a: 0.6, hold: 0.9, d: 1.2 });
+    noise(e, o, t, { type: 'lowpass', f: 120, gain: 0.3 * v, a: 0.5, hold: 0.8, d: 1.2, brown: true });
+    return noise(e, o, t + r(0.8, 1.6), { type: 'highpass', f: 2400, gain: 0.12 * v, d: 0.05 });
+  },
+  crystal_tink: (e, o, t, v) => {
+    let d = 0;
+    for (let i = 0; i < 4; i++) { d += r(0.05, 0.25); tone(e, o, t + d, { f: r(2600, 5200), gain: r(0.012, 0.03) * v, a: 0.002, d: r(0.2, 0.5) }); }
+    return d + 0.5;
+  },
 };
 
 /** how far the sounds carry: the reference distance (m) of the positional ones that are meant to be heard far off */
 export const SFX_REACH: Record<string, number> = {
   siren: 60, horn: 12, explosion: 12, chor_call: 90, chor_answer: 90, chor_warn: 110, chor_bellow: 40, chor_hum: 6,
   veil_moan: 25, veil_hum: 6, veil_discharge: 8, mono_hum: 4, mono_pulse: 6, bloom_bleat: 6, slab_croak: 5,
+  geo_crackle: 120, gravel_settle: 12, water_drop: 3, bubble: 4, frond_creak: 20, spine_wind: 30, ice_groan: 200, ice_crack: 60, crystal_tink: 6,
 };
 
-for (const k of ['dirt', 'wood', 'crop', 'metal', 'grate', 'concrete', 'snow', 'water', 'sand', 'suit']) {
+for (const k of ['dirt', 'wood', 'crop', 'metal', 'grate', 'concrete', 'snow', 'water', 'sand', 'suit', 'ice', 'mud', 'gravel', 'crust']) {
   SFX[`step_${k}`] = (e, o, t, v) => step(e, o, t, v, k);
 }

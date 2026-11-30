@@ -12,8 +12,10 @@ export interface TerrainLayers {
   tiles: [number, number, number, number, number];
   /** colour multipliers */
   tints?: [number, number, number][];
-  /** what the aux channel means: distant crop canopy on Earth, none elsewhere */
-  aux?: 'crop' | 'none';
+  /** what the aux channel means: distant crop canopy on Earth; on Nivalith the second rock tint (blue ice cliffs and
+   *  fracture walls where aux is 1, the first tint's obsidian elsewhere); none elsewhere */
+  aux?: 'crop' | 'rock2' | 'none';
+  /** the crop canopy's colour, or the second rock tint */
   cropColor?: [number, number, number];
   rockSlope?: [number, number];
 }
@@ -106,7 +108,7 @@ export class Terrain {
       tO: { value: neutralArray([255, 230, 0, 255], n, false) },
       uTile: { value: L.tiles.map((t) => 1 / t) },
       uTint: { value: tints },
-      uCrop: { value: new THREE.Vector4(...(L.cropColor ?? [0.19, 0.3, 0.09]), L.aux === 'crop' ? 1 : 0) },
+      uCrop: { value: new THREE.Vector4(...(L.cropColor ?? [0.19, 0.3, 0.09]), L.aux === 'crop' ? 1 : L.aux === 'rock2' ? 2 : 0) },
       uRock: { value: new THREE.Vector2(...(L.rockSlope ?? [0.5, 0.72])) },
       uHole: { value: this.hole },
     };
@@ -443,7 +445,8 @@ if ( uHole.z > 0.0 && vWPos.y > uHole.w && length( vWPos.xz - uHole.xy ) < uHole
     vec2 ux = wp.zy * uTile[ 4 ], uy = wp.xz * uTile[ 4 ], uz = wp.xy * uTile[ 4 ];
     vec3 a = texture( tA, vec3( ux, 4.0 ) ).rgb * bw.x + texture( tA, vec3( uy, 4.0 ) ).rgb * bw.y + texture( tA, vec3( uz, 4.0 ) ).rgb * bw.z;
     vec3 af = texture( tA, vec3( uy * 0.137, 4.0 ) ).rgb;
-    alb += mix( a, af, farK * 0.6 ) * uTint[ 4 ] * rock;
+    vec3 rt = uCrop.w > 1.5 ? mix( uTint[ 4 ], uCrop.rgb, vAux ) : uTint[ 4 ];
+    alb += mix( a, af, farK * 0.6 ) * rt * rock;
     nrm += ( texture( tN, vec3( uy, 4.0 ) ).xyz * 2.0 - 1.0 ) * rock;
     orm += ( texture( tO, vec3( ux, 4.0 ) ).rgb * bw.x + texture( tO, vec3( uy, 4.0 ) ).rgb * bw.y + texture( tO, vec3( uz, 4.0 ) ).rgb * bw.z ) * rock;
   }
@@ -452,7 +455,7 @@ if ( uHole.z > 0.0 && vWPos.y > uHole.w && length( vWPos.xz - uHole.xy ) < uHole
   float macro = tNoise( wp.xz * 0.0031 ) * 0.6 + tNoise( wp.xz * 0.017 ) * 0.4;
   alb *= 0.82 + 0.36 * macro;
   // crop canopy beyond the range where plants are drawn individually
-  float crop = uCrop.w * vAux * smoothstep( 70.0, 150.0, dist );
+  float crop = step( uCrop.w, 1.5 ) * uCrop.w * vAux * smoothstep( 70.0, 150.0, dist );
   if ( crop > 0.003 ) {
     float rows = 0.5 + 0.5 * sin( ( wp.x + wp.z * 0.02 ) * 8.2673 );
     float cn = tNoise( wp.xz * 0.9 ) * 0.5 + tNoise( wp.xz * 0.21 ) * 0.5;

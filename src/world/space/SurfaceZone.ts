@@ -37,12 +37,16 @@ import { MillerLife } from '../../life/worlds/MillerLife';
 import { MarsLife } from '../../life/worlds/MarsLife';
 import { JupiterLife } from '../../life/worlds/JupiterLife';
 import { LyraviaLife } from '../../life/worlds/LyraviaLife';
+import { REGION_WORLDS } from '../region/index';
+import { RegionEnv } from '../region/RegionEnv';
+import { placeAt } from '../region/Region';
 import type { WorldLife } from '../../life/worlds/WorldLife';
 import { W } from '../../render/patch';
 import type { SiteFn } from '../../space/Descent';
 import { GROUP, groups, type RAPIER } from '../../physics/Physics';
 import { podPerf, pods, POD_SPEC } from '../../space/Pods';
 import { podDecals, podHatch, setPodHatch } from './PodVisuals';
+import { RegionSurvey } from '../region/Survey';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _z = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0), _down = new THREE.Vector3(0, -1, 0), _qi = new THREE.Quaternion(), _sunZ = new THREE.Vector3();
@@ -233,6 +237,12 @@ export class SurfaceZone extends Zone {
   terrainId = '';
   /** Lyravia's sky, air and water (Part 8) */
   ly: LyraviaEnv | null = null;
+  /** the region-framework worlds' air, liquids and rock (Cindervale, Verdantis, Nivalith) */
+  region: RegionEnv | null = null;
+  /** the field survey of a lifeless region world */
+  survey: RegionSurvey | null = null;
+  /** the fog this world's air gives (gusts multiply it) */
+  private fogBase = { d: 0, f: 0.0007 };
   /** the suit's helmet lamp (L on foot) */
   helmetOn = false;
   private helmet: THREE.SpotLight | null = null;
@@ -324,7 +334,8 @@ export class SurfaceZone extends Zone {
       this.removeStation();
       this.terrain?.dispose();
       this.terrain?.group.removeFromParent();
-      const look = LOOK[id] ?? LOOK.moon;
+      const rw = REGION_WORLDS[id];
+      const look = rw ? { layers: { sets: rw.look.sets, tiles: rw.look.tiles, tints: rw.look.tints, aux: rw.look.rock2 ? 'rock2' : 'none', cropColor: rw.look.rock2, rockSlope: rw.look.rockSlope }, ground: rw.look.ground } as typeof LOOK.moon : LOOK[id] ?? LOOK.moon;
       // small bodies: the patch of ground stays within about the body's radius (the curve takes over beyond)
       let root = 65536;
       while (root > 4096 && root > 1.3 * b.R) root /= 2;
@@ -373,7 +384,25 @@ export class SurfaceZone extends Zone {
       p = { ...p, betaR: [2.4e-6, 14.2e-6, 18.6e-6], betaM: 1.5e-5, HM: 1400, betaD: [0.5e-5, 0.25e-5, 0.9e-5], betaDAbs: [0.1e-5, 0.15e-5, 0.05e-5], HD: 2600,
         ambient: [0.8, 0.95, 1.0], cloudCoverage: 0.46, cloudDensity: 0.78, cloudAltitude: 2200, cirrus: 0.1, fogDensity: 7e-5, fogFalloff: 0.0008 };
     }
+    const rw = REGION_WORLDS[id];
+    if (rw) p = { ...p, ...rw.sky, sunE: (p.sunE ?? 20) * (rw.sunK ?? 1) };
     this.sky.setParams(p);
+    this.sky.envIntensity = rw?.envK ?? 1;
+    this.fogBase = { d: p.fogDensity ?? 0, f: p.fogFalloff ?? 0.0007 };
+    this.sky.setFog(this.fogBase.d, this.fogBase.f, 0);
+    // a region world's air, liquids, rock and plants (one per landing zone)
+    const rSite = rw ? (tid.split('@')[1] ?? Object.keys(rw.map.pads)[0]) : null;
+    if (this.region && (!rw || this.region.map !== rw.map || this.region.site !== rSite)) { this.survey?.dispose(); this.survey = null; this.region.dispose(); this.region = null; }
+    if (!this.region && rw && rSite) {
+      const env = this.region = new RegionEnv(rw.map, rSite, this.sky, rw.env, this.game.renderer.spaceScene, () => asterionActivity(this.orbit.jd));
+      this.root.add(env.group);
+      if (rw.survey) this.survey = new RegionSurvey(this, env, rw.survey, id, () => asterionActivity(this.orbit.jd));
+      void assets.load(rw.model).then((m) => {
+        if (this.region !== env || !this.terrain) return;
+        const src = this.terrain.source;
+        env.addFlora(rw.flora, m, (x, z) => src.height(x, z), this.phys, this.game.settings.g.vegetation);
+      });
+    }
     // Lyravia's air and water (one per landing clearing)
     const lySite = id === 'lyravia' ? (tid.split('@')[1] ?? 'lz1') : null;
     if (this.ly && this.ly.site !== lySite) { this.ly.dispose(); this.ly = null; }
@@ -451,6 +480,8 @@ export class SurfaceZone extends Zone {
 
   override leave() {
     this.ly?.hide();
+    this.region?.hide();
+    if (this.survey) ui.set({ field: null, gps: null });
     super.leave();
     const g = this.game;
     g.renderer.spaceScene.remove(this.stars.group, this.view.group);
@@ -465,7 +496,7 @@ export class SurfaceZone extends Zone {
   /** eye adaptation to the light on the ground (Venus and Titan: what is left under their haze) */
   exposure() {
     const k = this.body.id === 'venus' ? 0.3 : this.body.id === 'titan' ? 0.5 : 1;
-    return exposureFor(irradianceAt(this.body.id, this.orbit.jd) * k, 0.9);
+    return exposureFor(irradianceAt(this.body.id, this.orbit.jd) * k, 0.9) * (REGION_WORLDS[this.body.id]?.exposureK ?? 1);
   }
 
   private look() { const uw = this.life?.underwater ? 1 : 0; return { exposure: this.exposure() * (this.life?.exposureGain ?? 1), saturation: 1.08 + 0.2 * uw, contrast: 1.18 + 0.1 * uw, bloom: 0.55, aoIntensity: 1.6, aoRadius: 1.4 }; }
@@ -922,6 +953,16 @@ export class SurfaceZone extends Zone {
     this.sky.update(dt, _v, Math.max(2, _v.y - ground + 2));
     this.ly?.update(dt, _v, this.sky.sunDir.y);
     this.ly?.flora?.update(_v, g.player.pos);
+    const rg = this.region;
+    if (rg) {
+      const r = g.renderer;
+      rg.update(dt, _v, r.height / (2 * Math.tan(((r.camera as THREE.PerspectiveCamera).fov * Math.PI) / 360)));
+      rg.flora?.update(_v, g.player.pos);
+      REGION_WORLDS[this.body.id]?.tick?.(rg, { t: this.sky.clock ?? 0, sunA: this.sky.sunDir, sunB: this.sky.second?.dir ?? null });
+      this.survey?.update(dt);
+    }
+    // the world's fog (thicker in a gust); other zones set their own
+    this.sky.setFog(this.fogBase.d * (rg?.fogK ?? 1), this.fogBase.f, 0, REGION_WORLDS[this.body.id]?.fogSun ?? 6);
     this.life?.update(dt);
     if (this.giant) this.lightning(dt);
     this.lights.update(_v, dt);
@@ -935,6 +976,7 @@ export class SurfaceZone extends Zone {
       if (this.program) clocks.push({ label: 'PROGRAM', value: this.program.status() });
       clocks.push(...this.sites.hud());
       if (this.life) clocks.push(...this.life.hud());
+      if (this.survey) clocks.push(...this.survey.hud());
       ui.set({ clocks });
       g.renderer.setLook(this.look());
     }
@@ -1020,14 +1062,25 @@ export class SurfaceZone extends Zone {
     o.helmet = !inCraft ? 1 : 0;
     o.hum = inCraft ? 0.35 : 0.1; o.air = inCraft ? 0.4 : 0.5;
     o.reverb = inCraft ? 'ship' : 'helmet';
+    const rw = REGION_WORLDS[this.body.id];
+    if (rw?.sound && this.region && !inCraft) rw.sound(o, this.region);
     o.music = 'orbit';
     o.intensity = this.program ? 0.6 : 0.3;
     return o;
   }
 
+  /** the fog's density now (gusts thicken it) */
+  fogDensity() { return this.fogBase.d * (this.region?.fogK ?? 1); }
+
   override locationName() {
     const L = this.body.landing;
     if (this.program && !this.landed) return `${this.body.name} · ${this.program.status()}`;
+    const rg = this.region;
+    if (rg) {
+      const p = this.game.player.pos;
+      const pl = placeAt(rg.map, p.x + rg.ox, p.z + rg.oz);
+      if (pl) return `${this.body.name} · ${pl.name}`;
+    }
     return `${this.body.name} · ${L?.site ?? 'surface'}`;
   }
 }

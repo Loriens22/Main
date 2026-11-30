@@ -7,7 +7,11 @@ export interface HudGauge { label: string; value: string; warn?: boolean }
 /** field actions on offer for the animal in view: its name and each action with its key */
 export interface FieldActions { name: string; items: { key: string; label: string; action: string; short?: string }[] }
 /** the field scanner's card of a completed scan */
-export interface ScanCard { common: string; latin: string; ref: string; behaviour: string; mass: string; niche: string; hazard: string; confidence: string; until: number }
+export interface ScanCard {
+  common: string; latin: string; ref: string; behaviour: string; mass: string; niche: string; hazard: string; confidence: string; until: number;
+  /** the rows' labels when the card is not an animal's (rock, plant, liquid, equipment), and its footnote */
+  labels?: string[]; foot?: string;
+}
 
 export interface UIState {
   loading: { active: boolean; label: string; f: number };

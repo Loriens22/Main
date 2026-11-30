@@ -669,8 +669,8 @@ export class Sky {
     W.uFogSun.value.setRGB(sg[0], sg[1], sg[2]);
   }
 
-  setFog(density: number, falloff: number, baseHeight = 0) {
-    W.uFogP.value.set(density, falloff, baseHeight, 6);
+  setFog(density: number, falloff: number, baseHeight = 0, sunPower = 6) {
+    W.uFogP.value.set(density, falloff, baseHeight, sunPower);
   }
 
   /** Composite over a Globe drawn beforehand in the space scene (orbit and ascent views). */

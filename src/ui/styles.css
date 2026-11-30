@@ -312,6 +312,13 @@ canvas.map { width: 100%; height: auto; display: block; border: 1px solid var(--
   .hud .scancard div { grid-template-columns: 8em 1fr; }
   .hud .field.tap { bottom: 30%; }
 }
+.survey-obj { margin-bottom: 10px; padding: 8px 10px; border: 1px solid var(--faint); background: rgba(255, 255, 255, 0.015); }
+.survey-obj h4, .survey-h { margin: 2px 0 6px; font-weight: 400; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.survey-obj .obj { display: grid; grid-template-columns: 34px 1fr; gap: 6px; font-size: 12.5px; line-height: 1.4; padding: 2px 0; }
+.survey-obj .obj span { color: var(--dim); font-variant-numeric: tabular-nums; }
+.survey-obj .obj b { font-weight: 400; }
+.survey-obj .obj.ok span { color: var(--accent); }
+.survey-obj .obj.ok b { color: var(--dim); }
 .codex-photo { display: block; width: 100%; max-width: 420px; aspect-ratio: 16 / 9; object-fit: cover; margin: 4px 0 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 3px; }
 /* phones: the field actions in one low row clear of the crosshair and the buttons; a compact scan card along the top */
 .touch-ui .hud .field.tap { bottom: 16%; max-width: 60vw; gap: 6px; flex-wrap: wrap; }

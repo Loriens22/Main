@@ -277,12 +277,12 @@ function ScanCardView({ c, close }: { c: import('./store').ScanCard; close: () =
     <div class="scancard" onPointerDown={(e) => { e.preventDefault(); close(); }}>
       <h3>{c.common}<small><i>{c.latin}</i></small></h3>
       <div><span>Reference</span><b>{c.ref}</b></div>
-      <div><span>Observed behaviour</span><b>{c.behaviour}</b></div>
-      <div><span>Estimated mass</span><b>{c.mass}</b></div>
-      <div><span>Environmental niche</span><b>{c.niche}</b></div>
-      <div><span>Defensive hazard</span><b>{c.hazard}</b></div>
-      <div><span>Research confidence</span><b>{c.confidence}</b></div>
-      <p>Original speculative species of a fictional world · not real-world science</p>
+      <div><span>{c.labels?.[0] ?? 'Observed behaviour'}</span><b>{c.behaviour}</b></div>
+      <div><span>{c.labels?.[1] ?? 'Estimated mass'}</span><b>{c.mass}</b></div>
+      <div><span>{c.labels?.[2] ?? 'Environmental niche'}</span><b>{c.niche}</b></div>
+      <div><span>{c.labels?.[3] ?? 'Defensive hazard'}</span><b>{c.hazard}</b></div>
+      <div><span>{c.labels?.[4] ?? 'Research confidence'}</span><b>{c.confidence}</b></div>
+      <p>{c.foot ?? 'Original speculative species of a fictional world · not real-world science'}</p>
     </div>
   );
 }

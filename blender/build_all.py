@@ -11,7 +11,10 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-SCRIPTS = ["farmhouse", "corn", "pickup", "farm_machines", "farm_props", "characters", "nasa", "ranger", "endurance", "endurance_int", "cryopod", "station", "lazarus"]
+SCRIPTS = ["farmhouse", "corn", "pickup", "farm_machines", "farm_props", "characters", "nasa", "ranger", "endurance", "endurance_int", "cryopod", "station", "lazarus",
+           "miller_env", "mars_cave", "meridian", "warpship", "halcyon_int", "halcyon_eng", "halcyon_pod", "landing_pod", "pod_station",
+           "lyravia_flora", "cindervale_set", "verdantis_flora", "nivalith_set", "field_beacon"]
+# the creatures (creatures_*.py) are built and compressed with tools/optimize_creatures.mjs
 SKIP_OPT = {"corn"}
 
 only = [a for a in sys.argv[1:] if not a.startswith("-")]

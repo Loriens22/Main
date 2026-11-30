@@ -7,6 +7,9 @@ import { PLANET } from '../../space/Asterion';
 import { pods, POD_SPEC } from '../../space/Pods';
 import { terrainSource } from '../../world/terrain/sources';
 import { lyZoneFigures } from '../../world/lyravia/LyraviaMap';
+import { REGION_WORLDS } from '../../world/region/index';
+import { regionZoneFigures } from '../../world/region/Region';
+import { hasTerrainSource } from '../../world/terrain/sources';
 import { fmtClock } from '../../world/space/OrbitZone';
 import { ui } from '../store';
 
@@ -23,9 +26,13 @@ const TABS: [string, string][] = [['mission', 'Mission'], ['nav', 'Navigation'],
  */
 function zonePreview(body: string, siteIdx: number, siteId?: string) {
   let slope = 0, relief = 0;
+  const rw = REGION_WORLDS[body];
   if (body === 'lyravia' && siteId) {
     // Lyravia's region model has each clearing at its own place
     const f = lyZoneFigures(siteId);
+    slope = (f.slope * Math.PI) / 180; relief = f.relief;
+  } else if (rw && siteId && rw.map.pads[siteId]) {
+    const f = regionZoneFigures(rw.map, siteId);
     slope = (f.slope * Math.PI) / 180; relief = f.relief;
   } else try {
     const src = terrainSource(`surface:${body}`);
@@ -171,7 +178,7 @@ export function PodPanel({ game, close, pod, tab: first }: { game: Game; close: 
       </div>
     );
   } else if (tab === 'radar') {
-    content = <Radar body={body} />;
+    content = <Radar body={body} site={sel} />;
   } else if (tab === 'systems') {
     content = (
       <div class="grid2">
@@ -281,7 +288,7 @@ export function PodPanel({ game, close, pod, tab: first }: { game: Game; close: 
 }
 
 /** a shaded relief of the ground round the landing zone, from the ground model (north up, 400 m across) */
-function Radar({ body }: { body: string }) {
+function Radar({ body, site }: { body: string; site?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const c = ref.current;
@@ -289,7 +296,8 @@ function Radar({ body }: { body: string }) {
     const x = c.getContext('2d')!;
     const N = 96, S = 400;
     let src: any = null;
-    try { src = terrainSource(`surface:${body}`); } catch { src = null; }
+    const id = site && hasTerrainSource(`surface:${body}@${site}`) ? `surface:${body}@${site}` : `surface:${body}`;
+    try { src = terrainSource(id); } catch { src = null; }
     const img = x.createImageData(N, N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       const px = (i / N - 0.5) * S, pz = (j / N - 0.5) * S;
@@ -301,7 +309,7 @@ function Radar({ body }: { body: string }) {
     x.putImageData(img, 0, 0);
     x.strokeStyle = '#ffb347'; x.lineWidth = 1;
     x.beginPath(); x.arc(N / 2, N / 2, (45 / S) * N, 0, Math.PI * 2); x.stroke();
-  }, [body]);
+  }, [body, site]);
   return (
     <div class="grid2">
       <canvas ref={ref} width={96} height={96} style={{ width: '100%', maxWidth: '300px', imageRendering: 'pixelated', border: '1px solid var(--line)' }} />

@@ -105,7 +105,32 @@ the crew access arm in the launch cavern and board there.
   injure: a shove, a stamp, a Monolith's warning hum then a flicker and grounded pulse, a Veilwalker's raised
   antennae and lit tendril tips then a lash or a discharge that jams the suit sensors for a few seconds, a
   Slabber's mucus that clouds the visor until wiped (Creative Mode's damage protection turns them all off).
-  Coming next: the surfaces of Cindervale, Verdantis and Nivalith.
+  **Cindervale, Verdantis and Nivalith** (no animals on any of them): each is one piece of country round its two
+  landing zones, with its rock, plants and set pieces modelled in Blender. *Cindervale* (IMAGES 23–24): the Needle
+  Sea's hundreds of eroded black spires standing out of dark wet flats and brine pools under a giant red star in
+  heavy rose dust (LZ1 on a tabular shelf at its edge), the red-orange glaze of Redglass Basin, the white
+  precipitates, mirror pools and fumaroles of the Rift of Mirrors, the Twinflare Escarpment (LZ2) whose glassy cliff
+  facings glow when both stars light them, the Faint Horizon Station survey beacon, huge spires on the horizon;
+  dust gusts sweep through and drop the visibility to tens of metres. *Verdantis* (IMAGES 25–26): turquoise mist over
+  black water and root mats in the Mistroot Marsh (LZ1), the giant thorned spirefern towers of the Spirefern
+  Cathedral whose spined limbs look like open jaws from afar (plants: they only flex in the wind), the glowing
+  sporebeds of Lumen Glen, the dripping transparent leaves of Glassleaf Fen and the Crescent Lookout ridge (LZ2) with
+  the moons Ostra and Pell; quiet, wet, banks of thicker mist drifting through. *Nivalith* (an original world): the
+  smooth glossy Mirror Glacier (LZ1) cut by sharp blue fractures, the Aurora Shelf (LZ2) 52 m up behind a brittle ice
+  cliff (a long ramp climbs it), the purple-black stepped canyon of the Amethyst Scar with violet crystal on its
+  floor, the thin sharp ridges of the Shiver Dunes, the steaming vents and warm pools of the Thermal Halo, the glazed
+  Salt Mirror; wind-shaped crystal pinnacles and storm-carved glass ridges, a deep violet-blue thin-air sky, blue-green
+  auroral curtains after dark, ice glitter and snow gusts. **Field survey** on all three: look at a formation, a plant,
+  the ground, a liquid or a piece of equipment and the actions appear (1 survey: a three-second measurement logged as a
+  field note, 2 photograph, 3 sample / fluorescence test on a glowing plant / read a station's logs, R scan for the
+  instrument card); look at the two stars to compare them with the spectrometer, at the aurora to record it; with
+  nothing in view, 1 takes a weather reading (an air sample on Verdantis) and 3 drops an emergency beacon (eight in the
+  kit; walk into one to pick it up). The HUD reads radiation, wind and visibility; in a gust the pod's bearing and its
+  beacon light come up. Each world has its objectives (scan mineral layers, collect samples, survey the spires, compare
+  the two stars, map a marsh route, run fluorescence experiments, measure the vents, record the aurora, reach every
+  landmark…), kept in the survey pages of the codex (J). Each has its own sound: mineral wind, settling gravel and
+  distant crackle; water drops, peat bubbles and creaking fronds; a thin hiss, crunching ice, tinkling crystal and
+  far-off ice groans.
 - **Lazarus worlds**: Miller's wave world (wreck and beacon), Mann's ice world (shelter and robot), Edmunds'
   desert (base and old lander).
 - **Speculative life** (switchable to a conservative science mode in the settings): animals in Miller's ocean
@@ -122,6 +147,7 @@ the crew access arm in the launch cavern and board there.
 | Leave seat / vehicle | F | Y | Stand / Exit / Leave seat |
 | Helmet lamp, scanner, codex | L, R, J | | Lamp, Scan, Codex (top strip) |
 | Field work with an animal in view (Lyravia) | 1 observe, 2 photograph, 3 offer food / feed safely / record calls / tap the ground, R scan, Z wipe the visor | | tap the actions under the crosshair (Wipe visor appears there when needed) |
+| Field survey (Cindervale, Verdantis, Nivalith) | look at it: 1 survey, 2 photograph, 3 sample / UV test / read data, R scan; the stars or the aurora: 1 measure; nothing in view: 1 weather or air sample, 3 drop a beacon | | tap the actions under the crosshair |
 | Crew, mission computer, creative options | G, M, P (the same key closes it) | D-pad, Back | Crew, Computer (top strip) |
 | Driving | W A S D, Space brake, H lights, V camera | | stick, Brake, Lights, Cam |
 | Submersible | W S A D, Space / C up / down, Shift boost, L lamps | | stick, Up, Down, Boost, Lamps |

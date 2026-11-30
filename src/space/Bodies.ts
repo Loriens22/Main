@@ -223,9 +223,10 @@ export const BODIES: BodyDef[] = [
     atmosphere: { rho0: 2.8, H: 9000, top: 110 * km, betaR: [5.0e-6, 13.0e-6, 24.0e-6], HR: 9000, betaM: 8e-5, HM: 2500, g: 0.8, betaD: [0.7e-5, 1.6e-5, 1.0e-5], betaDAbs: [0.9e-5, 0.1e-5, 0.7e-5], HD: 7000, limb: [0.40, 1.0, 0.62] },
     maps: 'verdantis', parkingAlt: 500 * km, blurb: 'Humid teal-green world of mist, marshes and bioluminescent vegetation. 2.3 bar, 18–42 °C. Plants only.',
   },
-  // Verdantis's two moons (the pale crescents over the Crescent Lookout): well inside its Hill sphere (350 000 km)
-  { id: 'ostra', name: 'Ostra', kind: 'rocky', system: 'asterion', parent: 'verdantis', R: 1450 * km, GM: 1.6e12, rotation: 0, pole: [120, 66], orbit: { a: 95000 * km, period: 0, inc: 1.5, phase: 60 }, maps: 'rhea', parkingAlt: 60 * km, blurb: 'Verdantis I: a pale, icy moon.' },
-  { id: 'pell', name: 'Pell', kind: 'rocky', system: 'asterion', parent: 'verdantis', R: 520 * km, GM: 7.1e10, rotation: 0, pole: [120, 66], orbit: { a: 148000 * km, period: 0, inc: 3.0, phase: 250 }, maps: 'callisto', parkingAlt: 30 * km, blurb: 'Verdantis II: small and dark.' },
+  // Verdantis's two moons (IMAGE 26's large pale crescents): close, but outside the Roche limit for ice (about
+  // 28 000 km) and well inside the Hill sphere (350 000 km). Ostra spans 5.7 degrees of sky, Pell 1.6.
+  { id: 'ostra', name: 'Ostra', kind: 'rocky', system: 'asterion', parent: 'verdantis', R: 2100 * km, GM: 4.9e12, rotation: 0, pole: [120, 66], orbit: { a: 42000 * km, period: 0, inc: 1.5, phase: 60 }, maps: 'rhea', parkingAlt: 80 * km, blurb: 'Verdantis I: a large pale icy moon, 42 000 km out.' },
+  { id: 'pell', name: 'Pell', kind: 'rocky', system: 'asterion', parent: 'verdantis', R: 900 * km, GM: 3.7e11, rotation: 0, pole: [120, 66], orbit: { a: 64000 * km, period: 0, inc: 3.0, phase: 250 }, maps: 'callisto', parkingAlt: 40 * km, blurb: 'Verdantis II: small and dark.' },
   {
     id: 'nivalith', name: 'Nivalith', kind: 'rocky', system: 'asterion', parent: 'asterion', R: 0.86 * R_EARTH_KM * km, GM: 0.62 * GM_EARTH, rotation: 19 * HOUR, pole: [200, 58], W0: 75,
     orbit: { a: 0.26 * AU, period: 69.9 * DAY, inc: 2.2, phase: 290 },

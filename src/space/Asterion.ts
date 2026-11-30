@@ -117,7 +117,7 @@ export const ASTERION = {
       crust: 'Continental shields under deep soils and marsh peat; shallow warm seas',
       climate: 'Hot, humid and still; dense fog with smooth visibility gradients; a strong greenhouse (2.3 bar, 4 % CO₂, water vapour)',
       sky: 'Cyan-green diffuse sky; low red starlight through the fog; the moons Ostra and Pell as pale crescents',
-      moons: 'Ostra (1 450 km radius, 95 000 km) and Pell (520 km, 148 000 km)',
+      moons: 'Ostra (2 100 km radius, 42 000 km: 5.7° of sky) and Pell (900 km, 64 000 km)',
       sites: [
         { id: 'lz1', name: 'Mistroot Marsh', lon: 118, lat: 6, note: 'Root-mat shelf above black shallow water' },
         { id: 'lz2', name: 'Crescent Lookout', lon: 126, lat: 12, note: 'High ridge with a view of the moons' },

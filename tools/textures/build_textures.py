@@ -518,6 +518,329 @@ def ly_foliage(t):
     t.normal_strength = 7.0
 
 
+# ============================================================================= CINDERVALE (Part 2, IMAGES 23-24)
+@tex("cv_dust")
+def cv_dust(t):
+    """Cindervale's dry ground: rose-grey volcanic dust and ash in faint wind ripples, scattered dark basalt grit and
+    pebbles, a few pale salt flecks."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.6, 1201), fbm(n, 1.6, 1202, fmin=5), fbm(n, 0.7, 1203, fmin=40)
+    rip = 0.5 + 0.5 * np.sin((grid_uv(n)[0] * 22 + fbm(n, 2.0, 1204) * 3.0) * math.tau)
+    f1, f2, ids = voronoi(n, 1800, 1205)
+    peb = smoothstep(0.42, 0.1, f1) * smoothstep(0.55, 0.8, cell_random(ids, 1206))
+    fleck = smoothstep(0.15, 0.03, f1) * smoothstep(0.93, 0.99, cell_random(ids, 1207))
+    base = mix(solid(n, rgb("#7d6a70")), solid(n, rgb("#a58b8d")), _norm_(lf * 0.6 + mf * 0.4))
+    base = base * (0.92 + 0.12 * rip[..., None]) * (0.9 + 0.2 * hf[..., None])
+    base = mix(base, solid(n, rgb("#2b2c36")), peb * 0.85)
+    base = mix(base, solid(n, rgb("#e4e0da")), fleck * 0.7)
+    t.albedo = base
+    t.height = np.clip(rip * 0.25 + mf * 0.3 + peb * 0.4 + hf * 0.08, 0, 1)
+    t.rough = np.clip(0.9 + hf * 0.08 - peb * 0.2, 0, 1)
+    t.normal_strength = 6.0
+
+
+@tex("cv_flats")
+def cv_flats(t):
+    """The Needle Sea's wet flats (IMAGE 24): near-black blue-brown basalt mud under a film of brine, smooth and
+    glossy, combed into low ripples by the wind, with faint pale salt tide lines and a few darker puddled hollows."""
+    n = t.n
+    u, v = grid_uv(n)
+    lf, mf, hf = fbm(n, 2.4, 1211), fbm(n, 1.5, 1212, fmin=6), fbm(n, 0.6, 1213, fmin=50)
+    warp = fbm(n, 2.0, 1214)
+    rip = 0.5 + 0.5 * np.sin((u * 26 + warp * 4.0) * math.tau)
+    rip2 = 0.5 + 0.5 * np.sin((u * 61 + v * 9 + warp * 6.0) * math.tau)
+    tide = smoothstep(0.04, 0.0, np.abs(fbm(n, 2.4, 1215, fmin=2) - 0.5)) * 0.8
+    wet = smoothstep(0.4, 0.62, lf * 0.7 + mf * 0.3)
+    base = mix(solid(n, rgb("#211f24")), solid(n, rgb("#34303a")), _norm_(mf * 0.6 + rip * 0.4))
+    base = mix(base, solid(n, rgb("#0e0d12")), wet * 0.75)
+    base = mix(base, solid(n, rgb("#8a8590")), tide * (1 - wet) * 0.5)
+    t.albedo = base * (0.92 + 0.14 * hf[..., None])
+    t.height = np.clip(0.5 + rip * 0.12 * (1 - wet) + rip2 * 0.05 - wet * 0.12 + tide * 0.05 + hf * 0.04, 0, 1)
+    # damp rather than mirror-smooth: the standing brine (the game's liquid surfaces) does the mirroring
+    t.rough = np.clip(0.62 - wet * 0.36 + tide * 0.2 + hf * 0.08, 0.24, 1)
+    t.normal_strength = 3.2
+
+
+@tex("cv_crust")
+def cv_crust(t):
+    """Bright mineral precipitates (the Rift of Mirrors, the brine margins): polygonal salt plates with raised
+    ridged rims, chalky white to pale cream, glinting crystal faces."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.4, 1221), fbm(n, 1.6, 1222, fmin=5), fbm(n, 0.6, 1223, fmin=60)
+    f1, f2, ids = voronoi(n, 110, 1224)
+    rim = smoothstep(0.05, 0.0, f2 - f1)
+    f1c, f2c, idc = voronoi(n, 5000, 1225)
+    glint = smoothstep(0.18, 0.04, f1c) * smoothstep(0.8, 0.95, cell_random(idc, 1226))
+    r = cell_random(ids, 1227)
+    base = mix(solid(n, rgb("#cfc9bf")), solid(n, rgb("#ece8e1")), _norm_(r * 0.5 + lf * 0.5))
+    base = mix(base, solid(n, rgb("#e6dbbd")), smoothstep(0.6, 0.85, mf) * 0.45)
+    base = mix(base, solid(n, rgb("#fbfaf7")), rim * 0.7 + glint * 0.6)
+    t.albedo = base * (0.9 + 0.12 * hf[..., None])
+    t.height = np.clip(0.45 + r * 0.1 + rim * 0.4 + glint * 0.1 + hf * 0.08, 0, 1)
+    t.rough = np.clip(0.6 - glint * 0.4 + hf * 0.15, 0, 1)
+    t.normal_strength = 7.0
+
+
+@tex("cv_redglass")
+def cv_redglass(t):
+    """Redglass Basin's crust: glassy red-orange evaporite over dark iron-rich mud, veined darker, smooth and
+    reflective with small gas bubbles."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.4, 1231), fbm(n, 1.5, 1232, fmin=6), fbm(n, 0.6, 1233, fmin=50)
+    vein = smoothstep(0.06, 0.0, np.abs(fbm(n, 2.2, 1234, fmin=2) - 0.5)) * 0.9
+    f1, f2, ids = voronoi(n, 3000, 1235)
+    bub = smoothstep(0.25, 0.08, f1) * smoothstep(0.75, 0.9, cell_random(ids, 1236))
+    base = mix(solid(n, rgb("#8a2c16")), solid(n, rgb("#d2622c")), _norm_(lf * 0.7 + mf * 0.3))
+    base = mix(base, solid(n, rgb("#e8874a")), smoothstep(0.65, 0.9, mf) * 0.4)
+    base = mix(base, solid(n, rgb("#3a140d")), vein * 0.8)
+    base = base * (1 - bub[..., None] * 0.35)
+    t.albedo = base
+    t.height = np.clip(0.55 + lf * 0.1 - vein * 0.25 - bub * 0.2 + hf * 0.04, 0, 1)
+    t.rough = np.clip(0.14 + hf * 0.1 + vein * 0.3, 0, 1)
+    t.normal_strength = 3.5
+
+
+@tex("cv_rock")
+def cv_rock(t):
+    """Cindervale's spires and cliffs: blue-black basalt glass and dark grey lava rock, conchoidal fracture facets,
+    faint flow strata, dusty rose in the hollows."""
+    n = t.n
+    u, v = grid_uv(n)
+    lf, mf, hf = fbm(n, 2.4, 1241), fbm(n, 1.5, 1242, fmin=5), fbm(n, 0.6, 1243, fmin=50)
+    w = fbm(n, 2.2, 1244)
+    strata = 0.5 + 0.5 * np.sin((v * 7 + w * 2.0) * math.tau)
+    f1, f2, ids = voronoi(n, 180, 1245)
+    crack = smoothstep(0.035, 0.0, f2 - f1)
+    facet = cell_random(ids, 1246)
+    crack = crack * smoothstep(0.35, 0.6, fbm(n, 2.0, 1247, fmin=2))
+    base = mix(solid(n, rgb("#232733")), solid(n, rgb("#454b5c")), _norm_(facet * 0.2 + lf * 0.5 + mf * 0.3))
+    base = mix(base, solid(n, rgb("#151821")), smoothstep(0.7, 0.95, strata) * 0.4)
+    base = mix(base, solid(n, rgb("#7d6568")), smoothstep(0.62, 0.85, mf) * 0.25)
+    base = base * (0.84 + 0.28 * hf[..., None]) * (1 - crack[..., None] * 0.35)
+    t.albedo = base
+    t.height = np.clip(facet * 0.35 + strata * 0.15 + mf * 0.3 + hf * 0.1 - crack * 0.35, 0, 1)
+    t.rough = np.clip(0.62 + hf * 0.2 - smoothstep(0.75, 0.95, facet) * 0.35, 0, 1)
+    t.normal_strength = 8.0
+
+
+# ============================================================================= VERDANTIS (Part 2, IMAGES 25-26)
+@tex("vd_moss")
+def vd_moss(t):
+    """Verdantis's ground mat (IMAGE 26): dense dark blue-green moss and fine grass, paler tips catching the mist's
+    light, dark wet gaps between the cushions."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.6, 1301), fbm(n, 1.5, 1302, fmin=6), fbm(n, 0.6, 1303, fmin=56)
+    blades = fbm(n, 0.6, 1304, fmin=80, aniso=(1.0, 0.35))
+    f1, f2, ids = voronoi(n, 700, 1305)
+    cush = smoothstep(0.6, 0.05, f1)
+    r = cell_random(ids, 1306)
+    base = mix(solid(n, rgb("#17302b")), solid(n, rgb("#2a5246")), _norm_(r * 0.5 + lf * 0.5))
+    base = mix(base, solid(n, rgb("#5e8f73")), smoothstep(0.62, 0.9, blades * 0.6 + cush * 0.4) * 0.45)
+    base = mix(base, solid(n, rgb("#0b1715")), (1 - cush) * 0.55)
+    t.albedo = base * (0.85 + 0.3 * mf[..., None])
+    t.height = np.clip(cush * 0.55 + blades * 0.3 + mf * 0.15, 0, 1)
+    t.rough = np.clip(0.72 + hf * 0.15 - (1 - cush) * 0.25, 0, 1)
+    t.normal_strength = 7.0
+
+
+@tex("vd_mud")
+def vd_mud(t):
+    """Black peat mud of the marsh margins: near-black and glossy where it is wet, a little paler and duller on the
+    raised crumbs, small sunk pebbles, a film of standing water in the hollows."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.4, 1311), fbm(n, 1.5, 1312, fmin=6), fbm(n, 0.6, 1313, fmin=50)
+    f1, f2, ids = voronoi(n, 2200, 1314)
+    peb = smoothstep(0.35, 0.1, f1) * smoothstep(0.7, 0.9, cell_random(ids, 1315))
+    wet = smoothstep(0.42, 0.6, lf * 0.7 + mf * 0.3)
+    base = mix(solid(n, rgb("#1a1f1c")), solid(n, rgb("#2b302a")), _norm_(mf))
+    base = mix(base, solid(n, rgb("#0a0d0c")), wet * 0.7)
+    base = mix(base, solid(n, rgb("#4a4c46")), peb * 0.6)
+    t.albedo = base * (0.9 + 0.16 * hf[..., None])
+    t.height = np.clip(0.5 + mf * 0.25 - wet * 0.2 + peb * 0.3 + hf * 0.05, 0, 1)
+    t.rough = np.clip(0.6 - wet * 0.45 + hf * 0.1, 0.08, 1)
+    t.normal_strength = 4.5
+
+
+@tex("vd_roots")
+def vd_roots(t):
+    """Root mats: interwoven olive-brown and grey root strands over dark peat, fallen dark fronds."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.4, 1321), fbm(n, 1.5, 1322, fmin=6), fbm(n, 0.6, 1323, fmin=50)
+    s1 = smoothstep(0.08, 0.0, np.abs(fbm(n, 1.6, 1324, fmin=4, aniso=(1.0, 0.25)) - 0.5))
+    s2 = smoothstep(0.07, 0.0, np.abs(fbm(n, 1.6, 1325, fmin=4, aniso=(0.3, 1.0)) - 0.5))
+    s3 = smoothstep(0.06, 0.0, np.abs(fbm(n, 1.8, 1326, fmin=6) - 0.5))
+    root = np.clip(s1 + s2 * 0.8 + s3 * 0.6, 0, 1)
+    base = mix(solid(n, rgb("#121512")), solid(n, rgb("#22261f")), _norm_(mf))
+    rootc = mix(solid(n, rgb("#4a4630")), solid(n, rgb("#6e6a52")), _norm_(lf))
+    base = mix(base, rootc, root * 0.9)
+    base = mix(base, solid(n, rgb("#1f3a2e")), smoothstep(0.65, 0.85, hf) * (1 - root) * 0.5)
+    t.albedo = base
+    t.height = np.clip(root * 0.7 + mf * 0.2 + hf * 0.08, 0, 1)
+    t.rough = np.clip(0.7 + hf * 0.15 - (1 - root) * 0.2, 0, 1)
+    t.normal_strength = 8.0
+
+
+@tex("vd_spore")
+def vd_spore(t):
+    """Lumen Glen's floor: dark teal-black soil dusted with glowing spores, pale yellow and cyan specks clustered in
+    drifts, tiny caps."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.4, 1331), fbm(n, 1.4, 1332, fmin=6), fbm(n, 0.6, 1333, fmin=50)
+    f1, f2, ids = voronoi(n, 5000, 1334)
+    r = cell_random(ids, 1335)
+    drift = smoothstep(0.5, 0.75, mf)
+    speck = smoothstep(0.22, 0.05, f1) * smoothstep(0.55, 0.85, r) * (0.3 + 0.7 * drift)
+    yel = speck * (r > 0.72)
+    cy = speck * (r <= 0.72)
+    base = mix(solid(n, rgb("#0b1716")), solid(n, rgb("#16302c")), _norm_(lf))
+    base = mix(base, solid(n, rgb("#e8e08a")), yel * 0.9)
+    base = mix(base, solid(n, rgb("#7ff0dc")), cy * 0.8)
+    t.albedo = base
+    t.height = np.clip(0.45 + mf * 0.3 + speck * 0.25 + hf * 0.05, 0, 1)
+    t.rough = np.clip(0.85 - speck * 0.3, 0, 1)
+    t.normal_strength = 5.0
+
+
+@tex("vd_rock")
+def vd_rock(t):
+    """Verdantis's stone: dark wet grey-green rock, rounded and weathered, moss in the hollows, pale lichen rosettes."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.4, 1341), fbm(n, 1.5, 1342, fmin=5), fbm(n, 0.6, 1343, fmin=50)
+    f1, f2, ids = voronoi(n, 160, 1344)
+    crack = smoothstep(0.03, 0.0, f2 - f1) * smoothstep(0.4, 0.6, fbm(n, 2.0, 1345, fmin=2))
+    f1l, f2l, idl = voronoi(n, 1800, 1346)
+    lich = smoothstep(0.3, 0.1, f1l) * smoothstep(0.8, 0.95, cell_random(idl, 1347))
+    moss = smoothstep(0.55, 0.75, mf)
+    base = mix(solid(n, rgb("#2a302e")), solid(n, rgb("#4b524e")), _norm_(lf))
+    base = mix(base, solid(n, rgb("#22402f")), moss * 0.7)
+    base = mix(base, solid(n, rgb("#a9b49a")), lich * 0.6)
+    base = base * (0.88 + 0.2 * hf[..., None]) * (1 - crack[..., None] * 0.4)
+    t.albedo = base
+    t.height = np.clip(lf * 0.4 + mf * 0.3 + moss * 0.15 + hf * 0.1 - crack * 0.3, 0, 1)
+    t.rough = np.clip(0.55 + hf * 0.2 + moss * 0.2, 0, 1)
+    t.normal_strength = 7.0
+
+
+# ============================================================================= NIVALITH (Part 2, section 24: original)
+@tex("nv_ice")
+def nv_ice(t):
+    """Mirror Glacier: smooth glossy pale violet-blue ice, a network of fine sharp blue fractures under the surface,
+    trapped air bubbles in faint layers, a few wind-polished frost streaks."""
+    n = t.n
+    u, v = grid_uv(n)
+    lf, mf, hf = fbm(n, 2.6, 1401), fbm(n, 1.6, 1402, fmin=5), fbm(n, 0.6, 1403, fmin=50)
+    f1, f2, ids = voronoi(n, 26, 1404)
+    crack = smoothstep(0.016, 0.0, f2 - f1) * smoothstep(0.55, 0.72, fbm(n, 2.0, 1405, fmin=2))
+    f1b, f2b, _ = voronoi(n, 420, 1406)
+    fine = smoothstep(0.018, 0.0, f2b - f1b) * smoothstep(0.5, 0.7, fbm(n, 1.8, 1407, fmin=3))
+    f1c, f2c, idc = voronoi(n, 6000, 1408)
+    bub = smoothstep(0.2, 0.05, f1c) * smoothstep(0.6, 0.85, cell_random(idc, 1409)) * smoothstep(0.45, 0.7, mf)
+    streak = smoothstep(0.62, 0.85, fbm(n, 1.6, 1410, fmin=3, aniso=(1.0, 0.2)))
+    base = mix(solid(n, rgb("#9fa9d6")), solid(n, rgb("#c9cfee")), _norm_(lf * 0.7 + mf * 0.3))
+    # fractures seen inside clear ice: a bright blue plane with a darker hairline at the surface
+    base = mix(base, solid(n, rgb("#7d9ff0")), smoothstep(0.05, 0.0, f2 - f1) * smoothstep(0.55, 0.72, fbm(n, 2.0, 1405, fmin=2)) * 0.35)
+    base = mix(base, solid(n, rgb("#4d6fd0")), crack * 0.45)
+    base = mix(base, solid(n, rgb("#8fa6ec")), fine * 0.22)
+    base = mix(base, solid(n, rgb("#eef0fb")), bub * 0.6 + streak * 0.35)
+    t.albedo = base * (0.94 + 0.1 * hf[..., None])
+    t.height = np.clip(0.55 + lf * 0.08 - crack * 0.3 - fine * 0.1 + streak * 0.05 + hf * 0.02, 0, 1)
+    t.rough = np.clip(0.07 + hf * 0.06 + streak * 0.3 + bub * 0.1, 0.04, 1)
+    t.normal_strength = 2.6
+
+
+@tex("nv_crust")
+def nv_crust(t):
+    """The Salt Mirror's and the shelf's crust: white salt-and-frost plates with raised pressure-ridge rims, a faint
+    lilac cast, sparkling crystal faces."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.4, 1411), fbm(n, 1.6, 1412, fmin=5), fbm(n, 0.6, 1413, fmin=60)
+    f1, f2, ids = voronoi(n, 90, 1414)
+    # pressure ridges of uneven height and width, broken in places; smaller plates inside the big ones
+    rw = 0.02 + 0.07 * fbm(n, 1.4, 1418, fmin=4)
+    rim = smoothstep(rw, 0.0, f2 - f1) * (0.35 + 0.65 * smoothstep(0.3, 0.6, fbm(n, 1.6, 1419, fmin=3)))
+    f1s, f2s, _ = voronoi(n, 700, 1420)
+    rim = np.maximum(rim, smoothstep(0.02, 0.0, f2s - f1s) * 0.35 * smoothstep(0.45, 0.7, mf))
+    f1c, f2c, idc = voronoi(n, 7000, 1415)
+    glint = smoothstep(0.2, 0.04, f1c) * smoothstep(0.82, 0.96, cell_random(idc, 1416))
+    r = cell_random(ids, 1417)
+    base = mix(solid(n, rgb("#d6d4e4")), solid(n, rgb("#f1f0f8")), _norm_(r * 0.4 + lf * 0.6))
+    base = mix(base, solid(n, rgb("#c3bedb")), smoothstep(0.6, 0.85, mf) * 0.35)
+    base = mix(base, solid(n, rgb("#ffffff")), rim * 0.6 + glint * 0.7)
+    t.albedo = base * (0.93 + 0.1 * hf[..., None])
+    t.height = np.clip(0.45 + r * 0.08 + rim * 0.4 + glint * 0.08 + hf * 0.08, 0, 1)
+    t.rough = np.clip(0.42 - glint * 0.32 - (1 - rim) * 0.1 + hf * 0.15, 0.05, 1)
+    t.normal_strength = 6.0
+
+
+@tex("nv_sand")
+def nv_sand(t):
+    """Shiver Dunes: pale silica sand, off-white with a lilac cast, combed into fine wind ripples; dark glass grains
+    gathered in the ripple troughs, bright glints of crystal."""
+    n = t.n
+    u, v = grid_uv(n)
+    lf, mf, hf = fbm(n, 2.6, 1421), fbm(n, 1.5, 1422, fmin=6), fbm(n, 0.6, 1423, fmin=60)
+    warp = fbm(n, 2.0, 1424)
+    rip = 0.5 + 0.5 * np.sin((u * 30 + warp * 3.5) * math.tau)
+    trough = smoothstep(0.25, 0.0, rip)
+    f1, f2, ids = voronoi(n, 9000, 1425)
+    grain = smoothstep(0.3, 0.08, f1)
+    gr = cell_random(ids, 1426)
+    dark = grain * smoothstep(0.75, 0.9, gr) * (0.3 + 0.7 * trough)
+    glint = grain * smoothstep(0.96, 0.995, gr)
+    base = mix(solid(n, rgb("#c9c0d2")), solid(n, rgb("#e6e0ea")), _norm_(lf * 0.6 + mf * 0.4))
+    base = base * (0.9 + 0.12 * rip[..., None])
+    base = mix(base, solid(n, rgb("#4a4258")), dark * 0.85)
+    base = mix(base, solid(n, rgb("#ffffff")), glint * 0.8)
+    t.albedo = base * (0.95 + 0.08 * hf[..., None])
+    t.height = np.clip(rip * 0.35 + mf * 0.2 + hf * 0.08, 0, 1)
+    t.rough = np.clip(0.82 + hf * 0.1 - glint * 0.6, 0, 1)
+    t.normal_strength = 5.5
+
+
+@tex("nv_scree")
+def nv_scree(t):
+    """The Scar's floor and the Halo's frost-darkened stone: purple-black obsidian and basalt gravel, glassy chips,
+    white frost rime on the upper edges, dark wet patches where the vents' steam has frozen and thawed."""
+    n = t.n
+    lf, mf, hf = fbm(n, 2.4, 1431), fbm(n, 1.5, 1432, fmin=6), fbm(n, 0.6, 1433, fmin=50)
+    f1, f2, ids = voronoi(n, 1400, 1434)
+    stone = smoothstep(0.55, 0.15, f1)
+    r = cell_random(ids, 1435)
+    edge = smoothstep(0.08, 0.0, f2 - f1)
+    rime = smoothstep(0.55, 0.85, fbm(n, 1.2, 1436, fmin=8)) * (0.4 + 0.6 * stone)
+    base = mix(solid(n, rgb("#1b1822")), solid(n, rgb("#2f2a3a")), _norm_(r * 0.6 + lf * 0.4))
+    base = mix(base, solid(n, rgb("#41385a")), smoothstep(0.8, 0.95, r) * stone * 0.6)
+    base = mix(base, solid(n, rgb("#0f0e13")), (1 - stone) * 0.5)
+    base = mix(base, solid(n, rgb("#d9dbe8")), rime * 0.75)
+    t.albedo = base * (0.9 + 0.16 * hf[..., None]) * (1 - edge[..., None] * 0.3)
+    t.height = np.clip(stone * 0.6 + r * 0.15 + mf * 0.15 + hf * 0.08 - edge * 0.2, 0, 1)
+    t.rough = np.clip(0.42 + hf * 0.2 + rime * 0.35 - smoothstep(0.7, 0.9, r) * 0.25, 0, 1)
+    t.normal_strength = 8.0
+
+
+@tex("nv_rock")
+def nv_rock(t):
+    """Nivalith's cliffs (tinted in the game: obsidian purple-black in the Scar, blue ice on the shelf and in the
+    fractures): a mid-grey glassy face of conchoidal fracture facets with sharp lighter edges, faint layering."""
+    n = t.n
+    u, v = grid_uv(n)
+    lf, mf, hf = fbm(n, 2.4, 1441), fbm(n, 1.5, 1442, fmin=5), fbm(n, 0.6, 1443, fmin=50)
+    w = fbm(n, 2.2, 1444)
+    layer = 0.5 + 0.5 * np.sin((v * 6 + w * 1.8) * math.tau)
+    f1, f2, ids = voronoi(n, 150, 1445)
+    facet = cell_random(ids, 1446)
+    edge = smoothstep(0.03, 0.0, f2 - f1)
+    # conchoidal ripples: rings round each facet's origin
+    conch = (0.5 + 0.5 * np.sin(f1 * 55 + facet * 6 + fbm(n, 1.6, 1447, fmin=3) * 9)) * smoothstep(0.4, 0.7, fbm(n, 2.0, 1448, fmin=2))
+    base = mix(solid(n, rgb("#5a5c66")), solid(n, rgb("#8d909c")), _norm_(facet * 0.5 + lf * 0.42 + conch * 0.08))
+    base = mix(base, solid(n, rgb("#41434c")), smoothstep(0.72, 0.95, layer) * 0.35)
+    base = mix(base, solid(n, rgb("#c4c7d2")), edge * 0.55)
+    t.albedo = base * (0.9 + 0.16 * hf[..., None])
+    t.height = np.clip(facet * 0.35 + conch * 0.06 + layer * 0.12 + mf * 0.25 - edge * 0.2 + hf * 0.06, 0, 1)
+    t.rough = np.clip(0.2 + hf * 0.15 + edge * 0.15 + smoothstep(0.6, 0.9, mf) * 0.2, 0.06, 1)
+    t.normal_strength = 7.0
+
+
 @tex("ice")
 def ice(t):
     n = t.n
