@@ -160,5 +160,9 @@ export const VERDANTIS_WORLD: RegionWorld = {
   exposureK: 1.1,
   tick: vdTick,
   survey: VD_SURVEY,
+  padNotes: {
+    lz1: 'A botanical clearing on the root-mat shelf: no protected flora under the footprint; black water 100 m out.',
+    lz2: 'Ridge-top clearing above the mist; spirefern stands kept clear on the flanks.',
+  },
   sound: vdSound,
 };

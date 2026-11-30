@@ -765,9 +765,9 @@ def nv_crust(t):
     r = cell_random(ids, 1417)
     base = mix(solid(n, rgb("#d6d4e4")), solid(n, rgb("#f1f0f8")), _norm_(r * 0.4 + lf * 0.6))
     base = mix(base, solid(n, rgb("#c3bedb")), smoothstep(0.6, 0.85, mf) * 0.35)
-    base = mix(base, solid(n, rgb("#ffffff")), rim * 0.6 + glint * 0.7)
+    base = mix(base, solid(n, rgb("#ffffff")), rim * 0.32 + glint * 0.7)
     t.albedo = base * (0.93 + 0.1 * hf[..., None])
-    t.height = np.clip(0.45 + r * 0.08 + rim * 0.4 + glint * 0.08 + hf * 0.08, 0, 1)
+    t.height = np.clip(0.45 + r * 0.08 + rim * 0.22 + glint * 0.08 + hf * 0.08, 0, 1)
     t.rough = np.clip(0.42 - glint * 0.32 - (1 - rim) * 0.1 + hf * 0.15, 0.05, 1)
     t.normal_strength = 6.0
 

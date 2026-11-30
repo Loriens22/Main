@@ -55,11 +55,11 @@ export const NV_ENV: EnvConfig = {
   // the polar ovals' curtains across the northern sky after dark: green hems, blue-green folds, violet tops
   aurora: {
     arcs: [
-      { az0: -2.0, az1: 1.7, el: 0.3, h: 0.55, seed: 3 },
-      { az0: -1.2, az1: 2.4, el: 0.12, h: 0.38, seed: 9 },
-      { az0: -2.7, az1: 0.5, el: 0.58, h: 0.42, seed: 5 },
+      { az0: -2.0, az1: 1.7, el: 0.32, h: 0.4, seed: 3 },
+      { az0: -1.2, az1: 2.4, el: 0.14, h: 0.26, seed: 9 },
+      { az0: -2.7, az1: 0.5, el: 0.62, h: 0.3, seed: 5 },
     ],
-    hem: [0.28, 1.0, 0.72], hem2: [0.22, 0.78, 1.0], top: [0.55, 0.32, 1.0], k: 2.2, glow: [0.25, 0.9, 0.75, 0.012],
+    hem: [0.28, 1.0, 0.72], hem2: [0.22, 0.78, 1.0], top: [0.55, 0.32, 1.0], k: 0.55, glow: [0.25, 0.9, 0.75, 0.01],
   },
 };
 
@@ -187,10 +187,12 @@ export const NIVALITH_WORLD: RegionWorld = {
   model: 'nivalith_set',
   // thin, cold, clear air: a deep violet-blue sky, a little ice-crystal haze low down that turns the dawn pink, sparse
   // high cirrus; the shadows take the sky's purple
-  sky: { betaR: [1.3e-6, 2.3e-6, 6.0e-6], betaM: 4e-6, HM: 6000, g: 0.82, betaD: [0.6e-5, 0.55e-5, 0.62e-5], betaDAbs: [0.04e-5, 0.32e-5, 0.08e-5], HD: 1200,
-    ambient: [0.78, 0.74, 1.0], cloudCoverage: 0.08, cloudDensity: 0.4, cloudAltitude: 5200, cirrus: 0.4, fogDensity: 1.2e-4, fogFalloff: 0.002 },
+  // the low haze of ice crystals and silica dust scatters blue and absorbs a little green: at dawn the low red star's
+  // light comes through it pink-red and the glow round it spreads broad and lilac; high cirrus catches it
+  sky: { betaR: [1.3e-6, 2.3e-6, 6.0e-6], betaM: 3e-6, HM: 6000, g: 0.65, betaD: [1.0e-5, 1.6e-5, 2.8e-5], betaDAbs: [0.04e-5, 1.8e-5, 0.3e-5], HD: 900,
+    sunTint: [1.0, 0.72, 0.66], ambient: [0.78, 0.74, 1.0], cloudCoverage: 0.2, cloudDensity: 0.4, cloudAltitude: 5200, cirrus: 0.7, fogDensity: 1.2e-4, fogFalloff: 0.002 },
   look: {
-    sets: ['nv_ice', 'nv_crust', 'nv_sand', 'nv_scree', 'nv_rock'], tiles: [5.0, 3.6, 3.0, 2.6, 7], rockSlope: [0.5, 0.8], ground: [0.62, 0.64, 0.8],
+    sets: ['nv_ice', 'nv_crust', 'nv_sand', 'nv_scree', 'nv_rock'], tiles: [5.0, 5.5, 3.0, 2.6, 7], rockSlope: [0.5, 0.8], ground: [0.62, 0.64, 0.8],
     // the rock: obsidian purple-black (the Scar, the Halo), and blue ice where the aux channel says (cliffs, fractures)
     tints: [[1, 1, 1], [1, 1, 1], [1, 1, 1], [1, 1, 1], [0.3, 0.23, 0.46]], rock2: [1.15, 1.35, 1.75],
   },
@@ -199,5 +201,9 @@ export const NIVALITH_WORLD: RegionWorld = {
   exposureK: 0.85,
   tick: nvTick,
   survey: NV_SURVEY,
+  padNotes: {
+    lz1: 'Solid glacier ice, no fractures within 110 m; the crystal towers stand 500 m out and beyond.',
+    lz2: 'Shelf interior 380 m from the brittle edge (crevasses behind it); magnetometer mast 125 m north-east.',
+  },
   sound: nvSound,
 };

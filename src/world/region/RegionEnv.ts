@@ -63,11 +63,11 @@ void main() {
   float fold = n1( u * 7.0 + uT * 0.05 ) * 0.6 + n1( u * 19.0 - uT * 0.11 ) * 0.4;
   float hem = 0.1 + 0.12 * fold;
   float lower = smoothstep( hem - 0.05, hem + 0.015, v );
-  float rays = 0.5 + 0.5 * n1( u * 170.0 + uT * 0.4 ) * n1( u * 53.0 - uT * 0.23 );
+  float rays = 0.2 + 0.8 * n1( u * 170.0 + uT * 0.4 ) * n1( u * 53.0 - uT * 0.23 );
   float up = exp( -max( v - hem, 0.0 ) * ( 2.2 + 1.6 * ( 1.0 - rays ) ) );
   // a brighter seam where the curtain folds toward the viewer, pulsing slowly
   float seam = 1.0 + 0.8 * smoothstep( 0.62, 0.9, fold ) * ( 0.6 + 0.4 * sin( uT * 0.7 + u * 30.0 ) );
-  float ends = smoothstep( 0.0, 0.1, u ) * smoothstep( 1.0, 0.9, u );
+  float ends = smoothstep( 0.0, 0.1, u ) * ( 1.0 - smoothstep( 0.9, 1.0, u ) );
   float a = lower * up * rays * ends * seam;
   vec3 c = mix( mix( uHem, uHem2, fold ), uTop, smoothstep( 0.22, 0.8, v ) );
   gl_FragColor = vec4( c * a * uK, 1.0 );

@@ -185,8 +185,12 @@ export const CINDERVALE_WORLD: RegionWorld = {
     ambient: [1.0, 0.8, 0.84], cloudCoverage: 0.0, cirrus: 0.18, fogDensity: 3.4e-4, fogFalloff: 0.0022, sunDisc: [1.0, 0.8, 0.66], sunDiscGain: 0.9,
     // the light itself rose-red (the dust takes the blue out of it)
     sunTint: [1.0, 0.74, 0.62] },
-  look: { sets: ['cv_dust', 'cv_flats', 'cv_crust', 'cv_redglass', 'cv_rock'], tiles: [3.2, 4.0, 3.5, 4.5, 7], rockSlope: [0.55, 0.85], ground: [0.16, 0.14, 0.17] },
+  look: { sets: ['cv_dust', 'cv_flats', 'cv_crust', 'cv_redglass', 'cv_rock'], tiles: [3.2, 4.0, 3.5, 4.5, 7], rockSlope: [0.3, 0.58], ground: [0.16, 0.14, 0.17] },
   tick: cvTick,
   survey: CV_SURVEY,
+  padNotes: {
+    lz1: 'Certified rock shelf; the nearest spires (spalling, unstable) stand 115 m out; the nearest fumarole 500 m.',
+    lz2: 'Plateau top; the escarpment\'s edge and its glassy facings 435 m west; the nearest fumarole 490 m.',
+  },
   sound: cvSound,
 };

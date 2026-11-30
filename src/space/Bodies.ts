@@ -224,8 +224,8 @@ export const BODIES: BodyDef[] = [
     maps: 'verdantis', parkingAlt: 500 * km, blurb: 'Humid teal-green world of mist, marshes and bioluminescent vegetation. 2.3 bar, 18–42 °C. Plants only.',
   },
   // Verdantis's two moons (IMAGE 26's large pale crescents): close, but outside the Roche limit for ice (about
-  // 28 000 km) and well inside the Hill sphere (350 000 km). Ostra spans 5.7 degrees of sky, Pell 1.6.
-  { id: 'ostra', name: 'Ostra', kind: 'rocky', system: 'asterion', parent: 'verdantis', R: 2100 * km, GM: 4.9e12, rotation: 0, pole: [120, 66], orbit: { a: 42000 * km, period: 0, inc: 1.5, phase: 60 }, maps: 'rhea', parkingAlt: 80 * km, blurb: 'Verdantis I: a large pale icy moon, 42 000 km out.' },
+  // 28 000 km) and well inside the Hill sphere (350 000 km). Ostra spans 8.8 degrees of sky, Pell 1.6.
+  { id: 'ostra', name: 'Ostra', kind: 'rocky', system: 'asterion', parent: 'verdantis', R: 2600 * km, GM: 9.0e12, rotation: 0, pole: [120, 66], orbit: { a: 34000 * km, period: 0, inc: 1.5, phase: 60 }, maps: 'rhea', parkingAlt: 80 * km, blurb: 'Verdantis I: a large pale icy moon, 34 000 km out.' },
   { id: 'pell', name: 'Pell', kind: 'rocky', system: 'asterion', parent: 'verdantis', R: 900 * km, GM: 3.7e11, rotation: 0, pole: [120, 66], orbit: { a: 64000 * km, period: 0, inc: 3.0, phase: 250 }, maps: 'callisto', parkingAlt: 40 * km, blurb: 'Verdantis II: small and dark.' },
   {
     id: 'nivalith', name: 'Nivalith', kind: 'rocky', system: 'asterion', parent: 'asterion', R: 0.86 * R_EARTH_KM * km, GM: 0.62 * GM_EARTH, rotation: 19 * HOUR, pole: [200, 58], W0: 75,

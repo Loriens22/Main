@@ -25,6 +25,8 @@ export interface RegionWorld {
   exposureK?: number;
   /** how tightly the fog's glow gathers round the star (lower: broader) */
   fogSun?: number;
+  /** what the pod computer's landing-zone preview says of each site's surroundings (the hazards it keeps clear of) */
+  padNotes?: Record<string, string>;
   /** the field survey (scans, samples, objectives, instruments, beacons) */
   survey?: SurveyConfig;
   /** the world's sound on foot (over the zone's own: wind, grit, water, rustle) */

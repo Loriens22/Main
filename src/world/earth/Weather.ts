@@ -70,7 +70,7 @@ export class Weather {
           vec2 p = vec2(vUv.x*26.0, vUv.y*5.0);
           float b = fbm(p + vec2(uTime*0.035, -uTime*0.05)) * 0.6 + fbm(p*2.7 - vec2(0.0, uTime*0.09)) * 0.4;
           float top = 1.0 - smoothstep(0.35 + b*0.55, 0.62 + b*0.6, vUv.y);
-          float ends = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+          float ends = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
           float a = top * ends * uAlpha * (0.86 + 0.14*b);
           vec3 lit = vec3(0.56,0.44,0.3) * (0.25 + uSun * 0.2 * (0.5 + b)) + uFogH * 0.35;
           vec3 col = mix(lit * 0.55, lit, smoothstep(0.0, 0.7, vUv.y + b*0.3));
@@ -104,11 +104,11 @@ export class Weather {
           float d = -mv.z;
           gl_PointSize = clamp(uScale * (0.012 + seed * 0.03) / max(d, 0.5), 1.0, 14.0);
           // grains do not pass through the ground; fade them out as they reach it
-          vA = uAmt * smoothstep(uGround - 0.1, uGround + 0.5, p.y) * smoothstep(30.0, 18.0, d) * step(seed, uAmt * 1.2 + 0.05);
+          vA = uAmt * smoothstep(uGround - 0.1, uGround + 0.5, p.y) * (1.0 - smoothstep(18.0, 30.0, d)) * step(seed, uAmt * 1.2 + 0.05);
         }`,
       fragmentShader: /* glsl */ `
         precision highp float; ${FOG_UNIFORM_DECL} varying float vA;
-        void main(){ vec2 q = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.1, length(q)) * vA; if (a < 0.01) discard; gl_FragColor = vec4(uFogH * 1.25 + vec3(0.08,0.06,0.03), a * 0.75); }`,
+        void main(){ vec2 q = gl_PointCoord - 0.5; float a = (1.0 - smoothstep(0.1, 0.5, length(q))) * vA; if (a < 0.01) discard; gl_FragColor = vec4(uFogH * 1.25 + vec3(0.08,0.06,0.03), a * 0.75); }`,
     });
     this.dustPts = new THREE.Points(g, this.dustMat);
     this.dustPts.frustumCulled = false;

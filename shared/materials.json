@@ -407,7 +407,7 @@
   "nv_vent":            { "tex": "nv_scree", "tile": 0.8, "color": "#b0a8bb", "rough": 0.7 },
   "nv_vent_throat":     { "color": "#08070a", "rough": 0.95 },
   "nv_vent_stain":      { "color": "#8a5a3c", "rough": 0.75 },
-  "nv_snowpack":        { "color": "#eef1f8", "rough": 0.62, "sheen": 0.2 },
+  "nv_snowpack":        { "color": "#e6ecfa", "rough": 0.55 },
   "nv_mast_white":      { "color": "#e9ebee", "rough": 0.45 },
   "nv_mast_orange":     { "color": "#e0662a", "rough": 0.5 },
   "nv_mast_boom":       { "color": "#c9b98a", "rough": 0.5 },

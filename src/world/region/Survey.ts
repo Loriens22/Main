@@ -187,7 +187,10 @@ export class RegionSurvey {
   update(dt: number) {
     this.t += dt;
     const g = this.game, flight = g.services.flight as Flight;
-    const onFoot = g.zone === this.zone && !flight.craft && !g.uiFocus && g.player.mode !== 'seated';
+    // on foot and outside: not inside the pod's cabin
+    const cr = this.zone.craft.root.position, P = g.player.pos;
+    const inPod = Math.hypot(P.x - cr.x, P.z - cr.z) < 3.2 && P.y < cr.y + 7;
+    const onFoot = g.zone === this.zone && !flight.craft && !g.uiFocus && g.player.mode !== 'seated' && !inPod;
     this.updateBeacons(dt);
     this.ambience(dt, onFoot);
     this.gusts(onFoot);
@@ -197,7 +200,7 @@ export class RegionSurvey {
       this.introduced = true;
       ui.toast(this.cfg.intro, 'info', 9);
     }
-    this.footing();
+    this.footing(dt);
     this.places(dt);
     this.findTarget();
     this.actions(dt);
@@ -242,7 +245,7 @@ export class RegionSurvey {
     }
     // the ground or a liquid within reach of the sampling arm (looking down)
     if (!best && D.y < -0.12) {
-      for (let t = 0.6; t < 9; t += 0.2) {
+      for (let t = 0.6; t < 9; t += 0.3) {
         const x = P.x + D.x * t, y = P.y + D.y * t, z = P.z + D.z * t;
         const gy = this.zone.groundHeight(x, z) ?? 0;
         const [mx, mz] = env.toMap(x, z);
@@ -566,7 +569,10 @@ export class RegionSurvey {
     }
   }
 
-  private footing() {
+  private footT = 0;
+  private footing(dt: number) {
+    if ((this.footT -= dt) > 0) return;
+    this.footT = 0.25;
     const P = this.game.player.pos, env = this.env;
     const [mx, mz] = env.toMap(P.x, P.z);
     const wl = env.map.water(mx, mz);

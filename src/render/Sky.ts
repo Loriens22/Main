@@ -218,7 +218,7 @@ vec3 giantDeck( vec2 w, float tc, vec3 sunCol, vec3 skyAmb ) {
   float hi = smoothstep( 0.42, 0.62, h + 0.4 * ( band - 0.5 ) );
   vec3 c = mix( uGiantB, uGiantA, hi );
   c *= 0.85 + 0.3 * fbm( uv * 7.0 + r );
-  float gap = smoothstep( 0.4, 0.27, h - 0.12 * ( band - 0.5 ) );
+  float gap = ( 1.0 - smoothstep( 0.27, 0.4, h - 0.12 * ( band - 0.5 ) ) );
   c = mix( c, uGiantDeep, gap );
   float sunUp = clamp( uSunDir.y * 1.5 + 0.15, 0.0, 1.0 );
   vec3 col = c * ( sunCol * sunUp * lit * 1.2 + skyAmb * 0.35 ) * ( 1.0 - 0.8 * gap );
@@ -284,7 +284,7 @@ vec3 skyColor( vec3 rd, bool withSun ) {
       vec3 sd = rd * 220.0;
       vec3 cell = floor( sd );
       float hs = fract( sin( dot( cell, vec3( 12.9898, 78.233, 37.719 ) ) ) * 43758.5453 );
-      float st = step( 0.9965, hs ) * smoothstep( 0.6, 0.0, length( fract( sd ) - 0.5 ) );
+      float st = step( 0.9965, hs ) * ( 1.0 - smoothstep( 0.0, 0.6, length( fract( sd ) - 0.5 ) ) );
       col += st * uStars * a.T * ( 0.4 + 2.0 * fract( hs * 91.7 ) );
     }
     if ( uNightGlow.w > 0.0 ) col += uNightGlow.rgb * uNightGlow.w * mix( 1.0, 0.42, clamp( rd.y, 0.0, 1.0 ) );

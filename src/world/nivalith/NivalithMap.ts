@@ -185,7 +185,7 @@ export function nvSplat(x: number, z: number, out: Float32Array | number[]) {
   const Z = nvZones(x, z);
   const n = fbm2(x / 60, z / 60, 3), m = fbm2(x / 260 + 4, z / 260 - 2, 3);
   const plain = (1 - Z.glacier) * (1 - Z.shelf) * (1 - Z.salt) * (1 - Z.dunes) * (1 - Z.halo) * (1 - Z.scar);
-  let ice = Z.glacier * (1 - Z.salt) * (1.2 - 0.6 * smoothstep(0.6, 0.72, n)) + Z.shelf * 0.35 * smoothstep(0.55, 0.7, m) + plain * (0.5 + 0.4 * m);
+  let ice = Z.glacier * (1 - Z.salt) * (1.2 - 0.6 * smoothstep(0.6, 0.72, n)) + Z.shelf * (0.5 + 0.6 * smoothstep(0.45, 0.65, m)) + plain * (0.5 + 0.4 * m);
   let crust = Z.glacier * 0.6 * smoothstep(0.6, 0.72, n) + Z.shelf * 1.2 + Z.salt * 1.8 + plain * (0.5 - 0.3 * m) + Z.halo * 0.7 * smoothstep(0.7, 1.0, Z.dH);
   let sand = Z.dunes * 1.8 + plain * 0.25 * smoothstep(0.5, 0.7, n) + Z.glacier * 0.15 * smoothstep(0.7, 0.8, m);
   let scree = Z.scar * 1.6 + Z.halo * 1.6 * (1 - smoothstep(0.7, 1.0, Z.dH));
@@ -257,7 +257,7 @@ export function nvFlora(x: number, z: number) {
     obsidian: k * pools * clamp(Z.scar * 0.6 + Z.halo * 0.25 + rim * 0.2 + 0.02, 0, 1),
     iceblock: k * clamp(foot * 0.9 + Z.glacier * 0.03 + Z.shelf * 0.04, 0, 1),
     froststone: k * pools * clamp(Z.halo * 0.95, 0, 1),
-    sastrugi: k * clamp((Z.glacier * 0.35 + Z.shelf * 0.7 + Z.salt * 0.15 + open * 0.3) * (1 - Z.dunes) * (1 - Z.scar), 0, 1),
+    sastrugi: k * clamp((Z.glacier * 0.12 + Z.shelf * 0.25 + Z.salt * 0.06 + open * 0.12) * (1 - Z.dunes) * (1 - Z.scar), 0, 1),
     shard: k * pools * clamp(0.06 + 0.14 * smoothstep(0.55, 0.75, n) + Z.scar * 0.2 + saltEdge * 0.15, 0, 1),
   };
 }

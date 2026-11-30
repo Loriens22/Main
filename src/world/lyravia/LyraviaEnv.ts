@@ -35,7 +35,7 @@ void main() {
   float lower = smoothstep( hem - 0.05, hem + 0.02, v );
   float rays = 0.55 + 0.45 * n1( u * 160.0 + uT * 0.35 ) * n1( u * 47.0 - uT * 0.2 );
   float up = exp( -max( v - hem, 0.0 ) * ( 2.4 + 1.5 * ( 1.0 - rays ) ) );
-  float ends = smoothstep( 0.0, 0.12, u ) * smoothstep( 1.0, 0.88, u );
+  float ends = smoothstep( 0.0, 0.12, u ) * ( 1.0 - smoothstep( 0.88, 1.0, u ) );
   float a = lower * up * rays * ends;
   vec3 green = vec3( 0.25, 1.0, 0.72 ), teal = vec3( 0.2, 0.85, 0.95 ), violet = vec3( 0.55, 0.25, 0.95 );
   vec3 c = mix( mix( green, teal, fold ), violet, smoothstep( 0.25, 0.75, v ) );

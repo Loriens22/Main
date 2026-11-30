@@ -51,7 +51,7 @@ function zonePreview(body: string, siteIdx: number, siteId?: string) {
   const air = PLANET[body];
   const c01 = (x: number) => Math.max(0, Math.min(1, x));
   const hazard = c01(0.5 * c01(deg / 15) + 0.3 * c01(relief / 250) + 0.2 * c01((air?.radiation ?? 0) / 1.5) + siteIdx * 0.02);
-  return { slope: deg, rough: relief, hazard, pad: 'levelled 90 m pad, 45 m flat radius' };
+  return { slope: deg, rough: relief, hazard, pad: 'levelled 90 m pad, 45 m flat radius', note: (siteId && rw?.padNotes?.[siteId]) || '' };
 }
 
 /**
@@ -112,7 +112,7 @@ export function PodPanel({ game, close, pod, tab: first }: { game: Game; close: 
                 <button class={`btn ${sel === s.id ? 'on' : ''}`} onClick={act(() => { setSel(s.id); r.site = s.id; })}>{s.id.toUpperCase()} · {s.name}</button>
                 <span class="note" style={{ margin: 0 }}>{s.lat.toFixed(1)}°, {s.lon.toFixed(1)}°</span>
               </div>
-              <div class="note">{s.note}. Footprint slope {pv.slope.toFixed(1)}° · relief {pv.rough.toFixed(0)} m within 400 m · hazard {(pv.hazard * 100).toFixed(0)} % · {pv.pad}.</div>
+              <div class="note">{s.note}. Footprint slope {pv.slope.toFixed(1)}° · relief {pv.rough.toFixed(0)} m within 400 m · hazard {(pv.hazard * 100).toFixed(0)} % · {pv.pad}.{pv.note ? ` ${pv.note}` : ''}</div>
             </div>
           );
         }) : <p class="note">No certified zones here: the pods land on the Asterion worlds.</p>}

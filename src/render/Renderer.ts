@@ -42,7 +42,7 @@ void mainImage( const in vec4 inputColor, const in vec2 uv, out vec4 outputColor
   vec3 c = inputColor.rgb * uExposure * uTint;
   c = agx( c );
   vec2 q = uv - 0.5;
-  float vig = smoothstep( 0.95, 0.25, length( q * vec2( 1.0, 0.8 ) ) );
+  float vig = ( 1.0 - smoothstep( 0.25, 0.95, length( q * vec2( 1.0, 0.8 ) ) ) );
   c *= mix( 1.0, vig, uVignette );
   float n = hash13( vec3( gl_FragCoord.xy, uSeed ) ) - 0.5;
   float lum = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );

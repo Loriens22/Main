@@ -46,6 +46,7 @@ describe.each(WORLDS)('%s surface (tests K/L/M)', (id) => {
       const [px, pz] = W.map.pads[site];
       const f = regionZoneFigures(W.map, site);
       expect(f.slope, `${site} slope`).toBeLessThan(3);
+      expect(W.padNotes?.[site], `${site} hazard note for the pod computer`).toBeTruthy();
       expect(W.map.water(px, pz), `${site} dry`).toBeNull();
       // the terrain the engine builds for the site: framed on the pad, ground at zero there
       const src = terrainSource(`surface:${id}@${site}`);
