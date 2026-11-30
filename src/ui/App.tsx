@@ -397,11 +397,18 @@ function Hud({ game }: { game: Game }) {
 function PanelHost({ game }: { game: Game }) {
   const id = useUI((s) => s.panel);
   const props = useUI((s) => s.panelProps);
+  const toasts = useUI((s) => s.toasts);
   useUI((s) => s.tick);
   if (!id) return null;
   const C = panels.get(id);
   if (!C) return null;
-  return <div class="layer panel-wrap interactive"><C key={`${id}:${props?.tab ?? ''}`} game={game} {...(props || {})} close={() => bus.emit('ui:closePanel')} /></div>;
+  return (
+    <div class="layer panel-wrap interactive">
+      <C key={`${id}:${props?.tab ?? ''}`} game={game} {...(props || {})} close={() => bus.emit('ui:closePanel')} />
+      {/* the messages a panel's commands raise, above the panel (a phone's panel covers the HUD's own) */}
+      {toasts.length > 0 && <div class="toasts over">{toasts.map((t) => <div class={`toast ${t.kind}`}>{t.text}</div>)}</div>}
+    </div>
+  );
 }
 
 export function PanelFrame({ title, sub, close, children, tabs, tab, setTab }: { title: string; sub?: string; close: () => void; children: any; tabs?: [string, string][]; tab?: string; setTab?: (t: string) => void }) {

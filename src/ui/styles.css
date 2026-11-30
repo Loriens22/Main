@@ -92,11 +92,16 @@ kbd { font-family: var(--mono); font-size: 11px; border: 1px solid var(--line); 
 
 /* ---------- in-world panels (terminals, command interfaces, dialogue) */
 .panel-wrap { display: grid; place-items: center; background: rgba(4, 5, 6, 0.5); }
+.panel-wrap .toasts.over .toast { background: rgba(14, 18, 21, 0.96); max-width: none; }
+#ui:has(.panel-wrap) .hud .toasts { display: none; }
+.panel-wrap .toasts.over { position: absolute; top: 12px; left: 50%; right: auto; transform: translateX(-50%); align-items: center; max-width: min(640px, 80vw); pointer-events: none; z-index: 2; }
 .panel { width: min(1040px, 95vw); max-height: 88vh; overflow: hidden; display: flex; flex-direction: column; background: rgba(9, 12, 14, 0.9); border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6); }
 .panel header { display: flex; justify-content: space-between; align-items: center; padding: 14px 20px; border-bottom: 1px solid var(--faint); }
 .panel header h2 { margin: 0; font-weight: 300; font-size: 12px; letter-spacing: 0.36em; text-transform: uppercase; }
 .panel header h2 small { color: var(--accent); margin-left: 14px; letter-spacing: 0.2em; font-size: 10px; }
-.panel .body { padding: 18px 20px; overflow-y: auto; }
+.panel .body { padding: 18px 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+/* the header and the tab strip keep their height; only the body scrolls (a short phone screen squeezed the tabs) */
+.panel header, .panel .tabs { flex: 0 0 auto; }
 .panel .tabs { display: flex; gap: 2px; padding: 0 20px; border-bottom: 1px solid var(--faint); flex-wrap: wrap; }
 .panel .tabs button { all: unset; cursor: pointer; padding: 10px 14px; font-size: 10.5px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid transparent; }
 .panel .tabs button.on { color: var(--ink); border-color: var(--accent); }
