@@ -120,6 +120,8 @@ function SettingsBody({ game, tab }: { game: Game; tab: string }) {
       ['throttleUp', 'Throttle up'], ['throttleDown', 'Throttle down'], ['throttleCut', 'Cut throttle'], ['rollLeft', 'Roll left'], ['rollRight', 'Roll right'],
       ['transFwd', 'Translate forward'], ['transBack', 'Translate back'], ['transLeft', 'Translate left'], ['transRight', 'Translate right'], ['transUp', 'Translate up'], ['transDown', 'Translate down'],
       ['sas', 'Attitude stabilisation'], ['gear', 'Landing gear'], ['autopilot', 'Autopilot panel'], ['vtol', 'Vertical thrust'],
+      ['scan', 'Scan an animal'], ['codex', 'Field codex'], ['field1', 'Field action 1 (observe)'], ['field2', 'Field action 2 (photograph)'],
+      ['field3', 'Field action 3 (offer food, record, tap the ground)'], ['wipe', 'Wipe the visor'],
     ];
     return (
       <>
@@ -254,6 +256,37 @@ function Visor({ k }: { k: number }) {
   );
 }
 
+/** mucus smeared over the visor: the view behind it blurred and milky, thickest in the smears */
+function Foul({ k }: { k: number }) {
+  const blobs: [number, number, number, number][] = [[380, 250, 230, 0.9], [620, 330, 260, 1], [480, 420, 180, 0.8], [250, 380, 150, 0.6], [760, 200, 170, 0.7], [540, 150, 140, 0.55]];
+  const blur = `blur(${(k * 7).toFixed(1)}px)`;
+  return (
+    <div class="foul" style={{ backdropFilter: blur, WebkitBackdropFilter: blur } as any}>
+      <svg viewBox="0 0 1000 600" preserveAspectRatio="xMidYMid slice">
+        <defs><radialGradient id="fsmear"><stop offset="0%" stop-color="#d9f2e4" stop-opacity="0.75" /><stop offset="60%" stop-color="#bfe3d2" stop-opacity="0.4" /><stop offset="100%" stop-color="#bfe3d2" stop-opacity="0" /></radialGradient></defs>
+        {blobs.map(([x, y, r, o]) => <ellipse cx={x} cy={y} rx={r} ry={r * 0.72} fill="url(#fsmear)" opacity={Math.min(1, k * 1.2) * o} />)}
+        <rect width="1000" height="600" fill="#cfe9dc" opacity={k * 0.16} />
+      </svg>
+    </div>
+  );
+}
+
+/** the field scanner's card: what the survey knows of the animal just scanned */
+function ScanCardView({ c, close }: { c: import('./store').ScanCard; close: () => void }) {
+  return (
+    <div class="scancard" onPointerDown={(e) => { e.preventDefault(); close(); }}>
+      <h3>{c.common}<small><i>{c.latin}</i></small></h3>
+      <div><span>Reference</span><b>{c.ref}</b></div>
+      <div><span>Observed behaviour</span><b>{c.behaviour}</b></div>
+      <div><span>Estimated mass</span><b>{c.mass}</b></div>
+      <div><span>Environmental niche</span><b>{c.niche}</b></div>
+      <div><span>Defensive hazard</span><b>{c.hazard}</b></div>
+      <div><span>Research confidence</span><b>{c.confidence}</b></div>
+      <p>Original speculative species of a fictional world · not real-world science</p>
+    </div>
+  );
+}
+
 function Hud({ game }: { game: Game }) {
   const s = useUI((x) => x);
   if (s.screen !== 'none') return null;
@@ -261,10 +294,21 @@ function Hud({ game }: { game: Game }) {
   return (
     <div class="layer hud">
       {s.visor > 0 && <Visor k={s.visor} />}
+      {s.foul > 0.01 && <Foul k={s.foul} />}
+      {s.jam > 0.01 && <div class="jam" style={{ opacity: Math.min(1, s.jam) }}><span>SUIT SENSORS · FIELD INTERFERENCE</span></div>}
       {s.mode !== 'cinematic' && !s.panel && <div class="cross" />}
       {s.prompt && !s.panel && (s.touch
         ? <div class="prompt tap" onPointerDown={(e) => { e.preventDefault(); game.input.tapVirtual('interact'); }}>{s.prompt}</div>
         : <div class="prompt"><kbd>{s.promptKey}</kbd>{s.prompt}</div>)}
+      {s.field && !s.panel && (
+        <div class={`field ${s.touch ? 'tap' : ''}`}>
+          <b>{s.field.name}</b>
+          {s.field.items.map((it) => s.touch
+            ? <button onPointerDown={(e) => { e.preventDefault(); game.input.tapVirtual(it.action); }}>{it.short ?? it.label}</button>
+            : <span><kbd>{it.key}</kbd>{it.label}</span>)}
+        </div>
+      )}
+      {s.scanCard && s.scanCard.until > now && !s.panel && <ScanCardView c={s.scanCard} close={() => ui.set({ scanCard: null })} />}
       {s.location && <div class="loc">{s.location}</div>}
       {s.clocks.length > 0 && <div class="clocks">{s.clocks.map((c) => <div><span>{c.label}</span>{c.value}</div>)}</div>}
       {s.gps && <div class="gps"><span>{s.gps.name}</span><b>{fmtDist(s.gps.dist)}</b></div>}

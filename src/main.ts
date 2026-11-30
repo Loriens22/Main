@@ -73,7 +73,7 @@ async function boot() {
   bus.on('key:codex', () => {
     if (ui.get().panel === 'codex') { bus.emit('ui:closePanel'); return; }
     const body = (game.zone as any)?.body?.id;
-    game.openPanel('codex', { planet: body === 'mars' || body === 'jupiter' ? body : 'miller' });
+    game.openPanel('codex', { planet: body === 'mars' || body === 'jupiter' || body === 'lyravia' ? body : 'miller' });
   });
   const launch = new LaunchDirector(game);
   game.services.launch = launch;
@@ -138,7 +138,7 @@ async function boot() {
     ui.set({ sheetTab: 'creative' });
     bus.emit('ui:pause');
   });
-  if (import.meta.env.DEV) Object.assign(window as any, { __life: { Creature, SPECIES, BRAINS, assets, codex }, __codex: codex, __THREE: THREE, __RAPIER: RAPIER, __pods: pods, __parkOv: (b: { id: string; surveyAlt?: number }) => { if (b.surveyAlt) parkingOverride[b.id] = b.surveyAlt; } });   // test scripts
+  if (import.meta.env.DEV) Object.assign(window as any, { __life: { Creature, SPECIES, BRAINS, assets, codex }, __codex: codex, __ui: ui, __THREE: THREE, __RAPIER: RAPIER, __pods: pods, __parkOv: (b: { id: string; surveyAlt?: number }) => { if (b.surveyAlt) parkingOverride[b.id] = b.surveyAlt; } });   // test scripts
 
   if (params.get('zone') === 'viewer') {
     // developer entry: look at any body from space (appearance checks)

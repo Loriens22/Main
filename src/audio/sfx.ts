@@ -249,6 +249,80 @@ export const SFX: Record<string, Recipe> = {
     return tone(e, o, t + 0.1, { type: 'sawtooth', f: 90, f1: 30, gain: 0.18 * v, a: 0.01, d: 1.4 });
   },
   beep: (e, o, t, v) => tone(e, o, t, { f: 1046, gain: 0.05 * v, a: 0.004, hold: 0.08, d: 0.04 }),
+
+  // ---------------------------------------------------------------------------------------- Lyravia's animals
+  blub_chirp: (e, o, t, v) => { tone(e, o, t, { f: r(2300, 2600), f1: 3400, gain: 0.07 * v, a: 0.005, d: 0.06 }); return tone(e, o, t + 0.08, { f: r(2700, 3000), f1: 3900, gain: 0.06 * v, a: 0.005, d: 0.07 }); },
+  blub_squeak: (e, o, t, v) => { tone(e, o, t, { type: 'triangle', f: r(1600, 1900), f1: 2600, gain: 0.06 * v, a: 0.01, d: 0.12 }); return tone(e, o, t + 0.11, { type: 'triangle', f: 2600, f1: r(1800, 2000), gain: 0.05 * v, a: 0.01, d: 0.1 }); },
+  blub_hop: (e, o, t, v) => { noise(e, o, t, { type: 'lowpass', f: 900, gain: 0.16 * v, d: 0.04, brown: true }); return tone(e, o, t, { f: r(280, 330), f1: r(560, 640), gain: 0.025 * v, a: 0.004, d: 0.09 }); },
+  plip: (e, o, t, v) => { tone(e, o, t, { f: r(800, 1000), f1: r(1500, 1800), gain: 0.05 * v, a: 0.002, d: 0.05 }); return noise(e, o, t, { type: 'bandpass', f: 2500, q: 3, gain: 0.06 * v, d: 0.04 }); },
+  bloom_bleat: (e, o, t, v) => {
+    const f0 = r(150, 175);
+    for (let i = 0; i < 6; i++) tone(e, o, t + i * 0.07, { type: 'triangle', f: f0 - i * 3, gain: 0.06 * v, a: 0.02, d: 0.09 });
+    noise(e, o, t, { type: 'bandpass', f: 420, q: 3, gain: 0.05 * v, a: 0.05, hold: 0.25, d: 0.2 });
+    return 0.6;
+  },
+  bloom_click: (e, o, t, v) => { noise(e, o, t, { type: 'bandpass', f: 3000, q: 6, gain: 0.22 * v, d: 0.015 }); return tone(e, o, t, { f: 1200, f1: 600, gain: 0.03 * v, d: 0.03 }); },
+  chor_call: (e, o, t, v) => {
+    const notes: [number, number, number][] = [[110, 150, 0.8], [150, 132, 0.7], [132, 98, 1.3]];
+    let tt = t;
+    for (const [a, b, d] of notes) {
+      tone(e, o, tt, { f: a, f1: b, gain: 0.16 * v, a: 0.12, hold: d * 0.5, d: d * 0.6 });
+      tone(e, o, tt, { f: a * 2, f1: b * 2, gain: 0.05 * v, a: 0.15, hold: d * 0.4, d: d * 0.6 });
+      tone(e, o, tt, { type: 'triangle', f: a * 3, f1: b * 3, gain: 0.015 * v, a: 0.2, hold: d * 0.3, d: d * 0.5 });
+      tt += d;
+    }
+    noise(e, o, t, { type: 'bandpass', f: 300, q: 2, gain: 0.03 * v, a: 0.4, hold: 2, d: 0.6 });
+    return tt - t + 0.6;
+  },
+  chor_answer: (e, o, t, v) => {
+    const notes: [number, number, number][] = [[98, 124, 0.9], [124, 116, 0.6], [116, 147, 0.9]];
+    let tt = t;
+    for (const [a, b, d] of notes) {
+      tone(e, o, tt, { f: a, f1: b, gain: 0.15 * v, a: 0.14, hold: d * 0.5, d: d * 0.6 });
+      tone(e, o, tt, { f: a * 2, f1: b * 2, gain: 0.045 * v, a: 0.16, hold: d * 0.4, d: d * 0.6 });
+      tt += d;
+    }
+    return tt - t + 0.6;
+  },
+  chor_warn: (e, o, t, v) => { for (let i = 0; i < 3; i++) { tone(e, o, t + i * 0.75, { f: 185, f1: 118, gain: 0.17 * v, a: 0.05, hold: 0.3, d: 0.35 }); tone(e, o, t + i * 0.75, { f: 370, f1: 236, gain: 0.05 * v, a: 0.05, hold: 0.3, d: 0.35 }); } return 2.4; },
+  chor_bellow: (e, o, t, v) => {
+    tone(e, o, t, { type: 'sawtooth', f: 72, f1: 60, gain: 0.12 * v, a: 0.15, hold: 1.0, d: 0.5 });
+    tone(e, o, t, { f: 144, f1: 118, gain: 0.08 * v, a: 0.15, hold: 1.0, d: 0.5 });
+    return noise(e, o, t, { type: 'lowpass', f: 420, gain: 0.35 * v, a: 0.2, hold: 0.9, d: 0.6, brown: true });
+  },
+  chor_hum: (e, o, t, v) => { tone(e, o, t, { f: 92, gain: 0.08 * v, a: 0.6, hold: 1.6, d: 0.9 }); return tone(e, o, t, { f: 184, gain: 0.025 * v, a: 0.7, hold: 1.4, d: 0.9 }); },
+  mono_hum: (e, o, t, v) => { tone(e, o, t, { f: 220, f1: 330, gain: 0.07 * v, a: 2.0, hold: 0.5, d: 0.3 }); return tone(e, o, t, { f: 440, f1: 660, gain: 0.03 * v, a: 2.2, hold: 0.3, d: 0.3 }); },
+  mono_tone: (e, o, t, v) => { tone(e, o, t, { f: 1318.5, gain: 0.03 * v, d: 1.2 }); tone(e, o, t, { f: 1975.5, gain: 0.018 * v, d: 1.0 }); return tone(e, o, t, { f: 2637, gain: 0.01 * v, d: 0.8 }); },
+  mono_pulse: (e, o, t, v) => {
+    noise(e, o, t, { type: 'highpass', f: 3000, gain: 0.35 * v, d: 0.08 });
+    tone(e, o, t, { type: 'triangle', f: 2600, f1: 800, gain: 0.08 * v, d: 0.25 });
+    return tone(e, o, t, { f: 60, f1: 38, gain: 0.3 * v, d: 0.35 });
+  },
+  mono_step: (e, o, t, v) => { noise(e, o, t, { type: 'lowpass', f: 260, gain: 0.3 * v, d: 0.08, brown: true }); return noise(e, o, t + 0.02, { type: 'bandpass', f: 2200, q: 8, gain: 0.12 * v, d: 0.012 }); },
+  veil_hum: (e, o, t, v) => {
+    for (let i = 0; i < 16; i++) tone(e, o, t + i * 0.09, { type: 'sawtooth', f: 52 + i * 0.6, gain: 0.05 * v, a: 0.02, d: 0.08 });
+    return tone(e, o, t, { f: 110, f1: 128, gain: 0.06 * v, a: 0.3, hold: 1.0, d: 0.4 });
+  },
+  veil_crackle: (e, o, t, v) => { for (let i = 0; i < 12; i++) noise(e, o, t + Math.random() * 1.0, { type: 'highpass', f: 4000, gain: 0.12 * v, d: 0.012 }); return 1.1; },
+  veil_lash: (e, o, t, v) => { noise(e, o, t, { type: 'bandpass', f: 1200, f1: 4200, q: 1, gain: 0.4 * v, a: 0.01, d: 0.15 }); return noise(e, o, t + 0.12, { type: 'lowpass', f: 500, gain: 0.3 * v, d: 0.12, brown: true }); },
+  veil_discharge: (e, o, t, v) => {
+    noise(e, o, t, { type: 'bandpass', f: 900, q: 0.8, gain: 0.12 * v, a: 0.8, hold: 1.2, d: 0.6 });
+    for (let i = 0; i < 18; i++) noise(e, o, t + 0.4 + Math.random() * 2.0, { type: 'highpass', f: 3500, gain: 0.16 * v, d: 0.015 });
+    return tone(e, o, t, { f: 60, f1: 40, gain: 0.1 * v, a: 0.6, hold: 1.2, d: 0.8 });
+  },
+  veil_moan: (e, o, t, v) => { tone(e, o, t, { f: 70, f1: 58, gain: 0.09 * v, a: 0.8, hold: 1.5, d: 1.0 }); return tone(e, o, t, { f: 140, f1: 116, gain: 0.025 * v, a: 0.9, hold: 1.3, d: 1.0 }); },
+  slab_croak: (e, o, t, v) => { tone(e, o, t, { type: 'triangle', f: r(90, 105), f1: 78, gain: 0.14 * v, a: 0.02, d: 0.28 }); return noise(e, o, t, { type: 'bandpass', f: 320, q: 5, gain: 0.12 * v, a: 0.02, d: 0.25 }); },
+  slab_spray: (e, o, t, v) => { noise(e, o, t, { type: 'bandpass', f: 2000, q: 0.6, gain: 0.3 * v, a: 0.02, hold: 0.35, d: 0.35 }); return noise(e, o, t + 0.05, { type: 'lowpass', f: 600, gain: 0.25 * v, d: 0.2, brown: true }); },
+  slab_click: (e, o, t, v) => { noise(e, o, t, { type: 'bandpass', f: 1800, q: 10, gain: 0.25 * v, d: 0.02 }); return noise(e, o, t + 0.07, { type: 'bandpass', f: 1600, q: 10, gain: 0.2 * v, d: 0.02 }); },
+  shutter: (e, o, t, v) => { noise(e, o, t, { type: 'highpass', f: 2500, gain: 0.25 * v, d: 0.025 }); tone(e, o, t, { type: 'square', f: 900, gain: 0.02 * v, d: 0.02 }); return noise(e, o, t + 0.09, { type: 'highpass', f: 2000, gain: 0.2 * v, d: 0.03 }); },
+  wipe: (e, o, t, v) => { tone(e, o, t, { type: 'triangle', f: 900, f1: 1450, gain: 0.03 * v, a: 0.03, d: 0.2 }); return noise(e, o, t, { type: 'bandpass', f: 3000, q: 1.5, gain: 0.08 * v, a: 0.04, hold: 0.12, d: 0.1 }); },
+  tap_ground: (e, o, t, v) => { for (const dt of [0, 0.32, 0.48, 0.96]) { noise(e, o, t + dt, { type: 'lowpass', f: 300, gain: 0.5 * v, d: 0.07, brown: true }); tone(e, o, t + dt, { f: 85, f1: 55, gain: 0.25 * v, d: 0.1 }); } return 1.1; },
+};
+
+/** how far the sounds carry: the reference distance (m) of the positional ones that are meant to be heard far off */
+export const SFX_REACH: Record<string, number> = {
+  siren: 60, horn: 12, explosion: 12, chor_call: 90, chor_answer: 90, chor_warn: 110, chor_bellow: 40, chor_hum: 6,
+  veil_moan: 25, veil_hum: 6, veil_discharge: 8, mono_hum: 4, mono_pulse: 6, bloom_bleat: 6, slab_croak: 5,
 };
 
 for (const k of ['dirt', 'wood', 'crop', 'metal', 'grate', 'concrete', 'snow', 'water', 'sand', 'suit']) {

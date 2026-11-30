@@ -115,6 +115,16 @@ export abstract class WorldLife implements LifeWorld {
   protected scanRange(): number { return this.sub?.piloted ? 34 : 15; }
   /** how far animals can be made out in open air, relative to the default (clear thin air or haze) */
   protected sightScale(): number { return 1; }
+  /** how many points along a sight line are checked against the ground (rugged ground needs more) */
+  protected raySamples(max: number) { return Math.max(4, Math.min(24, Math.ceil(max / 2))); }
+  /** a solid obstacle on the ground near a point (trees): its circle, or null */
+  protected obstacleAt(_x: number, _z: number, _r: number): { x: number; z: number; r: number } | null { return null; }
+  /** a world's own set-up of an animal brought in near the player (materials, poses) */
+  protected decorate(_c: Creature) {}
+  /** why the scanner cannot work now ('' when it can) */
+  protected scanBlocked(): string { return ''; }
+  /** a scan completed (a world may show its own scan card) */
+  protected scanned(_c: Creature) {}
 
   // ============================================================================================ habitats
   protected addSpot(tag: string, s: Spot) { if (!this.tags.has(tag)) this.tags.set(tag, []); this.tags.get(tag)!.push(s); }
@@ -146,6 +156,7 @@ export abstract class WorldLife implements LifeWorld {
 
   private spawned(c: Creature) {
     this.cCreature.set(c.id, { id: c.id, kind: 'creature', pos: c.pos, vel: c.vel, size: c.length, light: 0, noise: 0.1, ref: c, species: c.def.id });
+    this.decorate(c);
   }
 
   // ============================================================================================ the physical world
@@ -156,7 +167,7 @@ export abstract class WorldLife implements LifeWorld {
       floor: (x, z) => this.floorAt(x, z),
       surface: (x, z) => this.surface(x, z),
       ray: (o, d, max) => {
-        const n = Math.max(4, Math.min(24, Math.ceil(max / 2)));
+        const n = this.raySamples(max);
         for (let i = 1; i <= n; i++) {
           const t = (max * i) / n;
           const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t;
@@ -169,10 +180,11 @@ export abstract class WorldLife implements LifeWorld {
       current: (p, out) => this.current(p, out),
       hazard: (p) => this.hazard(p),
       refuge: (c) => this.refuge(c),
+      obstacle: (x, z, r) => this.obstacleAt(x, z, r),
       contacts: () => this.contacts(),
       strike: (c, t, sev) => this.strike(c, t, sev),
       feed: (c, t) => this.feed(c, t),
-      observe: (c, what) => { if (this.time - c.seenT < 1.5) codex.observe(c.def.id, what); },
+      observe: (c, what) => { c.aux.obsKey = what; if (this.time - c.seenT < 1.5) codex.observe(c.def.id, what); },
       nest: (c) => this.nestOf(c),
       placeStone: (c) => this.placeStoneFor(c),
       group: (c) => this.eco.members(c.groupId).filter((m) => m !== c),
@@ -422,7 +434,7 @@ export abstract class WorldLife implements LifeWorld {
     const helmet = this.zone.helmetOn && !sub?.piloted;
     if (sub) sub.forward(_u);
     for (const c of this.eco.live.values()) {
-      _v.copy(c.pos).sub(cam);
+      c.centre(_v).sub(cam);
       const d = _v.length();
       if (d > 160 * this.sightScale()) continue;
       if (d > c.length && _v.dot(dir) / d < 0.64) continue;
@@ -443,6 +455,7 @@ export abstract class WorldLife implements LifeWorld {
       if (d > R) continue;
       _v.divideScalar(d);
       if (this.habitat.ray(cam, _v, Math.max(0, d - c.length * 0.6)) !== null) continue;
+      c.aux.seenD = d;
       c.seenT = this.time;
       const last = this.lastSight.get(c.id) ?? -1e9;
       if (this.time - last > 20 && d < R * 0.75) {
@@ -473,11 +486,13 @@ export abstract class WorldLife implements LifeWorld {
     const dir = g.renderer.camera.getWorldDirection(new THREE.Vector3());
     const range = this.scanRange();
     const aim = (c: Creature) => {
-      _v.copy(c.pos).sub(cam);
+      c.centre(_v).sub(cam);
       const d = _v.length();
       return d < range + c.length * 0.5 && this.time - c.seenT < 0.6 ? Math.acos(clamp(_v.dot(dir) / d, -1, 1)) : 9;
     };
     if (g.input.pressed('scan') && !g.uiFocus && g.zone === this.zone && !flight.craft) {
+      const why = this.scanBlocked();
+      if (why) { ui.toast(why, 'warn', 3); bus.emit('sfx', { id: 'ui_deny', ui: true }); return; }
       let best: Creature | null = null, ba = 0.28;
       for (const c of this.eco.live.values()) { const a = aim(c); if (a < ba) { ba = a; best = c; } }
       if (best) { this.scanning = { c: best, t: 0 }; bus.emit('sfx', { id: 'beep', ui: true, gain: 0.5 }); }
@@ -485,7 +500,7 @@ export abstract class WorldLife implements LifeWorld {
     }
     const s = this.scanning;
     if (!s) return;
-    if (!this.eco.live.has(s.c.id) || aim(s.c) > 0.45) {
+    if (!this.eco.live.has(s.c.id) || aim(s.c) > 0.45 || this.scanBlocked()) {
       this.scanning = null;
       ui.toast('Scan interrupted: keep the animal in view', 'warn', 3);
       return;
@@ -496,7 +511,8 @@ export abstract class WorldLife implements LifeWorld {
       const c = s.c;
       codex.scan(c.def.id, c.id, c.length);
       const name = codex.level(c.def.id) >= 2 ? c.def.name : 'Unidentified';
-      ui.toast(`Scan complete · ${name} · ${c.length.toFixed(c.length < 1 ? 2 : 1)} m · ${c.doing}`, 'good', 5);
+      if (c.def.scan) this.scanned(c);
+      else ui.toast(`Scan complete · ${name} · ${c.length.toFixed(c.length < 1 ? 2 : 1)} m · ${c.doing}`, 'good', 5);
       bus.emit('sfx', { id: 'chime', ui: true });
     }
   }

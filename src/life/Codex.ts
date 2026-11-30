@@ -21,6 +21,11 @@ export interface CodexRecord {
   individuals: string[];
   /** largest body measured (m) */
   maxSize: number;
+  /** field photographs taken (and the latest, a small JPEG data URL), call recordings, feedings */
+  photos?: number;
+  photo?: string;
+  recordings?: number;
+  fed?: number;
 }
 
 export const BEHAVIOUR: Record<string, string> = {
@@ -34,6 +39,21 @@ export const BEHAVIOUR: Record<string, string> = {
   dive: 'Dive from a stable layer', grapple: 'Grapple and release',
   retract: 'Drawing in its living tissue at a disturbance', crossing: 'Crossing open ground between refuges', curl: 'Curling into its shell',
   stalking: 'Stalking prey under camouflage', leap: 'A coiled leap at prey', territorial: 'Territorial shove',
+  // Lyravia
+  herd: 'Grazing with its herd', lick: 'Licking minerals and dew with its tongue', nuzzle: 'Nuzzling a related animal',
+  shade: 'Resting in shade at midday', sleep: 'Resting through the night', blooms: 'Blossoms closing for the night',
+  herdcall: 'A soft call that moves the herd away', defend: 'A single shove, tongue flick or stamp, then flight', accepts: 'Taking food offered by hand',
+  hop: 'Hopping with a compressed crouch', listen: 'Swivelling its ears toward a sound', nosing: 'Nosing mineral crusts',
+  poolhop: 'Bouncing across shallow water', boot: 'Inspecting an astronaut\'s boot', alarmchirp: 'A warning chirp and a dash for cover',
+  leapaway: 'A startling leap away when cornered', huddle: 'Huddling with its family',
+  answer: 'Answering a distant call', listening: 'Standing still, listening to the wind', warncall: 'A long-distance warning call',
+  calming: 'Calming frightened animals with a hum', bellow: 'A warning bellow and a sweeping antler display', sidepush: 'A sideways push when trapped',
+  charging: 'Resting against conductive minerals', reply: 'Answering a ground rhythm with light', watching: 'Watching small animals',
+  syncpulse: 'Pulsing in step with its group', empulse: 'Cube fluttering at electromagnetic activity', flicker: 'A warning flicker and a grounded pulse',
+  sampling: 'Spreading its tendrils to sample the air', empause: 'Pausing at electromagnetic activity', vwarn: 'Warning posture: antennae raised, tendril tips lit',
+  lash: 'A tendril lash', discharge: 'A slow discharge field', vglide: 'A retreating vertical glide',
+  grasspush: 'Pushing through dense grass', halfburied: 'Half-buried and motionless', hunch: 'Hunching into its shell',
+  mucus: 'A defensive mucus spray', burst: 'A short, heavy walking burst', wading: 'Wading in a shallow pool',
 };
 
 class CodexStore {
@@ -90,6 +110,23 @@ class CodexStore {
     const lv = r.seen.length >= 3 && r.scans >= 1 ? 4 : r.seen.length >= 2 ? 3 : 2;
     this.raise(id, Math.max(r.level, Math.min(lv, r.scans ? 4 : 3)));
   }
+
+  /** a field photograph of an individual (a small JPEG data URL, or '' when the picture could not be kept) */
+  photograph(id: string, individual: string, size: number, url: string) {
+    const r = this.rec(id);
+    r.photos = (r.photos ?? 0) + 1;
+    if (url) r.photo = url;
+    r.maxSize = Math.max(r.maxSize, size);
+    if (!r.individuals.includes(individual)) r.individuals.push(individual);
+    this.raise(id, Math.max(r.level, 2));
+    bus.emit('codex', { id, level: r.level });
+  }
+
+  /** a recorded call */
+  recording(id: string) { const r = this.rec(id); r.recordings = (r.recordings ?? 0) + 1; }
+
+  /** food taken from the hand */
+  fed(id: string) { const r = this.rec(id); r.fed = (r.fed ?? 0) + 1; }
 
   serialize() { return this.records; }
   deserialize(d: any) { this.records = d && typeof d === 'object' ? d : {}; }

@@ -4,6 +4,10 @@ import type { ComponentType } from 'preact';
 export interface Toast { id: number; text: string; kind: 'info' | 'warn' | 'good'; until: number }
 export interface Subtitle { speaker: string; text: string; until: number }
 export interface HudGauge { label: string; value: string; warn?: boolean }
+/** field actions on offer for the animal in view: its name and each action with its key */
+export interface FieldActions { name: string; items: { key: string; label: string; action: string; short?: string }[] }
+/** the field scanner's card of a completed scan */
+export interface ScanCard { common: string; latin: string; ref: string; behaviour: string; mass: string; niche: string; hazard: string; confidence: string; until: number }
 
 export interface UIState {
   loading: { active: boolean; label: string; f: number };
@@ -37,6 +41,12 @@ export interface UIState {
   dock: DockHud | null;
   /** cracked helmet visor 0..1 (a suit breach) */
   visor: number;
+  field: FieldActions | null;
+  scanCard: ScanCard | null;
+  /** mucus or grime clouding the visor 0..1 */
+  foul: number;
+  /** suit sensors jammed (an electrical field) 0..1 */
+  jam: number;
 }
 
 export interface DockHud {
@@ -49,6 +59,7 @@ let state: UIState = {
   loading: { active: true, label: 'Initialising', f: 0 },
   screen: 'boot', menuReady: false, panel: null, panelProps: null, prompt: '', promptKey: 'E', hints: [], subtitle: null, toasts: [],
   location: '', mode: 'cinematic', gauges: [], gps: null, clocks: [], alert: '', touch: false, skip: null, sheetTab: null, tick: 0, view: '', dock: null, visor: 0,
+  field: null, scanCard: null, foul: 0, jam: 0,
 };
 
 const subs = new Set<() => void>();

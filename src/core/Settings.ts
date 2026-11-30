@@ -78,6 +78,8 @@ export const DEFAULT_BINDINGS: Record<string, string[]> = {
   jump: ['Space'], sprint: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC', 'ControlLeft'],
   interact: ['KeyE'], exit: ['KeyF'], camera: ['KeyV'], menu: ['Escape'], computer: ['KeyM'], creative: ['KeyP'],
   flashlight: ['KeyL'], crew: ['KeyG'], thirdPerson: ['KeyT'], scan: ['KeyR'], codex: ['KeyJ'],
+  /** field actions for the animal in view (observe, photograph, offer food / record / tap), and wiping the visor */
+  field1: ['Digit1'], field2: ['Digit2'], field3: ['Digit3'], wipe: ['KeyZ'],
   /** fast travel along the county road while driving the pickup */
   skip: ['KeyK'],
   // vehicles

@@ -34,6 +34,7 @@ export interface LifeWorld {
 
 /** how far from the camera a species is simulated in full and drawn (by body size) */
 function activeRadius(def: SpeciesDef) {
+  if (def.radius) return def.radius;
   // in open air sight lines are long: flyers are simulated and drawn further out
   if (def.medium === 'air') return Math.min(900, Math.max(250, def.size[1] * 45));
   const L = def.size[1];

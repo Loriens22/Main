@@ -146,7 +146,7 @@ canvas.map { width: 100%; height: auto; display: block; border: 1px solid var(--
 .touch-ui .hud .gps { top: calc(78px + env(safe-area-inset-top, 0px)); }
 .touch-ui .hud .subtitle { bottom: 22vh; max-width: 56vw; }
 .touch-ui .dockhud { width: 228px; top: calc(52px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); font-size: 10px; padding: 9px 11px 8px; }
-.hud .prompt.tap { pointer-events: auto; padding: 10px 16px; border: 1px solid rgba(233, 230, 223, 0.55); background: rgba(10, 12, 14, 0.5); }
+.hud .prompt.tap { pointer-events: auto; z-index: 6; padding: 10px 16px; border: 1px solid rgba(233, 230, 223, 0.55); background: rgba(10, 12, 14, 0.5); }
 .hud .prompt.tap::before { content: 'Tap'; font-size: 9px; letter-spacing: 0.24em; color: var(--accent); margin-right: 2px; }
 
 @media (max-width: 760px) {
@@ -287,3 +287,39 @@ canvas.map { width: 100%; height: auto; display: block; border: 1px solid var(--
 .sheet aside .build { margin: -14px 0 16px; }
 .panel .body .bar { height: 3px; background: rgba(255, 255, 255, 0.1); margin: 2px 0 10px; }
 .panel .body .bar i { display: block; height: 3px; background: var(--warn); transition: width 0.4s linear; }
+
+/* field work on Lyravia: actions for the animal in view, the scanner's card, a fouled visor, jammed sensors */
+.hud .field { position: absolute; left: 50%; top: calc(50% + 64px); transform: translateX(-50%); display: flex; align-items: center; gap: 14px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9); white-space: nowrap; }
+.hud .field b { font-weight: 500; color: var(--accent, #9fe3d6); letter-spacing: 0.2em; }
+.hud .field span { display: flex; align-items: center; gap: 6px; color: rgba(233, 230, 223, 0.85); }
+.hud .field.tap { pointer-events: auto; z-index: 6; top: auto; bottom: 34%; gap: 8px; flex-wrap: wrap; justify-content: center; max-width: 70vw; }
+.hud .field.tap button { pointer-events: auto; font: inherit; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: #eef6f2; background: rgba(12, 26, 30, 0.62); border: 1px solid rgba(159, 227, 214, 0.55); border-radius: 22px; padding: 11px 16px; min-height: 44px; touch-action: none; }
+.hud .field.tap button:active { background: rgba(60, 140, 128, 0.7); }
+.hud .scancard { position: absolute; right: 26px; top: 64px; width: min(340px, 42vw); padding: 14px 16px 10px; background: rgba(8, 18, 22, 0.72); border: 1px solid rgba(159, 227, 214, 0.35); border-radius: 6px; font-size: 11px; line-height: 1.45; text-shadow: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.hud .scancard h3 { margin: 0 0 8px; font-size: 14px; font-weight: 500; letter-spacing: 0.06em; color: #c9f3e9; }
+.hud .scancard h3 small { display: block; font-size: 11px; color: var(--dim); margin-top: 2px; }
+.hud .scancard div { display: grid; grid-template-columns: 9.5em 1fr; gap: 8px; padding: 3px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.hud .scancard span { color: var(--dim); font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase; padding-top: 2px; }
+.hud .scancard b { font-weight: 400; color: rgba(233, 230, 223, 0.92); }
+.hud .scancard p { margin: 8px 0 0; font-size: 9px; letter-spacing: 0.08em; color: var(--dim); }
+.hud .foul { position: absolute; inset: 0; }
+.hud .foul svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hud .jam { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(160, 255, 230, 0.05) 0 2px, transparent 2px 5px); animation: jam 0.18s steps(3) infinite; }
+.hud .jam span { position: absolute; left: 50%; top: 18%; transform: translateX(-50%); font-size: 10px; letter-spacing: 0.3em; color: #9fe3d6; text-shadow: 0 0 8px rgba(80, 255, 220, 0.6); }
+@keyframes jam { 0% { background-position: 0 0; } 100% { background-position: 0 15px; } }
+@media (max-height: 520px) {
+  .hud .scancard { top: 44px; right: 12px; width: min(300px, 46vw); font-size: 10px; padding: 10px 12px 8px; }
+  .hud .scancard div { grid-template-columns: 8em 1fr; }
+  .hud .field.tap { bottom: 30%; }
+}
+.codex-photo { display: block; width: 100%; max-width: 420px; aspect-ratio: 16 / 9; object-fit: cover; margin: 4px 0 10px; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 3px; }
+/* phones: the field actions in one low row clear of the crosshair and the buttons; a compact scan card along the top */
+.touch-ui .hud .field.tap { bottom: 16%; max-width: 60vw; gap: 6px; flex-wrap: wrap; }
+.touch-ui .hud .field.tap b { display: none; }
+.touch-ui .hud .field.tap button { font-size: 11px; padding: 9px 12px; min-height: 42px; letter-spacing: 0.08em; }
+.touch-ui .hud .scancard { pointer-events: auto; z-index: 6; left: 50%; right: auto; transform: translateX(-50%); top: calc(78px + env(safe-area-inset-top, 0px)); width: min(580px, 70vw); padding: 8px 12px 6px; font-size: 9.5px; line-height: 1.3; display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; }
+.touch-ui .hud .scancard h3 { grid-column: 1 / -1; font-size: 12px; margin: 0 0 4px; }
+.touch-ui .hud .scancard h3 small { display: inline; margin-left: 8px; font-size: 10px; }
+.touch-ui .hud .scancard div { grid-template-columns: 8.6em 1fr; gap: 6px; padding: 2px 0; }
+.touch-ui .hud .scancard span { font-size: 7.5px; letter-spacing: 0.08em; overflow-wrap: anywhere; }
+.touch-ui .hud .scancard p { grid-column: 1 / -1; margin-top: 4px; font-size: 8px; }

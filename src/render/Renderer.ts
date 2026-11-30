@@ -248,8 +248,14 @@ export class Renderer {
       this.spaceCamera.updateProjectionMatrix();
     }
     this.composer.render(dt);
+    // pictures of the frame just drawn (read before the browser presents and clears it)
+    if (this.captures.length) { const cs = this.captures; this.captures = []; for (const f of cs) { try { f(this.gl.domElement); } catch { /* unreadable canvas */ } } }
     if (++this.healthFrame % 90 === 0) this.checkPrograms();
   }
+
+  private captures: ((c: HTMLCanvasElement) => void)[] = [];
+  /** call `f` with the canvas right after the next frame is drawn (a photograph) */
+  capture(f: (c: HTMLCanvasElement) => void) { this.captures.push(f); }
 
   /**
    * Safety net for devices with tighter GPU limits than ours: a shader that does not compile or link there would leave

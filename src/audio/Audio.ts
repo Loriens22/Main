@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../core/Game';
 import { bus } from '../core/events';
 import { clamp } from '../core/math';
-import { SFX, SfxEnv } from './sfx';
+import { SFX, SFX_REACH, SfxEnv } from './sfx';
 import { impulse, Music } from './Music';
 
 export type ReverbKind = 'open' | 'room' | 'hall' | 'ship' | 'cave' | 'helmet';
@@ -181,7 +181,7 @@ export class AudioEngine {
     let dur = 0;
     if (!ui && (o.node || o.pos)) {
       if (o.node) o.node.getWorldPosition(_p); else _p.set(o.pos!.x, o.pos!.y, o.pos!.z);
-      const pn = this.panner(_p, id === 'siren' ? 60 : id === 'horn' || id === 'explosion' ? 12 : 2.2);
+      const pn = this.panner(_p, SFX_REACH[id] ?? 2.2);
       pn.connect(out);
       out = pn;
       dur = rec(this.env, out, t, o.gain ?? 1);

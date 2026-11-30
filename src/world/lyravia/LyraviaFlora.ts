@@ -229,6 +229,35 @@ export class LyraviaFlora {
     this.solid(player);
   }
 
+  /**
+   * Plants of the named kinds within r of a zone point (the animals' trunks to walk round, shade, cover, crystal
+   * ground): position, ground height, trunk radius. Results per lattice cell are cached.
+   */
+  plants(kinds: string[], x: number, z: number, r: number) {
+    const out: { x: number; y: number; z: number; r: number; kind: string }[] = [];
+    for (const k of KINDS) {
+      if (!kinds.includes(k.name)) continue;
+      const key = `${k.name}:${Math.floor(x / 24)}:${Math.floor(z / 24)}:${Math.ceil(r / 8)}`;
+      let list = this.plantCache.get(key);
+      if (!list) {
+        const cx = (Math.floor(x / 24) + 0.5) * 24, cz = (Math.floor(z / 24) + 0.5) * 24;
+        const [near] = this.gather(k, cx, cz, r + 18, r + 18);
+        list = near.map((p) => ({ x: p.x, y: p.y + (k.sink ?? 0) * p.s, z: p.z, r: (k.trunk?.[0] ?? 0.4) * p.s, kind: k.name }));
+        if (this.plantCache.size > 600) this.plantCache.clear();
+        this.plantCache.set(key, list);
+      }
+      for (const p of list) if (Math.hypot(p.x - x, p.z - z) < r + p.r) out.push(p);
+    }
+    return out;
+  }
+  private plantCache = new Map<string, { x: number; y: number; z: number; r: number; kind: string }[]>();
+
+  /** a trunk whose circle comes within r of a ground point */
+  trunkNear(x: number, z: number, r: number) {
+    for (const p of this.plants(['wtree', 'stalk', 'cyan'], x, z, r + 1.5)) if (Math.hypot(p.x - x, p.z - z) < r + p.r) return p;
+    return null;
+  }
+
   /** trunks within 40 m of the player are solid (cylinders), rebuilt as the player crosses 16 m cells */
   private solid(player: THREE.Vector3) {
     const ck = `${Math.floor(player.x / 16)}:${Math.floor(player.z / 16)}`;

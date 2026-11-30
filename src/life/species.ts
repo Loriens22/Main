@@ -8,11 +8,13 @@
  *   Mars, Jupiter   OBSERVED (real planetary measurement), INFERRED, HYPOTHETICAL, SPECULATIVE (game invention)
  */
 
-export type Planet = 'miller' | 'mars' | 'jupiter';
+export type Planet = 'miller' | 'mars' | 'jupiter' | 'lyravia';
 export type Medium = 'water' | 'ground' | 'air' | 'sessile';
 export type Locomotion = 'swim' | 'crawl' | 'ray' | 'burrow' | 'drift' | 'glide' | 'sessile' | 'swarm';
 export type Archetype = 'grazer' | 'ambush' | 'trap' | 'lure' | 'pack' | 'builder' | 'defender' | 'filter' | 'apex' | 'clever' | 'producer' | 'colony'
-  | 'hermit' | 'stalkcam' | 'drifter' | 'glider' | 'swarm' | 'hunter' | 'beast';
+  | 'hermit' | 'stalkcam' | 'drifter' | 'glider' | 'swarm' | 'hunter' | 'beast'
+  // Lyravia: one brain per species (life/lyravia/brains.ts)
+  | 'bloomback' | 'blub' | 'chorister' | 'monolith' | 'veilwalker' | 'slabber';
 export type Certainty = 'OBSERVED' | 'HYPOTHESIS' | 'UNKNOWN' | 'INFERRED' | 'HYPOTHETICAL' | 'SPECULATIVE';
 
 /** how the rig is driven (see life/Rig.ts) */
@@ -33,6 +35,12 @@ export interface MotionDef {
   jaw?: { idle: number; open: number };
   /** bell pulse (jellies): spine scaled radially */
   pulse?: { freq: number; amp: number };
+  /** the body stays upright on slopes (bipeds, tall hoverers): only the heading turns */
+  upright?: boolean;
+  /** moves in hops: each covers `len` m (as built), arcing `height` m, with a crouch before take-off */
+  hop?: { len: number; height: number };
+  /** floats above the ground: hover height (m, as built), bob amplitude and rate */
+  hover?: { h: number; bob: number; freq: number };
 }
 
 export interface CodexEntry { label: string; text: string; c: Certainty; level: number }
@@ -71,6 +79,14 @@ export interface SpeciesDef {
   panel?: string;
   /** a hypothetical organism that only exists in the speculative-evolution science mode */
   speculative?: boolean;
+  /** how far from the camera it is simulated and drawn (m; default from its size and medium) */
+  radius?: number;
+  /** height of the body's centre above its feet (m, as built): where it is aimed at (scans, photographs) */
+  centre?: number;
+  /** ground navigation: the steepest slope it climbs (rise over run), the deepest water it wades (m), trunks avoided */
+  nav?: { slope: number; wade: number };
+  /** the field scanner's card (Lyravia): survey reference, mass at the built size (kg), niche, hazard rating 0..4 */
+  scan?: { ref: string; mass: number; niche: string; hazard: [number, string] };
 }
 
 const M = (label: string, text: string, c: Certainty, level = 2): CodexEntry => ({ label, text, c, level });
@@ -727,5 +743,162 @@ export const JUPITER_SPECIES: SpeciesDef[] = [
   },
 ];
 
+// =============================================================================================== LYRAVIA
+const LY_NOTE = M('Status', 'An original species of this game\'s fictional Asterion system, designed from the expedition\'s concept references. Its biology is game invention, not real-world science.', 'SPECULATIVE', 2);
+
+export const LYRAVIA_SPECIES: SpeciesDef[] = [
+  {
+    id: 'bloomback', planet: 'lyravia', name: 'Bloomback Grazer', latin: 'Floridorsum pratense', model: 'creatures/lyravia/bloomback',
+    built: 1.44, size: [1.2, 1.7], medium: 'ground', locomotion: 'crawl', archetype: 'bloomback', centre: 0.62, radius: 170,
+    motion: {
+      legs: { prefix: 'leg', pairs: 2, stride: 0.42, lift: 0.09, gait: 'wave', hz: 1.5 },
+      chains: [{ prefix: 'flw', bend: 0, wave: 0.1, freq: 0.55, axis: 'right', side: 0.08 }, { prefix: 'tongue', bend: 0, wave: 0.12, freq: 1.1, axis: 'right' }],
+    },
+    speed: { cruise: 0.55, burst: 2.6, turn: 1.1, accel: 1.4 },
+    senses: { vision: 26, sound: 32, chem: 10, touch: 1 },
+    habitat: { tags: ['graze'] },
+    nav: { slope: 0.62, wade: 0.35 },
+    population: 14, group: [3, 5],
+    threat: { level: 'low', reach: 0.6, harm: 0.08 },
+    sound: 'Soft rumbling bleats to the herd, wet tongue clicks, quiet hooflike taps, the rustle of pollen, slow breathing.',
+    scan: { ref: 'ASV-LYR-A015', mass: 240, niche: 'Meadow grazer and seed disperser of the pink grasslands; carries a symbiotic photosynthetic mat', hazard: [1, 'Minimal: one head shove, tongue flick or stamp if cornered, then flees'] },
+    codex: [
+      M('Role', 'A herd grazer of the pink meadows that licks minerals, dew and lichen off the ground and spreads the seeds of the plants it carries.', 'OBSERVED', 1),
+      M('Size', 'Body 1.2 to 1.7 m long, about 1.5 m to the top of the blossoms (game design estimate).', 'OBSERVED', 2),
+      M('Anatomy', 'A broad, nearly cuboid torso on four short dark-teal legs with gripping toes; a dark green face with pale rectangular eyes; a long soft pink tongue. The back is a living meadow: a fibrous green mat of moss-like blades with yellow-petalled blossoms on red-brown stems.', 'OBSERVED', 2),
+      M('Symbiosis', 'The dorsal mat is a partner community of photosynthetic microbes and small plants, not the animal\'s own flesh; the blossoms are the partners\' reproductive structures. The grazer gives them height, moisture and a moving home; they shade and feed it.', 'HYPOTHESIS', 3),
+      M('Behaviour', 'Grazes in small herds, nuzzles related animals, sniffs flowers, rests in shade at the height of the day. Its blossoms open in good light and close at night. A disturbed animal calls softly to its herd and the herd moves off together.', 'OBSERVED', 3),
+      M('Threat', 'Passive. Cornered, or with its back crowded, it gives one low-energy head shove, a harmless tongue flick or a short stamp, then flees. Offering food is welcome.', 'OBSERVED', 2),
+      LY_NOTE,
+    ],
+  },
+  {
+    id: 'blub', planet: 'lyravia', name: 'Azure Blub', latin: 'Saltulus caeruleus', model: 'creatures/lyravia/blub',
+    built: 0.49, size: [0.38, 0.55], medium: 'ground', locomotion: 'crawl', archetype: 'blub', centre: 0.24, radius: 80,
+    motion: {
+      hop: { len: 0.62, height: 0.2 },
+      chains: [{ prefix: 'ear', bend: 0, wave: 0.08, freq: 0.8, axis: 'right', side: 0.1 }],
+    },
+    speed: { cruise: 0.9, burst: 3.4, turn: 3.2, accel: 5 },
+    senses: { vision: 18, sound: 28, touch: 0.4 },
+    habitat: { tags: ['pool', 'graze'] },
+    nav: { slope: 0.8, wade: 0.12 },
+    population: 18, group: [3, 5],
+    threat: { level: 'none', reach: 0, harm: 0 },
+    sound: 'Cute squeaks, springy landing taps, quiet water plips, quick breathing and short social chirps.',
+    scan: { ref: 'ASV-LYR-B016', mass: 6.5, niche: 'Small mineral-pool forager of meadows and pool margins; lives in family groups', hazard: [0, 'None: never attacks; a cornered animal leaps away'] },
+    codex: [
+      M('Role', 'A small hopping forager that noses mineral crusts and algae round shallow pools, in close family groups.', 'OBSERVED', 1),
+      M('Size', '38 to 55 cm long, 0.5 to 0.7 m to the tips of the ears (game design estimate).', 'OBSERVED', 2),
+      M('Anatomy', 'A plump, blocky sky-blue body with soft, slightly translucent gel-like skin; two very tall squared ears; small dark-purple rectangular eyes; a darker blue block muzzle; two short front and two hind feet built for elastic hopping.', 'OBSERVED', 2),
+      M('Behaviour', 'Hops with a compressed crouch before each spring, pauses to swivel its ears toward sounds, noses the ground, and can bounce briefly across shallow water. Curious: it will inspect a still astronaut\'s boot and is drawn to gentle light.', 'OBSERVED', 3),
+      M('Alarm', 'At a sudden noise, a looming Veilwalker or an engine blast it crouches, chirps a warning to its family and hops behind plants.', 'OBSERVED', 3),
+      M('Threat', 'None. It never attacks; a cornered blub makes a startling leap away with a high chirp. Feed it only the kit\'s mineral tablets.', 'OBSERVED', 1),
+      LY_NOTE,
+    ],
+  },
+  {
+    id: 'chorister', planet: 'lyravia', name: 'Antlered Chorister', latin: 'Cantor ramicornis', model: 'creatures/lyravia/chorister',
+    built: 3.29, size: [2.9, 3.6], medium: 'ground', locomotion: 'crawl', archetype: 'chorister', centre: 2.0, radius: 320,
+    motion: {
+      upright: true,
+      legs: { prefix: 'leg', pairs: 1, stride: 0.62, lift: 0.14, gait: 'tripod', hz: 0.85 },
+      chains: [{ prefix: 'ant', bend: 0, wave: 0.03, freq: 0.4, axis: 'up' }],
+    },
+    speed: { cruise: 0.7, burst: 2.2, turn: 0.8, accel: 0.8 },
+    senses: { vision: 45, sound: 260, chem: 12, touch: 1.5 },
+    habitat: { tags: ['grove'] },
+    nav: { slope: 0.7, wade: 0.5 },
+    population: 4,
+    threat: { level: 'low', reach: 1.2, harm: 0.05 },
+    sound: 'Long melodic low-frequency calls that carry for kilometres and are answered from afar; a resonant warning bellow; the swish of its mantle.',
+    scan: { ref: 'ASV-LYR-C018', mass: 340, niche: 'Wandering browser of the grove edges; the meadows\' long-distance acoustic sentinel', hazard: [1, 'Minimal: a warning bellow and antler display; pushes sideways only if trapped'] },
+    codex: [
+      M('Role', 'A tall, solitary, highly social communicator that walks between the groves and keeps the meadow animals informed with its calls.', 'OBSERVED', 1),
+      M('Size', 'About 3 to 3.6 m tall to the head, the antlers spanning 1.6 m (game design estimate).', 'OBSERVED', 2),
+      M('Anatomy', 'An upright body on long legs; a tall column of a neck; a small pale face half framed by a teal-green hood; broad off-white branched antlers held level; a shaggy teal-green mantle of hanging fibres over a pale central torso; long simple arms; darker lower legs.', 'OBSERVED', 2),
+      M('Acoustics', 'The antlers are branched resonators and the throat a resonance sac: its calls are low, melodic and directional. The mantle fibres modulate heat loss and can buzz to colour the sound.', 'HYPOTHESIS', 3),
+      M('Behaviour', 'Moves quietly from grove to grove, sometimes standing still for minutes listening to the wind. Calls coordinate its wanderings with others far away; warning calls make small animals take cover; near frightened Blubs and Bloombacks it hums and they settle.', 'OBSERVED', 3),
+      M('Threat', 'Not hostile. Curious but wary of people: if crowded it bellows and sweeps its antlers to ask for distance; only if physically trapped does it push sideways. Listening and recording are welcome.', 'OBSERVED', 2),
+      LY_NOTE,
+    ],
+  },
+  {
+    id: 'monolith', planet: 'lyravia', name: 'Lumen Monolith', latin: 'Lithocubus lucens', model: 'creatures/lyravia/monolith',
+    built: 1.25, size: [0.95, 1.35], medium: 'ground', locomotion: 'crawl', archetype: 'monolith', centre: 0.75, radius: 150,
+    motion: {
+      upright: true,
+      legs: { prefix: 'leg', pairs: 1, stride: 0.16, lift: 0.04, gait: 'tripod', hz: 1.1 },
+      chains: [{ prefix: 'arm', bend: 0, wave: 0.04, freq: 0.3, axis: 'right' }],
+    },
+    speed: { cruise: 0.22, burst: 0.55, turn: 0.7, accel: 0.4 },
+    senses: { vision: 12, sound: 18, electric: 25, touch: 1.2 },
+    habitat: { tags: ['crystal'] },
+    nav: { slope: 0.5, wade: 0.1 },
+    population: 6, group: [2, 3],
+    threat: { level: 'low', reach: 2.2, harm: 0.15 },
+    sound: 'Staggered stone steps and joint clicks, harmonic glass tones from the cube, a low mineral scraping; a rising hum before it flashes.',
+    scan: { ref: 'ASV-LYR-D019', mass: 210, niche: 'Electrochemical mineral feeder of crystal fields and forest transitions', hazard: [2, 'Low: if struck or pestered, a light flicker and a short grounded pulse within about 2 m, after a warning hum'] },
+    codex: [
+      M('Role', 'A slow, heavy, mineral-based walker that draws energy from conductive crystal ground.', 'OBSERVED', 1),
+      M('Size', 'About 1 to 1.35 m tall (game design estimate); very heavy for its size.', 'OBSERVED', 2),
+      M('Anatomy', 'A short charcoal-teal body of layered plates etched with precise pale spiral linework, squared arms and short legs, a mouth of small blocks, and on top a large translucent mint cube: a silica-rich crystalline shell holding light-emitting reaction structures.', 'OBSERVED', 2),
+      M('Physiology', 'It moves on segmented contractile mineral-organic tissue round the lower body and runs on electrochemical gradients; drained, it simply stops where it stands until the ground recharges it.', 'HYPOTHESIS', 3),
+      M('Behaviour', 'Wanders crystal fields and forest margins, settles beside conductive minerals, approaches patterned ground vibrations, watches small animals. Groups gradually synchronise the pulsing of their cubes; strong electromagnetic activity makes the cubes flutter.', 'OBSERVED', 3),
+      M('Threat', 'Neutral. Struck or persistently disturbed, it warns with a brightening cube and a gradual hum, then gives a bright flicker and a short grounded pulse within about 2 m, and retreats slowly. Step back when it hums.', 'OBSERVED', 2),
+      LY_NOTE,
+    ],
+  },
+  {
+    id: 'veilwalker', planet: 'lyravia', name: 'Veilwalker', latin: 'Velivagus tenebrosus', model: 'creatures/lyravia/veilwalker',
+    built: 3.57, size: [3.2, 4.2], medium: 'ground', locomotion: 'glide', archetype: 'veilwalker', centre: 2.3, radius: 280,
+    motion: {
+      upright: true,
+      hover: { h: 0.22, bob: 0.07, freq: 0.22 },
+      chains: [{ prefix: 'ten', bend: 0, wave: 0.14, freq: 0.32, axis: 'right', side: 0.08 }, { prefix: 'ant', bend: 0, wave: 0.05, freq: 0.45, axis: 'right' }],
+    },
+    speed: { cruise: 0.45, burst: 2.4, turn: 0.5, accel: 0.6 },
+    senses: { vision: 20, electric: 40, sound: 40, touch: 2 },
+    habitat: { tags: ['canopy'] },
+    nav: { slope: 1.2, wade: 3 },
+    population: 3,
+    threat: { level: 'moderate', reach: 2.6, harm: 0.3 },
+    sound: 'A deep vibrating flutter, soft crackles, low distant moans and wet filament sounds; a rising hum when it warns.',
+    scan: { ref: 'ASV-LYR-E020', mass: 85, niche: 'Buoyant filter of airborne microorganisms in dim canopy groves and the floating-isle margin', hazard: [3, 'Moderate: telegraphed tendril lash or sensor-jamming discharge if its territory is pressed; never lethal'] },
+    codex: [
+      M('Role', 'A slow, buoyant drifter of the dim groves that combs microorganisms and salts out of the dense air with its tendrils.', 'OBSERVED', 1),
+      M('Size', 'About 3.2 to 4.2 m tall, the tendrils hanging almost to the ground (game design estimate).', 'OBSERVED', 2),
+      M('Anatomy', 'A dark-violet block of a body between two square shoulder assemblies, a narrow head with one pale horizontal eye, branched upright antennae tipped in subdued teal, and long semi-translucent turquoise tendrils with light-emitting tips.', 'OBSERVED', 2),
+      M('Buoyancy', 'Internal gas chambers and low-density semi-rigid tissue in Lyravia\'s unusually dense air, helped by its tendrils\' interaction with the electric fields near the ground. That something this size can hover at all is a creative extrapolation.', 'SPECULATIVE', 3),
+      M('Behaviour', 'Glides between hanging mineral formations, pauses at electromagnetic activity, spreads its tendrils to sample the air, follows storms. It usually ignores explorers outside its territory.', 'OBSERVED', 3),
+      M('Threat', 'May be dangerous if its territory or feeding site is pressed. It warns first: antennae lift, tendril tips light up, a hum. Then a short tendril lash at close range, a slow discharge field that jams suit sensors for a while, or a retreating vertical glide. Every reaction is telegraphed and survivable: back away when the tips light.', 'OBSERVED', 2),
+      LY_NOTE,
+    ],
+  },
+  {
+    id: 'slabber', planet: 'lyravia', name: 'Cerulean Slabber', latin: 'Testudolimax cyaneus', model: 'creatures/lyravia/slabber',
+    built: 1.05, size: [0.9, 1.4], medium: 'ground', locomotion: 'crawl', archetype: 'slabber', centre: 0.36, radius: 130,
+    motion: {
+      legs: { prefix: 'leg', pairs: 2, stride: 0.22, lift: 0.05, gait: 'wave', hz: 1.3 },
+    },
+    speed: { cruise: 0.3, burst: 1.3, turn: 0.9, accel: 1.2 },
+    senses: { vision: 10, sound: 14, chem: 8, touch: 0.8 },
+    habitat: { tags: ['pool', 'edge'] },
+    nav: { slope: 0.5, wade: 0.7 },
+    population: 6, group: [1, 2],
+    threat: { level: 'low', reach: 1.0, harm: 0.05 },
+    sound: 'Hollow croaks, wet footfalls, low chirrs and the occasional shell-like click.',
+    scan: { ref: 'ASV-LYR-F021', mass: 130, niche: 'Slow algae and mineral feeder of moist meadow edges and quiet pools', hazard: [1, 'Minimal: may shove or spray a harmless mucus that clouds the visor, only when its snout is crowded'] },
+    codex: [
+      M('Role', 'A squat, slow grazer of algae and minerals along wet meadow margins and pool edges.', 'OBSERVED', 1),
+      M('Size', '0.9 to 1.4 m long, low to the ground (game design estimate).', 'OBSERVED', 2),
+      M('Anatomy', 'A broad, smooth, segmented turquoise shell over a lime-green underside; a big forward-slanted forehead plate over a dark eye line; small dark eyes at the shell margin; a protruding boxy pale-blue snout; short stout feet.', 'OBSERVED', 2),
+      M('Behaviour', 'Pushes through dense grass with its flat front, samples the ground, makes short heavy walking bursts, sometimes half-buries itself and stays motionless for a long time. Startled, it hunches down into its shell.', 'OBSERVED', 3),
+      M('Threat', 'Passive. If an astronaut keeps coming up to its snout it may shove, or spray a cloudy defensive mucus that blurs the visor for a while (wipe it clean: Z, or the Wipe button), then retreats. It never attacks from a distance.', 'OBSERVED', 2),
+      LY_NOTE,
+    ],
+  },
+];
+
 export const SPECIES: Record<string, SpeciesDef> = {};
-for (const s of [...MILLER_SPECIES, ...MARS_SPECIES, ...JUPITER_SPECIES]) SPECIES[s.id] = s;
+for (const s of [...MILLER_SPECIES, ...MARS_SPECIES, ...JUPITER_SPECIES, ...LYRAVIA_SPECIES]) SPECIES[s.id] = s;

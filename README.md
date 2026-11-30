@@ -82,7 +82,30 @@ the crew access arm in the launch cavern and board there.
   Halcyon, flies the capture approach up through the open bay doors into the station, and the claws, doors,
   pressure, bridge and gate cycle back (again within two minutes). The Halcyon holds her orbit while any pod is
   away; RECOVER POD, RESTORE SAFE ORBIT and RETURN TO STARSHIP are the fail-safes. The pods' identities, stations,
-  propellant, condition and whereabouts are kept in the save. Coming next: the surfaces of the four worlds.
+  propellant, condition and whereabouts are kept in the save. **Lyravia's surface** (IMAGES 10–14): one piece of
+  country holding every biome of the references within walking distance of its three landing clearings: the pink
+  meadow valley terraced in low ledges and walled by white-crowned, teal-trunked woods (LZ1), the crimson canopy of
+  giant red-brown stalks with cyan crowns, neon undergrowth and red rock towers beyond, the two-tone hills, the
+  turquoise mineral flats with the shallow Glowmere pools (LZ2), and the basin of the still, iridescent lake under
+  the floating isles (LZ3); a turquoise day under two red suns, violet nights with airglow and auroras, drifting
+  motes, mineral seeps in the meadows. **Its six native species** (IMAGES 15–22, original designs modelled and
+  rigged in Blender): the Bloomback Grazer (herds in the meadows, a living mat and yellow blossoms on its back that
+  close at night, a long pink tongue for minerals and dew), the Azure Blub (small hopping families round the
+  seeps and pools; it never attacks, it inspects a still astronaut's boot and leaps away when cornered), the
+  Antlered Chorister (tall, wary, walking between the groves; long melodic calls answered from far off, warning
+  calls that send the small animals to cover, a hum that calms them), the Lumen Monolith (slow mineral walkers of
+  the crystal ground whose cubes pulse in step; they answer a rhythm tapped on the ground), the Veilwalker (hovering
+  over the dim groves on long glowing tendrils) and the Cerulean Slabber (squat shell-backed grazer of the wet
+  margins). Each has its own behaviour, sounds, herd or family life and reactions to the others, to engine blasts
+  and to electromagnetic activity. Field work is the heart of a visit: look at an animal and its field actions
+  appear (1 observe, 2 photograph, 3 offer food / feed safely / record calls / tap the ground, R scan, Z wipe the
+  visor); the scanner's card gives the scientific and common name, survey reference, observed behaviour,
+  estimated mass, niche, hazard rating and research confidence, and the field codex (J) keeps photographs,
+  recordings and every behaviour seen. Defensive reactions always come after readable body language and never
+  injure: a shove, a stamp, a Monolith's warning hum then a flicker and grounded pulse, a Veilwalker's raised
+  antennae and lit tendril tips then a lash or a discharge that jams the suit sensors for a few seconds, a
+  Slabber's mucus that clouds the visor until wiped (Creative Mode's damage protection turns them all off).
+  Coming next: the surfaces of Cindervale, Verdantis and Nivalith.
 - **Lazarus worlds**: Miller's wave world (wreck and beacon), Mann's ice world (shelter and robot), Edmunds'
   desert (base and old lander).
 - **Speculative life** (switchable to a conservative science mode in the settings): animals in Miller's ocean
@@ -98,6 +121,7 @@ the crew access arm in the launch cavern and board there.
 | Use (prompt) | E | X | Use button, or tap the prompt |
 | Leave seat / vehicle | F | Y | Stand / Exit / Leave seat |
 | Helmet lamp, scanner, codex | L, R, J | | Lamp, Scan, Codex (top strip) |
+| Field work with an animal in view (Lyravia) | 1 observe, 2 photograph, 3 offer food / feed safely / record calls / tap the ground, R scan, Z wipe the visor | | tap the actions under the crosshair (Wipe visor appears there when needed) |
 | Crew, mission computer, creative options | G, M, P (the same key closes it) | D-pad, Back | Crew, Computer (top strip) |
 | Driving | W A S D, Space brake, H lights, V camera | | stick, Brake, Lights, Cam |
 | Submersible | W S A D, Space / C up / down, Shift boost, L lamps | | stick, Up, Down, Boost, Lamps |

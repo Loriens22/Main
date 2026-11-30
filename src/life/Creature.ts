@@ -34,6 +34,8 @@ export interface Habitat {
   ray(o: THREE.Vector3, d: THREE.Vector3, max: number): number | null;
   /** ambient light 0..1 at a point (sunlight through water, cave darkness) */
   light(p: THREE.Vector3): number;
+  /** a solid obstacle (a tree trunk) whose circle comes within r of a ground point: its centre and radius */
+  obstacle?(x: number, z: number, r: number): { x: number; z: number; r: number } | null;
   /** water or air current at a point (m/s) */
   current(p: THREE.Vector3, out: THREE.Vector3): THREE.Vector3;
   /** tidal / weather hazard state 0..4 and what a creature can sense of its precursors here (0..1) */
@@ -122,6 +124,24 @@ export class Creature {
   private bury = 0;
   /** per-individual materials for colour change and light organs */
   private skins: { m: THREE.MeshStandardMaterial; color: THREE.Color; emissive: THREE.Color; ei: number; lure: boolean }[] = [];
+  /** scratch state for a world's own brains and poses */
+  aux: Record<string, any> = {};
+  /** a world's extra pose on top of the motion (run after it each animated frame) */
+  pose: ((c: Creature, dt: number, H: Habitat) => void) | null = null;
+  /** hoverers: extra height the brain asks for (a vertical glide) and the height now (m) */
+  liftWant = 0;
+  lift = 0;
+  /** the height of the body over its ground point now (hover, hop) */
+  rise = 0;
+  /** hoppers: progress through the current hop (0..1), the crouch / flight split, and a big leap in progress */
+  hopT = 0;
+  leap = 0;
+  /** ground navigation: the heading chosen round obstacles (zero when the way is clear) and when it last found none */
+  private navT = 0;
+  private navDir = new THREE.Vector3();
+  stuckT = -1e9;
+  /** the deepest water it will cross just now (m; below zero: its species' own limit) */
+  wadeMax = -1;
 
   constructor(public id: string, public def: SpeciesDef, public model: Model, size: number) {
     this.scale = size / def.built;
@@ -174,6 +194,9 @@ export class Creature {
   }
 
   get speed() { return this.vel.length(); }
+
+  /** the middle of the body: where it is aimed at */
+  centre(out: THREE.Vector3) { return out.copy(this.pos).addScaledVector(this.up, (this.def.centre ?? 0) * this.scale + this.rise); }
 
   place(p: THREE.Vector3, heading: number, H: Habitat) {
     this.pos.copy(p);
@@ -280,6 +303,12 @@ export class Creature {
         _v.addScaledVector(_u, side * 1.5 * (1 - hit / look)).addScaledVector(UP, 0.6 * (1 - hit / look)).normalize();
       }
     }
+    // on the ground: round trunks, away from slopes too steep and water too deep for it
+    if (medium === 'ground' && d.nav && want > 0.01) {
+      this.navT -= dt;
+      if (this.navT <= 0) { this.navT = 0.2; this.steer(H, _v); }
+      if (this.navDir.lengthSq() > 0) _v.copy(this.navDir);
+    }
     const turn = sp.turn * (medium === 'ground' ? 1.5 : 0.6 + 0.6 * Math.min(1, this.speed / Math.max(0.1, sp.cruise)));
     const ang = this.fwd.angleTo(_v);
     if (ang > 1e-4) {
@@ -324,9 +353,48 @@ export class Creature {
     this.lastYaw = yaw;
   }
 
+  /**
+   * Feel the way ahead along the wanted direction: a trunk, a slope too steep, water too deep or a solid shape in the
+   * way turns it to the nearest free bearing on the side of its goal (or back, when every way is shut).
+   */
+  private steer(H: Habitat, want: THREE.Vector3) {
+    const nav = this.def.nav!;
+    const look = Math.max(1.2, this.length * 0.9) + this.speed * 1.2;
+    const h0 = H.floor(this.pos.x, this.pos.z);
+    const rad = Math.max(0.2, this.length * 0.3);
+    const eye = Math.max(0.4, Math.min(1.2, (this.def.centre ?? 0.5) * this.scale));
+    const free = (dir: THREE.Vector3) => {
+      for (const f of [0.5, 1]) {
+        const x = this.pos.x + dir.x * look * f, z = this.pos.z + dir.z * look * f;
+        const h = H.floor(x, z);
+        if (Math.abs(h - h0) / (look * f) > nav.slope) return false;
+        const s = H.surface(x, z);
+        if (s !== null && s - h > (this.wadeMax >= 0 ? this.wadeMax : nav.wade) && !(H.surface(this.pos.x, this.pos.z) !== null)) return false;
+        if (H.obstacle?.(x, z, rad)) return false;
+      }
+      _w.set(this.pos.x, h0 + eye, this.pos.z);
+      return H.ray(_w, dir, look) === null;
+    };
+    _f.copy(want).setY(0);
+    if (_f.lengthSq() < 1e-6) { this.navDir.set(0, 0, 0); return; }
+    _f.normalize();
+    if (free(_f)) { this.navDir.set(0, 0, 0); return; }
+    // the side of the goal first, widening
+    _r.crossVectors(_f, UP);
+    _u.copy(this.goal).sub(this.pos);
+    const first = _u.dot(_r) >= 0 ? -1 : 1;
+    for (const a of [0.5, 1.0, 1.6, 2.3]) for (const sgn of [first, -first]) {
+      _n.copy(_f).applyAxisAngle(UP, a * sgn);
+      if (free(_n)) { this.navDir.copy(_n); return; }
+    }
+    this.navDir.copy(_f).negate();
+    this.stuckT = H.time;
+  }
+
   /** orientation from heading (and, on the ground, the floor's slope under the body) */
   private syncRoot(H: Habitat, dt: number) {
-    if (this.def.medium === 'ground' || this.def.medium === 'sessile') {
+    if (this.def.motion.upright) this.up.lerp(UP, Math.min(1, dt * 4)).normalize();
+    else if (this.def.medium === 'ground' || this.def.medium === 'sessile') {
       const L = this.length * 0.5;
       const x = this.pos.x, z = this.pos.z;
       _f.copy(this.fwd).setY(0).normalize();
@@ -352,6 +420,13 @@ export class Creature {
     _q.setFromRotationMatrix(_m);
     this.root.quaternion.copy(_q);
     this.root.position.copy(this.pos);
+    // hoverers float over their ground point, bobbing slowly; a vertical glide lifts them higher
+    const hv = this.def.motion.hover;
+    if (hv) {
+      this.lift += (this.liftWant - this.lift) * Math.min(1, dt * 0.7);
+      this.rise = (hv.h + hv.bob * Math.sin(this.phase * 0.37 + hv.freq * this.stateT * Math.PI * 2)) * this.scale + this.lift;
+      this.root.position.y += this.rise;
+    }
     if (this.def.locomotion === 'burrow') {
       // buried to the mouth rim; out of the sediment in a strike
       const want = this.state === 'attack' ? 0 : this.hidden;
@@ -364,6 +439,8 @@ export class Creature {
   private animate(dt: number, H: Habitat) {
     const m = this.def.motion, rig = this.rig;
     rig.reset();
+    this.root.scale.setScalar(this.scale);
+    if (m.hop) this.hopStep(dt, H, m.hop);
     const spd = this.speed;
     const rel = Math.min(1.5, spd / Math.max(0.05, this.def.speed.cruise));
     // tail beat frequency rises with speed (a body wave travelling faster than the animal moves)
@@ -401,6 +478,44 @@ export class Creature {
       for (const [, chain] of rig.chainsLike(m.swell.prefix)) chain[0].bone.scale.setScalar(k);
     }
     if (this.skins.length) this.skin(H);
+    this.pose?.(this, dt, H);
+  }
+
+  /**
+   * Hopping: a crouch (the body compresses), the spring (stretching), an arc with the forelegs reaching and the hind
+   * legs trailing, the landing. A hop in progress is finished even when the animal stops; a leap is higher and longer.
+   */
+  private hopStep(dt: number, H: Habitat, hp: { len: number; height: number }) {
+    const spd = this.speed;
+    const L = hp.len * this.scale * (1 + this.leap * 0.8);
+    if (spd > 0.06 || this.hopT > 0) {
+      this.hopT += (dt * Math.max(spd, 0.7)) / L;
+      if (this.hopT >= 1) {
+        this.hopT = spd > 0.06 ? this.hopT % 1 : 0;
+        this.aux.landT = H.time;
+        this.leap = Math.max(0, this.leap - 0.5);
+      }
+    }
+    const f = this.hopT, C = 0.24;
+    let y = 0, sq = 1, air = 0;
+    if (f > 0 && f < C) sq = 1 - 0.17 * Math.sin((f / C) * Math.PI);
+    else if (f >= C) {
+      const u = (f - C) / (1 - C);
+      air = Math.sin(u * Math.PI);
+      y = hp.height * this.scale * (1 + this.leap * 1.4) * 4 * u * (1 - u);
+      sq = 1 + 0.13 * Math.sin(Math.min(1, u * 2) * Math.PI) - 0.06 * Math.max(0, u - 0.85) / 0.15;
+    }
+    this.rise = y;
+    this.root.position.addScaledVector(this.up, y);
+    const k = 1 / Math.sqrt(sq);
+    this.root.scale.set(this.scale * k, this.scale * sq, this.scale * k);
+    // the body pitches up on the way up and down on the way down
+    const sp = this.rig.spine[0];
+    if (sp && f >= C) this.rig.turn(sp, 'right', 0.25 * Math.cos(((f - C) / (1 - C)) * Math.PI));
+    for (const [prefix] of this.rig.chainsLike('leg')) {
+      const front = /1_$/.test(prefix);
+      this.rig.curl(prefix, (front ? 0.9 : -1.0) * air, 0, 0, 'right', 0.8, 'up', 0);
+    }
   }
 
   /** colour change (camouflage toward the rock, a rippling high-contrast warning) and the light organ's glow */
