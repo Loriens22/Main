@@ -223,7 +223,7 @@ to glTF and compressed (`tools/optimize_glb.mjs`, meshopt). Textures are procedu
 | Lyravia's plants and set (`lyravia_flora.glb`) | `lyravia_flora.py` | Meadow and teal woods, crimson canopy stalks, rock towers, seeps, pools, floating isles | 22 k | 0.8 MB |
 | Lyravia's six species (`creatures/lyravia/*.glb`) | `creatures_lyravia.py` | Bloomback, Blub, Chorister, Monolith, Veilwalker, Slabber: rigged, original designs after IMAGES 15–22 | 5–32 k each | 0.3–1.3 MB |
 | Cindervale set (`cindervale_set.glb`) | `cindervale_set.py` | Needle spires, brine flats, glaze, precipitates, the Faint Horizon beacon | 11 k | 0.4 MB |
-| Verdantis plants (`verdantis_flora.glb`) | `verdantis_flora.py` | Spirefern towers, root mats, sporebeds, glassleaf, marsh plants | 32 k | 1.0 MB |
+| Verdantis plants (`verdantis_flora.glb`) | `verdantis_flora.py` | Spirefern towers (with a light far stand-in), root mats, sporebeds, glassleaf, marsh plants | 30 k | 1.0 MB |
 | Nivalith set (`nivalith_set.glb`) | `nivalith_set.py` | Glacier slabs, crystal pinnacles, glass ridges, vents, salt crusts | 22 k | 0.7 MB |
 | Field beacon (`field_beacon.glb`) | `field_beacon.py` | The emergency beacon dropped on the surfaces | 3 k | 0.1 MB |
 | Endurance (`endurance.glb`, `endurance_int.glb`) | `endurance.py`, `endurance_int.py` | The ring of twelve modules, hub and spokes; walkable interiors after references 11–16 | 361 k + 547 k | 10 + 17 MB |
@@ -268,7 +268,9 @@ Lyravia's six species and their behaviour, the three other worlds (landing zones
 and their migration, the sound categories, the science database's labels, and the directive's acceptance checks
 (the system map, the fail-safe aids, the mission invariants). The acceptance tests A–T of the Part 2 directive, with
 the browser runs behind them, their logs, scene statistics and screenshots, are in
-[`docs/TESTS.md`](docs/TESTS.md).
+[`docs/TESTS.md`](docs/TESTS.md): tests A–R pass (D and the reference comparisons by eye), S passes in part
+(gamepads and frame rates on real hardware were not available to test), and test H found a bug in hibernation during
+the warp crossing (the mission clock did not follow the ship), fixed in this part.
 
 ## Remaining work (by priority)
 

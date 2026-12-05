@@ -41,10 +41,8 @@ function halcyonTrip(o: any): Trip | null {
   return {
     ship: 'halcyon', name: BODY[r.target].name, tof: r.T + tApp(),
     t: () => (h.phase === 'warp' ? r.t : h.phase === 'approach' && h.approach ? r.T + h.approach.t : r.T + tApp()),
-    skipTo: (x) => {
-      if (h.phase === 'warp') h.skipTo(Math.min(x, r.T));
-      else if (h.phase === 'approach' && h.approach && x > r.T) h.approach.t = Math.max(h.approach.t, Math.min(h.approach.T - 0.5, x - r.T));
-    },
+    // the ship and the mission clock skip together (the orbital zone keeps them in step)
+    skipTo: (x) => { o.halSkipTo(x); },
     active: () => h.phase === 'warp' || h.phase === 'approach',
     left: () => (h.phase === 'warp' ? `${h.lyToGo.toFixed(3)} ly` : h.phase === 'approach' ? 'sublight approach' : 'arrived'),
     arrivalJd: () => o.jd + h.eta / DAY,
@@ -94,7 +92,8 @@ export function CryoPanel({ game, close, mode, until, pod }: { game: Game; close
       setN((n) => n + 1);
       // (the Halcyon's drop-out and orbit insertion happen in the ship's own steps: wait for them at the end)
       const pending = !!tr && !r.rest && tr.active() && tr.t() < r.to - 1 && r.to >= tr.tof - 1;
-      if ((f < 1 || pending) && tr?.active() && performance.now() - r.t0 < DUR + 8000) raf = requestAnimationFrame(step);
+      // (a slow device gets longer for those last steps: the display waits up to half a minute for the arrival)
+      if ((f < 1 || pending) && tr?.active() && performance.now() - r.t0 < DUR + 30000) raf = requestAnimationFrame(step);
       else {
         if (tr && !tr.active()) r.arrived = tr.name;
         r.slept = (tr && tr.active() ? tr.t() : r.to) - r.from;

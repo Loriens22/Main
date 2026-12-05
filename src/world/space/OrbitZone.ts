@@ -207,6 +207,35 @@ export class OrbitZone extends Zone implements OrbitContext {
   /** whether the Halcyon (not the Endurance) owns this frame: she has left the Earth */
   get halcyonAway() { return !!this.hal?.away; }
 
+  /**
+   * Hibernation through the Halcyon's crossing: jump to time `x` of the trip (the warp route's clock, continuing into the
+   * sub-light approach) with the mission clock moving by exactly the time skipped, so the ship, the planets and the
+   * clocks stay together. The drop-out at the end of the route happens here too, so one call can carry the ship from
+   * the cruise into the approach. The two clocks run together in the bubble (the game's fiction: no dilation), so the
+   * Earth clock moves with the mission clock. Returns the seconds skipped.
+   */
+  halSkipTo(x: number): number {
+    const h = this.hal;
+    let skipped = 0;
+    if (!h || !h.route) return 0;
+    const r = h.route;
+    if (h.phase === 'warp' && !h.drop) {
+      const t0 = r.t;
+      h.skipTo(Math.min(x, r.T));
+      skipped += r.t - t0;
+      this.met += r.t - t0;
+      // at the end of the route: the drop-out (the ship's own step, with no time passing)
+      if (r.t >= r.T) h.step(0);
+    }
+    if (h.phase === 'approach' && h.approach && x > r.T) {
+      const a = h.approach, t0 = a.t;
+      a.t = Math.max(a.t, Math.min(a.T - 0.5, x - r.T));
+      skipped += a.t - t0;
+      this.met += a.t - t0;
+    }
+    return skipped;
+  }
+
   private makeHal() {
     const o = this;
     this.hal = new HalcyonFlight({
