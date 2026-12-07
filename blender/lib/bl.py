@@ -464,17 +464,24 @@ class Part:
         uvs: optional per-vertex (u, v); implies uv_mode='given'."""
         tb = bmesh.new()
         vs = [tb.verts.new(v) for v in verts]
+        src = {}     # vertex copies -> the vertex they copy
         for f in faces:
             try:
                 tb.faces.new([vs[i] for i in f])
             except ValueError:
-                pass
+                # bmesh refuses a second face over the same vertices, so the back of a two-sided panel given as the
+                # same face reversed was silently dropped (the panel was see-through from one side): give it its own
+                if len(set(f)) == len(f) >= 3:
+                    cp = [tb.verts.new(vs[i].co) for i in f]
+                    for v, i in zip(cp, f):
+                        src[v] = i
+                    tb.faces.new(cp)
         if uvs is not None:
             tb.verts.index_update()
             uvl = tb.loops.layers.uv.new("UVMap")
             for f in tb.faces:
                 for l in f.loops:
-                    l[uvl].uv = uvs[l.vert.index]
+                    l[uvl].uv = uvs[src.get(l.vert, l.vert.index)]
             kw["uv_mode"] = "given"
         if recalc:
             bmesh.ops.recalc_face_normals(tb, faces=tb.faces[:])

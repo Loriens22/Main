@@ -46,6 +46,27 @@ POD_Y = (8.0, -1.0, -10.0, -19.0)
 PB = (-24.0, 13.0)         # pod bay extent along y
 CORE_SQ = (-1.6, -41.6, 1.6, -38.4)   # the field-core well through engineering's deck (square cut, round plate)
 ZB0, ZB1, ZW = -6.6, -0.6, -3.6   # pod bay floor (the ventral doors), ceiling, walkway level
+# the stair between the pod-access room (deck 1) and the bay walkway (deck 2): its foot on the walkway just aft of
+# pod 4's gate, rising aft to a head with a landing in front of the frame-44 bulkhead, so the whole walkway forward
+# of the foot (every pod gate) stays free and the head is reached past the stairwell's railing from the archway
+STAIR_X, STAIR_W, STAIR_N, STAIR_RUN = 3.7, 1.5, 18, 0.25
+STAIR_FOOT = -20.3
+STAIR_HEAD = STAIR_FOOT - STAIR_N * STAIR_RUN     # -24.8
+STAIR_HOLE = (2.85, STAIR_HEAD, 4.55, STAIR_FOOT)   # the opening in deck 1 (x0, y0, x1, y1)
+
+
+def split_span(a, b, gaps):
+    """[a, b] with the gap intervals cut out (pieces shorter than 0.3 m dropped)."""
+    pieces, cur = [], a
+    for (g0, g1) in sorted(gaps):
+        if g1 <= cur or g0 >= b:
+            continue
+        if g0 - cur > 0.3:
+            pieces.append((cur, g0))
+        cur = max(cur, g1)
+    if b - cur > 0.3:
+        pieces.append((cur, b))
+    return pieces
 
 
 def slide_x(F, x, yc, w=1.1, h=2.15, label="Door", auto=2.3, z=Z1):
@@ -112,7 +133,7 @@ def spine_shell(F):
     """Floors, ceilings and the walls of deck 1 along the spine, with every door."""
     zc = Z1 + H1
     # ---- floors (the pod-access stair hole) and ceilings (the airlock shaft hole)
-    stair_hole = (2.85, -18.7, 4.55, -13.0)
+    stair_hole = STAIR_HOLE
     for (y0, y1, mat) in ((12.0, YF, "floor_panel"), (0.0, 12.0, "floor_panel_tan"), (-12.5, 0.0, "floor_panel"),
                           (-26.5, -12.5, "floor_panel"), (-36.0, -26.5, "floor_panel_dark"), (YA, -36.0, "tread_plate")):
         holes = [stair_hole] if y0 == -26.5 else ([CORE_SQ] if y0 == YA else [])
@@ -155,10 +176,16 @@ def spine_shell(F):
         wall_y(F, CX, SX, y, Z1, zc, mat="padding_light", into=1)
     wall_y(F, -SX, -CX, -26.5, Z1, zc, mat="padding_light", into=1)
     # ---- corridor dressing: floor light strips, handrails, ceiling lights, frame numbers
+    # (the corridor walls are 0.24 m slabs centred on x = +-CX: their faces are at +-(CX - 0.12); the strips lie just
+    # inside, the handrails stand 7 cm off the face and stop short of every doorway and archway)
+    face = CX - 0.12
+    gaps = {-1: [(y - 0.75, y + 0.75) for (y, _) in dp] + [(-30.2, -28.7)],
+            1: [(y - 0.75, y + 0.75) for (y, _) in ds] + [(-21.2, -18.4)]}
     for (y0, y1) in ((12.4, YF), (-12.1, 11.6), (-26.1, -12.9)):
         for s in (-1, 1):
-            F.E.box((0.05, y1 - y0 - 0.4, 0.02), at=(s * (CX - 0.08), (y0 + y1) / 2, Z1 + 0.06), mat="emit_cool")
-            handrail_wall(F, [(s * (CX - 0.06), y0 + 0.4), (s * (CX - 0.06), y1 - 0.4)], Z1 + 0.95)
+            F.E.box((0.05, y1 - y0 - 0.4, 0.02), at=(s * (face - 0.04), (y0 + y1) / 2, Z1 + 0.06), mat="emit_cool")
+            for (a, b) in split_span(y0 + 0.4, y1 - 0.4, gaps[s]):
+                handrail_wall(F, [(s * (face - 0.07), a), (s * (face - 0.07), b)], Z1 + 0.95)
         strips(F, -0.3, 0.3, y0, y1, zc, "spine", step=4.0)
     for (y, txt) in ((19.0, "FRAME 04 · MEDICAL · LIFE SUPPORT"), (6.0, "FRAME 16 · HABITATION"), (-6.0, "FRAME 28 · HIBERNATION · STORES"),
                      (-19.0, "FRAME 40 · LAB A · POD BAY")):
@@ -180,6 +207,11 @@ def medical(F):
     F.C.box((0.8, 2.0, 0.86), M=M @ T((0, 0, 0.43)), mat="concrete")
     D.lathe([(0.95, -0.12), (1.12, -0.12), (1.12, 0.12), (0.95, 0.12)], M=M @ T((0, 0.2, 0.82)) @ RX(90), mat="plastic_white", segs=32, sweep=180, closed=True)
     E.lathe([(0.94, -0.05), (0.95, -0.05), (0.95, 0.05), (0.94, 0.05)], M=M @ T((0, 0.2, 0.82)) @ RX(90), mat="emit_cool", segs=32, sweep=180, closed=True)
+    # the arch stands on two legs (its ends used to hang in the air at the table's height, beside it), solid
+    for s in (-1, 1):
+        D.box((0.17, 0.24, 0.82), M=M @ T((s * 1.035, 0.2, 0.41)), mat="plastic_white", bevel=0.02)
+        D.box((0.3, 0.36, 0.04), M=M @ T((s * 1.035, 0.2, 0.02)), mat="paint_gray_dark", bevel=0.01)
+        F.C.box((0.2, 0.26, 1.6), M=M @ T((s * 1.035, 0.2, 0.8)), mat="concrete")
     F.screen("med_vitals", T((-SX + 0.14, 17.6, Z1 + 1.6)) @ RZ(90), w=0.9, h=0.55)
     F.locker(T((-4.6, 20.95, Z1)) @ RZ(180), n=3)
     F.shelving(T((-2.6, 21.0, Z1)) @ RZ(180), w=1.6, d=0.45, h=2.2, levels=5)
@@ -217,7 +249,7 @@ def life_support(F):
         E.box((2.4, 0.18, 0.04), M=M @ T((0, 0, 1.85)), mat="emit_grow")
         D.box((2.5, 0.24, 0.06), M=M @ T((0, 0, 1.89)), mat="paint_gray")
         F.C.box((2.6, 0.9, 0.95), M=M @ T((0, 0, 0.47)), mat="concrete")
-    F.screen("ls_status", T((CX + 0.14, 19.2, Z1 + 1.6)) @ RZ(-90), w=0.9, h=0.5)
+    F.screen("ls_status", T((CX + 0.124, 19.2, Z1 + 1.6)) @ RZ(90), w=0.9, h=0.5)
     marker("terminal", "lifesupport", at=(CX + 0.4, 19.2, Z1 + 1.4), label="Life support · O₂, CO₂, water")
 
 
@@ -285,9 +317,9 @@ def hibernation(F):
     for y in (-2.0, -6.2, -10.4):
         F.strip(-3.3, y, Z1 + H1, yaw=0, L=1.4, power=9, room="cryo", color=(0.82, 0.9, 1.0))
     E.box((0.04, 11.8, 0.03), at=(-1.4, -6.25, Z1 + 0.05), mat="emit_cool")
-    F.sign(T((-CX - 0.14, -6.3, Z1 + 2.4)) @ RZ(90), "CRYOGENIC HIBERNATION · 4 BERTHS", w=1.8, h=0.18)
+    F.sign(T((-(CX - 0.13), -6.3, Z1 + 2.4)) @ RZ(90), "CRYOGENIC HIBERNATION · 4 BERTHS", w=1.8, h=0.18)
     marker("terminal", "cryo", at=(-CX - 0.5, -3.3, Z1 + 1.3), label="Hibernation control")
-    F.screen("cryo_main", T((-CX - 0.14, -3.3, Z1 + 1.55)) @ RZ(90), w=0.9, h=0.55)
+    F.screen("cryo_main", T((-(CX + 0.124), -3.3, Z1 + 1.55)) @ RZ(-90), w=0.9, h=0.55)
 
 
 def storage(F):
@@ -310,7 +342,7 @@ def storage(F):
     F.locker(T((4.9, -10.6, Z1)) @ RZ(-90), n=3, mat="paint_yellow")
     for (x, y) in ((2.3, -2.2), (2.3, -3.2), (2.6, -11.6)):
         F.crate(T((x, y, Z1)) @ RZ(90), w=0.9, d=0.6, h=0.55)
-    F.sign(T((CX + 0.14, -9.0, Z1 + 2.35)) @ RZ(-90), "STORES · SUITS · POD SPARES", w=1.6, h=0.18)
+    F.sign(T((CX - 0.13, -9.0, Z1 + 2.35)) @ RZ(-90), "STORES · SUITS · POD SPARES", w=1.6, h=0.18)
 
 
 def lab_a(F):
@@ -334,8 +366,8 @@ def lab_a(F):
             D.cyl(0.05, 0.14, at=(-SX + 0.35, y + 0.15, Z1 + z + 0.08), mat="glass_vehicle", segs=10)
         F.C.box((0.6, 0.85, 1.9), at=(-SX + 0.35, y, Z1 + 0.95), mat="concrete")
     F.rack(T((-2.0, -25.9, Z1)) @ RZ(180), h=1.9)
-    F.screen("laba_spec", T((-CX - 0.14, -15.2, Z1 + 1.55)) @ RZ(90), w=1.0, h=0.55)
-    F.sign(T((-CX - 0.14, -22.0, Z1 + 2.35)) @ RZ(90), "SCIENCE LAB A · GEOLOGY · SPECTROSCOPY · SAMPLES", w=2.6, h=0.18)
+    F.screen("laba_spec", T((-(CX + 0.124), -15.2, Z1 + 1.55)) @ RZ(-90), w=1.0, h=0.55)
+    F.sign(T((-(CX - 0.13), -22.0, Z1 + 2.35)) @ RZ(90), "SCIENCE LAB A · GEOLOGY · SPECTROSCOPY · SAMPLES", w=2.6, h=0.18)
     marker("terminal", "laba", at=(-CX - 0.5, -15.2, Z1 + 1.3), label="Lab A · sample registry")
     marker("post", "scientist", at=(-3.8, -17.4, Z1), face=[-1, 0, 0])
 
@@ -343,16 +375,38 @@ def lab_a(F):
 def pod_access(F):
     D, E, G = F.section("podaccess")
     strips(F, CX, SX, -26.5, -12.5, Z1 + H1, "podaccess", step=3.5)
-    # the stair down to the bay walkway (descending toward -y), a safety gate at its head
-    F.stairs((3.7, -18.7, ZW), (0, 1), 1.5, Z1 - ZW, 18, run=0.316, rails="both")
-    F.rail([(2.8, -12.9, Z1), (2.8, -18.6, Z1)], h=1.05)
-    F.rail([(4.6, -12.9, Z1), (4.6, -18.6, Z1)], h=1.05)
-    D.box((1.6, 0.05, 1.0), at=(3.7, -12.85, Z1 + 0.6), mat="paint_yellow", bevel=0.01)
-    # pod launch control: preflight displays for the four pods
-    F.console(T((2.6, -23.9, Z1)) @ RZ(180), w=2.2, sid="podctl", screens=4, chair=False)
-    marker("terminal", "pods", at=(2.6, -24.3, Z1 + 1.1), label="Pod launch control · preflight")
-    marker("post", "podtech", at=(2.6, -23.0, Z1), face=[0, -1, 0])
-    F.sign(T((SX - 0.14, -16.0, Z1 + 2.3)) @ RZ(-90), "POD LAUNCH AND RECOVERY BAY · DECK 2", w=2.4, h=0.2, bg="paint_yellow")
+    # the stair down to the bay walkway (STAIR_*: descending forward, toward +y, from the head at the aft landing)
+    F.stairs((STAIR_X, STAIR_FOOT, ZW), (0, -1), STAIR_W, Z1 - ZW, STAIR_N, run=STAIR_RUN, rails="both")
+    x0, y0, x1, y1 = STAIR_HOLE
+    # railing round the stairwell on three sides, open only at the head
+    F.rail([(x0 - 0.05, y0, Z1), (x0 - 0.05, y1 + 0.05, Z1), (x1 + 0.05, y1 + 0.05, Z1), (x1 + 0.05, y0, Z1)], h=1.05)
+    # the safety gate at the head, latched open: hinged on the starboard rail's end, swung aft along the landing's
+    # side (a yellow tube frame with a mesh infill), and the latch keeper on the port rail's end
+    hx, hy, gl, gh = x1 + 0.05, y0 - 0.06, 1.4, 1.0
+    D.cyl(0.035, gh + 0.05, at=(hx, hy, Z1 + (gh + 0.05) / 2), mat="paint_yellow", segs=10, bevel=0)
+    for z in (0.12, 0.55, gh - 0.02):
+        D.pipe([(hx, hy - 0.04, Z1 + z), (hx, hy - gl, Z1 + z)], 0.02, mat="paint_yellow", segs=8)
+    D.cyl(0.022, gh - 0.1, at=(hx, hy - gl, Z1 + 0.07 + (gh - 0.1) / 2), mat="paint_yellow", segs=8, bevel=0)
+    D.box((0.012, gl - 0.1, gh - 0.2), at=(hx, hy - gl / 2 - 0.02, Z1 + gh / 2 + 0.06), mat="metal_dark", bevel=0)
+    for k in range(4):
+        D.box((0.02, 0.14, 0.03), at=(hx, hy - 0.12, Z1 + 0.2 + k * 0.2), mat="paint_black", bevel=0)
+    F.C.box((0.06, gl, gh), at=(hx, hy - gl / 2, Z1 + gh / 2), mat="concrete", bevel=0)
+    D.box((0.06, 0.1, 0.16), at=(x0 - 0.05, y0 - 0.06, Z1 + 0.95), mat="metal_dark", bevel=0.01)
+    D.box((1.0, 0.012, 0.09), at=((x0 + x1) / 2, y0 - 0.005, Z1 + 0.03), mat="paint_yellow", bevel=0)
+    # the stairwell's lining between this floor and the bay's ceiling, and the closed pocket under the head where
+    # the stair passes over the bay's aft wall (nothing behind it is ever seen through a gap)
+    zb = ZW + 2.3
+    D.box((x1 - x0, 0.03, Z1 - ZB1), at=((x0 + x1) / 2, y1 + 0.015, (Z1 + ZB1) / 2), mat="padding_gray", bevel=0)
+    for x in (x0 - 0.015, x1 + 0.015):
+        D.box((0.03, y1 - y0, Z1 - ZB1), at=(x, (y0 + y1) / 2, (Z1 + ZB1) / 2), mat="padding_gray", bevel=0)
+        D.box((0.03, PB[0] - 0.1 - y0, ZB1 - zb), at=(x, (PB[0] - 0.1 + y0) / 2, (ZB1 + zb) / 2), mat="padding_gray", bevel=0)
+    D.box((x1 - x0 + 0.06, 0.03, Z1 - zb), at=((x0 + x1) / 2, y0 - 0.015, (Z1 + zb) / 2), mat="padding_gray", bevel=0)
+    D.box((x1 - x0 + 0.06, PB[0] - 0.1 - y0, 0.03), at=((x0 + x1) / 2, (PB[0] - 0.1 + y0) / 2, zb), mat="padding_gray", bevel=0)
+    # pod launch control: preflight displays for the four pods, on the forward bulkhead (operator facing forward)
+    F.console(T((3.4, -13.12, Z1)), w=2.2, sid="podctl", screens=4, chair=False)
+    marker("terminal", "pods", at=(3.4, -12.76, Z1 + 1.1), label="Pod launch control · preflight")
+    marker("post", "podtech", at=(3.4, -14.0, Z1), face=[0, 1, 0])
+    F.sign(T((SX - 0.14, -22.6, Z1 + 2.3)) @ RZ(-90), "POD LAUNCH AND RECOVERY BAY · DECK 2", w=2.4, h=0.2, bg="paint_yellow")
 
 
 def airlock_hall(F):
@@ -454,8 +508,9 @@ def neck(F):
     wall_x(F, YF, 38.5, 1.3, Z1, zc, mat="tile_white", into=-1)
     slide_y(F, YF, 0.0, w=1.4, h=2.2, label="Pressure door · frame 0", auto=2.8)
     for s in (-1, 1):
-        F.E.box((0.05, 16.0, 0.02), at=(s * 1.22, 30.0, Z1 + 0.06), mat="emit_cool")
-        handrail_wall(F, [(s * 1.24, YF + 0.5), (s * 1.24, 38.0)], Z1 + 0.95)
+        # (the neck's walls are centred on +-1.3: their faces at +-1.18)
+        F.E.box((0.05, 16.0, 0.02), at=(s * 1.14, 30.0, Z1 + 0.06), mat="emit_cool")
+        handrail_wall(F, [(s * 1.11, YF + 0.5), (s * 1.11, 38.0)], Z1 + 0.95)
     strips(F, -0.3, 0.3, YF, 38.5, zc, "neck", step=4.0)
     F.sign(T((1.17, 30.0, Z1 + 2.35)) @ RZ(-90), "BRIDGE · ASTROMETRY · WARP OPS · LAB B", w=2.0, h=0.18)
 
@@ -476,11 +531,21 @@ def saucer_deck(F):
     F.stairs((fl2[0], fl2[1], Z1 + rise), (0, 1), 1.25, rise, 19, run=0.279, rails="left")
     F.floor(-5.65, 41.75, -3.05, 43.32, Z1 + rise, "tread_plate")
     F.rail([(-5.62, 41.8, Z1 + rise), (-3.08, 41.8, Z1 + rise)], h=1.0)
-    # the stairwell above the hall's ceiling, up to the dais
-    for (a, b) in (((-5.75, 41.5), (-5.75, 48.8)), ((-2.95, 41.5), (-2.95, 45.4)), ((-5.75, 41.5), (-2.95, 41.5))):
+    # the stairwell above the hall's ceiling, up to the dais: closed on all four sides up to the dais floor (the void
+    # under the dais, between the hall's ceiling and the bridge, is never seen from the stair and the upper flight's
+    # open side cannot be stepped off)
+    for (a, b) in (((-5.75, 41.5), (-5.75, 48.8)), ((-2.95, 41.5), (-2.95, 48.8)), ((-5.75, 41.5), (-2.95, 41.5)),
+                   ((-5.75, 48.8), (-2.95, 48.8))):
         F.wall(a, b, zc, ZU - 0.02, (), "padding_light", t=0.14)
-    F.wall((-5.75, 48.8), (-4.35, 48.8), zc, ZU - 0.02, (), "padding_light", t=0.14)
-    F.strip(-4.4, 42.5, Z1 + rise + 2.2, yaw=0, L=1.0, power=8, room="hall")
+    # its ceiling aft of the dais (forward of y 45.4 the stair rises through the dais's notch into the bridge), with
+    # the landing's light strip mounted on it
+    F.ceil(-5.75, 41.5, -2.95, 45.4, ZU - 0.02, "padding_light")
+    F.strip(-4.4, 42.5, ZU - 0.02, yaw=0, L=1.0, power=11, room="hall")
+    # a strip on the dais's underside over the stairwell's port half, and step lamps on the starboard wall along the
+    # upper flight (under the dais nothing else lights the shaft)
+    F.strip(-5.05, 47.1, ZU - 0.12, yaw=90, L=1.2, power=12, room="hall")
+    for (y, z) in ((44.4, 5.25), (47.1, 7.05)):
+        F.wall_lamp(T((-3.02, y, z)) @ RZ(-90), power=6, dist=5.0, room="hall")
     # the hall's walls: doors to warp ops, lab B, astrometry; the neck passage
     wall_y(F, hx0, hx1, hy0, Z1, zc, [(-1.3, 1.3, Z1, zc)], mat="tile_white", into=1)
     wall_x(F, hy0, hy1, hx0, Z1, zc, [(51.0, 52.1, Z1, Z1 + 2.15)], mat="tile_white", into=1)
@@ -624,6 +689,23 @@ def bridge(F):
                 faces.append(f)
     S.mesh(verts, faces, mat="plastic_white", recalc=False)
     C.mesh(verts, cfaces, mat="concrete", recalc=False)
+    # the shell's foot, carried down to the floor between each pair of rings. Each ring sits on the saucer's height
+    # on the centreline, so beside the dais its foot stood up to 0.85 m above the lower flight deck, and where it steps
+    # from the dais down to the deck its bottom edge ran diagonally: both left openings onto the hull. (Down to the
+    # lower of the two rings' floors: the part under the dais is hidden inside it.)
+    fv, ff = [], []
+    for i in range(len(yrs) - 1):
+        for k in (0, W.NT):
+            a, b = rings_in[i][k], rings_in[i + 1][k]
+            lo = min(floor_at(a.x, yrs[i]), floor_at(b.x, yrs[i + 1])) - 0.02
+            if a.z - lo < 0.01 and b.z - lo < 0.01:
+                continue
+            j = len(fv)
+            fv += [a, b, Vector((b.x, b.y, min(b.z, lo))), Vector((a.x, a.y, min(a.z, lo)))]
+            ff += [(j, j + 1, j + 2, j + 3), (j + 3, j + 2, j + 1, j)]
+    if ff:
+        S.mesh(fv, ff, mat="plastic_white", recalc=False)
+        C.mesh(fv, ff[0::2], mat="concrete", recalc=False)
     # reveals: from the inner shell's band edges out to the hull, lined in dark gray (both faces)
     rv, rf = [], []
 
@@ -649,8 +731,10 @@ def bridge(F):
     D.mesh(rv, rf, mat="hull_gray", recalc=False)
     # rear bulkhead (closing the shell behind the dais) and the front closure under the nose
     rear = rings_in[0]
-    S.mesh([(v.x, v.y, v.z) for v in rear] + [(rear[-1].x, rear[0].y, ZU - 0.02), (rear[0].x, rear[0].y, ZU - 0.02)],
-           [tuple(range(n + 2)), tuple(range(n + 2))[::-1]], mat="padding_light", recalc=False)
+    rear_poly = [(v.x, v.y, v.z) for v in rear] + [(rear[-1].x, rear[0].y, ZU - 0.02), (rear[0].x, rear[0].y, ZU - 0.02)]
+    S.mesh(rear_poly, [tuple(range(n + 2)), tuple(range(n + 2))[::-1]], mat="padding_light", recalc=False)
+    # (it had no collision: you could walk off the back of the dais through it)
+    C.mesh(rear_poly, [tuple(range(n + 2))], mat="concrete", recalc=False)
     front = rings_in[-1]
     S.mesh([(v.x, v.y, v.z) for v in front] + [(front[-1].x, front[0].y, ZL - 0.02), (front[0].x, front[0].y, ZL - 0.02)],
            [tuple(range(n + 2)), tuple(range(n + 2))[::-1]], mat="padding_dark", recalc=False)
@@ -688,8 +772,10 @@ def bridge(F):
         z = ZU - (k + 1) * (ZU - ZL) / 4
         D.box((2.4, 0.34, z - ZL + 0.02), at=(0, W.Y_S + R_DAIS + 0.17 + k * 0.34, (z + ZL) / 2), mat="tread_plate", bevel=0.01)
         C.box((2.4, 0.34, z - ZL + 0.02), at=(0, W.Y_S + R_DAIS + 0.17 + k * 0.34, (z + ZL) / 2), mat="concrete")
-    # the flight deck: from the dais arc forward to the nose console
-    fy0, fy1 = R_DAIS - 1.0, 19.4
+    # the flight deck: from under the dais forward to the nose console. (It used to start 1 m under the dais arc's
+    # centre, so between the arc and the shell on each side a wedge had no floor at all: the hull skin showed
+    # through and you dropped into the hall. Now it starts where the dais side meets the arc.)
+    fy0, fy1 = min(R_DAIS - 1.0, side[-1][1] - 0.1), 19.4
     fl = []
     for k in range(21):
         yr = fy0 + (fy1 - fy0) * k / 20
@@ -722,6 +808,7 @@ def bridge(F):
     seat(F, T((0, W.Y_S + 3.4, ZU)), "bridge_captain", "Captain's chair", captain=True)
     for s in (-1, 1):
         D.box((0.5, 0.7, 0.66), at=(s * 0.78, W.Y_S + 3.4, ZU + 0.33), mat="paint_gray_dark", bevel=0.04)
+        C.box((0.5, 0.7, 0.66), at=(s * 0.78, W.Y_S + 3.4, ZU + 0.33), mat="concrete")
         F.screen(f"br_arm_{'l' if s < 0 else 'r'}", T((s * 0.78, W.Y_S + 3.55, ZU + 0.72)) @ RX(-70), w=0.36, h=0.24)
     M = T((0, W.Y_S + 6.3, ZU))
     D.cyl(0.45, 0.9, M=M @ T((0, 0, 0.45)), mat="paint_gray_dark", segs=24, bevel=0.03)
@@ -756,8 +843,11 @@ def seat(F, M, sid, label, captain=False):
     D.cyl(0.07, 0.4, M=M @ T((0, 0, 0.2)), mat="metal_chrome", segs=12)
     D.cyl(0.32 if captain else 0.26, 0.05, M=M @ T((0, 0, 0.025)), mat="paint_gray_dark", segs=20)
     D.box((0.6 if captain else 0.52, 0.55, 0.12), M=M @ T((0, 0, 0.47)), mat="seat_leather_dark", bevel=0.04)
-    D.box((0.6 if captain else 0.52, 0.12, 0.75), M=M @ T((0, -0.26, 0.9)) @ RX(-12), mat="seat_leather_dark", bevel=0.05)
-    D.box((0.3, 0.1, 0.22), M=M @ T((0, -0.33, 1.38)) @ RX(-12), mat="seat_leather_dark", bevel=0.04)
+    Mb = M @ T((0, -0.26, 0.9)) @ RX(-12)
+    D.box((0.6 if captain else 0.52, 0.12, 0.75), M=Mb, mat="seat_leather_dark", bevel=0.05)
+    # the headrest on the backrest's top (it was placed in the seat's frame and floated 15 cm behind the tilted back)
+    D.box((0.3, 0.1, 0.22), M=Mb @ T((0, -0.01, 0.375 + 0.1)), mat="seat_leather_dark", bevel=0.04)
+    D.box((0.08, 0.05, 0.06), M=Mb @ T((0, -0.01, 0.375 - 0.01)), mat="metal_chrome", bevel=0.01)
     for s in (-1, 1):
         D.box((0.05, 0.03, 0.62), M=M @ T((s * 0.17, -0.2, 0.92)) @ RX(-12), mat="handle_yellow")
         D.box((0.07, 0.45, 0.06), M=M @ T((s * (0.33 if captain else 0.29), 0.0, 0.7)), mat="paint_gray_dark", bevel=0.02)
@@ -777,7 +867,7 @@ def pod_bay(F):
     F.floor(2.9, y0, 4.6, y1, ZW, "grating")
     D.box((1.8, y1 - y0, 0.05), at=(3.75, (y0 + y1) / 2, ZW - 0.42), mat="metal_dark", bevel=0)   # tray under the grating
     # (the handrail along the glass wall is laid with the wall, broken at the gates)
-    F.rail([(4.62, -12.8, ZW), (4.62, y1 - 0.3, ZW)], h=1.05)
+    F.rail([(4.62, STAIR_FOOT + 0.1, ZW), (4.62, y1 - 0.3, ZW)], h=1.05)
     # bay floor: the ventral doors (their leaves are the station hardware, pod_station.glb), yellow borders, deck
     # plates between them
     for y in POD_Y:
@@ -796,9 +886,11 @@ def pod_bay(F):
     F.wall((-4.7, y0), (-4.7, y1), ZW, ZB1, (), "padding_gray", t=0.2)
     F.wall((4.7, y0), (4.7, y1), ZW, ZB1, (), "padding_gray", t=0.2)
     F.floor(-4.6, y0, -2.9, y1, ZW, "padding_gray")
-    for y in (y0, y1):
-        F.wall((-4.7, y), (4.7, y), ZB0, ZB1, (), "padding_gray", t=0.2)
-    ceil_rect_holes(F, -4.7, y0, 4.7, y1, ZB1, "padding_gray", [(2.85, -18.7, 4.7, -13.0)])
+    # (the aft wall is notched at its top where the stair from deck 1 passes over it)
+    hx0, _, hx1, _ = STAIR_HOLE
+    F.wall((-4.7, y0), (4.7, y0), ZB0, ZB1, [(hx0 + 4.7, hx1 + 4.7, ZW + 2.3, ZB1)], "padding_gray", t=0.2)
+    F.wall((-4.7, y1), (4.7, y1), ZB0, ZB1, (), "padding_gray", t=0.2)
+    ceil_rect_holes(F, -4.7, y0, 4.7, y1, ZB1, "padding_gray", [(hx0, y0, hx1, STAIR_FOOT)])
     # the stations (their docking column, latch claws, access bridge and door leaves are pod_station.glb at the
     # `podbay` markers): number, preflight display at the walkway, the pressure gate in the glass wall
     GX, GW, GH = 2.90, 1.2, 2.1
@@ -831,6 +923,7 @@ def pod_bay(F):
         D.box((0.12, b - a, 0.1), at=(GX, (a + b) / 2, ZW + 0.05), mat="metal_dark", bevel=0.01)
         D.box((0.12, b - a, 0.1), at=(GX, (a + b) / 2, ZB1 - 0.05), mat="metal_dark", bevel=0.01)
         C.box((0.1, b - a, ZB1 - ZW), at=(GX, (a + b) / 2, (ZW + ZB1) / 2), mat="concrete")
+        a = max(a, STAIR_FOOT + 0.1)   # (none under the stair)
         if b - a > 0.8:
             F.rail([(GX + 0.14, a + 0.2, ZW), (GX + 0.14, b - 0.2, ZW)], h=1.0)
     for (g0, g1) in gates:
@@ -838,7 +931,7 @@ def pod_bay(F):
         C.box((0.1, g1 - g0, ZB1 - ZW - GH), at=(GX, (g0 + g1) / 2, (ZW + GH + ZB1) / 2), mat="concrete")
     for k in range(int((y1 - y0) / 3.0)):
         E.box((0.05, 0.6, 0.02), at=(4.55, y0 + 1.5 + k * 3.0, ZW + 0.05), mat="emit_amber")
-    F.sign(T((4.56, -22.5, ZW + 2.0)) @ RZ(-90), "POD BAY · BAY DOORS INTERLOCKED · NO ENTRY BELOW THE WALKWAY DURING LAUNCH", w=3.0, h=0.2, bg="paint_yellow")
+    F.sign(T((4.56, -14.5, ZW + 2.0)) @ RZ(-90), "POD BAY · BAY DOORS INTERLOCKED · NO ENTRY BELOW THE WALKWAY DURING LAUNCH", w=3.0, h=0.2, bg="paint_yellow")
 
 
 def build():

@@ -171,7 +171,9 @@ def ring_struts(P, y):
 
 
 # ----------------------------------------------------------------------------- the bow saucer and bridge
-SAUCER_TOP = [(0.0, 7.4), (7.5, 7.4), (8.6, 6.3), (16.0, 5.6), (17.4, 4.5), (24.5, 3.0), (28.8, 2.1), (30.0, 1.3)]
+# (the flat top under the bridge carries rings every 0.5 m so that the opening where the stair rises through it can be
+# cut out face by face)
+SAUCER_TOP = [(0.0, 7.4), (2.0, 7.4)] + [(2.0 + 0.5 * k, 7.4) for k in range(1, 12)] + [(8.6, 6.3), (16.0, 5.6), (17.4, 4.5), (24.5, 3.0), (28.8, 2.1), (30.0, 1.3)]
 SAUCER_BOT = [(30.0, -1.5), (29.0, -2.3), (22.0, -3.4), (14.0, -5.0), (8.0, -6.6), (0.0, -7.0)]
 
 
@@ -386,9 +388,15 @@ def bridge(P, G):
         for side in (1, -1):
             seg_box(P, band_point(yr, w, h, f1 - 0.02, side) + Vector((side * 0.06, 0, 0)),
                     band_point(yr, w, h, f2 + 0.02, side) + Vector((side * 0.06, 0, 0)), 0.22, 0.12, "hull_white")
-    for f in (f1 - 0.03, f2 + 0.03):
-        pts = [band_point(yr, w, h, f, 1) for (yr, w, h) in stations if yr <= NOSE_YR][::-1] + [band_point(yr, w, h, f, -1) for (yr, w, h) in stations if yr <= NOSE_YR]
-        P.pipe(pts, 0.09, mat="hull_gray", segs=6)
+    # (one rail per side: they used to be a single pipe that crossed from one side to the other straight through
+    # the bridge, a dark bar across the flight deck at shin height. The lower rail follows the windscreen's foot
+    # round to the nose; the upper one ends at the windscreen's arch.)
+    for f, y_end in ((f1 - 0.03, BAND_YR[1]), (f2 + 0.03, NOSE_YR)):
+        yrs_f = [BAND_YR[0] + 0.5 * i for i in range(int((y_end - BAND_YR[0]) / 0.5) + 1)]
+        if yrs_f[-1] < y_end - 1e-6:
+            yrs_f.append(y_end)
+        for side in (1, -1):
+            P.pipe([band_point(yr, *bridge_dims(yr), f, side) for yr in yrs_f], 0.09, mat="hull_gray", segs=6)
     # the windscreen's frame: a centre bar over the top and an arch at its rear edge
     top = [Vector((0, Y_S + yr, top_z(abs(yr)) - 0.2 + bridge_dims(yr)[1] + 0.05)) for yr in (NOSE_YR, 19.0, 20.5, 21.6, 22.4)]
     P.pipe(top, 0.11, mat="hull_white", segs=8)
@@ -605,6 +613,9 @@ def build():
     n = H.cut_faces(lambda c: 13.0 < c.y < 24.5 and c.x * c.x + c.z * c.z < 6.9 * 6.9)
     # ... and under the companionway housing the stair from the hall rises through the saucer's top
     n += H.cut_faces(lambda c: -5.9 < c.x < -2.8 and 41.3 < c.y < 45.3 and 2.5 < c.z < 7.44)
+    # ... and where it comes up through the bridge dais's notch (x -4.4..-3.0, y 45.4..48.7): the flat top is cut a
+    # little wider than the notch, under the dais floor, so no sliver of hull crosses the opening
+    n += H.cut_faces(lambda c: -5.05 < c.x < -2.35 and 44.75 < c.y < 49.35 and 7.3 < c.z < 7.5)
     # ... and over the four pod-bay doors the pods leave and return through
     n += H.cut_faces(lambda c: abs(c.x) < 3.05 and c.z < -5.0 and any(abs(c.y - y) < 3.82 for y in POD_YS))
     print(f"  hull opened where the decks pass through: {n} faces")

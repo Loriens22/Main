@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { assets, Model } from '../render/Assets';
 import { materials } from '../render/Materials';
 import { GROUP, PhysicsWorld, RAPIER } from '../physics/Physics';
+import { WarpField } from './WarpField';
 
 /**
  * The warp starship WSV-1 HALCYON as a place in a zone: the Blender model (hull, the two field rings as separate
@@ -21,10 +22,14 @@ export class WarpShip {
   sweep = 0;
   /** the warp bubble's visible boundary (0 none .. 1 cruise) */
   bubble = 0;
+  /** the flight's engagement / exit transient (s, counting down) and its kind; the speed in the bubble (0..1) */
+  transient = 0;
+  transientKind: 'engage' | 'exit' | 'abort' = 'engage';
+  speed = 0;
+  /** the field made visible: the bubble's wall, its wavefronts and the space-time sheet (warp_field.glb) */
+  fx = new WarpField();
   /** each ring's light channels, lit segment by segment (a private copy per ring) */
   private rings: { node: THREE.Object3D; mat: THREE.MeshStandardMaterial; u: { uInv: { value: THREE.Matrix4 }; uSweep: { value: number }; uPulse: { value: number }; uTime: { value: number } } }[] = [];
-  /** the bubble's boundary: a faint caustic shell round the ship */
-  bubbleMesh: THREE.Mesh | null = null;
   private time = 0;
   /** the four ventral pod-bay doors seen from outside (two leaves each, sliding apart into the hull pockets) */
   private podDoors: { leaves: { node: THREE.Object3D; base: THREE.Vector3; dir: THREE.Vector3; travel: number }[]; t: number; target: number }[] = [];
@@ -77,28 +82,8 @@ export class WarpShip {
       if (Array.isArray(m.material)) m.material = m.material.map(swap);
       else if (m.material) m.material = swap(m.material);
     });
-    // the bubble boundary: a thin, faint shell with caustic shimmer (seen from inside and out)
-    const bm = new THREE.ShaderMaterial({
-      uniforms: { uK: { value: 0 }, uT: { value: 0 } },
-      vertexShader: /* glsl */ `varying vec3 vN; varying vec3 vV; varying vec3 vP;
-        void main() { vP = position; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-      fragmentShader: /* glsl */ `uniform float uK, uT; varying vec3 vN; varying vec3 vV; varying vec3 vP;
-        void main() {
-          float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
-          float rim = pow(f, 7.0);
-          float c = sin(vP.x * 0.11 + uT * 1.3) * sin(vP.y * 0.13 - uT * 0.9) * sin(vP.z * 0.07 + uT * 0.7);
-          float caust = pow(abs(c), 6.0) * 2.5;
-          vec3 col = mix(vec3(0.35, 0.7, 1.0), vec3(1.0, 0.6, 0.95), 0.5 + 0.5 * sin(vP.z * 0.02 + uT * 0.4));
-          gl_FragColor = vec4(col * (rim * 0.16 + caust * 0.025) * uK, 1.0);
-        }`,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    });
-    this.bubbleMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 32), bm);
-    this.bubbleMesh.scale.set(150, 125, 170);
-    this.bubbleMesh.position.set(0, 0, -4);
-    this.bubbleMesh.visible = false;
-    this.bubbleMesh.frustumCulled = false;
-    this.root.add(this.bubbleMesh);
+    await this.fx.load();
+    this.root.add(this.fx.root);
     if (this.doors) await this.loadPodDoors();
     this.root.updateMatrixWorld(true);
     this.body = this.phys.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
@@ -180,12 +165,7 @@ export class WarpShip {
       r.u.uPulse.value = this.bubble;
       r.u.uTime.value = this.time;
     }
-    if (this.bubbleMesh) {
-      const u = (this.bubbleMesh.material as THREE.ShaderMaterial).uniforms;
-      u.uK.value = Math.min(1, this.bubble * 1.2 + this.field * 0.15);
-      u.uT.value = this.time;
-      this.bubbleMesh.visible = u.uK.value > 0.003;
-    }
+    this.fx.update(dt, this);
   }
 
   dispose() {

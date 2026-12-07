@@ -580,8 +580,9 @@ def build_int():
     marker("hatch_ctl", "berth", at=(KX - 1.2, vy0 + 0.12, PZ + 0.2), label="Berth hatch")
     # handholds and rails all round (it is weightless here), deck control panel overlooking the deck
     for z in (Z0 + 0.8, Z0 + 2.2):
-        handrail_wall(F, [(vx0 + 0.08, vy0 + 0.2), (vx0 + 0.08, vy1 - 0.2)], z)
-        handrail_wall(F, [(vx1 - 0.08, vy0 + 0.2), (vx1 - 0.08, vy1 - 0.2)], z)
+        # (the walls are 0.24 m slabs centred on vx0 / vx1: the rails stand 7 cm off their faces)
+        handrail_wall(F, [(vx0 + 0.19, vy0 + 0.2), (vx0 + 0.19, vy1 - 0.2)], z)
+        handrail_wall(F, [(vx1 - 0.19, vy0 + 0.2), (vx1 - 0.19, vy1 - 0.2)], z)
     F.screen("vest_deck", T((vx1 - 0.14, -55.9, Z0 + 1.5)) @ RZ(-90), w=0.9, h=0.55)
     F.sign(T((KX, vy1 - 0.14, Z0 + 2.45)), "AIRLOCK  ·  STATION", w=1.6, h=0.24)
     F.sign(T((KX, vy0 + 0.14, Z0 + 2.62)) @ RZ(180), "BERTH 1 · RANGER", w=1.4, h=0.2, bg="paint_yellow")
@@ -622,10 +623,11 @@ def build_int():
         F.strip(KX, y, zc, yaw=90, L=1.4, power=10, room="corr")
     for (a, b) in cor_windows():
         D.box((0.1, b - a + 0.2, 0.08), at=(KX - COR_HW + 0.08, (a + b) / 2, wz0 - 0.04), mat="hull_gray")
-    handrail_wall(F, [(KX + COR_HW - 0.1, ly1 + 0.3), (KX + COR_HW - 0.1, COR_Y1 - 0.3)])
-    F.tray((KX + COR_HW - 0.35, ly1, zc - 0.25), (KX + COR_HW - 0.35, COR_Y1, zc - 0.25), w=0.36, cables=5)
-    F.pipe([(KX + COR_HW - 0.2, ly1, Z0 + 0.25), (KX + COR_HW - 0.2, COR_Y1, Z0 + 0.25)], r=0.05, mat="paint_blue")
-    F.pipe([(KX + COR_HW - 0.2, ly1, Z0 + 0.4), (KX + COR_HW - 0.2, COR_Y1, Z0 + 0.4)], r=0.04, mat="paint_green")
+    handrail_wall(F, [(KX + COR_HW - 0.19, ly1 + 0.3), (KX + COR_HW - 0.19, COR_Y1 - 0.3)])
+    # the services stop short of the junction's doorway and turn into the wall (they used to run into the opening)
+    F.tray((KX + COR_HW - 0.35, ly1, zc - 0.25), (KX + COR_HW - 0.35, COR_Y1 - 0.45, zc - 0.25), w=0.36, cables=5)
+    F.pipe([(KX + COR_HW - 0.2, ly1, Z0 + 0.25), (KX + COR_HW - 0.2, COR_Y1 - 0.45, Z0 + 0.25), (KX + COR_HW + 0.02, COR_Y1 - 0.45, Z0 + 0.25)], r=0.05, mat="paint_blue")
+    F.pipe([(KX + COR_HW - 0.2, ly1, Z0 + 0.4), (KX + COR_HW - 0.2, COR_Y1 - 0.6, Z0 + 0.4), (KX + COR_HW + 0.02, COR_Y1 - 0.6, Z0 + 0.4)], r=0.04, mat="paint_green")
     F.sign(T((KX + COR_HW - 0.13, -45.0, Z0 + 1.9)) @ RZ(-90), "BERTH 1   ·   OPERATIONS · ACCESS ARM", w=2.6, h=0.2)
     F.locker(T((KX + COR_HW - 0.3, -39.0, Z0)) @ RZ(-90), n=2)
     F.rack(T((KX + COR_HW - 0.5, -34.4, Z0)) @ RZ(-90), h=2.0)
@@ -686,7 +688,8 @@ def build_int():
     # floor light strips, handrails both sides, benches and info plaques looking at the ship
     for x in [ARM_X0 + 3.0 + 6.4 * k for k in range(int((ARM_X1 - ARM_X0 - 4) / 6.4))]:
         F.strip(x, AY, zc, yaw=0, L=1.6, power=9, room="arm")
-    for y in (ay0 + 0.1, ay1 - 0.1):
+    # (in front of the windows: 7 cm off the walls' faces, not in their plane)
+    for y in (ay0 + 0.19, ay1 - 0.19):
         handrail_wall(F, [(ARM_X0 + 0.4, y), (BULK_X - 0.4, y)], Z0 + 0.95)
         handrail_wall(F, [(BULK_X + 0.4, y), (ARM_X1 - 0.4, y)], Z0 + 0.95)
     for x in (16.8, 36.0, 55.2):

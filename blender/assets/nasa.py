@@ -484,7 +484,8 @@ def complex_glb():
     marker("terminal", "lab", at=(x0 + 1.6, y1 - 1.3, 1.05), rot=(0, 0, 0), label="Blight research terminal")
     marker("work", "lab_a", at=(x0 + 5.3, cy - 3.75, 0), rot=(0, 0, 0), pose="inspect", role="sci")
     marker("work", "lab_b", at=(x0 + 7.7, cy + 1.45, 0), rot=(0, 0, 0), pose="operate", role="sci")
-    F.sign(at(x0 + 0.21, cy, 2.3, 90), "BIOHAZARD — SEALED SAMPLES", w=2.6, h=0.3, bg="paint_yellow")
+    # above the 2.3 m door head (at 2.3 it hung across the doorway)
+    F.sign(at(x0 + 0.21, cy, 2.75, 90), "BIOHAZARD — SEALED SAMPLES", w=2.6, h=0.3, bg="paint_yellow")
     marker("nav", "lab", at=(x0 + 2.2, cy, 0), links="d_lab_r,lab_b")
     marker("nav", "lab_b", at=(x1 - 2.4, cy, 0))
 

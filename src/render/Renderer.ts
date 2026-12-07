@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BlendFunction, BloomEffect, Effect, EffectComposer, EffectPass, RenderPass, SMAAEffect, SMAAPreset } from 'postprocessing';
+import { BlendFunction, BloomEffect, CopyPass, Effect, EffectComposer, EffectPass, RenderPass, SMAAEffect, SMAAPreset } from 'postprocessing';
 import { N8AOPostPass } from 'n8ao';
 import { Settings } from '../core/Settings';
 import { bus } from '../core/events';
@@ -112,6 +112,13 @@ export class Renderer {
   private shakeT = 0;
   /** called after the camera is final for the frame, before drawing (background objects placed relative to it) */
   preRender: ((cam: THREE.PerspectiveCamera) => void)[] = [];
+  /**
+   * A copy of the background (the space pass) for things in the main scene that bend the light behind them (the warp
+   * bubble's wall). Made only on frames where `wantSpaceCopy` was set during the update before the frame.
+   */
+  private spaceCopy: CopyPass | null = null;
+  wantSpaceCopy = false;
+  get spaceTexture(): THREE.Texture | null { return this.spaceCopy?.texture ?? null; }
 
   constructor(public canvas: HTMLCanvasElement, private settings: Settings) {
     this.gl = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: true, alpha: false });
@@ -142,6 +149,9 @@ export class Renderer {
     const mainPass = new RenderPass(this.scene, this.camera);
     mainPass.clearPass.setClearFlags(false, true, false); // keep the space pass colour, reset depth
     this.composer.addPass(spacePass);
+    this.spaceCopy = new CopyPass();
+    this.spaceCopy.enabled = false;
+    this.composer.addPass(this.spaceCopy);
     this.composer.addPass(mainPass);
     this.ao = null;
     if (g.ambientOcclusion > 0) {
@@ -247,6 +257,8 @@ export class Renderer {
       this.spaceCamera.fov = this.camera.fov;
       this.spaceCamera.updateProjectionMatrix();
     }
+    if (this.spaceCopy) this.spaceCopy.enabled = this.wantSpaceCopy;
+    this.wantSpaceCopy = false;
     this.composer.render(dt);
     // pictures of the frame just drawn (read before the browser presents and clears it)
     if (this.captures.length) { const cs = this.captures; this.captures = []; for (const f of cs) { try { f(this.gl.domElement); } catch { /* unreadable canvas */ } } }

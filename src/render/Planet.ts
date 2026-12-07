@@ -125,6 +125,8 @@ uniform vec3 uSunDir2, uSunCol2;                 // a second star (the Asterion 
 uniform float uGloss;                            // 1: the albedo map's alpha is glossiness (brines, ice, lakes)
 uniform float uCloudGain;                        // brightness of the cloud / haze deck (Lyravia's pastel bands)
 uniform float uCloudStreak;                      // 1: the deck's fine detail is streaked along the bands
+uniform float uCloudTexel;                       // one texel of the cloud map (u units)
+uniform float uCloudRelief;                      // strength of the cloud tops' self-shading (0: flat deck)
 uniform vec4 uAurora;                            // strength, oval colatitude (rad), half-width (rad), time (s)
 uniform vec3 uMagPole;                           // magnetic north (object frame)
 uniform float uTime;
@@ -167,6 +169,7 @@ float ringShadowAt( vec3 N, vec3 L ) {
   if ( t <= 0.0 ) return 1.0;
   return exp( -ringTau( length( N + L * t ) ) / max( abs( lp ), 0.03 ) );
 }
+float gCloudBase;   // the deck's cover from the map alone (before the close-up detail), for its relief shading
 // one star's light on the globe (N: sphere normal, Nr: with relief; cl: cloud deck at cuv)
 vec3 lightOne( vec3 L, vec3 SC, vec3 alb, float gloss, vec3 N, vec3 Nr, vec3 V, float mu, vec2 cuv, vec4 cl, float craterLit ) {
   float mu0 = dot( Nr, L ), mus = dot( N, L );
@@ -182,9 +185,11 @@ vec3 lightOne( vec3 L, vec3 SC, vec3 alb, float gloss, vec3 N, vec3 Nr, vec3 V, 
   } else if ( uKind < 1.5 ) {
     vec3 sunC = SC * mix( vec3( 1.0, 0.55, 0.3 ), vec3( 1.0 ), smoothstep( -0.02, 0.3, mus ) );
     col = alb * sunC * max( mu0, 0.0 ) * horizon;
+    // the sun's direction in the map's (east, north) frame, for shadows and cloud relief
+    vec3 tsun = L - N * dot( L, N );
+    vec2 sdir = vec2( dot( tsun, normalize( vTan ) ), -dot( tsun, cross( N, normalize( vTan ) ) ) );
     if ( uHasClouds > 0.5 ) {
-      vec3 tsun = L - N * dot( L, N );
-      float sh = 1.0 - 0.5 * tex2( uClouds, cuv + vec2( dot( tsun, normalize( vTan ) ), -dot( tsun, cross( N, normalize( vTan ) ) ) ) * 0.004 ).a;
+      float sh = 1.0 - 0.5 * tex2( uClouds, cuv + sdir * 0.004 ).a;
       col *= sh;
     }
     float glint = uOcean > 0.5 ? 1.0 : gloss;
@@ -193,7 +198,18 @@ vec3 lightOne( vec3 L, vec3 SC, vec3 alb, float gloss, vec3 N, vec3 Nr, vec3 V, 
       float nh = max( dot( N, H ), 0.0 );
       col += sunC * glint * ( pow( nh, 220.0 ) * 2.2 + pow( nh, 24.0 ) * 0.05 ) * smoothstep( 0.0, 0.2, mus ) * ( 1.0 - cl.a );
     }
-    if ( uHasClouds > 0.5 ) col = mix( col, cl.rgb * sunC * ( max( mus, 0.0 ) * 0.92 + 0.03 ), cl.a );
+    if ( uHasClouds > 0.5 ) {
+      // the deck as a layer with relief: where the cover thickens toward the sun this side of a cloud is turned
+      // away (darker), where it thins toward the sun it faces it (brighter); low sun exaggerates it, as it does
+      // on real cloud tops. Thick cloud is brighter (more scattering), and the tops stay lit a little past the
+      // ground's terminator, reddened.
+      float aS = tex2( uClouds, cuv + sdir * uCloudTexel * 1.5 ).a;
+      float relief = clamp( 1.0 - ( aS - gCloudBase ) * 2.2 / ( max( mus, 0.0 ) + 0.18 ), 0.45, 1.35 );
+      float lit = max( mus + 0.035, 0.0 ) * 0.92 + 0.03;
+      vec3 topC = SC * mix( vec3( 1.0, 0.42, 0.22 ), vec3( 1.0 ), smoothstep( -0.03, 0.22, mus ) );
+      vec3 cc = cl.rgb * topC * lit * mix( 1.0, relief, uCloudRelief ) * ( 0.88 + 0.2 * cl.a );
+      col = mix( col, cc, cl.a );
+    }
   } else {
     // giants: soft limb darkening, terminator softened by the deep atmosphere
     float lambert = max( mus * 0.92 + 0.08, 0.0 );
@@ -210,6 +226,7 @@ vec3 lightOne( vec3 L, vec3 SC, vec3 alb, float gloss, vec3 N, vec3 Nr, vec3 V, 
   return col;
 }
 void main() {
+  gCloudBase = 0.0;
   vec3 N = normalize( vNw );
   vec3 V = normalize( -vPw );
   float lat = asin( clamp( vObj.y, -1.0, 1.0 ) );
@@ -267,6 +284,7 @@ void main() {
   if ( uHasClouds > 0.5 ) {
     cuv = vec2( uv.x + uTime * uBands.z, uv.y );
     cl = tex2( uClouds, cuv ); cl.rgb = pow( cl.rgb, vec3( 2.2 ) ) * uCloudGain;
+    gCloudBase = cl.a;
     // close in, the deck's texels are kilometres across: fractal detail below them (each octave fading in once it
     // spans several pixels), streaked east-west on a banded world
     if ( uDetail > 0.001 ) {
@@ -395,8 +413,10 @@ void main() {
   gl_FragColor = vec4( c * a * 0.35, 1.0 );
 }`;
 
-/** worlds with a close-up cloud deck (planet_<id>_clouds_hi) */
-const HI_CLOUDS = new Set(['lyravia']);
+/** worlds with close-up maps (planet_<id>_{albedo,clouds,normal}_hi, 4096 px) */
+const HI_MAPS = new Set(['lyravia', 'cindervale', 'verdantis', 'nivalith']);
+/** a phone keeps to the colour maps up close (three 4096-px maps would crowd its memory) */
+const HI_NORMALS = typeof navigator === 'undefined' || !(navigator.maxTouchPoints > 0 && Math.min(screen.width, screen.height) < 900);
 
 export interface PlanetLook {
   kind: number;
@@ -460,7 +480,8 @@ export class PlanetBody {
         uHasNormal: { value: hasNormal ? 1 : 0 }, uHasClouds: { value: hasClouds ? 1 : 0 }, uKind: { value: this.look.kind },
         uSunDir: { value: new THREE.Vector3(1, 0, 0) }, uSunCol: { value: new THREE.Vector3(1, 1, 1) }, uTime: { value: 0 },
         uSunDir2: { value: new THREE.Vector3(1, 0, 0) }, uSunCol2: { value: new THREE.Vector3(0, 0, 0) },
-        uGloss: { value: asterion ? 1 : 0 }, uCloudGain: { value: id === 'lyravia' ? 0.8 : 1 }, uCloudStreak: { value: id === 'lyravia' ? 1 : 0 }, uAurora: { value: new THREE.Vector4(0, 0.36, 0.05, 0) }, uMagPole: { value: new THREE.Vector3(0, 1, 0) },
+        uGloss: { value: asterion ? 1 : 0 }, uCloudGain: { value: id === 'lyravia' ? 0.8 : 1 }, uCloudStreak: { value: id === 'lyravia' ? 1 : 0 },
+        uCloudTexel: { value: 1 / 2048 }, uCloudRelief: { value: asterion ? (id === 'lyravia' ? 0.6 : 1) : 0 }, uAurora: { value: new THREE.Vector4(0, 0.36, 0.05, 0) }, uMagPole: { value: new THREE.Vector3(0, 1, 0) },
         uBands: { value: new THREE.Vector3(...this.look.bands) },
         uRing: { value: new THREE.Vector4(ringDef ? ringDef.inner / def.R : 0, ringDef ? ringDef.outer / def.R : 0, ringDef ? 1 : 0, 1) },
         uPoleW: { value: new THREE.Vector3(0, 1, 0) }, uDetail: { value: 0 }, uRadiusKm: { value: def.R / 1000 },
@@ -508,26 +529,32 @@ export class PlanetBody {
   }
 
   /**
-   * Close-up maps: a world with a high-resolution cloud deck (Lyravia's marbled bands) loads it only while it fills
-   * much of the view, and frees it again when far (four worlds of 4096-px maps would not fit a phone's memory).
+   * Close-up maps: the Asterion worlds load 4096-px albedo, cloud deck and (not on phones) relief maps only while
+   * the globe fills much of the view, and free them again when far (four worlds of them would not fit in memory).
    */
-  private hi: THREE.Texture | null = null;
+  private hi: Record<string, THREE.Texture> = {};
   private hiWant = false;
   setHiRes(on: boolean) {
-    if (!HI_CLOUDS.has(this.def.id) || on === this.hiWant) return;
+    if (!HI_MAPS.has(this.def.id) || on === this.hiWant) return;
     this.hiWant = on;
     const u = this.mat.uniforms;
-    if (on) {
-      loader.load(TEX(`planet_${this.def.id}_clouds_hi`), (t) => {
-        if (!this.hiWant) { t.dispose(); return; }
-        t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
-        this.hi = t;
-        u.uClouds.value = t;
-      });
-    } else {
-      u.uClouds.value = tex(`planet_${this.def.id}_clouds`, false);
-      this.hi?.dispose();
-      this.hi = null;
+    const slots: [string, string][] = [['albedo', 'uAlbedo'], ['clouds', 'uClouds']];
+    if (HI_NORMALS && u.uHasNormal.value > 0.5) slots.push(['normal', 'uNormal']);
+    for (const [kind, uni] of slots) {
+      if (on) {
+        loader.load(TEX(`planet_${this.def.id}_${kind}_hi`), (t) => {
+          if (!this.hiWant) { t.dispose(); return; }
+          t.colorSpace = THREE.NoColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
+          this.hi[kind] = t;
+          u[uni].value = t;
+          if (kind === 'clouds') u.uCloudTexel.value = 1 / 4096;
+        });
+      } else {
+        u[uni].value = tex(`planet_${this.def.maps ?? this.def.id}_${kind}`, false);
+        if (kind === 'clouds') u.uCloudTexel.value = 1 / 2048;
+        this.hi[kind]?.dispose();
+        delete this.hi[kind];
+      }
     }
   }
 
@@ -540,7 +567,8 @@ export class PlanetBody {
 
   dispose() {
     this.hiWant = false;
-    this.hi?.dispose();
+    for (const t of Object.values(this.hi)) t.dispose();
+    this.hi = {};
     this.group.removeFromParent();
     this.globe.geometry.dispose(); this.mat.dispose();
     this.ring?.geometry.dispose(); this.ringMat?.dispose();

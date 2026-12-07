@@ -9,6 +9,7 @@ import random
 from bl import *  # noqa: F401,F403
 from arch import Bldg, frame_matrix
 from mathutils import Matrix, Vector
+import fac_audit as FA  # noqa: E402
 
 T = Matrix.Translation
 
@@ -44,6 +45,8 @@ class Fac:
         b.dyn = self.dyn
         self.b = b
         self.sections = []
+        self.log = FA.new_log()
+        FA.CURRENT = self.log
         self.section("main")
 
     def section(self, name):
@@ -85,6 +88,7 @@ class Fac:
         M = M @ T((0, -t / 2, 0))
         v, f = Bldg._wall_mesh(L, z0, z1, t, openings, cell=self.cell)
         (part or self.S).mesh(v, f, mat=mat, M=M, bevel=0, recalc=False, smooth=False)
+        FA.log_wall(self.log, M, L, z0, z1, t, openings)
         if col:
             vc, fc = Bldg._wall_mesh(L, z0, z1, t, openings, cell=60.0)
             self.C.mesh(vc, fc, mat="concrete", M=M, bevel=0, recalc=False)
@@ -176,6 +180,7 @@ class Fac:
 
     # ------------------------------------------------------------------ services
     def pipe(self, pts, r=0.08, mat="paint_gray", flanges=True, part=None, bend=None):
+        FA.log_pipe(self.log, "pipe", pts, r)
         p = part or self.D
         p.pipe(pts, r, mat=mat, segs=10 if r < 0.2 else 14, bend=bend)
         if flanges:
@@ -191,6 +196,7 @@ class Fac:
                     p.cyl(r * 1.45, 0.05, M=T(c) @ q, mat="metal_dark", segs=12, bevel=0.006)
 
     def duct(self, a, b, w=0.6, h=0.45, mat="metal_steel"):
+        FA.log_box_run(self.log, "duct", a, b, w, h)
         a, b = Vector(a), Vector(b)
         L = (b - a).length
         d = (b - a).normalized()
@@ -204,6 +210,7 @@ class Fac:
 
     def tray(self, a, b, w=0.4, cables=5):
         """Ladder cable tray with a bundle of cables."""
+        FA.log_box_run(self.log, "tray", a, b, w, 0.08)
         a, b = Vector(a), Vector(b)
         L = (b - a).length
         d = (b - a).normalized()
@@ -220,6 +227,7 @@ class Fac:
 
     def rail(self, pts, h=1.05, mat="paint_yellow", col=True, mid=True):
         """Handrail along a polyline of (x, y, z) floor points."""
+        FA.log_rail(self.log, pts, h)
         P = self.D
         pts = [Vector(p) for p in pts]
         for a, b in zip(pts[:-1], pts[1:]):
@@ -242,6 +250,7 @@ class Fac:
         n = Vector((-d.y, d.x, 0))
         M = frame_matrix(base, d, n, (0, 0, 1))
         r = rise / steps
+        FA.log_stairs(self.log, M, width, rise, steps, run)
         for i in range(steps):
             self.D.box((run + 0.02, width, 0.03), M=M @ T((run * (i + 0.5), 0, r * (i + 1) - 0.015)), mat="tread_plate", bevel=0.004)
         length = run * steps
@@ -261,6 +270,7 @@ class Fac:
     # ------------------------------------------------------------------ equipment
     def screen(self, sid, M, w=0.5, h=0.3, bezel=0.025, depth=0.04, body="plastic_dark"):
         """Flat display. Local frame: +X right, +Z up, -Y out of the glass (toward the viewer)."""
+        FA.log_sign(self.log, "screen", M, w, h, sid)
         self.D.box((w + 2 * bezel, depth, h + 2 * bezel), M=M @ T((0, depth / 2, 0)), mat=body, bevel=0.006)
         self.D.box((w, 0.004, h), M=M @ T((0, -0.002, 0)), mat="screen", bevel=0)
         loc, rot, _ = (M @ T((0, -0.006, 0))).decompose()
@@ -351,6 +361,7 @@ class Fac:
 
     def sign(self, M, text, w=1.2, h=0.3, bg="paint_white", fg="paint_black", size=None):
         """Wall plate with lettering; local -Y faces the reader."""
+        FA.log_sign(self.log, "sign", M, w, h, text)
         self.D.box((w, 0.012, h), M=M @ T((0, -0.006, 0)), mat=bg, bevel=0.003)
         self.D.text(text, size=size or h * 0.42, M=M @ T((0, -0.0125, 0)) @ RX(90), mat=fg, depth=0.0015)
 
@@ -448,6 +459,8 @@ class Fac:
                 props(g, part=f"glass_{name}", section=name)
                 out.append(g)
         col = self.C.finish(sharp=40, weighted=False, colonly=1)
+        # the placement audit (IBE_AUDIT=1): checks against the finished meshes, then stops before any export
+        FA.run(self.name, self.log, list(bpy.data.objects))
         if bake:
             L = scene_lights() if lights else None
             bake_ao(baked + self.dyn, rays=rays, local_dist=1.4, sky_dist=sky_dist, lights=L, light_gain=light_gain, fill=fill, ground_z=ground_z)

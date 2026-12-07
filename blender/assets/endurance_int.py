@@ -976,8 +976,9 @@ def command_deck(F, K, M, i, ss):
         D.box((0.56, 0.012, 0.6), M=Mf @ T((-cw / 2 + 0.3 + k * 0.6, -0.735, 0.38)), mat="paint_blue", bevel=0.004)
     D.box((cw + 0.1, 0.78, 0.04), M=Mf @ T((0, -0.42, 0.76)), mat="plastic_beige", bevel=0.006)
     for k, x in enumerate((-1.55, 0.0, 1.55)):
-        F.screen(f"cmd_flt{k}", Mf @ T((x, -0.48, 0.9)) @ RX(40), w=0.48, h=0.3, depth=0.03, body="plastic_beige")
-        K.switch_panel(Mf @ T((x + (0.6 if k < 2 else -0.6), -0.58, 0.83)) @ RX(70), w=0.36, h=0.28, rows=3, cols=5)
+        # (tilted back toward the crew: a face's -Y turns up with a negative angle; +40 / +70 had them facing the desk)
+        F.screen(f"cmd_flt{k}", Mf @ T((x, -0.48, 0.9)) @ RX(-40), w=0.48, h=0.3, depth=0.03, body="plastic_beige")
+        K.switch_panel(Mf @ T((x + (0.6 if k < 2 else -0.6), -0.58, 0.83)) @ RX(-70), w=0.36, h=0.28, rows=3, cols=5)
     C.box((cw + 0.1, 0.8, 0.8), M=Mf @ T((0, -0.4, 0.4)), mat="concrete", bevel=0)
     for x in (-1.425, -0.475, 0.475, 1.425):
         K.switch_panel(Mf @ T((x, -0.03, 2.05)), w=0.36, h=0.3, rows=3, cols=4)

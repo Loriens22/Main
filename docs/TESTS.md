@@ -227,10 +227,11 @@ objective, sound and footstep resolves.
 
 ### N, O, P · The pods: landing and return
 
-With the Halcyon holding a 450 km parking orbit at Lyravia, the run walks onto the walkway at station 1 (the gate is
-open), opens the hatch from the bridge ("Open the hatch · POD 01"), walks in, takes the pilot seat ("Take the pilot
-seat · POD 01"), opens the pod computer's AUTO LAND page, picks LZ1 and presses **AUTOMATIC PLANETARY LANDING ·
-CONFIRM**. Then it only lets the game run, logging every change of the pod's state:
+With the Halcyon holding a 450 km parking orbit at Lyravia, the run starts on the walkway at station 1 (the gate is
+open; the run was placed there, not walked down from deck 1: the stair down was found unusable in Part 11 and
+rebuilt, see Part 11 below), opens the hatch from the bridge ("Open the hatch · POD 01"), walks in, takes the pilot
+seat ("Take the pilot seat · POD 01"), opens the pod computer's AUTO LAND page, picks LZ1 and presses **AUTOMATIC
+PLANETARY LANDING · CONFIRM**. Then it only lets the game run, logging every change of the pod's state:
 
 - **Countdown**: the hatch locks, the bridge retracts and the gate seals; the countdown runs ten seconds exactly (the
   display reads T-10 … T-0 one per second, and the voice counts down from ten); the well vents to vacuum, the doors
@@ -368,6 +369,150 @@ cradle, 1280 × 720) held steady: JS heap 173 →
 | `audio.test.ts` | 2 | Sound categories, the sounds section 31 names |
 | `science.test.ts` | 3 | Every statement labelled, all four kinds used, warp kept speculative, the four worlds' pages consistent |
 | `acceptance.test.ts` | 6 | Test I (system map), test R (repair, emergency reserve, RECALL POD), the section 30 invariants |
+
+## Part 11 · Details, the warp field, the Asterion worlds
+
+The Part 11 request: fix the visual bugs in the details (invisible or missing walls, pipes through walls or doors,
+badly placed signs), animate the warp bubble and the bending of space-time, and make the new system's planets far
+more realistic and detailed, all made in Blender. The unit tests still pass (117 in 15 files) and the type check is
+clean.
+
+### Interiors: walls, floors, pipes, doors and signs
+
+Three checks, then every finding looked at in the game, and the fixes checked again by the same means.
+
+- **Placement audit** (Blender: `blender/lib/fac_audit.py`, run an interior's script with `IBE_AUDIT=1`). The
+  interior builder records every pipe, duct, cable tray, handrail, stair, sign, screen and wall (with its openings)
+  as it places them; after the build the audit checks them against the finished meshes: services or rails crossing
+  a doorway below its lintel, passing through a stair or running inside a wall slab; signs with nothing behind them,
+  over a door or buried in other geometry; screens facing into a surface or with nothing behind them; signs and
+  screens overlapping each other.
+- **Ray audit** (browser, the Halcyon and her engine rooms): a second physics world is filled with every visible
+  mesh, and rays at several body heights from walkable floor spots compare what you see with what stops you:
+  invisible walls (something stops you, nothing is drawn), see-through walls (the back of a one-sided face), walls
+  you can walk through (drawn, no collision) and holes into space.
+- **Down rays** over the floors the ray audit cannot judge (its rays are level): what is drawn underfoot against
+  what holds you up.
+
+**Found and fixed**
+
+| Where | Problem | Fix |
+| --- | --- | --- |
+| Halcyon, spine corridor and neck | Handrails and floor light strips inside the 0.24 m wall slabs; the spine's handrails ran across doorways and archways | Rails 7 cm off the wall faces, broken at every opening; strips just inside the faces |
+| Halcyon, life support, hibernation, stores, Lab A | Three room signs inside the corridor wall; three screens facing into their wall | Signs on the corridor face; screens on the room face, facing the room |
+| Halcyon, bridge | The rear bulkhead behind the dais was drawn but had no collision: you could walk off the back through it | Collision added |
+| Halcyon, bridge flight deck | Beside the dais, on both sides, a wedge of the flight deck (about 2 m by 1 m) had no floor: the deck started 1 m under the dais's centre, and where the dais curves away toward the walls nothing filled the space. The hull's outer skin showed through, dark, just below deck level, so it looked like floor, but stepping on it dropped you 6 m into the hall below. Along the same stretch the wall's foot stood up to 0.85 m above the deck (each section of the canopy's lining sits on the saucer's height at the centreline, and beside the dais the deck is lower), a slot onto the hull | The flight deck now starts where the dais meets the wall, and the lining is carried down to the floor all along. Down rays across both corners now land on the deck; no ray from the bridge sees the hull any more |
+| Halcyon, bridge (Blender toolkit) | The window band's reveals, the rear bulkhead and the closure under the nose were meant to be two-sided, given as the same face twice, once reversed. Blender's mesh builder refuses a second face over the same vertices, so the back was silently dropped and each panel was see-through from one side | The toolkit gives the reversed face its own vertices, so every two-sided panel built this way has both sides |
+| Halcyon, bridge (exterior model) | The window band's lower frame rail ran along the starboard side, then straight across the bridge to the port side: a dark bar across the flight deck at shin height, with no collision. The upper rail did the same above head height | One rail per side; the lower rail now follows the windscreen's foot round to the nose |
+| Halcyon, bridge | The captain's chair's two arm consoles had no collision. On all six bridge seats the headrest floated 15 cm behind the top of the backrest (it was placed upright while the back is tilted) | Collision added; the headrests mounted on the backrests |
+| Halcyon, medical bay | The scanner arch over the examination table is a half ring: its ends stopped in mid-air at the table's height, beside it, and it had no collision | The arch stands on two legs, solid |
+| Halcyon, hall to bridge stairwell | The upper flight's starboard side was open (a 1.3 m drop beside the steps), the stairwell had no lid, one light floated in the air, and seen from the dais the exterior hull's top plate covered the stairwell's head like a black slab | Stairwell walls closed to the ceiling, lid, ceiling strips and wall lamps; the plate cut out of the hull model. Walked up and down; stepping off the side is refused |
+| Halcyon, pod-bay access and the bay walkway | The stair down to the pod bay could not be used. Its head stood 0.28 m from the frame-30 bulkhead (the player is 0.6 m wide), behind a safety gate that was drawn but had no collision; the stairwell's other end was an unguarded 3.6 m drop; and below, the stair's foot sat across the walkway in front of pod 4's gate, so the stair itself cut the walkway in two. Test N's run had been placed straight onto the walkway, so this was never seen | The stairwell moved aft and turned round: its head opens onto a landing in front of the frame-44 bulkhead, with railing on the other three sides and the gate latched open beside the head; its foot lands on the walkway aft of pod 4's gate, so all four gates are reached. The stairwell is lined between the decks, the bay's aft wall notched where the stair passes over it, pod launch control moved to the forward bulkhead. Walked down and back up under physics |
+| Halcyon engine rooms, reactor hall | The catwalks' sixteen support posts down to the lower level, and the coolant pipe that runs at waist height beside the machine, had no collision: you walked through them | Collision added; the way from the lower level to the catwalk stairs goes between the pumps |
+| Meridian platform, vestibule, gallery, access corridor | Handrails inside the walls (in the gallery, in the windows' plane); two pipes and a cable tray ran into the junction's doorway | Rails off the faces; the services stop short of the doorway and turn into the wall |
+| Endurance, command module | The flight screens and switch panels were tilted to face the desk, not the crew | Turned back toward the seats |
+| NASA, pathology lab | The BIOHAZARD sign hung across the top of the doorway | Raised above the door head |
+| Heads-up display | Seated by a script (or loaded into a seat), the location and gravity readout kept showing where the body had been, not the seat | It follows the seat |
+
+Not bugs, on inspection: the orange pipe in the reactor hall that seemed to run through the stairs passes 28 cm in
+front of them; most ray-audit candidates were railings, tanks, crew members and thin details seen edge-on.
+
+**Result.** The placement audit of the five rebuilt interiors reports **no issues**:
+
+| Interior | Services | Rails | Stairs | Signs | Screens | Walls | Issues |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Halcyon | 113 | 22 | 3 | 21 | 62 | 43 | 0 |
+| Halcyon engine rooms | 120 | 34 | 4 | 5 | 6 | 15 | 0 |
+| Meridian platform | 42 | 2 | 0 | 11 | 14 | 19 | 0 |
+| Endurance | 233 | 0 | 0 | 0 | 29 | 0 | 0 |
+| NASA complex | 23 | 0 | 0 | 35 | 46 | 55 | 0 |
+
+**Ray audit of the Halcyon and her engine rooms**, the same audit before and after (twelve directions at 0.35, 1.0
+and 1.65 m from every floor spot reachable on foot on a 0.7 m grid; the counts are 0.6 m cells with at least one
+finding):
+
+| | Rays | Floor spots | Invisible wall | See-through | Walk-through | Hole into space |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Before Part 11 | 92,196 | 2,561 | 690 | 180 | 242 | 1 |
+| After | 91,656 | 2,546 | 675 | 47 | 107 | 0 |
+
+What is left, looked at one by one:
+
+- **Invisible** (675): by design. Railings are drawn as thin posts and tubes but stop you with a solid panel; tanks,
+  consoles' knee spaces and the reactor's cage collide as plain cylinders and boxes. The collision added in this part
+  (posts, the coolant pipe, the arch's legs) is a box round a round or bevelled shape, so it adds a few.
+- **See-through** (47): every one starts at a floor spot within a few centimetres of a wall, a frame or a wall-side
+  cabinet in the hibernation bay, the spine and engineering, where a 0.6 m-wide body cannot stand, so the ray begins
+  inside the object and sees its inside. Six more come from a desk top in engineering that the audit's flood fill
+  climbed onto (it allows 0.55 m steps; the player's is 0.38 m).
+- **Walk-through** (107): small things a body brushes rather than walks into: the reactor face's trim seen edge-on
+  from the inspection platform, the domes of engineering's pump tanks and the crown of the medical arch above their
+  collision, the gallery's shutter (it moves), screens hung 30 cm off the bridge's rear bulkhead, and the same
+  spots against walls as above.
+
+The down rays over both corners of the bridge's flight deck land on the deck, drawn and solid, where before the
+fix they fell through to the hall 6 m below.
+
+![The Halcyon's bridge from the dais: the stairwell from the hall, walled, lit and railed](screenshots/p11_bridge_stair.jpg)
+![The flight deck from the nose: no bar across it](screenshots/p11_bridge_deck.jpg)
+![Beside the dais, starboard: the corner that had no floor, now deck and wall; the seat's headrest on its back](screenshots/p11_bridge_corner.jpg)
+![Medical bay: the scanner arch on its legs](screenshots/p11_medical_arch.jpg)
+![Reactor hall, lower level: the coolant pipe, the pumps and the catwalk stairs](screenshots/p11_reactor_lower.jpg)
+![The pod-bay stair's head: the landing in front of the frame-44 bulkhead, the gate latched open](screenshots/p11_pod_stair.jpg)
+![The bay walkway from the stair's foot: all four gates reached](screenshots/p11_pod_walkway.jpg)
+![NASA pathology lab: the BIOHAZARD sign above the door](screenshots/p11_nasa_sign.jpg)
+
+### The warp bubble and the bending of space-time
+
+`blender/assets/warp_field.py` builds two meshes with shape keys: the bubble's shell (seed, cruise, two ripple
+phases; 25 k triangles) and a sheet of space-time under the ship (York-time warp, sag, two wave phases; 45 k
+triangles). The sheet's profile follows the Alcubierre metric's York time θ = v·(x/r)·df/dr with the shape function
+f(r) = [tanh(σ(r + R)) − tanh(σ(r − R))] / (2 tanh(σR)): space contracts ahead of the ship and expands behind it.
+The game blends the keys with the field's state and draws the stars behind the bubble through its wall as a lens.
+
+**Result** (browser: the warp flight from the staging orbit, chase camera, one frame per game second through each
+phase; values are the field state the game reported for the frame):
+
+| Phase | What is seen | Field state |
+| --- | --- | --- |
+| Charge | The ring emitters lit, the sheet still flat | field 0.7, bubble 0 |
+| Engage (13 s) | A flash as the bubble seeds, then the shell swells round the ship; the sheet sinks under the ship and folds into a ridge ahead and a trough behind | bubble 0.19 → 0.94; flash 3.17 → 0 |
+| Cruise | Bubble whole, the sheet's waves travelling outward; from the stern and the bridge, the stars behind bent through the bubble wall | bubble 1.0 |
+| Drop-out (6 s) | After 6.0 days in the bubble (4.24 ly), 3.0 million km from Lyravia: a second, smaller flash, the shell thins and lets go, the sheet relaxes; the ship coasts on to orbit (17.6 h) | bubble 0.70 → 0.11; flash 2.72 → 1.22 |
+
+No errors in the console (only the software renderer's ReadPixels notices).
+
+![Charge: the ring emitters lit](screenshots/p11_warp_charge.jpg)
+![Engage: the bubble seeds](screenshots/p11_warp_engage.jpg)
+![End of engage: the bubble round the ship, the sheet folded under it](screenshots/p11_warp_bubble.jpg)
+![Cruise: the ring emitters inside the bubble](screenshots/p11_warp_rings.jpg)
+![Drop-out at Lyravia](screenshots/p11_warp_dropout.jpg)
+
+### The Asterion worlds from space
+
+`blender/assets/asterion_maps.py` builds one shader-node material per world (Lyravia 797 nodes, Cindervale 433,
+Verdantis 670, Nivalith 1,326) and Cycles bakes it into colour (alpha = gloss), cloud deck (alpha = cover) and
+relief maps, 4096 × 2048 (loaded when a world fills the view) and 2048 × 1024. While reworking Verdantis this run
+found a bug in the node toolkit: it cached vector splits by the Python id of a socket wrapper, and once a wrapper was
+garbage-collected its id could be reused, so one field silently read another's components (straight-edged patches
+appeared in Verdantis's clouds). The cache is now keyed by the socket's own address and all four worlds were
+re-baked.
+
+**Result** (browser: the Halcyon flown round all four worlds by the in-system transfer, looking at each from orbit):
+
+| Transfer | Time | Arrived |
+| --- | ---: | --- |
+| Nivalith → Lyravia | 63.8 h | 450 km orbit |
+| Lyravia → Cindervale | 53.7 h | 400 km orbit |
+| Cindervale → Verdantis | 46.2 h | 500 km orbit |
+| Verdantis → Nivalith | 71.4 h | 350 km orbit |
+
+No errors. Each world was seen from far off, from close in (the 4096 maps loaded) and from the ship's chase view.
+
+![Lyravia: banded cloud belts, its rings](screenshots/p11_lyravia.jpg)
+![Cindervale: storm eddies in the cloud deck over the dark lowlands](screenshots/p11_cindervale.jpg)
+![Verdantis: continents, seas, cloud](screenshots/p11_verdantis.jpg)
+![Nivalith: ice crossed by fracture lines, a long dark rift](screenshots/p11_nivalith.jpg)
 
 ## Not covered, or covered only in part
 

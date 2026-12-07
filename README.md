@@ -77,12 +77,22 @@ the bridge commands: DEPART PLATFORM, SET TARGET SYSTEM, ENGAGE WARP PREPARATION
 AUTOPILOT, SLEEP TO ARRIVAL, ENTER PLANETARY ORBIT, OPEN POD BAY, DISPATCH POD 01/02/03/04, MONITOR SURFACE CREW,
 RECALL POD, REPAIR SYSTEMS and RETURN TO EARTH. The flight: release from the cradle, clear the platform, the two-burn
 climb to the staging orbit, wait for the route window, charge the field at full reactor output, ENGAGE, the 4.24-ly
-crossing to the binary star Asterion (about six days, the sky ahead compressed and tinted through the bubble's lens),
-the drop-out and the sub-light approach into a parking orbit at Lyravia; FULL AUTOPILOT flies the whole trip, and the
+crossing to the binary star Asterion (about six days), the drop-out and the sub-light approach into a parking orbit at Lyravia; FULL AUTOPILOT flies the whole trip, and the
 same computer brings the ship home and berths it in the cradle. The cameras (V) show the bridge, chase, flank and
 ring views; the crew can sleep through the crossing in the hibernation capsules (to arrival, to the half-way waypoint
 or for an interval of your choosing). Settings → Comfort softens the lens and removes the engagement and exit
 flashes.
+
+**The warp bubble and the bending of space-time.** Two Blender models drive the warp's look
+(`blender/assets/warp_field.py`): the bubble, a prolate shell round the ship whose shape keys swell it from the rings'
+glow to its cruising size and ripple its wall, and a sheet of space-time below the ship whose shape keys follow the
+Alcubierre metric's York time (space contracted ahead of the ship, stretched behind it), the sag under the field's
+energy and a travelling ring wave. While the field charges, the wall shimmers in and the sheet's grid begins to sag;
+at ENGAGE the bubble inflates with a ringing overshoot, a bright wavefront runs out across the sheet and the stars
+seen through the wall bend and smear (the space behind the ship is re-drawn through the bubble as a refracting lens);
+in cruise the wall breathes and the sheet's contraction and expansion stay locked to the ship; at the drop-out (or an
+abort) the bubble collapses, rings down and releases a last wave. The chase, ring and stern cameras (V) show it best;
+the comfort settings calm the ripples and cap the glow.
 
 **The Asterion binary system.** Two red dwarfs (Asterion A and B, a day and a half round each other) drawn as
 limb-darkened, spotted red-orange discs that flare a few times a day (radiation alerts; Nivalith's auroras brighten a
@@ -91,7 +101,22 @@ circumbinary orbits, seen from orbit as in the references: Lyravia (IMAGE 09: ma
 an octagonal polar vortex, slender pink-violet ringlets that shadow the globe), Cindervale (IMAGE 23: navy crust
 under white sulphate haze), Verdantis (IMAGE 25: turquoise seas, mottled green land, a green upper atmosphere, two
 small moons) and the original Nivalith (silver-violet ice, indigo terrain, black glass fractures, storm belts,
-auroral ovals). The helm computer's Asterion page shows the live system map, each world's data, transfers between the
+auroral ovals). Their maps are made in Blender (`blender/assets/asterion_maps.py`): each world is a shader-node
+material evaluated on the sphere and baked by Cycles into colour, cloud-deck and relief maps 4096 pixels round, loaded
+when a world fills the view (2048 otherwise). Lyravia's bands are combed into fine flow lines that roll up into eddies
+and festoons at their edges, with white storm ovals and a softly ringed octagonal vortex at the pole; Cindervale's
+sulphate haze curls in swirls and filaments over lobate lava plains, a few great shield volcanoes with fingered aprons
+and calderas, cratered steel-blue highlands, glossy mineral flats, the Redglass Basin and the Rift of Mirrors;
+Verdantis has climate belts (rain forest, savanna and dry country, boreal forest, tundra), long mountain chains with
+forested valleys and snow down their crests, sand seas, salt pans and wadis in the dry belts, a boreal lake district,
+turquoise shelves with sediment and plankton swirls, polar ice and broken pack ice, and weather: cyclones that turn
+the right way in each hemisphere, broad frontal bands, the equatorial thunderstorm clusters, honeycomb stratocumulus
+and trade cumulus over the subtropical seas, cirrus; Nivalith's ice sheets are lined by the wind and scoured blue,
+with crevasse fields, indigo ranges of dark rock crests and snow-filled valleys, long double-ridged fracture lines
+and wider pull-apart bands across the plains, salt mirrors cracked into polygons, en-echelon graben of black glass
+and the Amethyst Scar, a great rift with scalloped, layered violet walls, a chaotic block floor and tributary
+canyons. Cloud tops shade themselves where the cover thickens toward the light and stay lit a little past the
+ground's terminator. The helm computer's Asterion page shows the live system map, each world's data, transfers between the
 worlds on the conventional drive (accelerate, turn over, brake into the parking orbit, bent clear of the binary) and
 an orbital survey that files scan results.
 
@@ -213,9 +238,11 @@ to glTF and compressed (`tools/optimize_glb.mjs`, meshopt). Textures are procedu
 
 | Model (runtime file) | Script | What it is | Triangles | Size |
 | --- | --- | --- | ---: | ---: |
-| Warp starship WSV-1 Halcyon (`warpship.glb`) | `warpship.py` | Exterior after IMAGES 01–05: two field rings (red stripe, cyan inner light), bow saucer and bridge canopy, spine with side modules, stern engine, ventral pod doors | 120 k | 2.8 MB |
-| Halcyon interior (`halcyon_int.glb`) | `halcyon_int.py` | Fifteen compartments from the bridge to engineering, with seats, consoles, doors and markers for the game | 159 k | 4.5 MB |
-| Halcyon engine rooms (`halcyon_eng.glb`) | `halcyon_eng.py` | Reactor hall and field-core chamber after IMAGES 06–08 | 101 k | 2.7 MB |
+| Warp starship WSV-1 Halcyon (`warpship.glb`) | `warpship.py` | Exterior after IMAGES 01–05: two field rings (red stripe, cyan inner light), bow saucer and bridge canopy, spine with side modules, stern engine, ventral pod doors | 125 k | 2.5 MB |
+| Halcyon interior (`halcyon_int.glb`) | `halcyon_int.py` | Fifteen compartments from the bridge to engineering, with seats, consoles, doors and markers for the game | 161 k | 4.6 MB |
+| Halcyon engine rooms (`halcyon_eng.glb`) | `halcyon_eng.py` | Reactor hall and field-core chamber after IMAGES 06–08 | 101 k | 2.5 MB |
+| Warp field (`warp_field.glb`, `warp_fabric.glb`) | `warp_field.py` | The bubble's shell (4 shape keys: seed, cruise, two ripple phases) and the sheet of space-time (4 shape keys: York-time warp, sag, two wave phases) | 25 k + 45 k | 1.7 + 1.7 MB |
+| Asterion planet maps (`planet_<world>_{albedo,clouds,normal}[_hi].webp`) | `asterion_maps.py` | Node materials baked by Cycles: colour (alpha = gloss), cloud deck (alpha = cover), relief; 4096 and 2048 px | — | 3–6 MB per world (4096), 1–1.8 MB (2048) |
 | Hibernation capsule (`halcyon_pod.glb`) | `halcyon_pod.py` | Hinged-canopy capsule, animated canopy | 10 k | 0.2 MB |
 | Landing pod (`landing_pod.glb`) | `landing_pod.py` | IMAGES 27–28: orange core, spoked window, side tubes, rear hatch, five legs, cabin with console; one model, four numbered pods | 96 k | 2.4 MB |
 | Pod station (`pod_station.glb`) | `pod_station.py` | Docking column, claws, access bridge, ventral doors of one bay station | 7 k | 0.1 MB |
@@ -270,7 +297,10 @@ and their migration, the sound categories, the science database's labels, and th
 the browser runs behind them, their logs, scene statistics and screenshots, are in
 [`docs/TESTS.md`](docs/TESTS.md): tests A–R pass (D and the reference comparisons by eye), S passes in part
 (gamepads and frame rates on real hardware were not available to test), and test H found a bug in hibernation during
-the warp crossing (the mission clock did not follow the ship), fixed in this part.
+the warp crossing (the mission clock did not follow the ship), fixed in Part 10. Part 11's checks are in the same file:
+a placement audit of five interiors in Blender (services, rails, stairs, signs, screens and walls against the finished
+meshes: no issues), a ray audit of the Halcyon comparing what is drawn with what you collide with, down rays over the
+floors, walks up and down the rebuilt stairs, the warp field frame by frame, and the four Asterion worlds from orbit.
 
 ## Remaining work (by priority)
 

@@ -826,6 +826,9 @@ export class PlatformZone extends Zone {
     const h = o.hal;
     if (h) {
       this.ship.field = h.field; this.ship.sweep = h.sweep; this.ship.bubble = h.bubble; this.eng.field = h.field;
+      this.ship.transient = h.transient; this.ship.transientKind = h.transientKind; this.ship.speed = h.warpSpeed;
+      const cf = g.settings.comfort;
+      this.ship.fx.env = { renderer: g.zone === this ? g.renderer : null, reducedFlashing: cf.reducedFlashing, motionComfort: cf.motionComfort };
       // engagement and exit: a heavy transient through the hull (a flash and a shudder, unless the comfort settings say no)
       if (h.transient > this.lastTransient + 0.5) {
         const cf = g.settings.comfort;
@@ -883,9 +886,9 @@ export class PlatformZone extends Zone {
     this.hudT -= dt;
     if (this.hudT <= 0) {
       this.hudT = 0.2;
-      // strapped into a pod: its seat (the body may still be where it was when it sat down)
+      // seated (a pod's seat, the bridge, a console): the seat, not where the body was when it sat down
       const seat = this.podSeat;
-      const at = seat && this.sitting ? this.sitting.getWorldPosition(_v) : g.player.pos;
+      const at = this.sitting ? this.sitting.getWorldPosition(_v) : g.player.pos;
       const w = this.weight(at);
       ui.set({ clocks: [...o.missionClocks(), { label: 'GRAVITY', value: w < 0.1 ? 'WEIGHTLESS' : `DECK ${w.toFixed(2)} g` }] });
       const r = seat ? pods.get(seat.pod) : null;

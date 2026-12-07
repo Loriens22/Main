@@ -1297,7 +1297,12 @@ export class OrbitZone extends Zone implements OrbitContext {
     const er = this.endurance.root;
     const h = this.hal;
     // the field rings follow the field (both copies of the ship, here and in her interior's zone)
-    if (h) { w.field = h.field; w.sweep = h.sweep; w.bubble = h.bubble; }
+    if (h) {
+      w.field = h.field; w.sweep = h.sweep; w.bubble = h.bubble;
+      w.transient = h.transient; w.transientKind = h.transientKind; w.speed = h.warpSpeed;
+      const cf = this.game.settings.comfort;
+      w.fx.env = { renderer: this.game.zone === this ? this.game.renderer : null, reducedFlashing: cf.reducedFlashing, motionComfort: cf.motionComfort };
+    }
     if (h && (h.away || this.mode === 'warp')) {
       // the frame is the Halcyon's: she flies at its origin (in warp, the frame is her own)
       if (er.visible) er.visible = false;

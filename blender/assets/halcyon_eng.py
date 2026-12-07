@@ -365,6 +365,9 @@ def reactor_hall(F):
         for y in (-49.6, -53.4, -57.2, -61.4):
             D.box((0.14, 0.14, Z1 - ZL), at=(s * CW[1], y, (Z1 + ZL) / 2), mat="paint_gray_dark")
             D.box((0.12, 0.12, Z1 - ZL), at=(s * CW[0], y, (Z1 + ZL) / 2), mat="paint_gray_dark")
+            # (the posts down to the lower level had no collision: you walked through them)
+            C.box((0.14, 0.14, Z1 - ZL - 0.1), at=(s * CW[1], y, (Z1 + ZL) / 2 - 0.05), mat="concrete")
+            C.box((0.12, 0.12, Z1 - ZL - 0.1), at=(s * CW[0], y, (Z1 + ZL) / 2 - 0.05), mat="concrete")
             D.box((CW[1] - CW[0], 0.1, 0.16), at=(s * (CW[0] + CW[1]) / 2, y, Z1 - 0.18), mat="paint_gray_dark")
         # stairs down to the lower level, outboard of the catwalk, from a landing off the catwalk
         F.stairs((s * (CW[1] + 0.75), -51.4 - 21 * 0.28, ZL), (0, 1), 1.3, Z1 - ZL, 21, run=0.28, rails="both")
@@ -396,6 +399,10 @@ def reactor_hall(F):
         C.cyl(0.6, 1.4, at=(x, y, ZL + 0.7), mat="concrete", segs=10)
     for s in (-1, 1):
         F.pipe([(s * 4.7, -58.7, ZL + 0.9), (s * 4.0, -58.7, ZL + 0.9), (s * 4.0, -52.6, ZL + 0.9), (s * 4.0, -52.6, ZL + 2.6), (s * 2.62, -52.6, ZL + 2.6)], r=0.12, mat="paint_orange")
+        # (it runs at waist height across the lower level: solid, like the pumps it feeds)
+        C.box((0.36, 6.46, 0.36), at=(s * 4.0, (-58.7 - 52.6) / 2, ZL + 0.9), mat="concrete")
+        C.box((0.7, 0.36, 0.36), at=(s * 4.35, -58.7, ZL + 0.9), mat="concrete")
+        C.box((0.3, 0.3, 1.7), at=(s * 4.0, -52.6, ZL + 1.75), mat="concrete")
         F.pipe([(s * 6.0, HY1 + 0.6, ZL + 2.4), (s * 6.0, -50.6, ZL + 2.4)], r=0.09, mat="paint_blue")
         F.pipe([(s * 6.2, HY1 + 0.6, ZL + 2.8), (s * 6.2, -50.6, ZL + 2.8)], r=0.07, mat="paint_orange")
         F.tank(T((s * 3.6, -47.4, ZL)), r=0.5, h=2.2, band="paint_orange", legs=False)
