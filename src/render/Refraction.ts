@@ -17,7 +17,7 @@ export function setRefract(m: THREE.Material, on: boolean) {
   if (!u.refract || u.refractOn === on) return;
   const p = m as THREE.MeshPhysicalMaterial;
   u.refractOn = on;
-  p.transmission = on ? 1 : 0;
+  p.transmission = on ? u.trans ?? 1 : 0;
   p.transparent = !on;
   p.opacity = on ? 1 : u.liteOpacity ?? 0.55;
   p.depthWrite = on;

@@ -26,6 +26,9 @@ interface MatSpec {
   atten?: string;
   attenDist?: number;
   dispersion?: number;
+  /** kind 'ice': the share of light that passes through (1 clear; less for frosted ice, whose surface scatters the
+   *  rest and shows its facets in the sun) */
+  trans?: number;
   /** a coat on the upward faces: colour, reach down the sides 0..1, roughness */
   deposit?: [string, number, number?];
   /** thin foliage: sunlight through the leaf 0..1 */
@@ -159,7 +162,7 @@ export class MaterialLibrary {
       const q = this.texQuality;
       const g = q >= 2
         ? new THREE.MeshPhysicalMaterial({
-          color: col, roughness: spec.rough ?? 0.06, metalness: 0, transmission: 1, thickness: spec.thickness ?? 0.5,
+          color: col, roughness: spec.rough ?? 0.06, metalness: 0, transmission: spec.trans ?? 1, thickness: spec.thickness ?? 0.5,
           attenuationColor: new THREE.Color(spec.atten ?? spec.color ?? '#ffffff'), attenuationDistance: spec.attenDist ?? 1.2,
           ior: spec.ior ?? 1.31, dispersion: spec.dispersion ?? 0, specularIntensity: 1, envMapIntensity: 1.3,
           iridescence: spec.iridescence ?? 0, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 120, iridescenceThicknessMaximum: 480,
@@ -181,7 +184,7 @@ export class MaterialLibrary {
       g.userData.noShadow = true;
       // refraction is switched on only while a crystal is near the camera (RefractionGate); further off the same
       // material is drawn see-through
-      if (q >= 2) Object.assign(g.userData, { refract: true, refractOn: true, liteOpacity: spec.opacity ?? 0.55, side: g.side });
+      if (q >= 2) Object.assign(g.userData, { refract: true, refractOn: true, trans: spec.trans ?? 1, liteOpacity: spec.opacity ?? 0.55, side: g.side });
       m = patchWorldMaterial(g, { dust: 0.5, dirt: 0 }, { vao });
     } else {
       const tile = spec.uvMode === 'native' ? 1 : spec.tile ?? 1;

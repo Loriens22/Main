@@ -514,10 +514,199 @@ No errors. Each world was seen from far off, from close in (the 4096 maps loaded
 ![Verdantis: continents, seas, cloud](screenshots/p11_verdantis.jpg)
 ![Nivalith: ice crossed by fracture lines, a long dark rift](screenshots/p11_nivalith.jpg)
 
+## Part 12 · The Asterion surfaces up close
+
+The Part 12 request: a large update to how the surfaces of the new star system's planets look: trees, rocks, animals,
+the habitat and the ground, with fine detail modelled in Blender, realistic shaders, textures and shadows, and
+transparency for ice and crystal, after web research. Everything new was made in Blender by script and in the
+engine's shaders; no outside textures are used (the texture libraries searched for ideas were also unreachable from
+this machine's network, so nothing could have been downloaded).
+
+### Research
+
+What was read, and what it was used for:
+
+| Source | Used for |
+| --- | --- |
+| Mikkelsen, "Practical Real-Time Hex-Tiling" (JCGT 11(3), 2022) | Hiding the repeat of tiled ground textures: a second, turned copy blended in by noise, the higher surface winning where both show |
+| Height-based splat blending (Unity terrain height-blend shaders; Terrain3D's shader design notes) | Blending the terrain's layers by their baked heights, so sand fills between stones and moss tops rise over mud |
+| GPU Gems 3, ch. 16 "Vegetation Procedural Animation and Shading in Crysis" | Sunlight through thin leaves: diffuse light from the lit back face and the bright forward glow toward the sun |
+| Ghost of Tsushima grass (GDC 2021) | Clumped ground cover that thins and fades at its edge instead of stopping |
+| three.js MeshPhysicalMaterial (transmission, thickness, attenuation, IOR, dispersion) | Ice and crystal that refract what is behind them and take on more colour the thicker they are |
+| Production rock shading notes (world-up deposition masks over the normal map) | Dust, rime and moss settled on the upward facets of rock |
+| Blender manual, Render Baking (selected to active, tangent-space normals) | Baking the ground sets from geometry |
+| Dallol (Danakil Depression): salt pillars, crusts, green-yellow-red iron colours; ventifacts and yardangs | Cindervale's brine flats, salt crusts and wind-cut stones |
+| Penitentes (sublimation spikes), rime and hoarfrost (wind-facing feathers, needles, plates) | Nivalith's pinnacles and their rime, the hoarfrost and ice-shard cover |
+| Cypress knees, buttressed swamp trunks, mangrove snorkel roots, beard lichen, foxfire | Verdantis's furrowed bark, beards, moss cushions |
+| Dragon's blood trees (umbrella crowns), Socotra bottle trunks, afroalpine giant rosettes | Lyravia's crowns of single leaves on swollen trunks |
+
+### What was built
+
+**Ground sets** (`blender/assets/asterion_ground.py`, `blender/lib/groundbake.py`). Each of the 23 sets is a square patch
+(2–7 m across, the size of one texture tile) of real geometry built at full size (pebbles and grit, salt polygons with raised rims, brine crust, leaf litter, moss
+cushions and sprigs, frost feathers, red glass blades, scree, bark plates and lenticels), with node materials. Cycles
+bakes it from above into colour, tangent-space normal, and occlusion-roughness-height maps (height in the blue
+channel), at 4096 px and filtered down to 2048, tileable.
+
+| World | Sets |
+| --- | --- |
+| Lyravia | meadow, turf, mineral crust, forest litter, rock; bark (white trees), stalk bark (red stalks) |
+| Cindervale | brine flats, red glass, dust, crust, rock |
+| Verdantis | moss, mud, roots, sporebed, rock; bark |
+| Nivalith | sand, ice, crust, rock, scree |
+
+**Terrain shader.** The five layers are blended by their weights and baked heights. On high texture quality, each
+layer is mixed with a copy turned by about 126° and shifted, through noise, so its tile does not repeat; within about
+14 m the main layer is laid again at 3.7 times the frequency for grain underfoot. Rock is projected on three axes,
+its normals combined by the whiteout blend. Medium and low quality draw the layers at 1024 and 512 px without the
+turned copy.
+
+**Ground cover** (`blender/assets/asterion_cover.py`, 13 patches, 26.6 k triangles in all) round the viewer, turned to
+the slope and shrinking into the ground toward the edge of its radius:
+
+- Lyravia: feather-grass mat and rose pebbles;
+- Cindervale: basalt grit and wind-cut stones, salt crusts, red glass blades;
+- Verdantis: moss cushions and sprigs, litter of twigs, fronds and fungi;
+- Nivalith: clear ice shards with hoarfrost, scree.
+
+**Close-range models.** Plants, spires and pinnacles now have a third level of detail drawn instead of (or on top
+of) the near one within a radius of the viewer:
+
+| World | Model | Close range | Detail |
+| --- | --- | ---: | --- |
+| Lyravia | White trees | 50 m | Crowns subdivided four times, about 5,000 single leaves set like shingles, hanging leafy vines; far crowns' fringes are twisting leaf strands |
+| Lyravia | Cyan clumps | 40 m | About 2,000 leaves, vines |
+| Lyravia | Red stalks | (near) | 40 rings × 36 sides with ribs and bark knots, warty caps with 96 gills |
+| Cindervale | Spires | 95 m | Carved by joints, steps and bedding planes |
+| Nivalith | Pinnacles | 95 m | Chamfered, striated, with rime feathers on the windward side |
+| Verdantis | Spireferns, jaw trees | 90, 70 m | Furrowed bark, beard lichen, moss cushions |
+
+**Materials.**
+
+- Leaves and fronds let the sun through from behind (GPU Gems 3 model), dimmed deep in the crown by the baked
+  occlusion.
+- A coat settles on the upward facets of rock: rose dust on Cindervale, rime on Nivalith, moss on Verdantis and
+  Lyravia.
+- Ice, crystal and glass refract the scene behind them, taking on colour with the distance the light travels inside
+  (Beer–Lambert attenuation, set from the absorption of real ice: about half the red light passes through 1–2 m).
+  Frosted ice lets only part of the light through and scatters the rest, so its facets show in the sun (Nivalith's
+  pinnacles 70 %, its ice blocks 85 %). Refraction is on high texture quality only, and only while one of them is
+  within about 30 m of the camera (`src/render/Refraction.ts`): it makes the renderer draw the whole solid scene a
+  second time, so further off, and below high quality, they are plainly see-through. Crystal chips in the ground
+  cover are always see-through. They cast no black shadow.
+- The ground sets carry height, not metalness, in the blue channel of their ORM maps.
+
+**Animals.** The six Lyravia species re-baked at 2048 px: bloomback 36.7 k triangles (1.37 MB), chorister 25.1 k
+(2.06 MB), veilwalker 11.4 k, monolith 8.2 k, slabber 7.3 k, blub 5.2 k.
+
+**Shadows.** On foot, the sun's shadow map now covers a square ahead of the camera (48 m half-width on high, 64 m on
+ultra), where the ground is in view, instead of one centred on the player. Near plants beyond its reach are drawn
+without casting.
+
+### Bugs found and fixed
+
+| Where | Problem | Fix |
+| --- | --- | --- |
+| Ambient-occlusion bake (Blender toolkit) | A set's parts all stand at the origin when baked, so each part was darkened by every other part overlapping it there (the ground-cover patches came out almost black) | Each part is baked only against itself (`bake_ao_parts`) |
+| Ambient-occlusion bake | A thin two-sided surface was baked only on the side its normal faces: leaves whose winding faced into the crown baked black, and showed as dark flecks over the white crowns | Two-sided faces are baked on both sides and keep the more open one (a closed shape's inside counts as blocked) |
+| Region plants | An empty list of crystals stayed in the scene, which made the renderer draw everything a second time for refraction with no crystal in sight | Empty lists are hidden |
+| Region plants | Every near tree out to 170–260 m was drawn into the shadow map, far outside it | Only plants within its reach cast |
+| White trees (far crowns) | The hanging fringes, straight tapering ribbons, read as icicles | Twisting strands of leaf clusters |
+| Texture copies | A copy of a texture made before its image had loaded was marked for upload at once, and the renderer warned "Texture marked for update but no image data found" | A copy made early waits for the image's load, which marks it |
+| Nivalith ice | The ice blocks and pinnacles drew as solid, saturated blue: their attenuation passed only 12 % of red light through 1.6 m of ice (real ice passes over half), and the pinnacles' glowing blue cores filled their shells | Attenuation set from real ice; frosted, partly transmitting surfaces; paler cores (tuned live in the browser, four variants at a time) |
+| Terrain layers (since Part 9) | The terrain packs its five ground sets into texture arrays and meant to drop the CPU copy once on the GPU, but the callback that did so was made inside the loading loop, and V8 kept the loop's whole scope alive with it, pixel arrays included: 180 MB held at every Asterion site once the sets were 2048 px (45 MB before). Found with a heap snapshot: two 80 MB and one 20 MB array buffers, retained by the callback's scope | The callback is a module-level function that captures nothing. JS heap after a forced collection: Cindervale 344 → 165 MB, Lyravia 397 → 217 MB (Part 11: 214 and 230 MB) |
+| Ice and crystal | One crystal anywhere on screen (a monolith's cube 100 m off, a crystal field on the horizon) made the renderer draw the whole scene twice: 25 M triangles a frame in Lyravia's crystal clearing | Refraction only within about 30 m of a crystal (switched on the material, so animated glows keep working); ground-cover chips never refract |
+
+### Results
+
+**Unit tests.** `npx vitest run`: 117 tests in 15 files, all passing. `npx tsc --noEmit`: no errors.
+`npm run build`: passes (main script 6.4 MB; `dist` 306 MB with the models and textures).
+
+**Refraction near crystals only** (Lyravia, Teal Forest Edge (LZ2), high preset, 1280 × 720, one frame including
+the shadow and refraction passes):
+
+| View | Nearest crystal | Before: calls / triangles | After: calls / triangles | Refraction |
+| --- | ---: | ---: | ---: | --- |
+| A crystal 5 m off | 3.6 m | 1,062 / 15.85 M | 1,062 / 15.85 M | on |
+| The red stalks, 30 m off | 156 m | 1,223 / 24.67 M | 712 / 13.84 M | off |
+| A cyan clump, 10 m off | 122 m | 1,230 / 24.89 M | 717 / 13.99 M | off |
+| The pad, looking across the clearing | 56 m | 771 / 15.51 M | 529 / 8.51 M | off |
+
+**The five landing sites**, measured as in test T (loaded fresh, 300 fixed steps, high preset, 1280 × 720, one frame
+including the shadow passes). "Before" is test T's table (Part 10; Part 11 did not change the surfaces). The JS heap
+is now read after a forced collection with Chrome's precise memory figures; test T's heap column came from Chrome's
+default, coarse and cached, figures and is not comparable, so the Part 11 code was run again for two sites (last
+column).
+
+| Scene | Load (s) | Draw calls | Triangles | Textures | Programs | JS heap (MB) | Errors |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lyravia · Meadow Basin (LZ1) | 15 → 11 | 617 → 700 | 4.72 M → 6.70 M | 185 → 219 | 47 → 56 | 216 (Part 11: 230) | 0 |
+| Lyravia · Teal Forest Edge (LZ2) | 15 → 19 | 469 → 549 | 5.04 M → 8.20 M | 98 → 137 | 49 → 75 | 207 | 0 |
+| Cindervale · Needle Sea Shelf (LZ1) | 18 → 21 | 175 → 187 | 0.68 M → 2.35 M | 58 → 92 | 35 → 45 | 165 (Part 11: 214) | 0 |
+| Verdantis · Mistroot Marsh (LZ1) | 17 → 13 | 191 → 206 | 5.74 M → 5.84 M | 93 → 62 | 50 → 52 | 170 | 0 |
+| Nivalith · Mirror Glacier (LZ1) | 16 → 20 | 207 → 210 | 0.33 M → 1.07 M | 91 → 90 | 43 → 45 | 164 | 0 |
+
+Lyravia keeps its 51 animals (6 species; 18 near at LZ1, 6 at LZ2). Load times on this software-rendered machine
+vary by several seconds from run to run. Verdantis changed least in count: its close-range models replace the near
+ones within 70–90 m rather than adding to them.
+
+**Close views** (`surf_views`: the camera placed by a plant of a kind, or at the pad; high preset, 1280 × 720, one
+frame including the shadow and refraction passes):
+
+| World | View | Draw calls | Triangles | Refraction |
+| --- | --- | ---: | ---: | --- |
+| Lyravia (LZ1) | A white tree, 17 m | 495 | 9.64 M | none near |
+| Lyravia (LZ1) | Among the white trees | 641 | 12.23 M | none near |
+| Lyravia (LZ1) | The meadow underfoot | 613 | 7.28 M | none near |
+| Lyravia (LZ1) | Across the basin | 616 | 6.98 M | none near |
+| Lyravia (LZ2) | A crystal, 5 m | 1,062 | 15.85 M | on |
+| Lyravia (LZ2) | The red stalks, 30 m | 712 | 13.84 M | off |
+| Lyravia (LZ2) | A cyan clump, 10 m | 717 | 13.99 M | off |
+| Cindervale | A spire, 12 m | 216 | 3.47 M | none near |
+| Cindervale | Spires and rubble, 40 m | 448 | 4.39 M | none near |
+| Cindervale | Across the shelf | 354 | 2.67 M | none near |
+| Verdantis | Spireferns | 234 | 7.86 M | none near |
+| Verdantis | Jaw trees, 14 m | 334 | 7.10 M | none near |
+| Verdantis | The marsh underfoot | 343 | 6.43 M | none near |
+| Nivalith | A pinnacle, 12 m | 541 | 2.50 M | on |
+| Nivalith | Ice blocks, 6 m | 720 | 2.84 M | on |
+| Nivalith | The ground underfoot | 346 | 1.58 M | off |
+| Nivalith | Across the glacier | 342 | 1.39 M | off |
+
+No page errors and no texture warnings in any run.
+
+**Screenshots.** Before (left: the start of this part) and after (right), the same view at each world's first
+landing site:
+
+![Before and after: Lyravia, Cindervale, Verdantis, Nivalith](screenshots/p12_before_after.jpg)
+
+The 23 ground sets (colour maps; each also has normal and occlusion-roughness-height maps):
+
+![The 23 ground sets](screenshots/p12_ground_sets.jpg)
+
+![Lyravia: a white tree's crown of single leaves, hanging vines](screenshots/p12_lyravia_whitetree.jpg)
+![Lyravia: among the white trees, the meadow cover and its translucent blades](screenshots/p12_lyravia_forest.jpg)
+![Lyravia: a crystal refracting the meadow behind it](screenshots/p12_lyravia_crystal.jpg)
+![Lyravia: the Teal Forest Edge landing site](screenshots/p12_lyravia_lz2.jpg)
+![Cindervale: spires carved by joints and bedding, fallen slabs](screenshots/p12_cindervale_spires.jpg)
+![Cindervale: the needle field from below](screenshots/p12_cindervale_needles.jpg)
+![Verdantis: jaw trees with beard lichen over the moss and mud](screenshots/p12_verdantis_jawtrees.jpg)
+![Verdantis: spireferns and broadleaves](screenshots/p12_verdantis_spirefern.jpg)
+![Nivalith: clear glacier ice blocks, the snow on their tops](screenshots/p12_nivalith_iceblocks.jpg)
+![Nivalith: a frosted pinnacle](screenshots/p12_nivalith_pinnacle.jpg)
+![Lyravia's six species as re-baked in Blender](screenshots/p12_animals.jpg)
+
 ## Not covered, or covered only in part
 
 - **Frame rates on real devices.** No GPU was available; every run used software rendering. Frame rates on phones,
   tablets and desktop graphics cards, and how each quality preset performs on them, have not been measured.
+- **The Asterion surfaces on real graphics cards.** On the high preset a frame in Lyravia's forests or Verdantis's
+  marsh draws 6–16 million triangles (shadows and, near a crystal, refraction included); whether that holds a good
+  frame rate on a given GPU, and which preset a phone should start on, has not been measured.
+- **Texture libraries.** The CC0 texture sites consulted for Part 12 could not be reached from this machine's
+  network, so every ground, bark and rock texture was made in Blender (which also means none needs a licence).
+- **The animals' shapes.** Part 12 re-baked the six Lyravia species' textures at 2048 px and kept their block-built
+  shapes, the style of their reference images.
 - **Gamepads.** The input layer reads a standard gamepad for walking, flying and the helm, but no physical gamepad was
   connected here, so gamepad play is untested. The pod console, the field actions and the bridge commands are mouse
   and touch only.

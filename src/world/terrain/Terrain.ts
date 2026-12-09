@@ -60,6 +60,13 @@ function neutralArray(rgba: [number, number, number, number], layers: number, sr
 
 const TEX = (set: string, map: string) => `${import.meta.env.BASE_URL}assets/textures/${set}_${map}.webp`;
 
+/**
+ * Drops a layer array's CPU copy once it is on the GPU. Defined here, outside the loader, on purpose: a callback made
+ * inside the loop would keep that loop's whole scope alive, the pixel array with it (the five 2048-px layers of each
+ * map kind are 80 MB).
+ */
+function dropCpuCopy(t: THREE.Texture) { (t.image as { data: unknown }).data = null; }
+
 /** Quadtree level-of-detail terrain streamed around the camera, meshed in a worker. */
 export class Terrain {
   group = new THREE.Group();
@@ -215,7 +222,7 @@ export class Terrain {
       t.anisotropy = materials.anisotropy;
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       // once on the GPU the CPU copy is not needed
-      t.onUpdate = () => { (t.image as any).data = null; };
+      t.onUpdate = dropCpuCopy;
       t.needsUpdate = true;
       const old = this.uniforms[key].value as THREE.Texture;
       this.uniforms[key].value = t;
