@@ -140,7 +140,20 @@ export class Ecosystem {
       this.group.add(c.root);
       c.place(ind.pos, ind.heading, this.world.habitat);
       c.home.copy(ind.home);
-      c.root.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = def.size[1] > 0.5; o.frustumCulled = false; } });
+      c.root.traverse((o) => {
+        const mesh = o as THREE.SkinnedMesh;
+        if (!mesh.isMesh) return;
+        mesh.castShadow = def.size[1] > 0.5;
+        // drawn only when in view (and, for the shadow, when inside the shadow map): a skinned body's bounds are its
+        // rest pose's, widened for the reach of its limbs, and follow the animal as it moves
+        if (mesh.isSkinnedMesh) {
+          const g = mesh.geometry;
+          if (!g.boundingSphere) g.computeBoundingSphere();
+          mesh.boundingSphere = g.boundingSphere!.clone();
+          mesh.boundingSphere.radius *= 1.5;
+        }
+        mesh.frustumCulled = true;
+      });
       this.live.set(ind.id, c);
       this.onSpawn?.(c);
     } finally {

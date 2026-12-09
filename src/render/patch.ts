@@ -54,6 +54,17 @@ export interface SurfaceParams {
   translucency?: number;
 }
 
+/** the value noise that breaks up the edge of a deposit (also used by the impostor capture: world/region/Impostor.ts) */
+export const DEPOSIT_NOISE_GLSL = /* glsl */ `
+float depH( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+float depN( vec3 x ) {
+  vec3 i = floor( x ), f = fract( x );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( mix( depH( i ), depH( i + vec3( 1.0, 0.0, 0.0 ) ), f.x ), mix( depH( i + vec3( 0.0, 1.0, 0.0 ) ), depH( i + vec3( 1.0, 1.0, 0.0 ) ), f.x ), f.y ),
+              mix( mix( depH( i + vec3( 0.0, 0.0, 1.0 ) ), depH( i + vec3( 1.0, 0.0, 1.0 ) ), f.x ), mix( depH( i + vec3( 0.0, 1.0, 1.0 ) ), depH( i + 1.0 ), f.x ), f.y ), f.z );
+}
+`;
+
 const VERT_PARS = /* glsl */ `
 varying vec3 vWPos;
 #ifdef USE_VAO
@@ -97,13 +108,7 @@ varying vec4 vVAO;
 #ifdef USE_DEPOSIT
 uniform vec4 uDeposit; // colour, reach
 uniform float uDepositR;
-float depH( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
-float depN( vec3 x ) {
-  vec3 i = floor( x ), f = fract( x );
-  f = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( mix( depH( i ), depH( i + vec3( 1.0, 0.0, 0.0 ) ), f.x ), mix( depH( i + vec3( 0.0, 1.0, 0.0 ) ), depH( i + vec3( 1.0, 1.0, 0.0 ) ), f.x ), f.y ),
-              mix( mix( depH( i + vec3( 0.0, 0.0, 1.0 ) ), depH( i + vec3( 1.0, 0.0, 1.0 ) ), f.x ), mix( depH( i + vec3( 0.0, 1.0, 1.0 ) ), depH( i + 1.0 ), f.x ), f.y ), f.z );
-}
+${DEPOSIT_NOISE_GLSL}
 #endif
 #ifdef USE_FOLIAGE
 uniform vec3 uSunColT;
@@ -269,6 +274,8 @@ export function patchWorldMaterial<T extends THREE.Material>(m: T, p: SurfacePar
   const wearP = new THREE.Vector4(p.wear ?? 0, p.dirt ?? 0.6, p.dust ?? 1, p.glass ? 1 : 0);
   const edgeColor = new THREE.Color(p.edgeColor ?? 0x9a9a9a);
   mm.userData.wearP = wearP;
+  // (the impostor capture reads the surface parameters: deposit, translucency, edge colour)
+  mm.userData.surf = p;
   const prev = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     prev?.call(m, shader, renderer);

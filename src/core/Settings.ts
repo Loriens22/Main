@@ -20,14 +20,15 @@ export interface GraphicsSettings {
   filmGrain: boolean;
   lensEffects: boolean;
   fpsCap: number; // 0 = uncapped (display refresh)
+  adaptive: boolean; // lower the resolution and the plants' detail when frames run slow
 }
 
 export const PRESETS: Record<PresetName, Omit<GraphicsSettings, 'preset'>> = {
-  cinematic: { resolutionScale: 1.0, textureQuality: 2, shadowQuality: 3, reflections: 2, ambientOcclusion: 2, volumetrics: 2, atmosphere: 2, water: 2, viewDistance: 1.4, vegetation: 1.4, antialiasing: 2, bloom: true, motionBlur: true, filmGrain: true, lensEffects: true, fpsCap: 0 },
-  ultra:     { resolutionScale: 1.0, textureQuality: 2, shadowQuality: 3, reflections: 2, ambientOcclusion: 2, volumetrics: 2, atmosphere: 2, water: 2, viewDistance: 1.2, vegetation: 1.2, antialiasing: 2, bloom: true, motionBlur: false, filmGrain: true, lensEffects: true, fpsCap: 0 },
-  high:      { resolutionScale: 1.0, textureQuality: 2, shadowQuality: 2, reflections: 1, ambientOcclusion: 1, volumetrics: 1, atmosphere: 1, water: 1, viewDistance: 1.0, vegetation: 1.0, antialiasing: 1, bloom: true, motionBlur: false, filmGrain: true, lensEffects: true, fpsCap: 0 },
-  medium:    { resolutionScale: 0.85, textureQuality: 1, shadowQuality: 1, reflections: 1, ambientOcclusion: 0, volumetrics: 1, atmosphere: 1, water: 1, viewDistance: 0.8, vegetation: 0.7, antialiasing: 1, bloom: true, motionBlur: false, filmGrain: false, lensEffects: false, fpsCap: 0 },
-  performance: { resolutionScale: 0.6, textureQuality: 0, shadowQuality: 0, reflections: 0, ambientOcclusion: 0, volumetrics: 0, atmosphere: 0, water: 0, viewDistance: 0.6, vegetation: 0.4, antialiasing: 0, bloom: false, motionBlur: false, filmGrain: false, lensEffects: false, fpsCap: 0 },
+  cinematic: { resolutionScale: 1.0, textureQuality: 2, shadowQuality: 3, reflections: 2, ambientOcclusion: 2, volumetrics: 2, atmosphere: 2, water: 2, viewDistance: 1.4, vegetation: 1.4, antialiasing: 2, bloom: true, motionBlur: true, filmGrain: true, lensEffects: true, fpsCap: 0, adaptive: true },
+  ultra:     { resolutionScale: 1.0, textureQuality: 2, shadowQuality: 3, reflections: 2, ambientOcclusion: 2, volumetrics: 2, atmosphere: 2, water: 2, viewDistance: 1.2, vegetation: 1.2, antialiasing: 2, bloom: true, motionBlur: false, filmGrain: true, lensEffects: true, fpsCap: 0, adaptive: true },
+  high:      { resolutionScale: 1.0, textureQuality: 2, shadowQuality: 2, reflections: 1, ambientOcclusion: 1, volumetrics: 1, atmosphere: 1, water: 1, viewDistance: 1.0, vegetation: 1.0, antialiasing: 1, bloom: true, motionBlur: false, filmGrain: true, lensEffects: true, fpsCap: 0, adaptive: true },
+  medium:    { resolutionScale: 0.85, textureQuality: 1, shadowQuality: 1, reflections: 1, ambientOcclusion: 0, volumetrics: 1, atmosphere: 1, water: 1, viewDistance: 0.8, vegetation: 0.7, antialiasing: 1, bloom: true, motionBlur: false, filmGrain: false, lensEffects: false, fpsCap: 0, adaptive: true },
+  performance: { resolutionScale: 0.6, textureQuality: 0, shadowQuality: 0, reflections: 0, ambientOcclusion: 0, volumetrics: 0, atmosphere: 0, water: 0, viewDistance: 0.6, vegetation: 0.4, antialiasing: 0, bloom: false, motionBlur: false, filmGrain: false, lensEffects: false, fpsCap: 0, adaptive: true },
 };
 
 export interface AudioSettings {
@@ -145,13 +146,14 @@ export class Settings {
   get comfort() { return this.data.comfort; }
 
   applyPreset(p: PresetName) {
-    this.data.graphics = { preset: p, ...PRESETS[p] };
+    // the adaptive-quality switch is not part of a preset: it stays as the player left it
+    this.data.graphics = { preset: p, ...PRESETS[p], adaptive: this.data.graphics.adaptive };
     this.changed('graphics');
   }
 
   setGraphics<K extends keyof GraphicsSettings>(k: K, v: GraphicsSettings[K]) {
     this.data.graphics[k] = v;
-    if (k !== 'preset') this.data.graphics.preset = 'custom';
+    if (k !== 'preset' && k !== 'adaptive') this.data.graphics.preset = 'custom';
     this.changed('graphics');
   }
 

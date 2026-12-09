@@ -31,6 +31,7 @@ import { FrozenClouds } from '../../render/FrozenClouds';
 import { RefractionGate } from '../../render/Refraction';
 import { Model } from '../../render/Assets';
 import type { PartSource } from '../region/RegionFlora';
+import { setImpostorRenderer } from '../region/Impostor';
 import { Building } from '../Building';
 import { GIANT } from './Giants';
 import { WaveRide } from './WaveRide';
@@ -475,6 +476,7 @@ export class SurfaceZone extends Zone {
     g.renderer.spaceScene.add(this.stars.group, this.view.group);
     this.sky.setVisible(true);
     g.renderer.preRender.push(this.place);
+    setImpostorRenderer(g.renderer.gl);
     g.renderer.setLook(this.look(), true);
     g.interactions.occlusion = null;
     const flight = g.services.flight as Flight;
@@ -527,6 +529,8 @@ export class SurfaceZone extends Zone {
 
   /** the camera in the system frame, the background placed around it */
   place = (cam: THREE.PerspectiveCamera) => {
+    // the plants in view first in their instance lists (the camera is final only now)
+    (this.ly?.flora ?? this.region?.flora)?.cull(cam);
     cam.getWorldPosition(_v);
     const { e, u, s } = this.axes;
     for (let i = 0; i < 3; i++) this.camSys[i] = this.siteSys[i] + e[i] * _v.x + u[i] * _v.y + s[i] * _v.z;
@@ -976,11 +980,16 @@ export class SurfaceZone extends Zone {
     const ground = this.terrain ? this.terrain.source.height(_v.x, _v.z) : 0;
     this.sky.update(dt, _v, Math.max(2, _v.y - ground + 2));
     this.ly?.update(dt, _v, this.sky.sunDir.y);
+    // adaptive quality: the plants' tiers pull in, and the ground's tiles split a little later
+    const lod = g.governor.current.lod;
+    this.terrain?.setDetail(g.settings.g.viewDistance * (0.55 + 0.45 * lod));
+    this.ly?.flora?.setLod(lod);
     this.ly?.flora?.update(_v, g.player.pos);
     const rg = this.region;
     if (rg) {
       const r = g.renderer;
       rg.update(dt, _v, r.height / (2 * Math.tan(((r.camera as THREE.PerspectiveCamera).fov * Math.PI) / 360)));
+      rg.flora?.setLod(lod);
       rg.flora?.update(_v, g.player.pos);
       REGION_WORLDS[this.body.id]?.tick?.(rg, { t: this.sky.clock ?? 0, sunA: this.sky.sunDir, sunB: this.sky.second?.dir ?? null });
       this.survey?.update(dt);

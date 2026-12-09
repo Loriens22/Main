@@ -48,9 +48,12 @@ import { seatRangerCrew } from './mission/crew';
 import { installSaves, pendingLoad, restoreGame } from './world/SaveGame';
 import { saveStore } from './core/SaveStore';
 import { SurfaceZone } from './world/space/SurfaceZone';
+import { benchRedirect, runBenchStep } from './core/Benchmark';
 import { state, surfacePoint } from './space/Ephemeris';
 
 async function boot() {
+  // the benchmark (?bench=1) starts by going to its first landing site
+  if (benchRedirect(new URLSearchParams(location.search))) return;
   const canvas = document.getElementById('view') as HTMLCanvasElement;
   const game = new Game(canvas);
   mountUI(game);
@@ -264,6 +267,7 @@ async function boot() {
       game.player.teleport(new THREE.Vector3(9, 2, 9), 2.3);
       ui.set({ mode: 'foot' });
     } else surface.board();
+    if (params.has('bench')) void runBenchStep(game, params);
     return;
   }
 

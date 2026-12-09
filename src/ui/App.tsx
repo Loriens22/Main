@@ -95,6 +95,7 @@ function SettingsBody({ game, tab }: { game: Game; tab: string }) {
       <Row label="Anti-aliasing"><Seg value={g.antialiasing} options={[[0, 'Off'], [1, 'SMAA'], [2, 'SMAA High']]} onChange={(v) => setG('antialiasing', v)} /></Row>
       <Row label="Texture quality"><Seg value={g.textureQuality} options={LVL3} onChange={(v) => setG('textureQuality', v)} /></Row>
       <Row label="Frame-rate cap"><Seg value={g.fpsCap} options={[[0, 'Display'], [30, '30'], [60, '60'], [120, '120']]} onChange={(v) => setG('fpsCap', v)} /></Row>
+      <Row label="Adaptive quality" hint="When frames run slow, lowers the drawing resolution and pulls in the plants' detail, then raises them again once there is headroom. The preset's other choices stay as set."><Toggle on={g.adaptive} onChange={(v) => setG('adaptive', v)} /></Row>
       <h3>Lighting</h3>
       <Row label="Shadow quality"><Seg value={g.shadowQuality} options={[[0, 'Off'], [1, 'Low'], [2, 'Medium'], [3, 'High']]} onChange={(v) => setG('shadowQuality', v)} /></Row>
       <Row label="Reflections" hint="Environment lighting resolution and refresh rate"><Seg value={g.reflections} options={LVL3} onChange={(v) => setG('reflections', v)} /></Row>

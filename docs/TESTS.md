@@ -5,9 +5,9 @@ result below comes from a run of the game itself; nothing is estimated or copied
 
 ## How the tests were run
 
-- **Unit tests** (`npm test`, vitest): 117 tests in 15 files, all passing. They cover the simulation without a
-  browser: orbital mechanics, guidance, the pods, the warp flight, the worlds' data, saves, sound routing and the
-  science database.
+- **Unit tests** (`npm test`, vitest): 128 tests in 16 files, all passing. They cover the simulation without a
+  browser: orbital mechanics, guidance, the pods, the warp flight, the worlds' data, saves, sound routing, the
+  science database, and (Part 13) the adaptive-quality governor and the impostors' view directions.
 - **Browser runs**: scripted sessions of the real game in headless Chromium, driving it through its own input and
   commands (walking with the movement axis, clicking the game's buttons, tapping on a phone-sized screen), logging its
   state and taking screenshots. The machine has **no GPU**: WebGL runs on SwiftShader (software). Frame rates in these
@@ -369,6 +369,7 @@ cradle, 1280 × 720) held steady: JS heap 173 →
 | `audio.test.ts` | 2 | Sound categories, the sounds section 31 names |
 | `science.test.ts` | 3 | Every statement labelled, all four kinds used, warp kept speculative, the four worlds' pages consistent |
 | `acceptance.test.ts` | 6 | Test I (system map), test R (repair, emergency reserve, RECALL POD), the section 30 invariants |
+| `perf.test.ts` | 11 | Part 13: the adaptive-quality governor (stays at full quality while frames keep up, steps down on slow frames and further on far slower ones, climbs back with growing waits after a failed try, is not dragged down by a browser held at 30 fps, takes a frame-rate cap as its target, ignores hitches, lowers resolution and plant detail monotonically); the impostors' 64 view directions (each maps back to its own frame, 28 horizon frames all round, the nearest frame within 18° of any view, right-handed orthonormal frame bases) |
 
 ## Part 11 · Details, the warp field, the Asterion worlds
 
@@ -696,13 +697,205 @@ The 23 ground sets (colour maps; each also has normal and occlusion-roughness-he
 ![Nivalith: a frosted pinnacle](screenshots/p12_nivalith_pinnacle.jpg)
 ![Lyravia's six species as re-baked in Blender](screenshots/p12_animals.jpg)
 
+## Part 13 · Frame cost on real devices
+
+Part 12 left the Asterion surfaces heavy: on the high preset a frame in Lyravia's forests or Verdantis's marsh drew
+6–16 million triangles, Cindervale and Nivalith 1–4.5 million, and nothing in the game adapted to the device it ran
+on. This part finds where those triangles went, removes most of them without changing what the player sees, lets
+the game hold its frame rate on a slow device by itself, and adds a benchmark that measures a real device.
+
+### Where the triangles went
+
+Every plant's instance list held every plant of its tier round the viewer, in all directions, and the lists are not
+frustum-culled as a whole (three.js culls a mesh, not its instances): the trees behind the camera cost as much as
+those in front. Measured per tier (`RegionFlora` lists, high preset, one frame including the shadow pass):
+
+| View | Largest items | Their triangles |
+| --- | --- | ---: |
+| Lyravia LZ1, among the white trees (12.23 M) | far white trees: 7,853 copies of a 296-triangle model | 2.32 M |
+| | close-up white trees within 50 m: 37 × 39–49 k, drawn again into the shadow map | 1.69 M + 1.69 M |
+| | near white trees beyond the shadow map's reach (to 170 m) | 1.37 M |
+| | far red stalks | 1.10 M |
+| | ground cover (turf patches of 1,830 triangles) | 1.02 M |
+| Lyravia LZ2, the red stalks (13.84 M) | far red stalks: 5,598 copies | 2.08 M |
+| | far white trees / near white trees beyond the shadow map | 1.24 M / 1.68 M |
+| Cindervale, spires and rubble (4.39 M) | grit ground cover (3,260–3,700 triangles a patch) | 2.27 M |
+| Verdantis, spireferns (7.87 M) | far spireferns: 1,545 copies of 1,360 triangles | 2.10 M |
+| | moss cover / grass / far grass | 1.41 M / 0.64 M / 0.43 M |
+| | spine bushes and jaw trees out to 160–240 m | 1.27 M |
+| Every Lyravia view | the animals: drawn in every direction and into the shadow map (frustum culling off) | 0.35–0.6 M |
+
+### What was built
+
+- **Impostors** (`world/region/Impostor.ts`). A far tree is a single card (two triangles) showing a picture of its
+  own full model. The pictures are taken when a world is entered, on the player's GPU, from the same models and
+  textures (nothing to download): 64 directions over the upper hemisphere on a hemi-octahedral grid (8 × 8 frames;
+  the edge frames look exactly along the horizon, the usual view from the ground), all 64 in one draw, into a colour
+  atlas (with the materials' baked occlusion, cavity dirt and deposits) and a normal atlas (with how much light the
+  leaves let through). The card turns to the nearest frame in the tree's own frame (so leaning, stretched and turned
+  trees stay right) and is lit like any surface from the stored normals: by both stars as they move, the sky, the
+  fog, and sunlight through the leaves. Colour is stored premultiplied so smaller mip levels keep the right colour at
+  the edges, and the alpha test widens with the mip level so that distant trees keep their coverage. Used for the
+  white trees (beyond 90 m), the red stalks (140 m) and the cyan clumps (80 m) on Lyravia, and the spireferns
+  (110 m), jaw trees (90 m), spine bushes (70 m) and glass-leaf plants (80 m) on Verdantis, and never nearer than the
+  shadow map's reach, so every tree that casts a shadow in view is a real model. Until a kind's pictures are taken
+  (its textures still loading) its old far model stands in.
+- **Plants in view first.** Each instance list is sorted each time the camera turns 4° or moves a tenth of the way to
+  its nearest plant: the plants whose bounding spheres meet the view (widened by a margin) go first, and the main pass
+  draws only those; the shadow pass draws them all, since a tree behind the camera can throw its shadow into view.
+- **Shadows of the close-up trees.** A close-up white tree (39–49 k triangles) casts its shadow with its near model
+  (6 k), drawn into the shadow map only: the shadow is the same shape at the shadow map's resolution.
+- **Ground cover thins with distance.** Each cover patch is split into its separate pieces (blades, sprigs, pebbles,
+  chips, cushions) and the pieces are ranked by size, largest first. From about a fifth of the cover's radius (4 m on
+  high) the smaller two thirds shrink into their own bases one by one, smallest first, all gone by a third (7 m);
+  beyond 9 m a lighter copy holding only the larger third is drawn. The moss cushions, stones and grass tufts that
+  still read at that distance stay; what goes is centimetre-sized and under a pixel wide there. Nothing pops: a piece
+  has shrunk away before its patch changes model.
+- **Animals drawn only in view.** Their skinned meshes are culled against the view and the shadow map's box with the
+  bounds of their rest pose, widened by half for the reach of their limbs.
+- **Adaptive quality** (`render/Governor.ts`; Settings → Graphics → Adaptive quality, on by default and kept when the
+  preset changes). The game times every frame; over windows of 40 frames it takes the 80th percentile, and when two
+  windows in a row are slower than 55 frames a second (or the frame-rate cap), it steps down one of five levels
+  (two if far slower). Each level lowers the drawing resolution (to 87, 76, 67, 58 and 50 %) and, from the second,
+  pulls in the plants' close-up, near and ground-cover tiers (to 85, 72, 62 and 52 % of their radii) and the ground's
+  tile detail. After 6 s at the target it tries the level above, and waits twice as long (up to 64 s) whenever a step
+  up had to be undone. If two steps down bring no gain, the limit is not the GPU (a display or battery saver holding
+  30 frames a second): it goes back up and takes that rate as its target. Frames over 250 ms (loading, a tab in the
+  background) and the 3 s after a zone switch are ignored.
+- **Benchmark** (`core/Benchmark.ts`): see below.
+
+### Results
+
+**Unit tests.** `npx vitest run`: 128 tests in 16 files, all passing (Part 13 adds `perf.test.ts`, 11 tests).
+`npx tsc --noEmit`: no errors. `npm run build`: passes.
+
+**Close views, high preset** (the same views as Part 12's table plus each site's pad view; 1280 × 720, one frame
+including the shadow and refraction passes; "before" is the Part 12 code, run again for this table):
+
+| World | View | Draw calls | Triangles | Fewer by |
+| --- | --- | ---: | ---: | ---: |
+| Lyravia (LZ1) | A white tree, 17 m | 495 → 291 | 9.64 M → **1.80 M** | 5.4× |
+| Lyravia (LZ1) | Among the white trees | 641 → 506 | 12.23 M → **3.02 M** | 4.0× |
+| Lyravia (LZ1) | The meadow underfoot | 613 → 363 | 7.28 M → **1.12 M** | 6.5× |
+| Lyravia (LZ1) | Across the basin | 616 → 363 | 6.98 M → **1.03 M** | 6.8× |
+| Lyravia (LZ2) | A crystal, 5 m (refraction on) | 1,062 → 973 | 15.85 M → **3.30 M** | 4.8× |
+| Lyravia (LZ2) | The red stalks, 30 m | 712 → 636 | 13.84 M → **3.50 M** | 4.0× |
+| Lyravia (LZ2) | A cyan clump, 10 m | 717 → 645 | 13.99 M → **3.67 M** | 3.8× |
+| Lyravia (LZ2) | The pad, looking across the clearing | 783 → 400 | 15.71 M → **1.52 M** | 10.3× |
+| Cindervale | A spire, 12 m | 216 → 231 | 3.47 M → **1.07 M** | 3.2× |
+| Cindervale | Spires and rubble, 40 m | 448 → 466 | 4.39 M → **1.46 M** | 3.0× |
+| Cindervale | Across the shelf | 354 → 367 | 2.67 M → **0.97 M** | 2.7× |
+| Verdantis | Spireferns | 238 → 228 | 7.87 M → **2.22 M** | 3.5× |
+| Verdantis | Jaw trees, 14 m | 352 → 346 | 7.13 M → **2.16 M** | 3.3× |
+| Verdantis | The marsh underfoot | 343 → 332 | 6.43 M → **1.44 M** | 4.5× |
+| Verdantis | The pad, looking across the marsh | 341 → 330 | 6.16 M → **1.32 M** | 4.7× |
+| Nivalith | A pinnacle, 12 m | 541 → 385 | 2.50 M → **0.77 M** | 3.3× |
+| Nivalith | Ice blocks, 6 m (refraction on) | 720 → 725 | 2.84 M → **1.42 M** | 2.0× |
+| Nivalith | The ground underfoot | 346 → 356 | 1.58 M → **0.76 M** | 2.1× |
+| Nivalith | Across the glacier | 342 → 353 | 1.39 M → **0.68 M** | 2.1× |
+
+On the high preset a frame on the Asterion surfaces now draws 0.7–3.7 million triangles (it was 1.4–16 million; two
+to ten times fewer in each view), and 1.0–3.7 million in Lyravia's forests and Verdantis's marsh. The largest share
+left is the white trees' close-up crowns (about 45 k triangles each within 50 m: 1.2 M of the 3.7 M by the cyan
+clump), kept because they are what makes the forest read up close; adaptive quality pulls their radius in on a slow
+device. Where draw calls rose slightly (Cindervale, Nivalith), it is the ground cover's lighter copies, drawn as
+instance lists of their own.
+
+**Other presets** (the heaviest close view of each world; medium and performance as the presets set them, which
+turns the ice's refraction off):
+
+| View | High | Medium | Performance |
+| --- | ---: | ---: | ---: |
+| Lyravia (LZ1), among the white trees | 12.23 M → **3.02 M** | 6.62 M → **1.96 M** | 2.16 M → **0.91 M** |
+| Lyravia (LZ2), the red stalks | 13.84 M → **3.50 M** | 6.87 M → **1.89 M** | 1.95 M → **0.63 M** |
+| Cindervale, spires and rubble | 4.39 M → **1.46 M** | 1.41 M → **0.70 M** | 0.83 M → **0.48 M** |
+| Verdantis, spireferns | 7.87 M → **2.22 M** | 4.36 M → **1.47 M** | 1.37 M → **0.47 M** |
+| Nivalith, ice blocks (refraction on high only) | 2.84 M → **1.42 M** | 0.99 M → **0.56 M** | 0.40 M → **0.27 M** |
+
+**Adaptive quality in the running game** (`gov_check`: Lyravia LZ1, high preset, 960 × 540; the governor fed frame
+times from a model of a GPU-bound device, 50 ms a frame at full resolution and less in proportion to the pixels
+drawn, and from fixed rates; the resolution, the plants' level of detail and the triangles read back from the game):
+
+| Situation | Level | Drawing buffer | Plant detail | Plants' triangles in view | Frame triangles |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Start | 0 | 960 × 540 | 1.00 | 401 k | 0.98 M |
+| GPU-bound device, after 80 frames (about 3 s) | 4 | 556 × 313 | 0.62 | 112 k | 0.64 M |
+| … after 160 frames | 5 | 480 × 270 | 0.52 | 83 k | 0.66 M |
+| … after 4,400 frames (20 ms a frame: held, no oscillation) | 5 | 480 × 270 | 0.52 | 83 k | 0.66 M |
+| A browser held at 30 fps whatever is drawn, 480 frames | 0 | 960 × 540 | 1.00 | 401 k | 0.98 M |
+| From the lowest level, 12 ms frames: after 600 / 1,200 / 1,800 / 2,400 / 3,000 frames | 4 / 3 / 2 / 1 / 0 | 556 × 313 … 960 × 540 | 0.62 … 1.00 | 112 k … 401 k | 0.69 … 0.99 M |
+| Level 3, then Adaptive quality switched off in Settings | 0 | 960 × 540 | 1.00 | 401 k | 0.99 M |
+
+The steps up come about 6 s apart (each needs 6 s of frames at the target; after a step up that had to be undone,
+the wait doubles). On the 30 fps-locked browser the governor stepped
+down twice, saw no gain, went back to full quality and took 30 fps as its target, as intended. With constant 50 ms
+frames (a device too slow at any level) it does the same: in this machine's software rendering, where frames take
+seconds, it ignores the frames entirely (over 250 ms).
+
+**The benchmark, end to end** (`bench_run`: `?bench=1&bsec=4` in a fresh browser; it detected the medium preset, as
+a 4-core machine does): the five sites in order, each a page load of its own, the table after 591 s with no page
+errors. The frame rates in it are this machine's software renderer (0.3–3.4 frames a second on average; the medians
+of 16.7 ms come from bursts of quick frames between stalls of several seconds) and mean nothing for a real device;
+the table says so itself when the GPU's name shows software rendering (SwiftShader, llvmpipe), as it would for a
+player whose browser has hardware acceleration switched off. The triangles of a frame at the five landing sites on
+medium, averaged over the turn: 0.52, 0.76, 0.40, 0.69 and 0.25 M (the heaviest frame 0.55, 0.78, 0.42, 0.70 and
+0.28 M).
+
+![The benchmark's table at the end of a run (here on this machine's software renderer)](screenshots/p13_benchmark.jpg)
+
+**Screenshots.** Before (left) and after (right), the same view:
+
+![Before and after: Lyravia's forest and red stalks, Verdantis, Cindervale](screenshots/p13_before_after.jpg)
+
+The far trees, enlarged (the old far models above, the impostors below; at normal size a far tree is a few pixels):
+
+![Far trees: far models and impostors](screenshots/p13_impostors.jpg)
+
+**The impostor hand-over.** The same white tree through a 12° lens (about six times the normal magnification) from
+95 m, where it and the trees behind it are impostors, and from 85 m, where it is the full model: colour, shading,
+crown shape and hanging vines match; the bark is a little softer on the card.
+
+![A white tree at 95 m (impostor) and 85 m (model), through a narrow lens](screenshots/p13_handover.jpg)
+
+**Memory.** Each impostor holds a colour atlas of 1024 × 1024 and a normal atlas of 512 × 512 (with their mip levels
+about 7 MB of GPU memory per plant model at high texture quality, 4 MB at medium, 2 MB at low): about 49 MB on
+Lyravia (seven models) and 35 MB on Verdantis (five). The depth buffer used to take the pictures is freed straight
+after (an earlier version kept it: 5 MB more per model).
+
+### Bugs found and fixed
+
+| Where | What went wrong | Fix |
+| --- | --- | --- |
+| Ground cover | The first thinning ranked a patch's pieces at random, so two thirds of Verdantis's moss cushions vanished from 7 m out: the marsh floor looked visibly barer than before | Pieces ranked by size: cushions, stones and tufts are kept, sprigs and grit go first. The marsh's triangles did not change (1.32 M by the pad either way); Cindervale's rose by 8 % (1.35 → 1.46 M among the rubble), its larger pebbles now kept |
+| Impostors | The render targets kept a depth buffer (1–5 MB each) for the rest of the visit | A depth texture of its own per bake, freed when the pictures are taken |
+| Governor test | A first check fed constant 50 ms frames and the governor went back to full quality, which looked wrong; it is the rule for a device whose frame time does not fall with the quality (a locked display), so the check now models a GPU-bound device | Test corrected; behaviour kept |
+| Benchmark | The triangles came from one frame (the 30th of the turn, or the last on a very slow device), so they depended on where the camera happened to face: two runs here gave 0.71 and 0.53 M at the same site | Draw calls and triangles averaged over every frame of the turn, and the peak frame shown beside them |
+| Benchmark | The size shown as "screen" was the drawing buffer (1088 × 612 for a 1280 × 720 window on medium) | Labelled as the drawing buffer, with the window size and pixel ratio beside it |
+
+### Measuring a device
+
+Open the game with `?bench=1` added to its address, for example
+`https://loriens22.github.io/Beyound-Endurance-New-2/?bench=1`. It loads the five Asterion landing sites in turn
+(each a fresh page load, as a landing is) and at each, once the ground, the plants and the impostors are in, turns
+the camera through a full circle at eye height: 3 s to warm up, then 15 s measured with adaptive quality held off,
+so the numbers belong to the preset. At the end a table shows each site's average frame rate, its slowest 1 % of
+frames, the median, 95th-percentile and worst frame times, the draw calls and triangles of a frame (averaged over
+the turn) and the most triangles of any frame, with the GPU's name and the size of the drawing buffer (the window
+times the device pixel ratio times the preset's resolution scale); **Copy results** puts it on the clipboard as
+text. Options: `&preset=medium` (or
+`performance`, `high`, `ultra`, `cinematic`) to measure a preset, `&bsec=30` for longer runs.
+
 ## Not covered, or covered only in part
 
-- **Frame rates on real devices.** No GPU was available; every run used software rendering. Frame rates on phones,
-  tablets and desktop graphics cards, and how each quality preset performs on them, have not been measured.
-- **The Asterion surfaces on real graphics cards.** On the high preset a frame in Lyravia's forests or Verdantis's
-  marsh draws 6–16 million triangles (shadows and, near a crystal, refraction included); whether that holds a good
-  frame rate on a given GPU, and which preset a phone should start on, has not been measured.
+- **Frame rates on real devices.** No GPU was available and no device was attached; every run used software
+  rendering. Frame rates on phones, tablets and desktop graphics cards, and how each quality preset performs on them,
+  have still not been measured here. Since Part 13 the game measures them itself: open it with `?bench=1` on the
+  device (about three minutes for the five landing sites; **Copy results** gives the table as text).
+- **The Asterion surfaces on real graphics cards.** Since Part 13 a frame on the high preset draws 0.7–3.7 million
+  triangles (shadows and, near a crystal or ice, refraction included; up to 16 million before). Whether a given phone
+  holds 60 frames a second on high, and at which adaptive-quality level it settles, has not been measured. Phones
+  start on the high preset, as desktops do; adaptive quality is what keeps a slow one playable, and the governor's
+  steps were checked with modelled frame times, not on a real slow device.
 - **Texture libraries.** The CC0 texture sites consulted for Part 12 could not be reached from this machine's
   network, so every ground, bark and rock texture was made in Blender (which also means none needs a licence).
 - **The animals' shapes.** Part 12 re-baked the six Lyravia species' textures at 2048 px and kept their block-built

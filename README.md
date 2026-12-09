@@ -206,6 +206,27 @@ does; frosted ice lets part of the light through and shows its facets (on high t
 within about 30 m: beyond that they are drawn see-through, which spares the renderer a second pass over the scene). The sun's shadows cover the ground ahead of the camera. The six Lyravia species were re-textured at
 2048 px.
 
+### Frame rate
+
+The worlds' far trees are drawn as impostors: when you land, each tree's full model is photographed from 64
+directions on your own GPU, and beyond 70–140 m (and always beyond the reach of the sun's shadows) a tree is a single
+card showing the picture taken from the nearest direction, lit by both stars, the sky and the fog from the normals
+stored with it. Plants and animals outside the view are not drawn, the close-up trees cast their shadows with their
+lighter near model, and the ground cover thins out piece by piece with distance. On the high preset a frame on the
+Asterion surfaces draws 0.7–3.7 million triangles where it drew 1.4–16 million (the views measured in
+[docs/TESTS.md](docs/TESTS.md), Part 13).
+
+**Adaptive quality** (Settings → Graphics, on by default) watches the frame rate: when frames run slower than 55 a
+second (or the frame-rate cap) it lowers the drawing resolution in steps down to half, then pulls in the plants'
+detail, and climbs back once there is headroom. A device held at 30 frames a second by its display or battery saver
+is recognised and left at full quality.
+
+**Benchmark**: add `?bench=1` to the game's address
+([loriens22.github.io/Beyound-Endurance-New-2/?bench=1](https://loriens22.github.io/Beyound-Endurance-New-2/?bench=1)).
+It visits the five Asterion landing sites, turns the camera through a full circle at each for 15 seconds, and shows
+the average frame rate, the slowest 1 % of frames, frame times, draw calls and triangles per site, with your GPU's
+name and a Copy button. `&preset=medium` measures another preset, `&bsec=30` measures for longer.
+
 ### Saved games
 
 Pause (Esc, Start, or Menu on a touch screen) → **Save game** (three slots) or **Load game**; the main menu's
@@ -310,17 +331,19 @@ worlds' ground and bark textures are baked by Cycles from modelled geometry (`as
 
 On phones and tablets the touch controls appear from the start. Turn the device sideways; the Full screen button
 (where the browser allows it) hides the browser bars. The pause menu, saves, settings and the science database fit a
-phone held sideways (each column scrolls). Touch devices get the same graphics preset as a desktop; Settings →
-Graphics lowers it if a device needs more frame rate.
+phone held sideways (each column scrolls). Touch devices get the same graphics preset as a desktop; adaptive quality
+lowers the resolution and the plants' detail by itself if a device cannot keep up, and Settings → Graphics sets the
+preset by hand.
 
 ## Tests
 
-`npm test` runs 117 unit tests in 15 files (all passing at the time of writing): orbital mechanics and the
+`npm test` runs 128 unit tests in 16 files (all passing at the time of writing): orbital mechanics and the
 ephemerides, every landing site's descent and ascent guidance, the Halcyon's climb, berthing, warp crossing and
 transfers between the Asterion worlds, the four pods' automatic landing and return at every world within two minutes,
 Lyravia's six species and their behaviour, the three other worlds (landing zones, terrain, survey, no fauna), saves
-and their migration, the sound categories, the science database's labels, and the directive's acceptance checks
-(the system map, the fail-safe aids, the mission invariants). The acceptance tests A–T of the Part 2 directive, with
+and their migration, the sound categories, the science database's labels, the directive's acceptance checks
+(the system map, the fail-safe aids, the mission invariants), and the adaptive-quality governor and the impostors'
+view directions. The acceptance tests A–T of the Part 2 directive, with
 the browser runs behind them, their logs, scene statistics and screenshots, are in
 [`docs/TESTS.md`](docs/TESTS.md): tests A–R pass (D and the reference comparisons by eye), S passes in part
 (gamepads and frame rates on real hardware were not available to test), and test H found a bug in hibernation during
@@ -331,15 +354,17 @@ floors, walks up and down the rebuilt stairs, the warp field frame by frame, and
 Part 12's checks are there too: the five landing sites re-measured against their earlier scene statistics, close
 views of each world's new plants, rocks and ice with draw calls and triangles per frame, before-and-after
 screenshots, and the bugs the work turned up (among them dark flecks from the occlusion bake, and crystals that made
-the renderer draw a whole scene twice).
+the renderer draw a whole scene twice). Part 13's are the frame cost: where each world's triangles went, the same
+close views before and after on three presets, adaptive quality driven in the running game, a full benchmark run,
+and the impostors next to the models they replace.
 
 ## Remaining work (by priority)
 
-1. **Frame rates on real devices.** Every browser check here ran in a headless browser with software rendering;
-   frame rates on actual phones, tablets and desktop GPUs have not been measured, and the presets may need tuning per
-   device. The Asterion surfaces are now the heaviest scenes: on the high preset a frame in Lyravia's forests or
-   Verdantis's marsh draws 6–16 million triangles (shadows included), Cindervale and Nivalith 1–4.5 million; medium
-   and low thin the plants.
+1. **Frame rates on real devices.** Every browser check here ran in a headless browser with software rendering, so
+   frame rates on actual phones, tablets and desktop GPUs are still unmeasured. Part 13 cut the Asterion surfaces to
+   0.7–3.7 million triangles a frame on the high preset (from up to 16 million), added adaptive quality, and added a
+   benchmark: open the game with `?bench=1` on a device and it measures the five landing sites in about three
+   minutes. Results from real devices would show whether the defaults (phones start on high) need tuning.
 2. **Gamepads on the new stations.** Walking, flying and the Halcyon's helm read a gamepad, but no physical gamepad
    was available to test them; the pod console, the field actions and the bridge commands are mouse and touch only.
 3. **One pod flies at a time.** The registry, the bay and the saves handle four pods in any state, but only one

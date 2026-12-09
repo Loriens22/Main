@@ -5,6 +5,8 @@ import { setRefract } from '../../render/Refraction';
 import { hash2 } from '../../core/math';
 import type { PhysicsWorld } from '../../physics/Physics';
 import { GROUP, groups, RAPIER } from '../../physics/Physics';
+import { materials } from '../../render/Materials';
+import { Impostor } from './Impostor';
 
 /*
  * The plants and loose rock round the viewer of a region (Part 2 directive: "non-repeating procedural
@@ -13,6 +15,16 @@ import { GROUP, groups, RAPIER } from '../../physics/Physics';
  * reduced ones further out). The lattice cells round the camera are rebuilt only when the camera moves into another
  * cell. Trunks (and rock spires) near the player are solid. Fixed set pieces (floating islands, giant far spires)
  * are placed once.
+ *
+ * What a frame draws is kept small (Part 13):
+ *  - every instance list is sorted each time the view turns or moves a little: the plants inside the view (with a
+ *    margin) first, the main pass draws only those; the shadow pass draws the whole list (a tree behind the camera
+ *    still throws its shadow into view);
+ *  - trees and other tall kinds are drawn as impostors (Impostor.ts) beyond the shadow map's reach: one card each;
+ *  - the close-up models (single leaves, carved rock) cast their shadows with the plain near model;
+ *  - ground cover keeps a third of its pieces (blades, stones) beyond a few metres: the others shrink away into the
+ *    ground, a few at a time, before the lighter model takes over;
+ *  - a level-of-detail factor (the frame-rate governor's) pulls the tiers in when the GPU falls behind.
  */
 
 export interface FloraKind {
@@ -53,6 +65,11 @@ export interface FloraKind {
    * single leaves), or with `replace` finer models drawn instead of the near ones (carved rock, bevelled crystal)
    */
   detail?: { ids: string[]; r: number; replace?: boolean };
+  /**
+   * drawn as impostors (pictures of the near models, one card each) beyond r (m; never nearer than the shadow map's
+   * reach for a kind that casts), out to r1; px: frame size in the atlas at high texture quality (default 128)
+   */
+  imp?: { r: number; px?: number };
 }
 
 /** where the parts come from: a loaded model, or several looked up in turn */
@@ -68,20 +85,46 @@ export interface FloraConfig {
     height: (zx: number, zz: number) => number, oy: number, ox: number, oz: number): void;
 }
 
-/** a variant's geometry, one merged piece per material */
-interface Variant { parts: { geo: THREE.BufferGeometry; mat: THREE.Material }[] }
-interface Plant { x: number; y: number; z: number; yaw: number; s: number; v: number; tx: number; tz: number; sy: number }
+/** a variant's geometry, one merged piece per material (src: the shared material it was made from); its bounding
+ *  sphere in its own frame (centre, radius) */
+interface Variant { parts: { geo: THREE.BufferGeometry; mat: THREE.Material; src: THREE.Material }[]; sphere: THREE.Vector4 }
+interface Plant { x: number; y: number; z: number; yaw: number; s: number; v: number; hv: number; tx: number; tz: number; sy: number; d: number }
 /** a planted lattice cell (everything but its tier), cached: the density maps and the ground height are not cheap */
 interface Cell { x: number; z: number; y: number; yaw: number; s: number; hv: number; tx: number; tz: number; sy: number }
 
+/**
+ * One instance list (a kind's tier and variant): a mesh per material sharing one matrix buffer. The plants' matrices
+ * are kept in gather order with their bounding spheres; the buffer the GPU reads holds those in view first (`vis` of
+ * them: the main pass), then the rest and any shadow-only stand-ins (`all`: the shadow pass).
+ */
+interface Entry {
+  meshes: THREE.InstancedMesh[];
+  attr: THREE.InstancedBufferAttribute;
+  cap: number;
+  mats: Float32Array;
+  sph: Float32Array;
+  /** plants drawn in the main pass when in view, and in all with the shadow-only ones after them */
+  main: number; all: number; vis: number;
+  casts: boolean;
+  /** the nearest plant's distance at the last rebuild, and the camera at the last sort: a list is sorted again once
+   *  the camera has moved a tenth of that distance (the view's margin then still covers it) */
+  minD: number;
+  sx: number; sy: number; sz: number;
+  dirty: boolean;
+}
+
+/** ground cover: the share of a patch's pieces kept beyond the lighter model's radius */
+const KEEP = 0.34;
+
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(),
-  _Y = new THREE.Vector3(0, 1, 0), _ax = new THREE.Vector3();
+  _Y = new THREE.Vector3(0, 1, 0), _ax = new THREE.Vector3(), _cp = new THREE.Vector3(), _cd = new THREE.Vector3(), _pm = new THREE.Matrix4(),
+  _fr = new THREE.Frustum();
 
 export class RegionFlora {
   group = new THREE.Group();
   private variants = new Map<string, Variant>();
-  /** per kind and tier: one InstancedMesh per (variant, material) */
-  private meshes = new Map<string, THREE.InstancedMesh[]>();
+  /** per kind, tier and variant */
+  private entries = new Map<string, Entry>();
   private lastCell = new Map<string, string>();
   private colliders: RAPIER.Collider[] = [];
   private colCell = '';
@@ -91,8 +134,18 @@ export class RegionFlora {
   private trunkKinds: string[];
   private plantCache = new Map<string, { x: number; y: number; z: number; r: number; kind: string; s: number }[]>();
   private cells = new Map<string, Map<number, Cell | null>>();
+  /** impostors by near model id (null until their pictures are taken) */
+  private imps = new Map<string, Impostor>();
+  private impPending = new Set<string>();
+  /** ground cover: per kind, x fade start, y fade end, z thinning start, w thinning end (m from the camera) */
+  private cover = new Map<string, { value: THREE.Vector4 }>();
   /** how far from the camera near plants cast shadows (m): the reach of the sun's shadow map, set by the zone */
   shadowR = 90;
+  /** level of detail 0.5..1 (the frame-rate governor's): scales the radii of the close-up, near and cover tiers */
+  private lod = 1;
+  private flags = new Uint8Array(1024);
+  private cullDir = new THREE.Vector3();
+  private cullProj = 0;
 
   constructor(private cfg: FloraConfig, model: PartSource, private height: (x: number, z: number) => number, private ox: number, private oz: number, private oy: number,
     private phys: PhysicsWorld, vegetation: number) {
@@ -101,14 +154,51 @@ export class RegionFlora {
     this.trunkKinds = cfg.kinds.filter((k) => k.trunk).map((k) => k.name);
     this.density = Math.max(0.35, Math.min(1.4, vegetation));
     for (const k of this.kinds) {
-      const fadeR = k.fade ? Math.max(k.r0, k.r1) * Math.sqrt(this.density) : 0;
-      for (const id of [...k.near, ...k.far, ...(k.detail?.ids ?? [])]) if (!this.variants.has(id)) this.variants.set(id, this.variant(model, id, k.sway ?? 0, fadeR));
+      let cover: { value: THREE.Vector4 } | undefined;
+      if (k.fade) { cover = { value: new THREE.Vector4() }; this.cover.set(k.name, cover); }
+      for (const id of [...k.near, ...k.far, ...(k.detail?.ids ?? [])]) {
+        if (this.variants.has(id)) continue;
+        const v = this.variant(model, id, k.sway ?? 0, cover);
+        this.variants.set(id, v);
+        if (cover && k.near.includes(id)) this.variants.set(id + '~lite', lite(v));
+      }
+      if (k.imp) {
+        const px = Math.round((k.imp.px ?? 128) * [0.5, 0.75, 1][Math.max(0, Math.min(2, materials.texQuality))]);
+        for (const id of k.near) if (!this.imps.has(id)) {
+          const v = this.variants.get(id)!;
+          this.imps.set(id, new Impostor(v.parts.map((p) => ({ geo: p.geo, mat: p.src })), px));
+          this.impPending.add(id);
+        }
+      }
     }
+    this.setCover();
     cfg.pieces?.((id, mx, y, mz, s, yaw, o) => this.place(model, id, mx, y, mz, s, yaw, o), height, oy, ox, oz);
   }
 
+  /** the level of detail (0.5..1): the close-up, near and ground-cover radii scale with it */
+  setLod(l: number) {
+    l = Math.max(0.5, Math.min(1, l));
+    if (Math.abs(l - this.lod) < 0.01) return;
+    this.lod = l;
+    this.setCover();
+    this.lastCell.clear();
+  }
+  get lodScale() { return this.lod; }
+  /** whether every impostor's pictures have been taken */
+  get ready() { return this.impPending.size === 0; }
+
+  private setCover() {
+    const s = Math.sqrt(this.density) * this.lod;
+    for (const k of this.kinds) {
+      const u = this.cover.get(k.name);
+      if (!u) continue;
+      const fr = Math.max(k.r0, k.r1) * s, rl = fr * 0.42;
+      u.value.set(fr * 0.7, fr * 0.97, rl * 0.45, rl * 0.8);
+    }
+  }
+
   /** a part's meshes, merged per material, in the part's own frame */
-  private variant(model: PartSource, id: string, sway: number, fadeR = 0): Variant {
+  private variant(model: PartSource, id: string, sway: number, cover?: { value: THREE.Vector4 }): Variant {
     const node = model.part(id);
     const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
     if (node) {
@@ -141,7 +231,7 @@ export class RegionFlora {
       });
     } else console.warn(`flora: no part ${id}`);
     let top = 0.05;
-    if (sway || fadeR) {
+    if (sway || cover) {
       // the sway weight: height up the plant (0 at the ground, 1 at its top), whatever its UVs hold
       for (const geos of byMat.values()) for (const g of geos) { g.computeBoundingBox(); top = Math.max(top, g.boundingBox!.max.y); }
       for (const geos of byMat.values()) for (const g of geos) {
@@ -151,32 +241,36 @@ export class RegionFlora {
       }
     }
     const parts: Variant['parts'] = [];
+    let seed = 0;
     for (const [mat, geos] of byMat) {
       const g = mergeGeometries(geos, false);
       if (!g) continue;
+      if (cover) islands(g, seed++);
       // (a low plant moves less far: the tips of a hand-high mat must not be laid flat)
-      parts.push({ geo: g, mat: sway || fadeR ? this.swaying(mat, sway * Math.min(1, Math.max(0.2, top / 0.8)), fadeR) : mat });
+      parts.push({ geo: g, mat: sway || cover ? this.swaying(mat, sway * Math.min(1, Math.max(0.2, top / 0.8)), cover) : mat, src: mat });
     }
-    return { parts };
+    return { parts, sphere: boundSphere(parts.map((p) => p.geo)) };
   }
 
   /**
-   * The wind moves the tips of grass and fronds (swayw: 0 at the base, 1 at the top); ground cover (fadeR > 0) sinks
-   * into the ground toward the edge of its radius, each patch shrinking to its root by its distance from the camera.
+   * The wind moves the tips of grass and fronds (swayw: 0 at the base, 1 at the top); ground cover sinks into the
+   * ground toward the edge of its radius, each patch shrinking to its root by its distance from the camera, and
+   * beyond a few metres two pieces in three (by their rank) shrink to their own roots, a few at a time.
    */
-  private swaying(mat: THREE.Material, amp: number, fadeR = 0) {
+  private swaying(mat: THREE.Material, amp: number, cover?: { value: THREE.Vector4 }) {
     const m = mat.clone() as THREE.MeshStandardMaterial;
     // ground cover lies everywhere round the camera: its crystal chips keep the plain see-through look (refraction
     // would make the renderer draw the whole scene twice wherever they lie)
-    if (fadeR && m.userData.refract) { setRefract(m, false); m.userData.refract = false; }
+    if (cover && m.userData.refract) { setRefract(m, false); m.userData.refract = false; }
     // (a clone keeps neither the world shading's compile hook nor its defines: carry both over)
     const prev = mat.onBeforeCompile;
     m.defines = { ...(mat as any).defines };
     m.onBeforeCompile = (sh, r) => {
       prev?.call(m, sh, r);
       sh.uniforms.uWind = W.uWind;
+      if (cover) sh.uniforms.uCover = cover;
       sh.vertexShader = sh.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform vec4 uWind;\nattribute float swayw;')
+        .replace('#include <common>', '#include <common>\nuniform vec4 uWind;\nattribute float swayw;' + (cover ? '\nuniform vec4 uCover;\nattribute float irank;\nattribute vec3 ipiv;' : ''))
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           #ifdef USE_INSTANCING
           {
@@ -186,12 +280,18 @@ export class RegionFlora {
             float gust = sin( uWind.z * 1.4 + ph ) * 0.6 + sin( uWind.z * 3.1 + ph * 2.3 ) * 0.25;
             transformed.x += ( uWind.x * ( 0.5 + gust ) + sin( uWind.z * 5.0 + ph * 3.0 ) * 0.15 ) * tip * ${(0.09 * amp).toFixed(3)} * ( 0.4 + uWind.w * 2.0 );
             transformed.z += ( uWind.y * ( 0.5 + gust ) + cos( uWind.z * 4.3 + ph * 2.0 ) * 0.15 ) * tip * ${(0.09 * amp).toFixed(3)} * ( 0.4 + uWind.w * 2.0 );
-            ${fadeR ? `vec3 orgW = ( modelMatrix * vec4( org, 1.0 ) ).xyz;
-            transformed *= 1.0 - smoothstep( ${(fadeR * 0.7).toFixed(1)}, ${(fadeR * 0.97).toFixed(1)}, distance( orgW.xz, cameraPosition.xz ) );` : ''}
+            ${cover ? `vec3 orgW = ( modelMatrix * vec4( org, 1.0 ) ).xyz;
+            float dc = distance( orgW.xz, cameraPosition.xz );
+            if ( irank >= ${KEEP.toFixed(2)} ) {
+              float t = ( irank - ${KEEP.toFixed(2)} ) / ${(1 - KEEP).toFixed(2)};
+              float a = mix( uCover.z, uCover.w, t * 0.7 );
+              transformed = ipiv + ( transformed - ipiv ) * ( 1.0 - smoothstep( a, a + ( uCover.w - uCover.z ) * 0.3, dc ) );
+            }
+            transformed *= 1.0 - smoothstep( uCover.x, uCover.y, dc );` : ''}
           }
           #endif`);
     };
-    m.customProgramCacheKey = () => (mat.customProgramCacheKey?.() ?? mat.name) + '|rgsway' + amp.toFixed(3) + '|' + fadeR.toFixed(1);
+    m.customProgramCacheKey = () => (mat.customProgramCacheKey?.() ?? mat.name) + '|rgsway' + amp.toFixed(3) + (cover ? '|cover2' : '');
     this.swayMats.add(m);
     return m;
   }
@@ -225,8 +325,8 @@ export class RegionFlora {
       const d = Math.hypot(c.x - cx, c.z - cz);
       if (d > r1) continue;
       const tier = d <= r0 ? 0 : 1;
-      if (tier === 1 && !nf) continue;
-      out[tier].push({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, s: c.s, v: Math.floor(c.hv * (tier ? nf : nv)), tx: c.tx, tz: c.tz, sy: c.sy });
+      if (tier === 1 && !nf && !k.imp) continue;
+      out[tier].push({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, s: c.s, v: Math.floor(c.hv * (tier ? nf : nv)), hv: c.hv, tx: c.tx, tz: c.tz, sy: c.sy, d });
     }
     return out;
   }
@@ -253,70 +353,231 @@ export class RegionFlora {
     return { x, z, y: this.height(x, z) - (k.sink ?? 0) * s, yaw, s, hv: hash2(i * 29, j * 31 + seed), tx, tz, sy };
   }
 
-  private ensure(key: string, v: Variant, n: number, shadow: boolean): THREE.InstancedMesh[] {
-    let list = this.meshes.get(key);
-    if (list && list[0] && list[0].instanceMatrix.count >= n) return list;
-    if (list) for (const m of list) { m.removeFromParent(); m.dispose(); }
+  /** the instance list of a key, grown to hold n (null if it does not exist and n is 0) */
+  private ensure(key: string, v: Variant, n: number, casts: boolean): Entry | null {
+    let e = this.entries.get(key);
+    if (!e && n === 0) return null;
+    if (e && e.cap >= n) return e;
     const cap = Math.max(16, Math.ceil(n * 1.3));
-    list = v.parts.map((p) => {
+    const attr = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
+    attr.setUsage(THREE.DynamicDrawUsage);
+    if (e) {
+      for (const m of e.meshes) { m.removeFromParent(); m.dispose(); }
+      e.attr = attr; e.cap = cap; e.mats = new Float32Array(cap * 16); e.sph = new Float32Array(cap * 4);
+    } else e = { meshes: [], attr, cap, mats: new Float32Array(cap * 16), sph: new Float32Array(cap * 4), main: 0, all: 0, vis: 0, casts, minD: 0, sx: 1e9, sy: 0, sz: 0, dirty: true };
+    const ent = e;
+    ent.meshes = v.parts.map((p) => {
       const m = new THREE.InstancedMesh(p.geo, p.mat, cap);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      m.castShadow = shadow && !p.mat.userData.noShadow; m.receiveShadow = true;
+      m.instanceMatrix = attr;
+      m.castShadow = casts && !p.mat.userData.noShadow; m.receiveShadow = !p.mat.userData.impostor;
       m.frustumCulled = false;
+      m.count = 0;
+      // the main pass draws the plants in view (the front of the buffer), the shadow pass all of them
+      m.onBeforeRender = () => { m.count = ent.vis; };
+      if (m.castShadow) m.onBeforeShadow = () => { m.count = ent.all; };
       this.group.add(m);
       return m;
     });
-    this.meshes.set(key, list);
-    return list;
+    this.entries.set(key, ent);
+    return ent;
+  }
+
+  /** fill an instance list: the main plants, then plants drawn only into the shadow map */
+  private fill(e: Entry, v: Variant, main: Plant[], shadowOnly: Plant[]) {
+    const S = v.sphere;
+    const cr = Math.hypot(S.x, S.z);
+    let i = 0;
+    for (const list of [main, shadowOnly]) for (const p of list) {
+      _q.setFromAxisAngle(_Y, p.yaw);
+      if (p.tx || p.tz) { _ax.set(p.tx, 0, p.tz); const a = _ax.length(); _q2.setFromAxisAngle(_ax.divideScalar(a), a); _q.premultiply(_q2); }
+      _m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(p.s, p.s * p.sy, p.s));
+      _m.toArray(e.mats, i * 16);
+      const o = i * 4;
+      e.sph[o] = p.x; e.sph[o + 1] = p.y + S.y * p.s * p.sy; e.sph[o + 2] = p.z;
+      e.sph[o + 3] = (S.w * Math.max(1, p.sy) + cr) * p.s;
+      i++;
+    }
+    e.main = main.length;
+    e.all = main.length + shadowOnly.length;
+    let md = 1e9;
+    for (const p of main) md = Math.min(md, p.d);
+    e.minD = main.length ? md : 0;
+    e.dirty = true;
   }
 
   update(cam: THREE.Vector3, player: THREE.Vector3) {
+    // impostors whose textures have arrived: take their pictures (a few per frame) and redraw their kinds
+    if (this.impPending.size) {
+      let n = 0;
+      for (const id of this.impPending) {
+        if (n >= 2) break;
+        if (this.imps.get(id)!.bake()) {
+          this.impPending.delete(id);
+          n++;
+          for (const k of this.kinds) if (k.imp && k.near.includes(id)) this.lastCell.delete(k.name);
+        }
+      }
+    }
+    const sd = Math.sqrt(this.density), L = this.lod;
     for (const k of this.kinds) {
-      // rebuild when the camera has moved a fraction of the near radius
-      const cs = Math.max(4, Math.min(k.r0, k.detail?.r ?? k.r0) * 0.25);
+      // rebuild when the camera has moved a fraction of the near radius (ground cover: every 2 m, so that its
+      // pieces have shrunk away before the lighter model takes over)
+      const cs = k.fade ? 2 : Math.max(4, Math.min(k.r0, k.detail?.r ?? k.r0) * 0.25 * L);
       const ck = `${Math.floor(cam.x / cs)}:${Math.floor(cam.z / cs)}`;
       if (this.lastCell.get(k.name) === ck) continue;
       this.lastCell.set(k.name, ck);
-      const r0 = k.r0 * Math.sqrt(this.density), r1 = Math.max(r0, k.r1 * Math.sqrt(this.density));
-      const [near0, far] = this.gather(k, cam.x, cam.z, r0, r1);
-      let near = near0;
-      const tiers: [number, Plant[], string[]][] = [];
-      if (k.detail) {
-        const rd = Math.min(r0, k.detail.r * Math.sqrt(this.density));
-        const close = near0.filter((p) => Math.hypot(p.x - cam.x, p.z - cam.z) <= rd);
-        if (k.detail.replace) near = near0.filter((p) => Math.hypot(p.x - cam.x, p.z - cam.z) > rd);
-        tiers.push([2, close, k.detail.ids]);
+      const lk = k.imp ? 1 : L;
+      const r0 = k.r0 * sd * lk, r1 = Math.max(r0, k.r1 * sd * lk);
+      const [near0, far0] = this.gather(k, cam.x, cam.z, r0, r1);
+      const casts = k.shadow !== false;
+      // tiers: [tier, main plants, shadow-only plants, ids, casts]
+      const tiers: [number, Plant[], Plant[], string[], boolean][] = [];
+      let near = near0, far = far0;
+      // impostors beyond rI (once their pictures are taken; before that the far models, or the near ones)
+      if (k.imp) {
+        const rI = Math.max(k.imp.r * sd * L, casts ? this.shadowR : 0);
+        const all = near0.concat(far0);
+        for (const p of all) p.v = Math.floor(p.hv * k.near.length);
+        near = all.filter((p) => p.d <= rI);
+        const out = all.filter((p) => p.d > rI);
+        const ready = k.near.every((id) => this.imps.get(id)!.ready);
+        if (ready) {
+          tiers.push([4, out, [], k.near, false]);
+          far = [];
+        } else if (k.far.length) {
+          for (const p of out) p.v = Math.floor(p.hv * k.far.length);
+          far = out;
+        } else { near = all; far = []; }
       }
-      // near plants beyond the shadow map's reach are drawn without casting (tier 3): they would only be drawn a
-      // second time into the shadow map, outside it
-      const rs = this.shadowR;
-      const nearS = k.shadow === false ? near : near.filter((p) => Math.hypot(p.x - cam.x, p.z - cam.z) <= rs);
-      const nearN = k.shadow === false ? [] : near.filter((p) => Math.hypot(p.x - cam.x, p.z - cam.z) > rs);
-      tiers.push([0, nearS, k.near], [3, nearN, k.near], [1, far, k.far]);
-      for (const [tier, plants, ids] of tiers) {
+      let hdShadow: Plant[] = [];
+      if (k.detail) {
+        const rd = Math.min(r0, k.detail.r * sd * L);
+        const close = near.filter((p) => p.d <= rd);
+        if (k.detail.replace) {
+          near = near.filter((p) => p.d > rd);
+          // the close-up models cast their shadows with the near model
+          if (casts) hdShadow = close;
+        }
+        tiers.push([2, close, [], k.detail.ids, false]);
+      }
+      if (k.fade) {
+        // ground cover: full patches near, the lighter ones (a third of the pieces) further out
+        const rl = Math.max(k.r0, k.r1) * sd * L * 0.42;
+        tiers.push([0, near.filter((p) => p.d <= rl), [], k.near, false], [5, near.filter((p) => p.d > rl), [], k.near.map((id) => id + '~lite'), false]);
+      } else {
+        // near plants beyond the shadow map's reach are drawn without casting (tier 3): they would only be drawn a
+        // second time into the shadow map, outside it
+        const rs = this.shadowR;
+        tiers.push(
+          [0, casts ? near.filter((p) => p.d <= rs) : near, hdShadow, k.near, casts],
+          [3, casts ? near.filter((p) => p.d > rs) : [], [], k.near, false],
+        );
+      }
+      tiers.push([1, far, [], k.far, false]);
+      for (const [tier, plants, shadowOnly, ids, tc] of tiers) {
         ids.forEach((id, vi) => {
-          const v = this.variants.get(id)!;
-          const mine = plants.filter((p) => p.v === vi);
-          if (tier === 3 && mine.length === 0 && !this.meshes.has(`${k.name}:${tier}:${id}`)) return;
-          const list = this.ensure(`${k.name}:${tier}:${id}`, v, mine.length, (tier === 0 || (tier === 2 && !!k.detail?.replace)) && k.shadow !== false);
-          for (const m of list) {
-            for (let i = 0; i < mine.length; i++) {
-              const p = mine[i];
-              _q.setFromAxisAngle(_Y, p.yaw);
-              if (p.tx || p.tz) { _ax.set(p.tx, 0, p.tz); const a = _ax.length(); _q2.setFromAxisAngle(_ax.divideScalar(a), a); _q.premultiply(_q2); }
-              _m.compose(_p.set(p.x, p.y, p.z), _q, _s.set(p.s, p.s * p.sy, p.s));
-              m.setMatrixAt(i, _m);
-            }
-            m.count = mine.length;
-            // an empty list is not drawn at all (an empty crystal list would still make the renderer draw the scene
-            // a second time for refraction)
-            m.visible = mine.length > 0;
-            m.instanceMatrix.needsUpdate = true;
-          }
+          const v = tier === 4 ? this.impVariant(id) : this.variants.get(id);
+          if (!v) return;
+          const mine = plants.filter((p) => p.v === vi), sh = shadowOnly.filter((p) => p.v === vi);
+          const e = this.ensure(`${k.name}:${tier}:${id}`, v, mine.length + sh.length, tc);
+          if (e) this.fill(e, v, mine, sh);
         });
       }
     }
     this.solid(player);
+  }
+
+  private impVariants = new Map<string, Variant>();
+  /** the card "variant" of an impostor */
+  private impVariant(id: string): Variant | undefined {
+    let v = this.impVariants.get(id);
+    if (v) return v;
+    const imp = this.imps.get(id);
+    if (!imp?.material) return undefined;
+    imp.material.userData.impostor = true;
+    v = { parts: [{ geo: imp.geo, mat: imp.material, src: imp.material }], sphere: imp.sphere };
+    this.impVariants.set(id, v);
+    return v;
+  }
+
+  /**
+   * Sort every instance list for the camera of this frame (called after the camera is final): the plants in view
+   * first, the view widened by a margin of about 11 degrees and 1.5 m. A list is sorted again when it was rebuilt,
+   * when the view turns more than 4 degrees or its field changes, and when the camera has moved a tenth of the
+   * distance to the list's nearest plant (at least 0.75 m): together less than the margin.
+   */
+  cull(camera: THREE.Camera) {
+    camera.getWorldPosition(_cp);
+    camera.getWorldDirection(_cd);
+    const pe = camera.projectionMatrix.elements, pj = pe[0] * 7 + pe[5];
+    const turned = _cd.dot(this.cullDir) < 0.9976 || Math.abs(pj - this.cullProj) > 1e-4;
+    if (turned) { this.cullDir.copy(_cd); this.cullProj = pj; }
+    let framed = false;
+    for (const e of this.entries.values()) {
+      if (!e.dirty && !turned) {
+        const dx = _cp.x - e.sx, dy = _cp.y - e.sy, dz = _cp.z - e.sz, lim = Math.max(0.75, e.minD * 0.1);
+        if (dx * dx + dy * dy + dz * dz < lim * lim) continue;
+      }
+      if (!framed) { _fr.setFromProjectionMatrix(_pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); framed = true; }
+      this.sortEntry(e);
+    }
+  }
+
+  private sortEntry(e: Entry) {
+    const pl = _fr.planes, sph = e.sph, src = e.mats, out = e.attr.array as Float32Array;
+    if (this.flags.length < e.main) this.flags = new Uint8Array(e.main * 2);
+    const fl = this.flags;
+    const cx = _cp.x, cy = _cp.y, cz = _cp.z;
+    let w = 0;
+    for (let i = 0; i < e.main; i++) {
+      const o = i * 4, x = sph[o], y = sph[o + 1], z = sph[o + 2];
+      const dx = x - cx, dy = y - cy, dz = z - cz;
+      const mg = -(sph[o + 3] + 1.5 + Math.sqrt(dx * dx + dy * dy + dz * dz) * 0.2);
+      let ok = 1;
+      for (let k = 0; k < 4; k++) {
+        const p = pl[k], n = p.normal;
+        if (n.x * x + n.y * y + n.z * z + p.constant < mg) { ok = 0; break; }
+      }
+      fl[i] = ok;
+      if (ok) { copy16(src, i * 16, out, w * 16); w++; }
+    }
+    e.vis = w;
+    if (e.casts) {
+      for (let i = 0; i < e.main; i++) if (!fl[i]) { copy16(src, i * 16, out, w * 16); w++; }
+      for (let i = e.main; i < e.all; i++) { copy16(src, i * 16, out, w * 16); w++; }
+    }
+    e.attr.clearUpdateRanges();
+    if (w) { e.attr.addUpdateRange(0, w * 16); e.attr.needsUpdate = true; }
+    for (const m of e.meshes) {
+      m.count = e.vis;
+      // an empty list is not drawn at all (an empty crystal list would still make the renderer draw the scene a
+      // second time for refraction)
+      m.visible = m.castShadow ? e.all > 0 : e.vis > 0;
+    }
+    e.sx = cx; e.sy = cy; e.sz = cz;
+    e.dirty = false;
+  }
+
+  /** triangles the lists hold for the main pass and the shadow pass (tests and the benchmark) */
+  stats() {
+    let main = 0, shadow = 0, calls = 0;
+    for (const e of this.entries.values()) for (const m of e.meshes) {
+      const g = m.geometry, t = (g.index ? g.index.count : g.attributes.position.count) / 3;
+      if (e.vis) { main += t * e.vis; calls++; }
+      if (m.castShadow && e.all) shadow += t * e.all;
+    }
+    return { main: Math.round(main), shadow: Math.round(shadow), calls };
+  }
+
+  /** per list: key, plants in view, all, triangles in view (tests) */
+  breakdown() {
+    const out: [string, number, number, number][] = [];
+    for (const [key, e] of this.entries) {
+      let t = 0;
+      for (const m of e.meshes) { const g = m.geometry; t += ((g.index ? g.index.count : g.attributes.position.count) / 3) * e.vis; }
+      if (e.all) out.push([key, e.vis, e.all, Math.round(t)]);
+    }
+    return out.sort((a, b) => b[3] - a[3]);
   }
 
   /**
@@ -379,11 +640,97 @@ export class RegionFlora {
   dispose() {
     for (const c of this.colliders) this.phys.world.removeCollider(c, false);
     this.colliders = [];
-    for (const list of this.meshes.values()) for (const m of list) m.dispose();
-    for (const v of this.variants.values()) for (const p of v.parts) p.geo.dispose();
+    for (const e of this.entries.values()) for (const m of e.meshes) m.dispose();
+    this.entries.clear();
+    const geos = new Set<THREE.BufferGeometry>();
+    for (const v of this.variants.values()) for (const p of v.parts) geos.add(p.geo);
+    for (const g of geos) g.dispose();
     for (const m of this.swayMats) m.dispose();
+    for (const i of this.imps.values()) i.dispose();
+    this.imps.clear();
     this.group.removeFromParent();
   }
+}
+
+function copy16(a: Float32Array, i: number, b: Float32Array, j: number) {
+  for (let k = 0; k < 16; k++) b[j + k] = a[i + k];
+}
+
+/** the bounding sphere of geometries in one frame: centre, radius */
+function boundSphere(geos: THREE.BufferGeometry[]) {
+  const box = new THREE.Box3();
+  for (const g of geos) { g.computeBoundingBox(); box.union(g.boundingBox!); }
+  if (box.isEmpty()) return new THREE.Vector4(0, 0, 0, 1);
+  const c = box.getCenter(new THREE.Vector3());
+  let r2 = 0;
+  const v = new THREE.Vector3();
+  for (const g of geos) {
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) r2 = Math.max(r2, v.fromBufferAttribute(pos, i).distanceToSquared(c));
+  }
+  return new THREE.Vector4(c.x, c.y, c.z, Math.sqrt(r2));
+}
+
+/**
+ * The separate pieces of a ground-cover patch (blades, stems, stones: the connected parts of its mesh): each gets a
+ * rank (0..1, by a hash) and its root (its lowest point), as vertex attributes.
+ */
+function islands(g: THREE.BufferGeometry, seed: number) {
+  const pos = g.attributes.position, n = pos.count;
+  const parent = new Int32Array(n);
+  for (let i = 0; i < n; i++) parent[i] = i;
+  const find = (a: number) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  const idx = g.index;
+  if (idx) for (let t = 0; t < idx.count; t += 3) {
+    const a = find(idx.getX(t)), b = find(idx.getX(t + 1)), c = find(idx.getX(t + 2));
+    parent[b] = a; parent[find(c)] = a;
+  } else for (let t = 0; t < n; t += 3) { parent[t + 1] = t; parent[t + 2] = t; }
+  // vertices at the same place belong to the same piece (meshes split at seams)
+  const at = new Map<string, number>();
+  for (let i = 0; i < n; i++) {
+    const key = `${pos.getX(i).toFixed(4)},${pos.getY(i).toFixed(4)},${pos.getZ(i).toFixed(4)}`;
+    const j = at.get(key);
+    if (j === undefined) at.set(key, i); else { const a = find(i), b = find(j); if (a !== b) parent[a] = b; }
+  }
+  // each piece's lowest vertex (it shrinks into that) and its extent
+  const low = new Map<number, number>(), box = new Map<number, number[]>();
+  for (let i = 0; i < n; i++) {
+    const r = find(i), l = low.get(r), x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (l === undefined || y < pos.getY(l)) low.set(r, i);
+    const b = box.get(r);
+    if (!b) box.set(r, [x, y, z, x, y, z]);
+    else { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], y); b[2] = Math.min(b[2], z); b[3] = Math.max(b[3], x); b[4] = Math.max(b[4], y); b[5] = Math.max(b[5], z); }
+  }
+  // ranked by size, largest first (a little jitter mixes pieces of about the same size): the kept share at a distance
+  // is the cushions, stones and tufts that still read there, and the small bits (sprigs, grit, single blades) go first
+  const roots = [...box.keys()].map((r) => {
+    const b = box.get(r)!;
+    return { r, k: Math.max(b[3] - b[0], b[4] - b[1], b[5] - b[2]) * (0.8 + 0.4 * hash2(r * 7 + seed * 131, r * 13 - seed * 71)) };
+  }).sort((a, b) => b.k - a.k);
+  const rk = new Map<number, number>();
+  roots.forEach((o, i) => rk.set(o.r, (i + 0.5) / roots.length));
+  const rank = new Float32Array(n), piv = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const r = find(i), l = low.get(r)!;
+    rank[i] = rk.get(r)!;
+    piv[i * 3] = pos.getX(l); piv[i * 3 + 1] = pos.getY(l); piv[i * 3 + 2] = pos.getZ(l);
+  }
+  g.setAttribute('irank', new THREE.BufferAttribute(rank, 1));
+  g.setAttribute('ipiv', new THREE.BufferAttribute(piv, 3));
+}
+
+/** the lighter model of a ground-cover patch: only the pieces kept at a distance (sharing the full model's buffers) */
+function lite(v: Variant): Variant {
+  const parts = v.parts.map((p) => {
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries(p.geo.attributes)) g.setAttribute(name, a);
+    const rank = p.geo.attributes.irank as THREE.BufferAttribute, idx = p.geo.index;
+    const keep: number[] = [];
+    if (idx) for (let t = 0; t < idx.count; t += 3) { if (rank.getX(idx.getX(t)) < KEEP) keep.push(idx.getX(t), idx.getX(t + 1), idx.getX(t + 2)); }
+    g.setIndex(keep);
+    return { geo: g, mat: p.mat, src: p.src };
+  }).filter((p) => (p.geo.index?.count ?? 0) > 0);
+  return { parts, sphere: v.sphere };
 }
 
 /**

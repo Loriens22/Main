@@ -3,6 +3,7 @@ import { Settings } from './Settings';
 import { Input } from './Input';
 import { bus } from './events';
 import { Renderer } from '../render/Renderer';
+import { Governor } from '../render/Governor';
 import { Player } from '../player/Player';
 import { Interactions } from '../player/Interaction';
 import { initPhysics } from '../physics/Physics';
@@ -24,6 +25,8 @@ export class Game {
   settings = new Settings();
   input: Input;
   renderer: Renderer;
+  /** adaptive quality: steps the resolution and the plants' detail down when frames run slow, and back up */
+  governor = new Governor();
   player = new Player();
   interactions = new Interactions();
   zone: Zone | null = null;
@@ -50,6 +53,12 @@ export class Game {
   constructor(canvas: HTMLCanvasElement) {
     this.input = new Input(canvas, this.settings);
     this.renderer = new Renderer(canvas, this.settings);
+    this.governor.onChange = (l) => this.renderer.setDynamicScale(l.res);
+    bus.on('settings:graphics', () => {
+      // a changed preset starts again from full quality; switching the governor off restores it
+      this.governor.reset();
+      this.governor.hold(2);
+    });
     (window as any).__ibe = this;
     bus.on('loading', (l: any) => ui.set({ loading: { active: !!l.active, label: l.label ?? '', f: l.f ?? 0 } }));
     bus.on('ui:pause', () => this.pause());
@@ -114,6 +123,8 @@ export class Game {
       }
       this.zone?.leave();
       this.zone = z;
+      // shaders compile and textures upload for a while after a switch: those frames say nothing about the device
+      this.governor.hold(3);
       z.enter();
       opts.onEnter?.(z);
       bus.emit('zone', z);
@@ -178,6 +189,8 @@ export class Game {
       this.frameBudget = 0;
     } else this.last = t;
     if (dt > 0) this.fps += (1 / dt - this.fps) * (dt > 0.2 ? 0.5 : 0.05);
+    this.governor.enabled = this.settings.g.adaptive && this.state === 'playing' && !document.hidden;
+    this.governor.frame(dt, cap);
     dt = Math.min(dt, 0.1);
     this.tick(dt);
   };

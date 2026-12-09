@@ -104,6 +104,8 @@ export class Renderer {
   fadeRate = 2.0;
   flash = new THREE.Vector3();
   width = 1;
+  /** the adaptive-quality governor's share of the resolution (1: none taken) */
+  private dynScale = 1;
   height = 1;
   frame = 0;
   maxAnisotropy = 1;
@@ -186,10 +188,17 @@ export class Renderer {
     this.resize();
   }
 
+  /** the adaptive-quality governor's resolution factor (on top of the resolution-scale setting) */
+  setDynamicScale(f: number) {
+    if (Math.abs(f - this.dynScale) < 1e-3) return;
+    this.dynScale = f;
+    this.resize();
+  }
+
   resize() {
     const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
     const g = this.settings.g;
-    const pr = Math.min(window.devicePixelRatio || 1, 2) * g.resolutionScale;
+    const pr = Math.min(window.devicePixelRatio || 1, 2) * g.resolutionScale * this.dynScale;
     this.gl.setPixelRatio(pr);
     this.gl.setSize(w, h, false);
     this.composer.setSize(w, h);
