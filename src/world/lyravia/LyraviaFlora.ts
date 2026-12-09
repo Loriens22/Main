@@ -1,7 +1,6 @@
-import type { Model } from '../../render/Assets';
 import type { PhysicsWorld } from '../../physics/Physics';
 import { LY_ISLES, LY_LAKE, LY_TOWERS, lyFlora } from './LyraviaMap';
-import { RegionFlora, type FloraConfig, type FloraKind } from '../region/RegionFlora';
+import { RegionFlora, type FloraConfig, type FloraKind, type PartSource } from '../region/RegionFlora';
 
 /*
  * Lyravia's plants round the viewer (Part 2 directive, section 13: "non-repeating procedural populations", LODs),
@@ -15,8 +14,11 @@ const KINDS: FloraKind[] = [
   { name: 'fern', density: 'neon', spacing: 3.4, near: ['fern', 'blueflower'], far: [], r0: 55, r1: 55, scale: [0.8, 1.5], sway: 0.6, k: 0.8 },
   { name: 'broadleaf', density: 'neon', spacing: 4.6, near: ['broadleaf', 'umbrella'], far: [], r0: 60, r1: 60, scale: [0.8, 1.5], sway: 0.5, k: 0.7 },
   { name: 'crystal', density: 'mineral', spacing: 11, near: ['crystal_a', 'crystal_b'], far: [], r0: 160, r1: 160, scale: [0.7, 2.2], sink: 0.1 },
-  { name: 'cyan', density: 'canopy', spacing: 15, near: ['cyan_a', 'cyan_b'], far: ['cyan_far'], r0: 160, r1: 700, scale: [0.8, 1.3], sink: 0.2, trunk: [0.4, 6] },
-  { name: 'wtree', density: 'whiteTree', spacing: 12.5, near: ['wtree_a', 'wtree_b'], far: ['wtree_far'], r0: 170, r1: 1100, scale: [0.85, 1.25], sink: 0.3, trunk: [1.0, 14] },
+  { name: 'cyan', density: 'canopy', spacing: 15, near: ['cyan_a', 'cyan_b'], far: ['cyan_far'], r0: 160, r1: 700, scale: [0.8, 1.3], sink: 0.2, trunk: [0.4, 6], detail: { ids: ['cyan_a_hd', 'cyan_b_hd'], r: 40, replace: true } },
+  { name: 'wtree', density: 'whiteTree', spacing: 12.5, near: ['wtree_a', 'wtree_b'], far: ['wtree_far'], r0: 170, r1: 1100, scale: [0.85, 1.25], sink: 0.3, trunk: [1.0, 14], detail: { ids: ['wtree_a_hd', 'wtree_b_hd'], r: 50, replace: true } },
+  // ground cover round the feet (asterion_cover): the feather-grass mat and rose pebbles, turned to the slope
+  { name: 'turf', density: 'turf', spacing: 1.25, near: ['lyc_turf_a', 'lyc_turf_b'], far: [], shadow: false, conform: true, fade: true, r0: 22, r1: 22, scale: [0.85, 1.2], sway: 0.7, seed: 401 },
+  { name: 'pebbles', density: 'pebbles', spacing: 2.6, near: ['lyc_stones'], far: [], shadow: false, conform: true, fade: true, r0: 24, r1: 24, scale: [0.7, 1.3], seed: 402 },
   { name: 'stalk', density: 'stalk', spacing: 24, near: ['stalk_a', 'stalk_b', 'stalk_c'], far: ['stalk_far'], r0: 260, r1: 1600, scale: [0.75, 1.3], sink: 0.4, trunk: [1.5, 30] },
 ];
 
@@ -35,7 +37,7 @@ export const LY_FLORA: FloraConfig = {
 };
 
 export class LyraviaFlora extends RegionFlora {
-  constructor(model: Model, height: (x: number, z: number) => number, ox: number, oz: number, oy: number, phys: PhysicsWorld, vegetation: number) {
+  constructor(model: PartSource, height: (x: number, z: number) => number, ox: number, oz: number, oy: number, phys: PhysicsWorld, vegetation: number) {
     super(LY_FLORA, model, height, ox, oz, oy, phys, vegetation);
   }
 }

@@ -716,6 +716,25 @@ def _is_see_through(mat_name):
     return spec.get("kind") == "glass" or bool(spec.get("alphaTest"))
 
 
+def bake_ao_parts(suffixes=("_lf",), **kw):
+    """Bake occlusion part by part: a set's parts all stand at the origin, so each is baked only against itself
+    (with its children, and any part named like it plus one of `suffixes`), not the others overlapping it there."""
+    groups = {}
+    for o in bpy.context.scene.objects:
+        if o.type != "MESH":
+            continue
+        r = o
+        while r.parent is not None:
+            r = r.parent
+        key = str(r.get("part", r.name))
+        for sfx in suffixes:
+            if key.endswith(sfx):
+                key = key[: -len(sfx)]
+        groups.setdefault(key, []).append(o)
+    for g in groups.values():
+        bake_ao(g, occluders=g, **kw)
+
+
 def bake_ao(objs, rays=20, local_dist=1.6, sky_dist=45.0, ground_z=None, occluders=None, convexity=True, lights=None, light_gain=1.0, fill=0.0):
     """Ray-cast bake into a per-corner 'Color' attribute (exported as COLOR_0):
          R = local ambient occlusion (distance-weighted within local_dist)

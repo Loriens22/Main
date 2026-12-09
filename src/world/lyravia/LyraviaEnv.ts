@@ -3,7 +3,7 @@ import type { Sky } from '../../render/Sky';
 import { clamp, hash2 } from '../../core/math';
 import { LY_LAKE, LY_PADS, LY_POOLS, lyHeight } from './LyraviaMap';
 import { LyraviaFlora } from './LyraviaFlora';
-import type { Model } from '../../render/Assets';
+import type { PartSource } from '../region/RegionFlora';
 import type { PhysicsWorld } from '../../physics/Physics';
 
 /*
@@ -168,7 +168,7 @@ export class LyraviaEnv {
 
   flora: LyraviaFlora | null = null;
   /** the plants (once their models are loaded) */
-  addFlora(model: Model, height: (x: number, z: number) => number, phys: PhysicsWorld, vegetation: number) {
+  addFlora(model: PartSource, height: (x: number, z: number) => number, phys: PhysicsWorld, vegetation: number) {
     this.flora = new LyraviaFlora(model, height, this.ox, this.oz, this.oy, phys, vegetation);
     this.group.add(this.flora.group);
   }

@@ -141,7 +141,12 @@ export function cvFlora(x: number, z: number) {
   for (const id in CV_PADS) { const [px, pz] = CV_PADS[id]; pad = Math.min(pad, smoothstep(60, 95, Math.hypot(x - px, z - pz))); }
   const station = smoothstep(14, 26, Math.hypot(x - CV_STATION.x, z - CV_STATION.z));
   const k = pad * station;
-  const wet = cvWater(x, z) !== null ? 0.6 : 1;
+  const water = cvWater(x, z) !== null;
+  const wet = water ? 0.6 : 1;
+  // the ground cover round the feet comes right up to the pads (not onto the brine, nor the station's floor)
+  let padD = 1e9;
+  for (const id in CV_PADS) { const [px, pz] = CV_PADS[id]; padD = Math.min(padD, Math.hypot(x - px, z - pz)); }
+  const kc = (water ? 0 : 1) * smoothstep(9, 16, padD) * smoothstep(12, 20, Math.hypot(x - CV_STATION.x, z - CV_STATION.z));
   return {
     // the Needle Sea's spires: dense in its heart, thinning toward its edge; a few out on the open ground
     spire: k * clamp(Z.needle * (0.45 + 0.55 * smoothstep(0.35, 0.65, m)) * (1 - Z.shelf) + (1 - Z.needle) * (1 - Z.plateau) * (1 - Z.red) * 0.035, 0, 1),
@@ -153,6 +158,11 @@ export function cvFlora(x: number, z: number) {
     precip: k * clamp(Z.rift * (0.5 + 0.5 * n) + Z.needle * 0.06, 0, 1),
     // the escarpment's glassy facings, just under the plateau edge
     facet: clamp(Math.exp(-(((Z.s + 3) / 6) ** 2)) * (0.5 + 0.5 * n), 0, 1),
+    // ground cover: basalt gravel and ventifacts everywhere dry, salt on the rift floor and the brine margins, red
+    // glass blades in the Redglass basin
+    grit: kc * clamp(0.55 + 0.3 * n - Z.rift * 0.3 - Z.red * 0.4, 0, 1),
+    saltc: kc * clamp(Z.rift * (0.6 + 0.4 * n) + (water ? 0 : 1) * Z.needle * 0.12, 0, 1),
+    glassc: kc * clamp(Z.red * 0.8, 0, 1),
   };
 }
 

@@ -1,11 +1,10 @@
 import * as THREE from 'three';
 import type { Sky } from '../../render/Sky';
-import type { Model } from '../../render/Assets';
 import type { PhysicsWorld } from '../../physics/Physics';
 import { W } from '../../render/patch';
 import { clamp, hash2 } from '../../core/math';
 import type { RegionMap } from './Region';
-import { RegionFlora, type FloraConfig } from './RegionFlora';
+import { RegionFlora, type FloraConfig, type PartSource } from './RegionFlora';
 
 /*
  * The air and liquids of an explorable region (Cindervale, Verdantis, Nivalith): the liquid surfaces of the map
@@ -308,7 +307,7 @@ export class RegionEnv {
   }
 
   /** the region's plants and rocks (once their models are loaded) */
-  addFlora(cfg: FloraConfig, model: Model, height: (x: number, z: number) => number, phys: PhysicsWorld, vegetation: number) {
+  addFlora(cfg: FloraConfig, model: PartSource, height: (x: number, z: number) => number, phys: PhysicsWorld, vegetation: number) {
     this.flora = new RegionFlora(cfg, model, height, this.ox, this.oz, this.oy, phys, vegetation);
     this.group.add(this.flora.group);
   }

@@ -15,10 +15,15 @@ export const CV_FLORA: FloraConfig = {
   name: 'cindervale',
   kinds: [
     { name: 'spire', density: 'spire', spacing: 17, near: ['spire_a', 'spire_b', 'spire_c', 'spire_d', 'spire_e'], far: ['spire_far_a', 'spire_far_b'],
-      r0: 280, r1: 1500, scale: [0.45, 2.6], trunk: [1.7, 18], tilt: 0.12, stretch: [0.85, 1.35] },
+      r0: 280, r1: 1500, scale: [0.45, 2.6], trunk: [1.7, 18], tilt: 0.12, stretch: [0.85, 1.35],
+      detail: { ids: ['spire_a_hd', 'spire_b_hd', 'spire_c_hd', 'spire_d_hd', 'spire_e_hd'], r: 95, replace: true } },
     { name: 'slab', density: 'slab', spacing: 30, near: ['slab_a', 'slab_b'], far: [], r0: 320, r1: 320, scale: [0.6, 1.4], trunk: [3.6, 2] },
     { name: 'rubble', density: 'rubble', spacing: 5, near: ['rubble_a', 'rubble_b', 'rubble_c'], far: [], r0: 60, r1: 60, scale: [0.6, 1.8], shadow: false },
     { name: 'precip', density: 'precip', spacing: 7, near: ['precip_a', 'precip_b'], far: [], r0: 100, r1: 100, scale: [0.6, 1.7], shadow: false },
+    // ground cover round the feet (asterion_cover), turned to the slope
+    { name: 'grit', density: 'grit', spacing: 1.45, near: ['cvc_grit_a', 'cvc_grit_b'], far: [], shadow: false, conform: true, fade: true, r0: 24, r1: 24, scale: [0.8, 1.3], seed: 501 },
+    { name: 'saltc', density: 'saltc', spacing: 2.0, near: ['cvc_salt'], far: [], shadow: false, conform: true, fade: true, r0: 24, r1: 24, scale: [0.7, 1.3], seed: 502 },
+    { name: 'glassc', density: 'glassc', spacing: 2.2, near: ['cvc_glass'], far: [], shadow: false, conform: true, fade: true, r0: 26, r1: 26, scale: [0.8, 1.4], seed: 503 },
     { name: 'facet', density: 'facet', spacing: 9, near: ['facet'], far: [], r0: 450, r1: 450, scale: [0.8, 2.2] },
   ],
   density: cvFlora,

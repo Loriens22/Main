@@ -144,6 +144,9 @@ export class Renderer {
     this.composer?.dispose();
     this.gl.shadowMap.enabled = g.shadowQuality > 0;
     materials.setAnisotropy(Math.min(this.maxAnisotropy, [2, 4, 16][g.textureQuality]));
+    materials.texQuality = g.textureQuality;
+    // the scene behind ice and crystal (transmission) is drawn at a fraction of the resolution below high quality
+    this.gl.transmissionResolutionScale = g.textureQuality >= 2 ? 1.0 : 0.5;
     this.composer = new EffectComposer(this.gl, { frameBufferType: THREE.HalfFloatType, multisampling: 0, depthBuffer: true, stencilBuffer: false });
     const spacePass = new RenderPass(this.spaceScene, this.spaceCamera);
     const mainPass = new RenderPass(this.scene, this.camera);

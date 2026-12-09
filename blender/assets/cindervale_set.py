@@ -54,9 +54,70 @@ def stone(P, at, size, seed, mat, sub=1, rough=0.28):
     P.mesh(verts, faces, mat=mat, at=at, rot=rot, bevel=0)
 
 
-def shard(P, rnd, base, H, R, aspect, mat, lean=(0.0, 0.0), sides=7, rings=12, tip=0.35, broken=False, sink=None):
+def densify(out, edge_sub, ring_sub):
+    """Finer rings between and along the given ones (the shape's facets kept: straight interpolation)."""
+    rings = []
+    for j in range(len(out) - 1):
+        for f in range(ring_sub):
+            t = f / ring_sub
+            rings.append([a.lerp(b, t) for a, b in zip(out[j], out[j + 1])])
+    rings.append(out[-1])
+    res = []
+    for ring in rings:
+        k = len(ring)
+        res.append([ring[i].lerp(ring[(i + 1) % k], e / edge_sub) for i in range(k) for e in range(edge_sub)])
+    return res
+
+
+def fbm(p, octaves=4):
+    a, f, t = 1.0, 1.0, 0.0
+    for _ in range(octaves):
+        t += a * noise.noise(p * f)
+        a *= 0.5
+        f *= 2.07
+    return t
+
+
+def carve(out, R, seed, joints=7, layer=1.3):
+    """Weather a spire's dense rings: columnar joints (narrow vertical grooves that wander), the lava's flow layers
+    (a step every ~layer metres, undercut beneath it, the steps warped), pitting and scaly spall."""
+    rnd = random.Random(seed)
+    ga = [rnd.uniform(0, TAU) for _ in range(joints)]
+    off = Vector((seed * 1.31, seed * 0.77, seed * 2.03))
+    res = []
+    for ring in out:
+        c = sum(ring, Vector()) / len(ring)
+        new = []
+        for p in ring:
+            d = Vector((p.x - c.x, p.y - c.y, 0))
+            r = d.length
+            if r < 1e-4:
+                new.append(p)
+                continue
+            d /= r
+            a = math.atan2(d.y, d.x)
+            z = p.z
+            w = noise.noise(Vector((z * 0.06, 0.5, 0)) + off) * 0.25
+            gr = 0.0
+            for g in ga:
+                da = (a + w - g + math.pi) % TAU - math.pi
+                gr = max(gr, math.exp(-(da / 0.06) ** 2))
+            q = z / layer + 0.35 * noise.noise(Vector((math.cos(a) * 1.2, math.sin(a) * 1.2, z * 0.1)) + off * 0.7)
+            fr = q - math.floor(q)
+            step = (fr ** 3) * 0.6 + (0.4 if fr > 0.88 else 0.0) * (fr - 0.88) / 0.12
+            sp = fbm(Vector((p.x, p.y, z * 0.6)) * 1.3 + off, 3)
+            bed = 0.5 + 0.5 * math.sin(z * TAU / 0.3 + 2.0 * noise.noise(Vector((a * 0.5, z * 0.2, 3.0)) + off))
+            k = 1.0 - 0.13 * gr - 0.1 * step - 0.012 * bed + 0.05 * sp + 0.02 * noise.noise(p * 4.0 + off)
+            rr = r * k
+            new.append(Vector((c.x + d.x * rr, c.y + d.y * rr, z)))
+        res.append(new)
+    return res
+
+
+def shard(P, rnd, base, H, R, aspect, mat, lean=(0.0, 0.0), sides=7, rings=12, tip=0.35, broken=False, sink=None, hd=0):
     """A jagged spire: stacked irregular cross-sections tapering, with notches, flattened fracture faces and a
-    sharp off-centre tip (or a broken, jagged top)."""
+    sharp off-centre tip (or a broken, jagged top). hd > 0: the close-up model, its rings made finer (hd x along
+    each face) and carved (see carve)."""
     a0 = rnd.uniform(0, TAU)
     prof = []
     for k in range(sides):
@@ -98,47 +159,48 @@ def shard(P, rnd, base, H, R, aspect, mat, lean=(0.0, 0.0), sides=7, rings=12, t
                 dz += rnd.uniform(-0.12, 0.05) * H
             ring.append(Vector((cx + x, cy + y, z + dz)))
         out.append(ring)
-    if broken:
-        P.loft(out, mat=mat, closed=True, cap_a=True, cap_b=True, bevel=0)
-    else:
+    if not broken:
         # the last ring closes to the tip
         last = out[-1]
         c = sum(last, Vector()) / len(last)
         out[-1] = [c.copy() for _ in last]
-        P.loft(out, mat=mat, closed=True, cap_a=True, cap_b=False, bevel=0)
+    if hd:
+        out = carve(densify(out, hd, max(2, int(round(H / rings / 0.2)))), R, int(base[0] * 100 + base[1] * 37 + H * 11) + sides, layer=0.9 + 0.7 * ((int(H * 1000) + sides * 7) % 97) / 97)
+    P.loft(out, mat=mat, closed=True, cap_a=True, cap_b=broken, bevel=0)
 
 
 # ============================================================================================ spires
-def spire(name, seed, kind, far=False):
+def spire(name, seed, kind, far=False, hd=0):
+    """hd: the close-up version (the same shapes from the same seed, finer and carved)."""
     rnd = random.Random(seed)
-    P = Part(name)
+    P = Part(name + ("_hd" if hd else ""))
     sides, rings = (5, 6) if far else (7, 13)
     if kind == "needle":
-        shard(P, rnd, (0, 0, 0), 20.0, 2.3, 1.25, "cv_basalt", lean=(0.05, -0.03), sides=sides, rings=rings, tip=0.25)
+        shard(P, rnd, (0, 0, 0), 20.0, 2.3, 1.25, "cv_basalt", lean=(0.05, -0.03), sides=sides, rings=rings, tip=0.25, hd=hd)
         if not far:
-            shard(P, rnd, (1.8, 0.9, 0), 5.5, 1.1, 1.4, "cv_basalt", lean=(0.22, 0.1), sides=6, rings=6)
+            shard(P, rnd, (1.8, 0.9, 0), 5.5, 1.1, 1.4, "cv_basalt", lean=(0.22, 0.1), sides=6, rings=6, hd=hd)
     elif kind == "blade":
         # a leaning slab-like blade with an off-centre point (IMAGE 24's big shard)
-        shard(P, rnd, (0, 0, 0), 17.0, 2.6, 2.5, "cv_basalt", lean=(0.12, 0.03), sides=sides, rings=rings, tip=0.5)
+        shard(P, rnd, (0, 0, 0), 17.0, 2.6, 2.5, "cv_basalt", lean=(0.12, 0.03), sides=sides, rings=rings, tip=0.5, hd=hd)
         if not far:
-            shard(P, rnd, (-2.6, 0.6, 0), 7.0, 1.4, 1.8, "cv_basalt", lean=(-0.12, 0.05), sides=6, rings=7, tip=0.5)
+            shard(P, rnd, (-2.6, 0.6, 0), 7.0, 1.4, 1.8, "cv_basalt", lean=(-0.12, 0.05), sides=6, rings=7, tip=0.5, hd=hd)
     elif kind == "twin":
-        shard(P, rnd, (0, 0, 0), 19.0, 2.0, 1.4, "cv_basalt", lean=(0.06, 0.04), sides=sides, rings=rings)
-        shard(P, rnd, (2.2, -0.8, 0), 12.5, 1.6, 1.6, "cv_basalt", lean=(0.14, -0.08), sides=sides, rings=rings - 2)
+        shard(P, rnd, (0, 0, 0), 19.0, 2.0, 1.4, "cv_basalt", lean=(0.06, 0.04), sides=sides, rings=rings, hd=hd)
+        shard(P, rnd, (2.2, -0.8, 0), 12.5, 1.6, 1.6, "cv_basalt", lean=(0.14, -0.08), sides=sides, rings=rings - 2, hd=hd)
     elif kind == "stump":
-        shard(P, rnd, (0, 0, 0), 8.0, 3.0, 1.5, "cv_basalt", lean=(0.03, 0.02), sides=8, rings=7, broken=True)
-        shard(P, rnd, (0.8, 0.5, 5.6), 2.8, 1.0, 1.3, "cv_basalt", sides=6, rings=5, sink=0.8)
+        shard(P, rnd, (0, 0, 0), 8.0, 3.0, 1.5, "cv_basalt", lean=(0.03, 0.02), sides=8, rings=7, broken=True, hd=hd)
+        shard(P, rnd, (0.8, 0.5, 5.6), 2.8, 1.0, 1.3, "cv_basalt", sides=6, rings=5, sink=0.8, hd=hd)
     elif kind == "cluster":
         for k, (dx, dy, h, r) in enumerate(((0, 0, 9.5, 1.5), (1.9, 0.9, 7.0, 1.2), (-1.4, 1.5, 5.4, 1.0), (0.6, -1.8, 4.2, 0.9))):
-            shard(P, rnd, (dx, dy, 0), h, r, 1.5, "cv_basalt", lean=(dx * 0.05, dy * 0.05), sides=6, rings=8, tip=0.4)
+            shard(P, rnd, (dx, dy, 0), h, r, 1.5, "cv_basalt", lean=(dx * 0.05, dy * 0.05), sides=6, rings=8, tip=0.4, hd=hd)
     if not far:
         # fallen pieces and grit at the foot
         for k in range(rnd.randint(4, 8)):
             a = rnd.uniform(0, TAU)
             d = rnd.uniform(2.4, 5.0)
             s = rnd.uniform(0.25, 0.9)
-            stone(P, (math.cos(a) * d, math.sin(a) * d, s * 0.25), (s * 1.3, s, s * 0.7), seed * 31 + k, "cv_basalt_dark")
-    return P.finish(sharp=18, part=name)
+            stone(P, (math.cos(a) * d, math.sin(a) * d, s * 0.25), (s * 1.3, s, s * 0.7), seed * 31 + k, "cv_basalt_dark", sub=2 if hd else 1)
+    return P.finish(sharp=18, part=name + ("_hd" if hd else ""))
 
 
 def giant(name, seed, kind):
@@ -333,6 +395,7 @@ def build():
     reset()
     for nm, sd, k in (("spire_a", 1, "needle"), ("spire_b", 2, "blade"), ("spire_c", 3, "twin"), ("spire_d", 4, "stump"), ("spire_e", 5, "cluster")):
         spire(nm, sd, k)
+        spire(nm, sd, k, hd=4)
     spire("spire_far_a", 11, "needle", far=True)
     spire("spire_far_b", 12, "blade", far=True)
     for nm, sd, k in (("giant_a", 21, "a"), ("giant_b", 22, "b"), ("giant_c", 23, "c")):
@@ -347,13 +410,15 @@ def build():
     vent("vent", 61)
     facet("facet", 71)
     station()
-    bake_ao([o for o in bpy.context.scene.objects if o.type == "MESH"], local_dist=2.0)
+    bake_ao_parts(local_dist=2.0)
 
 
 def layout_preview():
     xs = {"spire_a": (0, 0), "spire_b": (14, 0), "spire_c": (28, 0), "spire_d": (42, 0), "spire_e": (54, 0), "spire_far_a": (66, 0), "spire_far_b": (78, 0),
           "slab_a": (0, -20), "slab_b": (14, -20), "rubble_a": (26, -16), "rubble_b": (29, -16), "rubble_c": (32, -16), "precip_a": (36, -16), "precip_b": (38, -16),
           "vent": (44, -18), "facet": (50, -16), "station": (58, -18)}
+    for k in "abcde":
+        xs["spire_%s_hd" % k] = (xs["spire_" + k][0], 40)
     for o in bpy.context.scene.objects:
         if o.parent is None and o.type == "MESH":
             p = o.get("part")
@@ -366,7 +431,10 @@ def layout_preview():
 if __name__ == "__main__":
     build()
     if "--preview" in sys.argv:
+        if "--export" in sys.argv:
+            export_glb("cindervale_set")
         layout_preview()
+        preview("cv_spires_hd", (20, 22, 7), (14, 40, 7), res=(1400, 700), lens=30, samples=24, sky=(0.75, 0.66, 0.7), sky_strength=1.2, sun=3.5, sun_rot=(65, 0, 120))
         preview("cv_spires", (40, -55, 14), (40, 0, 8), res=(1400, 700), lens=35, samples=24, sky=(0.75, 0.66, 0.7), sky_strength=1.2, sun=3.5, sun_rot=(65, 0, 120))
         preview("cv_small", (40, -30, 4), (44, -16, 0.8), res=(1400, 700), lens=40, samples=24, sky=(0.75, 0.66, 0.7), sky_strength=1.2, sun=3.5, sun_rot=(50, 0, 120))
         preview("cv_giants", (0, -250, 60), (0, 250, 60), res=(1400, 700), lens=35, samples=16, sky=(0.75, 0.66, 0.7), sky_strength=1.2, sun=3.5, sun_rot=(50, 0, 120))

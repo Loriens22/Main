@@ -44,6 +44,14 @@ export interface SurfaceParams {
   /** how much deposited dust shows on this material (glass shows it as haze) */
   dust?: number;
   glass?: boolean;
+  /**
+   * a coat settled for good on the upward faces (rose dust on Cindervale's rock, rime on Nivalith's, moss on
+   * Verdantis's): its colour, how far it reaches down the sides (0..1) and its roughness; broken up by world-space
+   * noise and following the normal map's own detail, so it gathers on every small upward facet
+   */
+  deposit?: { color: THREE.ColorRepresentation; amount: number; rough?: number };
+  /** thin foliage: how much sunlight comes through the leaf to the viewer (0..1) */
+  translucency?: number;
 }
 
 const VERT_PARS = /* glsl */ `
@@ -86,6 +94,21 @@ uniform vec4 uWaterReg;
 #ifdef USE_VAO
 varying vec4 vVAO;
 #endif
+#ifdef USE_DEPOSIT
+uniform vec4 uDeposit; // colour, reach
+uniform float uDepositR;
+float depH( vec3 p ) { p = fract( p * 0.3183099 + 0.1 ); p *= 17.0; return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) ); }
+float depN( vec3 x ) {
+  vec3 i = floor( x ), f = fract( x );
+  f = f * f * ( 3.0 - 2.0 * f );
+  return mix( mix( mix( depH( i ), depH( i + vec3( 1.0, 0.0, 0.0 ) ), f.x ), mix( depH( i + vec3( 0.0, 1.0, 0.0 ) ), depH( i + vec3( 1.0, 1.0, 0.0 ) ), f.x ), f.y ),
+              mix( mix( depH( i + vec3( 0.0, 0.0, 1.0 ) ), depH( i + vec3( 1.0, 0.0, 1.0 ) ), f.x ), mix( depH( i + vec3( 0.0, 1.0, 1.0 ) ), depH( i + 1.0 ), f.x ), f.y ), f.z );
+}
+#endif
+#ifdef USE_FOLIAGE
+uniform vec3 uSunColT;
+uniform float uTransl;
+#endif
 `;
 
 // Runs after normal_fragment_maps: diffuseColor, roughnessFactor, metalnessFactor and normal are final.
@@ -100,6 +123,19 @@ const FRAG_SURFACE = /* glsl */ `
   float edge = smoothstep( 0.1, 0.45, cvx ) * uWearP.x;
   diffuseColor.rgb = mix( diffuseColor.rgb, uEdgeColor, edge );
   roughnessFactor = mix( roughnessFactor, roughnessFactor * 0.75, edge );
+}
+#endif
+#ifdef USE_DEPOSIT
+{
+  // the coat: on the faces that look up (after the normal map, so it settles on every small upward facet), its
+  // edge broken up by world-space noise at three scales; thinner and darker where the noise is low
+  vec3 wnD = inverseTransformDirection( normal, viewMatrix );
+  float nz = depN( vWPos * 0.7 ) * 0.55 + depN( vWPos * 3.1 ) * 0.3 + depN( vWPos * 11.0 ) * 0.15;
+  float lo = mix( 0.95, 0.1, uDeposit.w ) - ( nz - 0.5 ) * 0.8;
+  float dep = smoothstep( lo, lo + 0.2, wnD.y );
+  diffuseColor.rgb = mix( diffuseColor.rgb, uDeposit.rgb * ( 0.8 + nz * 0.4 ), dep );
+  roughnessFactor = mix( roughnessFactor, uDepositR, dep );
+  metalnessFactor *= 1.0 - dep;
 }
 #endif
 {
@@ -136,6 +172,22 @@ const FRAG_AO = /* glsl */ `
   bl *= bl;
   reflectedLight.indirectDiffuse += uBakedLight * material.diffuseColor * ( bl * 3.2 );
   reflectedLight.indirectSpecular += uBakedLight * material.specularColor * ( bl * 0.9 * ( 1.0 - 0.6 * material.roughness ) );
+}
+#endif
+#ifdef USE_FOLIAGE
+{
+  // sunlight through a thin leaf (GPU Gems 3, ch. 16): diffuse light from the lit back face, and the bright
+  // forward-scattered glow when looking toward the sun through it; dimmed where the baked occlusion says the leaf
+  // sits deep in the crown
+  vec3 wnF = inverseTransformDirection( normal, viewMatrix );
+  vec3 Vf = normalize( vWPos - cameraPosition );
+  float back = max( dot( -wnF, uSunDir ), 0.0 );
+  float thru = pow( max( dot( Vf, uSunDir ), 0.0 ), 5.0 );
+  float occF = 1.0;
+  #ifdef USE_VAO
+    occF = vVAO.r * mix( 0.4, 1.0, vVAO.b );
+  #endif
+  reflectedLight.directDiffuse += material.diffuseColor * uSunColT * ( back * 0.5 + thru * 0.85 ) * uTransl * occF;
 }
 #endif
 `;
@@ -208,6 +260,12 @@ export function patchWorldMaterial<T extends THREE.Material>(m: T, p: SurfacePar
   mm.defines = { ...(mm.defines || {}) };
   if (opts.vao) mm.defines.USE_VAO = '';
   if (opts.fog !== false) mm.defines.USE_SKYFOG = '';
+  if (p.deposit) mm.defines.USE_DEPOSIT = '';
+  if (p.translucency) mm.defines.USE_FOLIAGE = '';
+  const dep = p.deposit ? new THREE.Color(p.deposit.color) : null;
+  const uDeposit = { value: new THREE.Vector4(dep?.r ?? 0, dep?.g ?? 0, dep?.b ?? 0, p.deposit?.amount ?? 0) };
+  const uDepositR = { value: p.deposit?.rough ?? 0.9 };
+  const uTransl = { value: p.translucency ?? 0 };
   const wearP = new THREE.Vector4(p.wear ?? 0, p.dirt ?? 0.6, p.dust ?? 1, p.glass ? 1 : 0);
   const edgeColor = new THREE.Color(p.edgeColor ?? 0x9a9a9a);
   mm.userData.wearP = wearP;
@@ -218,6 +276,7 @@ export function patchWorldMaterial<T extends THREE.Material>(m: T, p: SurfacePar
       uFogH: W.uFogH, uFogZ: W.uFogZ, uFogSun: W.uFogSun, uSunDir: W.uSunDir, uFogP: W.uFogP, uSurf: W.uSurf,
       uDustColor: W.uDustColor, uWearP: { value: wearP }, uEdgeColor: { value: edgeColor }, uAmbientIn: W.uAmbientIn, uBakedLight: W.uBakedLight,
       uWater: W.uWater, uWaterCol: W.uWaterCol, uWaterReg: W.uWaterReg,
+      uDeposit, uDepositR, uTransl, uSunColT: W.uSunColor,
     });
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\n' + VERT_PARS)

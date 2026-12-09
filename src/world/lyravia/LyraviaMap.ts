@@ -209,8 +209,11 @@ export function lyFlora(x: number, z: number) {
   const b = biomes(x, z);
   const n = fbm2(x / 30, z / 30, 2), m = fbm2(x / 110 + 9.1, z / 110 - 3.3, 3);
   const water = lyWater(x, z) !== null;
-  const padClear = Math.min(...Object.values(LY_PADS).map(([px, pz]) => Math.hypot(x - px, z - pz))) < 52 ? 0 : 1;
+  const padD = Math.min(...Object.values(LY_PADS).map(([px, pz]) => Math.hypot(x - px, z - pz)));
+  const padClear = padD < 52 ? 0 : 1;
   const k = water ? 0 : padClear;
+  // the ground cover round the feet comes right up to the pad
+  const kc = water ? 0 : smoothstep(9, 16, padD);
   const rid = Math.pow(1 - Math.abs(fbm2(x / 520 + 3.3, z / 520 - 1.7, 4) * 2 - 1), 1.6);
   return {
     // pink grass (IMAGE 10, 14): everywhere on pink ground
@@ -227,6 +230,9 @@ export function lyFlora(x: number, z: number) {
     mineral: k * clamp(b.flats * 0.35 + b.crimson * smoothstep(0.72, 0.8, m) * 0.6 + b.basin * 0.1, 0, 1),
     // small blue glistening plants of the meadow (IMAGE 10)
     bluebud: k * clamp(b.meadow * smoothstep(0.6, 0.75, n) * 0.6, 0, 1),
+    // ground cover: the feather-grass mat, and rose pebbles where the ground is stony
+    turf: kc * clamp(b.meadow * 0.95 + b.basin * 0.85 + b.hills * 0.75 + b.woods * 0.55 + b.crimson * 0.35 + b.flats * 0.3, 0, 1),
+    pebbles: kc * clamp(0.1 + b.flats * 0.6 + b.hills * smoothstep(0.55, 0.7, rid) * 0.6 + b.crimson * 0.2, 0, 1),
   };
 }
 

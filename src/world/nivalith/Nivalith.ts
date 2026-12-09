@@ -19,13 +19,17 @@ export const NV_FLORA: FloraConfig = {
   name: 'nivalith',
   kinds: [
     { name: 'pinnacle', density: 'pinnacle', spacing: 24, near: ['pinnacle_a', 'pinnacle_b', 'pinnacle_c', 'pinnacle_d'], far: ['pinnacle_far'],
-      r0: 300, r1: 1100, scale: [0.5, 2.0], trunk: [1.5, 12], tilt: 0.06, stretch: [0.85, 1.3] },
+      r0: 300, r1: 1100, scale: [0.5, 2.0], trunk: [1.5, 12], tilt: 0.06, stretch: [0.85, 1.3],
+      detail: { ids: ['pinnacle_a_hd', 'pinnacle_b_hd', 'pinnacle_c_hd', 'pinnacle_d_hd'], r: 95, replace: true } },
     { name: 'fin', density: 'fin', spacing: 60, near: ['fin_a', 'fin_b'], far: [], r0: 700, r1: 700, scale: [0.6, 1.6], box: [12.5, 3.2, 1.1], align: ALONG },
     { name: 'amethyst', density: 'amethyst', spacing: 5, near: ['amethyst_a', 'amethyst_b'], far: [], r0: 90, r1: 90, scale: [0.6, 1.7], shadow: false },
     { name: 'obsidian', density: 'obsidian', spacing: 9, near: ['obsidian_a', 'obsidian_b', 'obsidian_c'], far: [], r0: 170, r1: 170, scale: [0.6, 1.8], trunk: [1.0, 1.3] },
     { name: 'iceblock', density: 'iceblock', spacing: 14, near: ['iceblock_a', 'iceblock_b'], far: [], r0: 280, r1: 280, scale: [0.6, 1.8], trunk: [2.0, 2.4] },
     { name: 'froststone', density: 'froststone', spacing: 3.5, near: ['froststone'], far: [], r0: 70, r1: 70, scale: [0.6, 1.5], shadow: false },
     { name: 'sastrugi', density: 'sastrugi', spacing: 7, near: ['sastrugi'], far: [], r0: 60, r1: 60, scale: [0.7, 1.4], shadow: false, align: ALONG },
+    // ground cover round the feet (asterion_cover), turned to the slope
+    { name: 'shardc', density: 'shardc', spacing: 2.0, near: ['nvc_shards_a', 'nvc_shards_b'], far: [], shadow: false, conform: true, fade: true, r0: 24, r1: 24, scale: [0.8, 1.3], seed: 701 },
+    { name: 'scree', density: 'scree', spacing: 1.6, near: ['nvc_scree'], far: [], shadow: false, conform: true, fade: true, r0: 24, r1: 24, scale: [0.8, 1.4], seed: 702 },
     { name: 'shard', density: 'shard', spacing: 4, near: ['shard_a'], far: [], r0: 40, r1: 40, scale: [0.45, 1.0], shadow: false },
   ],
   density: nvFlora,

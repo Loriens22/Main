@@ -29,6 +29,7 @@ import { SeaSurface } from '../../render/Sea';
 import { MillerWave } from '../../render/MillerWave';
 import { FrozenClouds } from '../../render/FrozenClouds';
 import { Model } from '../../render/Assets';
+import type { PartSource } from '../region/RegionFlora';
 import { Building } from '../Building';
 import { GIANT } from './Giants';
 import { WaveRide } from './WaveRide';
@@ -134,7 +135,7 @@ const LOOK: Record<string, WorldLook> = {
   // the Asterion worlds (pink meadows and turquoise patches; dark mineral flats; marsh; silver ice), first looks
   lyravia: {
     // pink meadow soil, teal moss turf, turquoise mineral crust, red forest litter; mauve rock on the steep
-    layers: { sets: ['ly_meadow', 'ly_turf', 'ly_mineral', 'ly_litter', 'ly_rock'], tiles: [3.4, 3.0, 4.2, 3.2, 7], aux: 'none', rockSlope: [0.62, 0.86] },
+    layers: { sets: ['ly_meadow', 'ly_turf', 'ly_mineral', 'ly_litter', 'ly_rock'], tiles: [3.4, 3.0, 4.2, 3.2, 7], aux: 'none', rockSlope: [0.62, 0.86], heightBlend: 1 },
     ground: [0.62, 0.3, 0.36],
   },
   cindervale: {
@@ -335,7 +336,7 @@ export class SurfaceZone extends Zone {
       this.terrain?.dispose();
       this.terrain?.group.removeFromParent();
       const rw = REGION_WORLDS[id];
-      const look = rw ? { layers: { sets: rw.look.sets, tiles: rw.look.tiles, tints: rw.look.tints, aux: rw.look.rock2 ? 'rock2' : 'none', cropColor: rw.look.rock2, rockSlope: rw.look.rockSlope }, ground: rw.look.ground } as typeof LOOK.moon : LOOK[id] ?? LOOK.moon;
+      const look = rw ? { layers: { sets: rw.look.sets, tiles: rw.look.tiles, tints: rw.look.tints, aux: rw.look.rock2 ? 'rock2' : 'none', cropColor: rw.look.rock2, rockSlope: rw.look.rockSlope, heightBlend: 1 }, ground: rw.look.ground } as typeof LOOK.moon : LOOK[id] ?? LOOK.moon;
       // small bodies: the patch of ground stays within about the body's radius (the curve takes over beyond)
       let root = 65536;
       while (root > 4096 && root > 1.3 * b.R) root /= 2;
@@ -397,10 +398,10 @@ export class SurfaceZone extends Zone {
       const env = this.region = new RegionEnv(rw.map, rSite, this.sky, rw.env, this.game.renderer.spaceScene, () => asterionActivity(this.orbit.jd));
       this.root.add(env.group);
       if (rw.survey) this.survey = new RegionSurvey(this, env, rw.survey, id, () => asterionActivity(this.orbit.jd));
-      void assets.load(rw.model).then((m) => {
+      void Promise.all([assets.load(rw.model), loadCover()]).then(([m, cover]) => {
         if (this.region !== env || !this.terrain) return;
         const src = this.terrain.source;
-        env.addFlora(rw.flora, m, (x, z) => src.height(x, z), this.phys, this.game.settings.g.vegetation);
+        env.addFlora(rw.flora, withCover(m, cover), (x, z) => src.height(x, z), this.phys, this.game.settings.g.vegetation);
       });
     }
     // Lyravia's air and water (one per landing clearing)
@@ -409,10 +410,10 @@ export class SurfaceZone extends Zone {
     if (!this.ly && lySite) {
       const ly = this.ly = new LyraviaEnv(lySite, this.sky, this.game.renderer.spaceScene, () => asterionActivity(this.orbit.jd));
       this.root.add(ly.group);
-      void assets.load('lyravia_flora').then((m) => {
+      void Promise.all([assets.load('lyravia_flora'), loadCover()]).then(([m, cover]) => {
         if (this.ly !== ly || !this.terrain) return;
         const src = this.terrain.source;
-        ly.addFlora(m, (x, z) => src.height(x, z), this.phys, this.game.settings.g.vegetation);
+        ly.addFlora(withCover(m, cover), (x, z) => src.height(x, z), this.phys, this.game.settings.g.vegetation);
       });
     }
     this.sites.setWorld(id);
@@ -1084,4 +1085,14 @@ export class SurfaceZone extends Zone {
     }
     return `${this.body.name} · ${L?.site ?? 'surface'}`;
   }
+}
+
+/** the Asterion worlds' ground cover (grass mats, gravel, salt, moss, ice shards round the viewer's feet); none if it fails to load */
+function loadCover(): Promise<Model | null> {
+  return assets.load('asterion_cover').catch(() => null);
+}
+
+/** a world's plant model with the ground-cover parts looked up after its own */
+function withCover(m: Model, cover: Model | null): PartSource {
+  return cover ? { part: (id: string) => m.part(id) ?? cover.part(id) } : m;
 }

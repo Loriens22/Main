@@ -130,7 +130,7 @@ class AssetManager {
       } else {
         mesh.material = materials.get(src.name, hasAO);
         const transparent = (mesh.material as THREE.Material).transparent;
-        mesh.castShadow = !transparent && flags.shadow !== 0;
+        mesh.castShadow = !transparent && flags.shadow !== 0 && !(mesh.material as THREE.Material).userData.noShadow;
         mesh.receiveShadow = !transparent;
         mesh.userData.__collide = flags.col !== 0 && !flags.hascol;
         if (transparent) mesh.renderOrder = 10;

@@ -114,6 +114,10 @@ export function vdFlora(x: number, z: number) {
   for (const id in VD_PADS) { const [px, pz] = VD_PADS[id]; pad = Math.min(pad, smoothstep(48, 80, Math.hypot(x - px, z - pz))); }
   const wet = vdWater(x, z) !== null;
   const k = pad * (wet ? 0 : 1);
+  // the ground cover round the feet comes right up to the pads
+  let padD = 1e9;
+  for (const id in VD_PADS) { const [px, pz] = VD_PADS[id]; padD = Math.min(padD, Math.hypot(x - px, z - pz)); }
+  const kc = (wet ? 0 : 1) * smoothstep(9, 16, padD);
   const kw = pad; // plants that stand in water
   const ridge = Z.ridge;
   return {
@@ -131,6 +135,9 @@ export function vdFlora(x: number, z: number) {
     roots: kw * clamp(Z.marsh * 0.6 + Z.cathedral * 0.5, 0, 1),
     stone: k * clamp(0.12 + Z.marsh * 0.15 + ridge * 0.3, 0, 1),
     reeds: clamp(Z.marsh * (wet ? 0.7 : 0.15) + Z.fen * (wet ? 0.5 : 0.1), 0, 1) * pad,
+    // ground cover: moss cushions and sprigs everywhere damp, fallen twigs, fronds and fungi under the big plants
+    mossc: kc * clamp(0.6 + 0.3 * n + Z.marsh * 0.2 + Z.glen * 0.2, 0, 1),
+    litter: kc * clamp(0.12 + Z.cathedral * 0.6 + Z.glen * 0.25 + 0.2 * smoothstep(0.5, 0.7, m), 0, 1),
   };
 }
 

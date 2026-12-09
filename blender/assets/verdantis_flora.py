@@ -177,7 +177,14 @@ def trunk(P, rnd, H, R0, R1, lean=(0.0, 0.0), curve=0.0, ridges=7, mat="vd_bark"
         ring = []
         for k in range(segs):
             a = k * TAU / segs
-            rr = r * (1 + 0.09 * math.sin(a * ridges + t * 3) + 0.06 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, t * 5 + R0))))
+            if segs >= 20:
+                # deep furrowed bark: ridges that split and rejoin up the trunk, with fine fissures between
+                w = 1.4 * noise.noise(Vector((t * 2.2, R0, 0.5)))
+                rid = abs(math.sin(a * ridges * 0.5 + w + t * 3))
+                fis = abs(math.sin(a * ridges * 1.5 + 2.5 * noise.noise(Vector((math.cos(a) * 1.5, math.sin(a) * 1.5, t * H * 0.15)))))
+                rr = r * (1 + 0.13 * (rid ** 0.6 - 0.6) + 0.035 * (fis ** 0.5 - 0.7) + 0.06 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, t * 5 + R0))))
+            else:
+                rr = r * (1 + 0.09 * math.sin(a * ridges + t * 3) + 0.06 * noise.noise(Vector((math.cos(a) * 2, math.sin(a) * 2, t * 5 + R0))))
             ring.append(c + Vector((math.cos(a) * rr, math.sin(a) * rr, 0)))
         out.append(ring)
     # the base flares into buttress roots below ground level
@@ -195,13 +202,69 @@ def trunk(P, rnd, H, R0, R1, lean=(0.0, 0.0), curve=0.0, ridges=7, mat="vd_bark"
     return top, d
 
 
+def epiphytes(D, src, rnd, n_beard, n_moss, zmin=3.0, size=1.0):
+    """What grows on the trees of a wet world, sampled from the built tree (`src`, a Part still open): beards of
+    pale hanging moss from the undersides of limbs and fronds (clusters of thin strands, the longest swaying a
+    little out), and cushions of moss on the upper sides of limbs and in the forks."""
+    down, up = [], []
+    for f in src.bm.faces:
+        c = f.calc_center_median()
+        if c.z < zmin:
+            continue
+        a = f.calc_area()
+        if a < 1e-4:
+            continue
+        if f.normal.z < -0.45:
+            down.append((c, a, f.normal.copy()))
+        elif f.normal.z > 0.6:
+            up.append((c, a, f.normal.copy()))
+
+    def pick(lst, n):
+        if not lst:
+            return []
+        tot = sum(a for _, a, _ in lst)
+        out = []
+        for _ in range(n):
+            x = rnd.uniform(0, tot)
+            for c, a, nn in lst:
+                x -= a
+                if x <= 0:
+                    break
+            out.append((c, nn))
+        return out
+
+    V, F, U = [], [], []
+    for c, nn in pick(down, n_beard):
+        for k in range(rnd.randint(3, 7)):
+            L = rnd.uniform(0.4, 2.6) * size * (1.0 if k else 1.3)
+            p0 = c + Vector((rnd.uniform(-0.15, 0.15), rnd.uniform(-0.15, 0.15), 0.02))
+            a = rnd.uniform(0, TAU)
+            sd = Vector((math.cos(a), math.sin(a), 0))
+            bow = Vector((-sd.y, sd.x, 0)) * rnd.uniform(-0.25, 0.25) * L
+            o = len(V)
+            m = 6
+            for i in range(m + 1):
+                t = i / m
+                q = p0 + Vector((0, 0, -L * t)) + bow * math.sin(t * math.pi * 0.8) + sd * 0.04 * math.sin(t * 9 + k)
+                w = (0.055 * (1 - t) + 0.008) * size
+                V += [q - sd * w, q + sd * w]
+                U += [(0.0, t), (1.0, t)]
+            for i in range(m):
+                F.append((o + i * 2, o + i * 2 + 1, o + i * 2 + 3, o + i * 2 + 2))
+    if V:
+        D.mesh(V, F, mat="vd_beard", uvs=U, recalc=False, bevel=0)
+    for c, nn in pick(up, n_moss):
+        r = rnd.uniform(0.18, 0.5) * size
+        blob(D, (c.x, c.y, c.z + r * 0.05), (r * 1.3, r, r * 0.35), rnd.randrange(10000), "vd_moss_c", subdiv=1, amp=0.35, freq=2.0)
+
+
 # ============================================================================================ the plants
 def spirefern(name, seed, H=45.0, far=False):
     rnd = random.Random(seed)
     P = Part(name)
     th = H * rnd.uniform(0.52, 0.6)
     top, d = trunk(P, rnd, th, 2.3, 1.3, lean=(rnd.uniform(-0.04, 0.04), rnd.uniform(-0.04, 0.04)), curve=rnd.uniform(-1, 1),
-                   segs=6 if far else 14, rings=5 if far else 12, knobs=not far)
+                   segs=6 if far else 28, rings=5 if far else 30, knobs=not far, ridges=9)
     # the great jaw limbs, in three tiers, reaching out level and a little down: an enormous crown (IMAGE 26)
     nl = rnd.randint(8, 10)
     for k in range(nl):
@@ -222,18 +285,24 @@ def spirefern(name, seed, H=45.0, far=False):
             a = rnd.uniform(0, TAU)
             base = top + Vector((math.cos(a) * 0.8, math.sin(a) * 0.8, 0.5))
             blade(P, base, a, rnd.uniform(4, 7), rnd.uniform(0.7, 1.1), 30, 80, 8, "vd_frond_pale", rnd, droop=1.4)
+        D = Part(name + "_lf")
+        epiphytes(D, P, random.Random(seed * 77), 260, 70, zmin=th * 0.5, size=1.3)
+        D.finish(sharp=60, weighted=False, part=name + "_lf")
     return P.finish(sharp=40, part=name)
 
 
 def jawtree(name, seed):
     rnd = random.Random(seed)
     P = Part(name)
-    top, d = trunk(P, rnd, 11.0, 0.8, 0.45, lean=(0.08, 0.0), curve=1.4, segs=12, rings=10)
+    top, d = trunk(P, rnd, 11.0, 0.8, 0.45, lean=(0.08, 0.0), curve=1.4, segs=22, rings=24, ridges=7)
     jaw_limb(P, rnd, top, 0.1, math.radians(12), 9.0, 0.6, jaw=True)
     jaw_limb(P, rnd, top - Vector((0, 0, 2.5)), math.pi * 0.8, math.radians(5), 5.0, 0.4, jaw=False)
     for k in range(4):
         a = rnd.uniform(0, TAU)
         frond_spike(P, rnd, top, Vector((math.cos(a) * 0.5, math.sin(a) * 0.5, 0.85)), rnd.uniform(2.5, 4.5), 0.25)
+    D = Part(name + "_lf")
+    epiphytes(D, P, random.Random(seed * 77), 90, 24, zmin=3.0, size=0.8)
+    D.finish(sharp=60, weighted=False, part=name + "_lf")
     return P.finish(sharp=40, part=name)
 
 
@@ -391,12 +460,13 @@ def build():
     roots("roots", 41)
     stone("stone", 42)
     reeds("reeds", 43)
-    bake_ao([o for o in bpy.context.scene.objects if o.type == "MESH"], local_dist=1.8)
+    bake_ao_parts(local_dist=1.8)
 
 
 def layout_preview():
     xs = {"spirefern_a": (0, 60), "spirefern_b": (45, 60), "spirefern_far": (90, 60), "jawtree": (-30, 20), "spinebush": (-15, 10), "glassleaf": (-2, 12),
-          "broadleaf": (8, 0), "lumps": (11, 0), "orbs": (12.5, 0), "grass": (14, 0), "grass_far": (15, 0), "roots": (17, 0), "stone": (20, 0), "reeds": (23, 0)}
+          "broadleaf": (8, 0), "lumps": (11, 0), "orbs": (12.5, 0), "grass": (14, 0), "grass_far": (15, 0), "roots": (17, 0), "stone": (20, 0), "reeds": (23, 0),
+          "spirefern_a_lf": (0, 60), "spirefern_b_lf": (45, 60), "jawtree_lf": (-30, 20)}
     for o in bpy.context.scene.objects:
         if o.parent is None and o.type == "MESH" and o.get("part") in xs:
             x, y = xs[o["part"]]
@@ -406,7 +476,10 @@ def layout_preview():
 if __name__ == "__main__":
     build()
     if "--preview" in sys.argv:
+        if "--export" in sys.argv:
+            export_glb("verdantis_flora")
         layout_preview()
+        preview("vd_crown", (14, 46, 20), (0, 60, 27), res=(1400, 700), lens=30, samples=24, sky=(0.55, 0.75, 0.72), sky_strength=1.2, sun=3.0, sun_rot=(55, 0, 30))
         preview("vd_big", (25, -60, 25), (35, 60, 28), res=(1400, 700), lens=35, samples=24, sky=(0.55, 0.75, 0.72), sky_strength=1.2, sun=3.0, sun_rot=(55, 0, 30))
         preview("vd_small", (12, -9, 2.5), (10, 4, 1.5), res=(1400, 700), lens=40, samples=24, sky=(0.55, 0.75, 0.72), sky_strength=1.2, sun=3.0, sun_rot=(55, 0, 30))
         sys.exit(0)

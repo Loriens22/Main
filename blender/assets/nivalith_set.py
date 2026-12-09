@@ -71,10 +71,12 @@ def frame(d):
     return d, u, v
 
 
-def column(P, rnd, base, axis, H, R, core, shell=None, sides=6, rings=10, neck=0.0, term=0.22, sink=0.5, flat=0.0, twist=0.0, gap=0.06):
+def column(P, rnd, base, axis, H, R, core, shell=None, sides=6, rings=10, neck=0.0, term=0.22, sink=0.5, flat=0.0, twist=0.0, gap=0.06, hd=False):
     """A crystal column: a hexagonal prism along `axis` from `base`, slightly irregular, with a faceted pyramidal tip,
     optionally a sand-blasted waist low down (`neck`, fraction narrowed) and a windward face planed flat (`flat`).
-    `shell`: the glossy see-through outer layer's material (drawn `gap` of R outside the core)."""
+    `shell`: the glossy see-through outer layer's material (drawn `gap` of R outside the core).
+    hd: the close-up model: the prism's edges chamfered (narrow facets that catch the light), fine horizontal growth
+    striations, and feathers of rime ice grown into the wind (-X) on the windward faces."""
     d, u, v = frame(Vector(axis))
     a0 = rnd.uniform(0, TAU)
     prof = []
@@ -88,11 +90,22 @@ def column(P, rnd, base, axis, H, R, core, shell=None, sides=6, rings=10, neck=0
         prof.append((x, y))
     apex = (rnd.uniform(-0.25, 0.25), rnd.uniform(-0.25, 0.25))
     b = Vector(base)
+    nr = rings
+    if hd:
+        k = len(prof)
+        ch = []
+        for i in range(k):
+            c, pv, nx = Vector(prof[i]), Vector(prof[i - 1]), Vector(prof[(i + 1) % k])
+            ch += [tuple(c.lerp(pv, 0.07)), tuple(c.lerp(nx, 0.07))]
+        prof = ch
+        nr = max(rings, int((H + sink) / 0.16))
+    fr = random.Random(int(H * 1000 + R * 100 + base[0] * 7 + base[1] * 13))
+    soff = fr.uniform(0, 100)
 
     def build(Rs, mat, lift):
         out = []
-        for j in range(rings):
-            t = j / (rings - 1)
+        for j in range(nr):
+            t = j / (nr - 1)
             s = 1.0
             if neck:
                 s *= 1 - neck * math.exp(-((t - 0.1) / 0.06) ** 2)
@@ -100,6 +113,8 @@ def column(P, rnd, base, axis, H, R, core, shell=None, sides=6, rings=10, neck=0
                 s *= max(0.0, (1 - t) / term)
             tw = twist * t
             z = -sink + (H + sink + lift) * t
+            if hd and s > 1e-4:
+                s *= 1 + 0.008 * math.sin(z * 38 + 3 * noise.noise(Vector((z * 0.7, soff, 0))))
             c = b + d * z
             ring = []
             for (px, py) in prof:
@@ -117,6 +132,33 @@ def column(P, rnd, base, axis, H, R, core, shell=None, sides=6, rings=10, neck=0
     build(R, core, 0.0)
     if shell:
         build(R * (1 + gap), shell, R * gap * 1.5)
+    if hd:
+        # rime feathers: thin vanes of white ice standing out into the wind from the windward faces and edges,
+        # thickest high up and on the corners
+        V, F = [], []
+        nf = int(120 * (H / 14.0) * (R / 1.9) + 16)
+        for _ in range(nf):
+            t = fr.uniform(0.15, 1 - term * 0.6) ** 0.7
+            i = fr.randrange(len(prof))
+            px, py = prof[i]
+            if px > 0.25:
+                continue
+            z = -sink + (H + sink) * t
+            sc = 1.0 - (neck * math.exp(-((t - 0.1) / 0.06) ** 2) if neck else 0.0)
+            if t > 1 - term:
+                sc *= max(0.0, (1 - t) / term)
+            q = b + d * z + (u * px + v * py) * R * (1 + gap) * sc
+            wv = Vector((-1, 0, 0))
+            L = fr.uniform(0.18, 0.6) * min(1.6, R / 1.2) * (0.6 + 0.6 * t)
+            h = L * fr.uniform(0.5, 0.9)
+            up = d.copy()
+            sd = wv.cross(up).normalized() * fr.uniform(-0.25, 0.25)
+            tip = q + (wv + Vector((0, fr.uniform(-0.35, 0.35), fr.uniform(-0.1, 0.25)))).normalized() * L
+            o = len(V)
+            V += [q - up * h * 0.5, q + up * h * 0.5, tip + up * h * 0.1 + sd * L * 0.2, q + sd * 0.02]
+            F += [(o, o + 1, o + 2), (o + 2, o + 1, o), (o, o + 3, o + 1)]
+        if V:
+            P.mesh(V, F, mat="nv_rime", bevel=0)
 
 
 def fin(P, rnd, L, Hm, W, core, shell=None, n=28, m=7, flutes=True, gap=0.05, sink=0.6, at=(0, 0, 0), rot=(0, 0, 0), jag=0.05):
@@ -156,27 +198,28 @@ def fin(P, rnd, L, Hm, W, core, shell=None, n=28, m=7, flutes=True, gap=0.05, si
 
 
 # ============================================================================================ crystal pinnacles
-def pinnacle(name, seed, kind, far=False):
+def pinnacle(name, seed, kind, far=False, hd=False):
+    """hd: the close-up version (same shapes from the same seed; see column)."""
     rnd = random.Random(seed)
-    P = Part(name)
+    P = Part(name + ("_hd" if hd else ""))
     core, shell = ("nv_crystal_core", None) if far else ("nv_crystal_core", "nv_crystal_shell")
     sides, rings = (6, 6) if far else (6, 12)
     if kind == "single":
-        column(P, rnd, (0, 0, 0), (0.08, 0.02, 1), 14.0, 1.9, core, shell, sides=sides, rings=rings, neck=0.38, flat=0.3, term=0.2)
+        column(P, rnd, (0, 0, 0), (0.08, 0.02, 1), 14.0, 1.9, core, shell, sides=sides, rings=rings, neck=0.38, flat=0.3, term=0.2, hd=hd)
         if not far:
-            column(P, rnd, (1.3, 0.8, 0), (0.35, 0.2, 1), 4.2, 0.6, core, shell, rings=8, neck=0.2, term=0.3)
+            column(P, rnd, (1.3, 0.8, 0), (0.35, 0.2, 1), 4.2, 0.6, core, shell, rings=8, neck=0.2, term=0.3, hd=hd)
     elif kind == "cluster":
         for k, (dx, dy, h, r, lx, ly) in enumerate(((0, 0, 12, 1.6, 0.06, 0.0), (1.7, 0.9, 8.5, 1.2, 0.22, 0.12), (-1.1, 1.4, 6.0, 1.0, -0.18, 0.2), (0.6, -1.6, 4.4, 0.8, 0.1, -0.3))):
-            column(P, rnd, (dx, dy, 0), (lx, ly, 1), h, r, core, shell, sides=sides, rings=rings if k == 0 else max(6, rings - 3), neck=0.3 if k < 2 else 0.1, flat=0.25, term=0.24)
+            column(P, rnd, (dx, dy, 0), (lx, ly, 1), h, r, core, shell, sides=sides, rings=rings if k == 0 else max(6, rings - 3), neck=0.3 if k < 2 else 0.1, flat=0.25, term=0.24, hd=hd)
     elif kind == "needle":
-        column(P, rnd, (0, 0, 0), (0.14, 0.04, 1), 19.0, 1.3, core, shell, sides=sides, rings=rings + 2, neck=0.3, flat=0.35, term=0.32, twist=0.4)
+        column(P, rnd, (0, 0, 0), (0.14, 0.04, 1), 19.0, 1.3, core, shell, sides=sides, rings=rings + 2, neck=0.3, flat=0.35, term=0.32, twist=0.4, hd=hd)
     elif kind == "stump":
         # an old broken column, the wind's waist cut deep, new crystal grown from its top
-        column(P, rnd, (0, 0, 0), (0.03, 0.03, 1), 6.5, 2.6, core, shell, sides=sides, rings=8, neck=0.42, term=0.04)
+        column(P, rnd, (0, 0, 0), (0.03, 0.03, 1), 6.5, 2.6, core, shell, sides=sides, rings=8, neck=0.42, term=0.04, hd=hd)
         for k in range(4 if not far else 2):
             a = rnd.uniform(0, TAU)
             column(P, rnd, (math.cos(a) * 0.9, math.sin(a) * 0.9, 6.0), (math.cos(a) * 0.5, math.sin(a) * 0.5, 1), rnd.uniform(2.0, 4.5), rnd.uniform(0.4, 0.7),
-                   core, shell, rings=6, term=0.35, sink=0.3)
+                   core, shell, rings=6, term=0.35, sink=0.3, hd=hd)
     if not far:
         # fallen crystal and grit at the foot
         for k in range(rnd.randint(4, 7)):
@@ -184,7 +227,7 @@ def pinnacle(name, seed, kind, far=False):
             dd = rnd.uniform(2.2, 4.5)
             s = rnd.uniform(0.2, 0.6)
             stone(P, (math.cos(a) * dd, math.sin(a) * dd, s * 0.2), (s * 1.5, s, s * 0.6), seed * 31 + k, "nv_crystal_core", rough=0.1, cuts=2)
-    return P.finish(sharp=20, part=name)
+    return P.finish(sharp=20, part=name + ("_hd" if hd else ""))
 
 
 def glass_fin(name, seed, L, H, W):
@@ -255,12 +298,12 @@ def iceblock(name, seed):
     """Blocks fallen from the shelf's edge: angular, glassy blue, fracture faces."""
     rnd = random.Random(seed)
     P = Part(name)
-    stone(P, (0, 0, 1.2), (2.6, 2.0, 1.6), seed, "nv_iceblock", sub=1, rough=0.1, cuts=5)
+    stone(P, (0, 0, 1.2), (2.6, 2.0, 1.6), seed, "nv_iceblock", sub=3, rough=0.1, cuts=7)
     for k in range(rnd.randint(3, 6)):
         a = rnd.uniform(0, TAU)
         d = rnd.uniform(2.6, 4.6)
         q = rnd.uniform(0.3, 1.1)
-        stone(P, (math.cos(a) * d, math.sin(a) * d, q * 0.4), (q * 1.3, q, q * 0.8), seed * 11 + k, "nv_iceblock", rough=0.1, cuts=3)
+        stone(P, (math.cos(a) * d, math.sin(a) * d, q * 0.4), (q * 1.3, q, q * 0.8), seed * 11 + k, "nv_iceblock", sub=2, rough=0.1, cuts=4)
     return P.finish(sharp=24, part=name)
 
 
@@ -411,6 +454,7 @@ def build():
     reset()
     for nm, sd, k in (("pinnacle_a", 1, "single"), ("pinnacle_b", 2, "cluster"), ("pinnacle_c", 3, "needle"), ("pinnacle_d", 4, "stump")):
         pinnacle(nm, sd, k)
+        pinnacle(nm, sd, k, hd=True)
     pinnacle("pinnacle_far", 11, "single", far=True)
     glass_fin("fin_a", 21, 26.0, 7.5, 1.7)
     glass_fin("fin_b", 22, 18.0, 5.0, 1.3)
@@ -428,7 +472,7 @@ def build():
     sastrugi("sastrugi", 91)
     shards("shard_a", 101)
     mast()
-    bake_ao([o for o in bpy.context.scene.objects if o.type == "MESH"], local_dist=2.0)
+    bake_ao_parts(local_dist=2.0)
 
 
 def layout_preview():
@@ -436,6 +480,8 @@ def layout_preview():
           "fin_a": (6, -22), "fin_b": (36, -22), "amethyst_a": (52, -10), "amethyst_b": (55, -8), "obsidian_a": (58, -14), "obsidian_b": (63, -10),
           "obsidian_c": (60, -6), "iceblock_a": (68, -14), "iceblock_b": (76, -10), "froststone": (54, -18), "vent": (62, -20),
           "sastrugi": (72, -22), "shard_a": (50, -14), "mast": (82, -18)}
+    for k in "abcd":
+        xs["pinnacle_%s_hd" % k] = (xs["pinnacle_" + k][0], 30)
     for o in bpy.context.scene.objects:
         if o.parent is None and o.type == "MESH":
             p = o.get("part")
@@ -448,7 +494,10 @@ def layout_preview():
 if __name__ == "__main__":
     build()
     if "--preview" in sys.argv:
+        if "--export" in sys.argv:
+            export_glb("nivalith_set")
         layout_preview()
+        preview("nv_pinnacles_hd", (-9, 18, 8), (2, 30, 8), res=(1400, 700), lens=30, samples=32, sky=(0.55, 0.58, 0.8), sky_strength=1.1, sun=3.0, sun_rot=(70, 0, 140))
         preview("nv_pinnacles", (30, -60, 12), (34, -8, 5), res=(1400, 700), lens=35, samples=24, sky=(0.55, 0.58, 0.8), sky_strength=1.1, sun=3.0, sun_rot=(70, 0, 140))
         preview("nv_small", (64, -36, 4), (64, -14, 0.8), res=(1400, 700), lens=40, samples=24, sky=(0.55, 0.58, 0.8), sky_strength=1.1, sun=3.0, sun_rot=(55, 0, 140))
         preview("nv_giants", (0, -300, 70), (0, 420, 60), res=(1400, 700), lens=35, samples=16, sky=(0.55, 0.58, 0.8), sky_strength=1.1, sun=3.0, sun_rot=(60, 0, 140))

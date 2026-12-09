@@ -18,6 +18,12 @@ export interface TerrainLayers {
   /** the crop canopy's colour, or the second rock tint */
   cropColor?: [number, number, number];
   rockSlope?: [number, number];
+  /**
+   * height-based blending (0..1): the layers' baked heights (ORM blue, the Asterion sets baked in Blender) decide
+   * which shows where they meet (sand settles between the stones, moss tops rise over the mud); 0 for the older
+   * sets whose blue channel is not a height
+   */
+  heightBlend?: number;
 }
 
 export interface TerrainOptions {
@@ -111,8 +117,12 @@ export class Terrain {
       uCrop: { value: new THREE.Vector4(...(L.cropColor ?? [0.19, 0.3, 0.09]), L.aux === 'crop' ? 1 : L.aux === 'rock2' ? 2 : 0) },
       uRock: { value: new THREE.Vector2(...(L.rockSlope ?? [0.5, 0.72])) },
       uHole: { value: this.hole },
+      uHB: { value: L.heightBlend ?? 0 },
     };
     const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 });
+    // high texture quality: the anti-tiling second frame and the close-up detail normal
+    const hq = materials.texQuality >= 2;
+    if (hq) m.defines = { ...(m.defines ?? {}), TERRAIN_HQ: '' };
     patchWorldMaterial(m, { dirt: 0, wear: 0, dust: 1 }, { vao: false });
     const prev = m.onBeforeCompile;
     m.onBeforeCompile = (shader, renderer) => {
@@ -127,7 +137,7 @@ export class Terrain {
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = terrRough;')
         .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n' + TERRAIN_NORMAL);
     };
-    m.customProgramCacheKey = () => 'terrain|' + L.sets.join(',') + (L.aux ?? '');
+    m.customProgramCacheKey = () => 'terrain|' + L.sets.join(',') + (L.aux ?? '') + (hq ? '|hq' : '');
     // if this shader cannot run on a device, the renderer swaps in the plain version below for every chunk
     m.userData.fallback = () => this.fallbackMaterial();
     m.userData.onFallback = (fb: THREE.MeshStandardMaterial) => { this.material = fb; };
@@ -172,10 +182,15 @@ export class Terrain {
       let imgs: HTMLImageElement[];
       try { imgs = await Promise.all(L.sets.map((set) => loader.loadAsync(TEX(set, map)))); } catch (e) { console.warn('terrain textures', e); continue; }
       if (this.disposed) return;
-      const size = Math.max(...imgs.map((im) => im.width));
+      // the layer resolution follows the texture-quality setting (2048-px sets are drawn at 1024 on medium, 512 on
+      // low; the occlusion-roughness-height maps at half that)
+      const q = materials.texQuality;
+      const cap = (q >= 2 ? 2048 : q === 1 ? 1024 : 512) / (key === 'tO' ? 2 : 1);
+      const size = Math.min(cap, Math.max(...imgs.map((im) => im.width)));
       const cv = document.createElement('canvas');
       cv.width = cv.height = size;
       const ctx = cv.getContext('2d', { willReadFrequently: true })!;
+      ctx.imageSmoothingQuality = 'high';
       const row = size * 4, data = new Uint8Array(row * size * imgs.length);
       imgs.forEach((im, layer) => {
         ctx.clearRect(0, 0, size, size);
@@ -406,52 +421,138 @@ uniform vec3 uTint[5];
 uniform vec4 uCrop;
 uniform vec2 uRock;
 uniform vec4 uHole;   // x, z, radius, minimum height: an opening in the ground (launch silo mouth)
+uniform float uHB;    // height-based blending of the layers (0: by weight only)
 varying vec4 vSplat;
 varying float vAux;
 varying vec3 vWN;
 float terrRough;
-vec3 terrN;
+vec3 terrNW;          // the shading normal (world space)
 float tHash( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
 float tNoise( vec2 p ) {
   vec2 i = floor( p ), f = fract( p ); vec2 u = f * f * ( 3.0 - 2.0 * f );
   return mix( mix( tHash( i ), tHash( i + vec2( 1, 0 ) ), u.x ), mix( tHash( i + vec2( 0, 1 ) ), tHash( i + vec2( 1, 1 ) ), u.x ), u.y );
 }
+// the anti-tiling frame: the texture turned by ~126 degrees and shifted
+vec2 tRot( vec2 v ) { return vec2( v.x * -0.5885 - v.y * 0.8085, v.x * 0.8085 - v.y * 0.5885 ); }
+vec2 tRotInv( vec2 v ) { return vec2( v.x * -0.5885 + v.y * 0.8085, -v.x * 0.8085 - v.y * 0.5885 ); }
+struct TS { vec3 a; vec3 n; vec3 o; };
+// one layer: colour, tangent normal, occlusion-roughness-height. Explicit gradients (the samples sit in branches).
+// st: how much of the second (turned) frame shows there; where both do, the higher surface of the two wins.
+TS tSample( float L, vec2 uv, vec2 gx, vec2 gy, float farK, float st ) {
+  TS s;
+  if ( st < 0.99 ) {
+    s.a = textureGrad( tA, vec3( uv, L ), gx, gy ).rgb;
+    s.n = textureGrad( tN, vec3( uv, L ), gx, gy ).xyz * 2.0 - 1.0;
+    s.o = textureGrad( tO, vec3( uv, L ), gx, gy ).rgb;
+  }
+  if ( st > 0.01 ) {
+    vec2 uv2 = tRot( uv ) + vec2( 0.37, 0.61 ), gx2 = tRot( gx ), gy2 = tRot( gy );
+    vec3 a2 = textureGrad( tA, vec3( uv2, L ), gx2, gy2 ).rgb;
+    vec3 n2 = textureGrad( tN, vec3( uv2, L ), gx2, gy2 ).xyz * 2.0 - 1.0;
+    vec3 o2 = textureGrad( tO, vec3( uv2, L ), gx2, gy2 ).rgb;
+    n2.xy = tRotInv( n2.xy );
+    if ( st >= 0.99 ) { s.a = a2; s.n = n2; s.o = o2; }
+    else {
+      float k = clamp( ( st - 0.5 ) * 5.0 + ( o2.b - s.o.b ) * 4.0 * uHB + 0.5, 0.0, 1.0 );
+      s.a = mix( s.a, a2, k ); s.n = mix( s.n, n2, k ); s.o = mix( s.o, o2, k );
+    }
+  }
+  if ( farK > 0.01 ) {
+    vec3 af = textureGrad( tA, vec3( uv * 0.137 + 0.31, L ), gx * 0.137, gy * 0.137 ).rgb;
+    s.a = mix( s.a, af, farK );
+  }
+  return s;
+}
 `;
 
-// Replaces map_fragment: blends five PBR layers in world space, with distance-dependent re-tiling to hide repetition.
+// Replaces map_fragment: blends five PBR layers in world space (four by the splat weights, the fifth, rock, by slope
+// and tri-planar), by their baked heights where the sets have them, with a turned second frame against repetition.
 const TERRAIN_ALBEDO = /* glsl */ `
 if ( uHole.z > 0.0 && vWPos.y > uHole.w && length( vWPos.xz - uHole.xy ) < uHole.z ) discard;
 {
   vec3 wp = vWPos;
   float dist = length( wp - cameraPosition );
   float farK = smoothstep( 25.0, 220.0, dist ) * 0.75;
-  vec4 w = vSplat;
-  float slope = 1.0 - clamp( vWN.y, 0.0, 1.0 );
+  vec3 Nw = normalize( vWN );
+  float slope = 1.0 - clamp( Nw.y, 0.0, 1.0 );
   float rock = smoothstep( uRock.x, uRock.y, slope + ( tNoise( wp.xz * 0.11 ) - 0.5 ) * 0.12 );
-  w *= 1.0 - rock;
+  vec4 w = vSplat * ( 1.0 - rock );
   // break up straight blend lines with noise before normalising
   float nz = tNoise( wp.xz * 0.37 ) * 0.5 + tNoise( wp.xz * 1.9 ) * 0.5;
   w = max( w + ( nz - 0.5 ) * 0.35 * step( 0.02, w ) * ( 1.0 - w ), 0.0 );
-  float ws = w.x + w.y + w.z + w.w + rock + 1e-4;
-  vec3 alb = vec3( 0.0 ); vec3 nrm = vec3( 0.0 ); vec3 orm = vec3( 0.0 );
-  #define TLAYER( i, wt ) if ( wt > 0.004 ) { vec2 uv = wp.xz * uTile[ i ]; vec3 a = texture( tA, vec3( uv, float( i ) ) ).rgb; vec3 af = texture( tA, vec3( uv * 0.137 + 0.31, float( i ) ) ).rgb; alb += mix( a, af, farK ) * uTint[ i ] * wt; nrm += ( texture( tN, vec3( uv, float( i ) ) ).xyz * 2.0 - 1.0 ) * wt * ( 1.0 - farK * 0.8 ); orm += texture( tO, vec3( uv, float( i ) ) ).rgb * wt; }
-  TLAYER( 0, w.x )
-  TLAYER( 1, w.y )
-  TLAYER( 2, w.z )
-  TLAYER( 3, w.w )
+  vec2 gx = dFdx( wp.xz ), gy = dFdy( wp.xz );
+  vec3 dpx = dFdx( wp ), dpy = dFdy( wp );
+  float st = 0.0;
+  #ifdef TERRAIN_HQ
+  st = smoothstep( 0.3, 0.7, tNoise( wp.xz * 0.043 + 17.0 ) * 0.7 + tNoise( wp.xz * 0.19 + 3.0 ) * 0.3 );
+  #endif
+  TS L0, L1, L2, L3;
+  L0.a = L1.a = L2.a = L3.a = vec3( 0.0 ); L0.n = L1.n = L2.n = L3.n = vec3( 0.0, 0.0, 1.0 ); L0.o = L1.o = L2.o = L3.o = vec3( 1.0 );
+  if ( w.x > 0.004 ) L0 = tSample( 0.0, wp.xz * uTile[0], gx * uTile[0], gy * uTile[0], farK, st );
+  if ( w.y > 0.004 ) L1 = tSample( 1.0, wp.xz * uTile[1], gx * uTile[1], gy * uTile[1], farK, st );
+  if ( w.z > 0.004 ) L2 = tSample( 2.0, wp.xz * uTile[2], gx * uTile[2], gy * uTile[2], farK, st );
+  if ( w.w > 0.004 ) L3 = tSample( 3.0, wp.xz * uTile[3], gx * uTile[3], gy * uTile[3], farK, st );
+  // rock: tri-planar so cliffs do not stretch; normals by the whiteout blend of the three projections
+  vec3 rA = vec3( 0.0 ), rO = vec3( 1.0 ), rN = Nw;
   if ( rock > 0.004 ) {
-    // tri-planar for cliffs so the rock does not stretch
-    vec3 bw = pow( abs( vWN ), vec3( 4.0 ) ); bw /= bw.x + bw.y + bw.z;
-    vec2 ux = wp.zy * uTile[ 4 ], uy = wp.xz * uTile[ 4 ], uz = wp.xy * uTile[ 4 ];
-    vec3 a = texture( tA, vec3( ux, 4.0 ) ).rgb * bw.x + texture( tA, vec3( uy, 4.0 ) ).rgb * bw.y + texture( tA, vec3( uz, 4.0 ) ).rgb * bw.z;
-    vec3 af = texture( tA, vec3( uy * 0.137, 4.0 ) ).rgb;
+    vec3 bw = pow( abs( Nw ), vec3( 4.0 ) ); bw /= bw.x + bw.y + bw.z;
+    float t4 = uTile[ 4 ];
+    vec3 nx = vec3( 0.0, 0.0, 1.0 ), ny = nx, nzz = nx;
+    if ( bw.x > 0.02 ) {
+      vec2 u = wp.zy * t4; vec2 ga = dpx.zy * t4, gb = dpy.zy * t4;
+      rA += textureGrad( tA, vec3( u, 4.0 ), ga, gb ).rgb * bw.x; rO = textureGrad( tO, vec3( u, 4.0 ), ga, gb ).rgb * bw.x;
+      nx = textureGrad( tN, vec3( u, 4.0 ), ga, gb ).xyz * 2.0 - 1.0;
+    } else rO = vec3( 0.0 );
+    if ( bw.y > 0.02 ) {
+      vec2 u = wp.xz * t4; vec2 ga = dpx.xz * t4, gb = dpy.xz * t4;
+      rA += textureGrad( tA, vec3( u, 4.0 ), ga, gb ).rgb * bw.y; rO += textureGrad( tO, vec3( u, 4.0 ), ga, gb ).rgb * bw.y;
+      ny = textureGrad( tN, vec3( u, 4.0 ), ga, gb ).xyz * 2.0 - 1.0;
+    }
+    if ( bw.z > 0.02 ) {
+      vec2 u = wp.xy * t4; vec2 ga = dpx.xy * t4, gb = dpy.xy * t4;
+      rA += textureGrad( tA, vec3( u, 4.0 ), ga, gb ).rgb * bw.z; rO += textureGrad( tO, vec3( u, 4.0 ), ga, gb ).rgb * bw.z;
+      nzz = textureGrad( tN, vec3( u, 4.0 ), ga, gb ).xyz * 2.0 - 1.0;
+    }
+    rA /= max( bw.x * step( 0.02, bw.x ) + bw.y * step( 0.02, bw.y ) + bw.z * step( 0.02, bw.z ), 1e-4 );
+    rO /= max( bw.x * step( 0.02, bw.x ) + bw.y * step( 0.02, bw.y ) + bw.z * step( 0.02, bw.z ), 1e-4 );
+    if ( farK > 0.01 ) rA = mix( rA, textureGrad( tA, vec3( wp.xz * t4 * 0.137, 4.0 ), dpx.xz * t4 * 0.137, dpy.xz * t4 * 0.137 ).rgb, farK * 0.6 );
+    // whiteout: each projection's tangent normal swizzled into world space round the surface normal
+    vec3 wx = vec3( nx.xy + Nw.zy, abs( nx.z ) * Nw.x );
+    vec3 wy = vec3( ny.xy + Nw.xz, abs( ny.z ) * Nw.y );
+    vec3 wz = vec3( nzz.xy + Nw.xy, abs( nzz.z ) * Nw.z );
+    rN = normalize( wx.zyx * bw.x + wy.xzy * bw.y + wz.xyz * bw.z );
     vec3 rt = uCrop.w > 1.5 ? mix( uTint[ 4 ], uCrop.rgb, vAux ) : uTint[ 4 ];
-    alb += mix( a, af, farK * 0.6 ) * rt * rock;
-    nrm += ( texture( tN, vec3( uy, 4.0 ) ).xyz * 2.0 - 1.0 ) * rock;
-    orm += ( texture( tO, vec3( ux, 4.0 ) ).rgb * bw.x + texture( tO, vec3( uy, 4.0 ) ).rgb * bw.y + texture( tO, vec3( uz, 4.0 ) ).rgb * bw.z ) * rock;
+    rA *= rt;
   }
-  alb /= ws; nrm /= ws; orm /= ws;
-  // large-scale tonal variation so fields do not look uniform from the air
+  // the blend: by weight, or by weight and height (the higher surface shows where layers meet)
+  float b0 = w.x, b1 = w.y, b2 = w.z, b3 = w.w, bR = rock;
+  if ( uHB > 0.001 ) {
+    float hk = 0.65 * uHB;
+    float h0 = w.x > 0.004 ? w.x + L0.o.b * hk : -9.0, h1 = w.y > 0.004 ? w.y + L1.o.b * hk : -9.0;
+    float h2 = w.z > 0.004 ? w.z + L2.o.b * hk : -9.0, h3 = w.w > 0.004 ? w.w + L3.o.b * hk : -9.0;
+    float hR = rock > 0.004 ? rock + rO.b * hk : -9.0;
+    float mx = max( max( max( h0, h1 ), max( h2, h3 ) ), hR ) - 0.16;
+    b0 = max( h0 - mx, 0.0 ); b1 = max( h1 - mx, 0.0 ); b2 = max( h2 - mx, 0.0 ); b3 = max( h3 - mx, 0.0 ); bR = max( hR - mx, 0.0 );
+  }
+  float bs = b0 + b1 + b2 + b3 + bR + 1e-5;
+  b0 /= bs; b1 /= bs; b2 /= bs; b3 /= bs; bR /= bs;
+  vec3 alb = L0.a * uTint[0] * b0 + L1.a * uTint[1] * b1 + L2.a * uTint[2] * b2 + L3.a * uTint[3] * b3 + rA * bR;
+  vec3 orm = L0.o * b0 + L1.o * b1 + L2.o * b2 + L3.o * b3 + rO * bR;
+  vec2 nt = L0.n.xy * b0 + L1.n.xy * b1 + L2.n.xy * b2 + L3.n.xy * b3;
+  #ifdef TERRAIN_HQ
+  // close up: the dominant layer again at 3.7 times the frequency (turned), so the ground keeps its grain underfoot
+  float near = 1.0 - smoothstep( 3.0, 14.0, dist );
+  if ( near > 0.01 && bR < 0.9 ) {
+    float Ld = 0.0, bd = b0, td = uTile[0];
+    if ( b1 > bd ) { Ld = 1.0; bd = b1; td = uTile[1]; }
+    if ( b2 > bd ) { Ld = 2.0; bd = b2; td = uTile[2]; }
+    if ( b3 > bd ) { Ld = 3.0; bd = b3; td = uTile[3]; }
+    vec2 u = tRot( wp.xz * td * 3.7 ) + 0.5;
+    vec3 dn = textureGrad( tN, vec3( u, Ld ), tRot( gx * td * 3.7 ), tRot( gy * td * 3.7 ) ).xyz * 2.0 - 1.0;
+    nt += tRotInv( dn.xy ) * near * 0.4 * bd;
+  }
+  #endif
+  // large-scale tonal variation so the ground does not look uniform from the air
   float macro = tNoise( wp.xz * 0.0031 ) * 0.6 + tNoise( wp.xz * 0.017 ) * 0.4;
   alb *= 0.82 + 0.36 * macro;
   // crop canopy beyond the range where plants are drawn individually
@@ -463,23 +564,21 @@ if ( uHole.z > 0.0 && vWPos.y > uHole.w && length( vWPos.xz - uHole.xy ) < uHole
     cc = mix( cc, cc * vec3( 1.25, 1.12, 0.6 ), smoothstep( 0.55, 0.9, tNoise( wp.xz * 0.013 + 7.0 ) ) * 0.5 );
     alb = mix( alb, cc, crop );
     orm.g = mix( orm.g, 0.62, crop );
-    nrm = mix( nrm, vec3( ( cn - 0.5 ) * 0.9, ( rows - 0.5 ) * 0.7, 1.0 ), crop );
+    nt = mix( nt, vec2( ( cn - 0.5 ) * 0.9, ( rows - 0.5 ) * 0.7 ), crop );
   }
   diffuseColor.rgb = alb;
-  terrRough = clamp( orm.g, 0.05, 1.0 );
-  terrN = nrm;
+  terrRough = clamp( orm.g, 0.03, 1.0 );
+  // the flat layers' normal in a world-aligned tangent frame (u -> +X, v -> +Z), then the rock's mixed in
+  vec3 Tw = normalize( vec3( 1.0, 0.0, 0.0 ) - Nw * Nw.x );
+  vec3 Zw = normalize( cross( Tw, Nw ) );
+  float k = 1.1 * ( 1.0 - farK * 0.8 );
+  vec3 gN = normalize( Nw + ( Tw * nt.x + Zw * nt.y ) * k );
+  terrNW = normalize( mix( gN, rN, bR ) );
   // texture AO feeds the cavity term of the lighting
   diffuseColor.rgb *= mix( 1.0, orm.r, 0.6 );
 }
 `;
 
 const TERRAIN_NORMAL = /* glsl */ `
-{
-  // world-aligned tangent frame (u -> +X, v -> +Z)
-  vec3 Nw = normalize( vWN );
-  vec3 Tw = normalize( vec3( 1.0, 0.0, 0.0 ) - Nw * Nw.x );
-  vec3 Bw = normalize( cross( Nw, Tw ) );
-  vec3 pn = normalize( Nw + Tw * terrN.x * 1.1 - Bw * terrN.y * 1.1 );
-  normal = normalize( ( viewMatrix * vec4( pn, 0.0 ) ).xyz );
-}
+normal = normalize( ( viewMatrix * vec4( terrNW, 0.0 ) ).xyz );
 `;

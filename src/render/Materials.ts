@@ -8,7 +8,7 @@ interface MatSpec {
   color?: string;
   rough?: number;
   metal?: number;
-  kind?: 'glass';
+  kind?: 'glass' | 'ice';
   opacity?: number;
   emissive?: string;
   emissiveIntensity?: number;
@@ -19,6 +19,19 @@ interface MatSpec {
   iridescence?: number;
   /** soft sheen for wet or velvety tissue */
   sheen?: number;
+  /** kind 'ice' (ice, crystal, glass blades): light through the solid (transmission), its index of refraction, the
+   *  thickness the light crosses (m), the colour it turns after `attenDist` m inside, the rainbow split (dispersion) */
+  ior?: number;
+  thickness?: number;
+  atten?: string;
+  attenDist?: number;
+  dispersion?: number;
+  /** a coat on the upward faces: colour, reach down the sides 0..1, roughness */
+  deposit?: [string, number, number?];
+  /** thin foliage: sunlight through the leaf 0..1 */
+  transl?: number;
+  /** a clear wet coat over the surface (eyes, gel skin): 0..1 */
+  coat?: number;
 }
 
 const SPECS = DB as unknown as Record<string, MatSpec>;
@@ -102,6 +115,9 @@ export class MaterialLibrary {
     return c;
   }
 
+  /** the texture-quality setting (0 low, 1 medium, 2 high): the terrain's layer resolution follows it */
+  texQuality = 2;
+
   setAnisotropy(a: number) {
     this.anisotropy = a;
     for (const t of this.texVariants.values()) { t.anisotropy = a; t.needsUpdate = !!t.image; }
@@ -132,19 +148,51 @@ export class MaterialLibrary {
         g.envMapIntensity = 0.7;
       }
       m = patchWorldMaterial(g, { glass: true, dust: 1, dirt: 0 }, { vao: false });
+    } else if (spec.kind === 'ice') {
+      // ice and crystal (Part 12): solid, light refracted through it and turned the crystal's colour with the
+      // distance it travels inside (Beer-Lambert attenuation), a slight rainbow split at the edges on high quality;
+      // on low texture quality a plain see-through surface
+      const col = new THREE.Color(spec.color ?? '#ffffff');
+      const q = this.texQuality;
+      const g = q >= 1
+        ? new THREE.MeshPhysicalMaterial({
+          color: col, roughness: spec.rough ?? 0.06, metalness: 0, transmission: 1, thickness: spec.thickness ?? 0.5,
+          attenuationColor: new THREE.Color(spec.atten ?? spec.color ?? '#ffffff'), attenuationDistance: spec.attenDist ?? 1.2,
+          ior: spec.ior ?? 1.31, dispersion: q >= 2 ? spec.dispersion ?? 0 : 0, specularIntensity: 1, envMapIntensity: 1.3,
+          iridescence: spec.iridescence ?? 0, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 120, iridescenceThicknessMaximum: 480,
+          side: spec.side === 'double' ? THREE.DoubleSide : THREE.FrontSide,
+        })
+        : new THREE.MeshPhysicalMaterial({
+          color: col, roughness: spec.rough ?? 0.06, metalness: 0, transparent: true, opacity: spec.opacity ?? 0.5, depthWrite: false,
+          side: THREE.DoubleSide, envMapIntensity: 1.4, ior: spec.ior ?? 1.31, iridescence: spec.iridescence ?? 0,
+        });
+      if (spec.tex) {
+        // inner fractures and frosted patches from a ground set: its normals and roughness
+        const tile = spec.tile ?? 1;
+        g.normalMap = this.tex(spec.tex, 'normal', tile);
+        g.normalScale.set(0.6, 0.6);
+        g.roughnessMap = this.tex(spec.tex, 'orm', tile);
+      }
+      if (spec.emissive) { g.emissive = new THREE.Color(spec.emissive); g.emissiveIntensity = spec.emissiveIntensity ?? 1; }
+      // clear crystal casts no black shadow
+      g.userData.noShadow = true;
+      m = patchWorldMaterial(g, { dust: 0.5, dirt: 0 }, { vao });
     } else {
       const tile = spec.uvMode === 'native' ? 1 : spec.tile ?? 1;
+      // the Asterion ground sets (baked in Blender, Part 12) carry the height in the ORM map's blue channel, not
+      // metalness: natural ground is never metallic
+      const natural = !!spec.tex && /^(ly|cv|vd|nv)_/.test(spec.tex);
       const p: THREE.MeshStandardMaterialParameters = {
         color: new THREE.Color(spec.color ?? '#ffffff'),
         roughness: spec.tex ? spec.rough ?? 1.0 : spec.rough ?? 0.6,
-        metalness: spec.tex ? spec.metal ?? 1.0 : spec.metal ?? 0.0,
+        metalness: spec.tex && !natural ? spec.metal ?? 1.0 : spec.metal ?? 0.0,
       };
       if (spec.tex) {
         p.map = this.tex(spec.tex, 'albedo', tile);
         p.normalMap = this.tex(spec.tex, 'normal', tile);
         const orm = this.tex(spec.tex, 'orm', tile);
         p.roughnessMap = orm;
-        p.metalnessMap = orm;
+        if (!natural) p.metalnessMap = orm;
         p.aoMap = orm;
         p.aoMapIntensity = 0.8;
       }
@@ -155,12 +203,15 @@ export class MaterialLibrary {
       if (spec.alphaTest) { p.alphaTest = spec.alphaTest; }
       if (spec.side === 'double') p.side = THREE.DoubleSide;
       if (spec.opacity !== undefined) { p.transparent = true; p.opacity = spec.opacity; p.depthWrite = false; p.side = THREE.DoubleSide; }
-      const sm = spec.iridescence || spec.sheen
-        ? new THREE.MeshPhysicalMaterial({ ...p, iridescence: spec.iridescence ?? 0, iridescenceIOR: 1.6, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 620, sheen: spec.sheen ?? 0, sheenRoughness: 0.5, sheenColor: new THREE.Color(1, 1, 1) })
+      const sm = spec.iridescence || spec.sheen || spec.coat
+        ? new THREE.MeshPhysicalMaterial({ ...p, iridescence: spec.iridescence ?? 0, iridescenceIOR: 1.6, iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 620, sheen: spec.sheen ?? 0, sheenRoughness: 0.5, sheenColor: new THREE.Color(1, 1, 1),
+          clearcoat: spec.coat ?? 0, clearcoatRoughness: 0.04 })
         : new THREE.MeshStandardMaterial(p);
       if (p.roughness! > 1) { sm.roughness = 1; }
-      const surf = { ...(spec.tex ? SURFACE[spec.tex] : undefined) };
+      const surf: SurfaceParams = { ...(spec.tex ? SURFACE[spec.tex] : undefined) };
       if (spec.emissive) { surf.dust = 0; surf.dirt = 0; }
+      if (spec.deposit) surf.deposit = { color: spec.deposit[0], amount: spec.deposit[1], rough: spec.deposit[2] };
+      if (spec.transl) surf.translucency = spec.transl;
       m = patchWorldMaterial(sm, surf, { vao });
     }
     m.name = name;

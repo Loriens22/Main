@@ -130,16 +130,28 @@ def build_bloomback():
         F.cyl(0.07, 0.035, at=(top + Vector((0, 0, 0.045)))[:], mat="ly_flower_core", segs=12)
         R.add(F, ch, power=3.0)
     # short green blades of the mat standing up between the flowers
+    # (in tufts round a shared root, as moss and grass grow, with loose blades between; a few pale seed stems)
     G = Part("bb_grass")
-    for k in range(70):
-        x, y = rnd.uniform(-W / 2 + 0.06, W / 2 - 0.06), rnd.uniform(-L / 2, L / 2 - 0.15)
-        b = Vector((x, y - 0.05, z0 + H - 0.005))
+    roots = []
+    for k in range(34):
+        cx, cy = rnd.uniform(-W / 2 + 0.07, W / 2 - 0.07), rnd.uniform(-L / 2 + 0.02, L / 2 - 0.16)
+        roots += [(cx + rnd.gauss(0, 0.012), cy + rnd.gauss(0, 0.012), 1.0) for _ in range(rnd.randint(7, 12))]
+    roots += [(rnd.uniform(-W / 2 + 0.06, W / 2 - 0.06), rnd.uniform(-L / 2, L / 2 - 0.15), 0.6) for _ in range(90)]
+    for x, y, big in roots:
+        b = Vector((x, y - 0.05, z0 + H - 0.008))
         a = rnd.uniform(0, math.tau)
         d = Vector((math.cos(a), math.sin(a), 0))
-        tip = b + d * rnd.uniform(0.01, 0.04) + Vector((0, 0, rnd.uniform(0.03, 0.08)))
-        sheet(G, b - d.cross(Vector((0, 0, 1))) * 0.008, b + d.cross(Vector((0, 0, 1))) * 0.008, tip, tip, "ly_moss_blade", nu=1, nv=2, thick=0.0, round_tip=0.0)
+        tip = b + d * rnd.uniform(0.01, 0.045) + Vector((0, 0, rnd.uniform(0.025, 0.085) * big))
+        w = rnd.uniform(0.004, 0.008)
+        sheet(G, b - d.cross(Vector((0, 0, 1))) * w, b + d.cross(Vector((0, 0, 1))) * w, tip, tip,
+              "ly_moss_blade" if rnd.random() < 0.7 else "ly_moss_blade_dark", nu=1, nv=2, thick=0.0, round_tip=0.0)
+    for k in range(12):
+        b = Vector((rnd.uniform(-W / 2 + 0.08, W / 2 - 0.08), rnd.uniform(-L / 2, L / 2 - 0.15) - 0.05, z0 + H - 0.008))
+        tip = b + Vector((rnd.uniform(-0.03, 0.03), rnd.uniform(-0.03, 0.03), rnd.uniform(0.1, 0.16)))
+        sheet(G, b + Vector((-0.002, 0, 0)), b + Vector((0.002, 0, 0)), tip + Vector((-0.004, 0, 0)), tip + Vector((0.004, 0, 0)),
+              "ly_plume", nu=1, nv=3, thick=0.0, round_tip=0.6)
     R.add(G, [sp[1], sp[2]], power=2.5)
-    arm, ob = R.finish(subdiv=1, looks=BLOOM_LOOK, tex=1024)
+    arm, ob = R.finish(subdiv=1, looks=BLOOM_LOOK, tex=2048)
     return arm
 
 
@@ -186,7 +198,7 @@ def build_blub():
             Lg = Part(f"bl_leg{sname}{i}")
             blk(Lg, (0.095, 0.1, z0 + 0.05), (x, y, (z0 + 0.05) / 2), "blub_skin", bev=0.02)
             R.add(Lg, ch, power=3.0)
-    arm, ob = R.finish(subdiv=1, looks=BLUB_LOOK, tex=1024)
+    arm, ob = R.finish(subdiv=1, looks=BLUB_LOOK, tex=2048)
     return arm
 
 
@@ -272,7 +284,7 @@ def build_chorister():
         blk(Lg, (0.27, 0.3, 0.72), (hip.x, hip.y, 0.42), "chor_body", bev=0.04)
         blk(Lg, (0.3, 0.36, 0.12), (hip.x, 0.02, 0.06), "chor_pale", bev=0.03)
         R.add(Lg, ch, power=2.5)
-    arm, ob = R.finish(subdiv=1, looks=CHOR_LOOK, tex=1024)
+    arm, ob = R.finish(subdiv=1, looks=CHOR_LOOK, tex=2048)
     return arm
 
 
@@ -348,7 +360,7 @@ def build_monolith():
         Lg = Part(f"mo_leg{sname}")
         blk(Lg, (0.14, 0.16, 0.18), (hip.x, hip.y, 0.09), "mono_stone", bev=0.02)
         R.add(Lg, lc, power=3.0)
-    arm, ob = R.finish(subdiv=1, looks=MONO_LOOK, tex=1024, extra=mono_marks)
+    arm, ob = R.finish(subdiv=1, looks=MONO_LOOK, tex=2048, extra=mono_marks)
     return arm
 
 
@@ -401,7 +413,7 @@ def build_veilwalker():
         sheet(Tn, top + Vector((-w / 2, 0, 0)), top + Vector((w / 2, 0, 0)), pts[-1] + Vector((-w * 0.35, 0, 0)), pts[-1] + Vector((w * 0.35, 0, 0)),
               mat, nu=3, nv=10, thick=0.03 if mat == "ly_tendril" else 0.04, round_tip=0.2, normal=(0, 1, 0))
         R.add(Tn, ch, power=3.0)
-    arm, ob = R.finish(subdiv=1, looks=VEIL_LOOK, tex=1024)
+    arm, ob = R.finish(subdiv=1, looks=VEIL_LOOK, tex=2048)
     return arm
 
 
@@ -450,7 +462,7 @@ def build_slabber():
             Lg = Part(f"sl_leg{sname}{i}")
             blk(Lg, (0.14, 0.16, 0.1), (x, y + 0.02, 0.05), "slab_belly", bev=0.02)
             R.add(Lg, ch, power=3.0)
-    arm, ob = R.finish(subdiv=1, looks=SLAB_LOOK, tex=1024)
+    arm, ob = R.finish(subdiv=1, looks=SLAB_LOOK, tex=2048)
     return arm
 
 

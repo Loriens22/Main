@@ -244,6 +244,10 @@ export function nvFlora(x: number, z: number) {
   const mast = smoothstep(10, 20, Math.hypot(x - NV_MAST.x, z - NV_MAST.z));
   const k = pad * mast;
   const pools = nvWater(x, z) !== null ? 0 : 1;
+  // the ground cover round the feet comes right up to the pads (not onto the pools, nor the mast's base)
+  let padD = 1e9;
+  for (const id in NV_PADS) { const [px, pz] = NV_PADS[id]; padD = Math.min(padD, Math.hypot(x - px, z - pz)); }
+  const kc = pools * smoothstep(9, 16, padD) * smoothstep(8, 14, Math.hypot(x - NV_MAST.x, z - NV_MAST.z));
   // the ring round the salt plain, the shelf's foot, the canyon's rims
   const saltEdge = Math.exp(-(((Z.dS - 1.02) / 0.12) ** 2));
   const foot = Z.shelf < 0.5 ? Math.exp(-(((Z.sd - Z.edge - 30) / 40) ** 2)) * (1 - Z.ramp) : 0;
@@ -259,6 +263,9 @@ export function nvFlora(x: number, z: number) {
     froststone: k * pools * clamp(Z.halo * 0.95, 0, 1),
     sastrugi: k * clamp((Z.glacier * 0.12 + Z.shelf * 0.25 + Z.salt * 0.06 + open * 0.12) * (1 - Z.dunes) * (1 - Z.scar), 0, 1),
     shard: k * pools * clamp(0.06 + 0.14 * smoothstep(0.55, 0.75, n) + Z.scar * 0.2 + saltEdge * 0.15, 0, 1),
+    // ground cover: clear ice shards and hoarfrost everywhere, volcanic scree in the canyon, the halo and on the rims
+    shardc: kc * clamp(0.3 + 0.35 * smoothstep(0.45, 0.7, n) + Z.glacier * 0.15 + saltEdge * 0.3 - Z.dunes * 0.2, 0, 1),
+    scree: kc * clamp(Z.scar * 0.8 + Z.halo * 0.7 + rim * 0.6 + open * 0.15 * smoothstep(0.5, 0.7, m), 0, 1),
   };
 }
 

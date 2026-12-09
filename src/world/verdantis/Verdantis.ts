@@ -15,8 +15,9 @@ import { clamp } from '../../core/math';
 export const VD_FLORA: FloraConfig = {
   name: 'verdantis',
   kinds: [
-    { name: 'spirefern', density: 'spirefern', spacing: 26, near: ['spirefern_a', 'spirefern_b'], far: ['spirefern_far'], r0: 280, r1: 1500, scale: [0.7, 1.3], trunk: [2.1, 24], tilt: 0.04 },
-    { name: 'jawtree', density: 'jawtree', spacing: 15, near: ['jawtree'], far: [], r0: 240, r1: 240, scale: [0.7, 1.35], trunk: [0.75, 9], tilt: 0.05 },
+    { name: 'spirefern', density: 'spirefern', spacing: 26, near: ['spirefern_a', 'spirefern_b'], far: ['spirefern_far'], r0: 280, r1: 1500, scale: [0.7, 1.3], trunk: [2.1, 24], tilt: 0.04,
+      detail: { ids: ['spirefern_a_lf', 'spirefern_b_lf'], r: 90 } },
+    { name: 'jawtree', density: 'jawtree', spacing: 15, near: ['jawtree'], far: [], r0: 240, r1: 240, scale: [0.7, 1.35], trunk: [0.75, 9], tilt: 0.05, detail: { ids: ['jawtree_lf'], r: 70 } },
     { name: 'spinebush', density: 'spinebush', spacing: 9, near: ['spinebush'], far: [], r0: 160, r1: 160, scale: [0.6, 1.4], trunk: [0.45, 2] },
     { name: 'glassleaf', density: 'glassleaf', spacing: 10, near: ['glassleaf'], far: [], r0: 190, r1: 190, scale: [0.8, 1.35], trunk: [0.32, 6] },
     { name: 'grass', density: 'grass', spacing: 0.9, near: ['grass'], far: ['grass_far'], r0: 24, r1: 60, scale: [0.8, 1.5], sway: 0.8, shadow: false },
@@ -25,6 +26,9 @@ export const VD_FLORA: FloraConfig = {
     { name: 'orbs', density: 'orbs', spacing: 2.4, near: ['orbs'], far: [], r0: 55, r1: 55, scale: [0.8, 1.6], shadow: false, sway: 0.3 },
     { name: 'roots', density: 'roots', spacing: 6, near: ['roots'], far: [], r0: 80, r1: 80, scale: [0.7, 1.6] },
     { name: 'stone', density: 'stone', spacing: 9, near: ['stone'], far: [], r0: 140, r1: 140, scale: [0.5, 2.2], trunk: [0.8, 1] },
+    // ground cover round the feet (asterion_cover), turned to the slope
+    { name: 'mossc', density: 'mossc', spacing: 1.35, near: ['vdc_moss_a', 'vdc_moss_b'], far: [], shadow: false, conform: true, fade: true, r0: 22, r1: 22, scale: [0.8, 1.25], sway: 0.5, seed: 601 },
+    { name: 'litter', density: 'litter', spacing: 2.4, near: ['vdc_litter'], far: [], shadow: false, conform: true, fade: true, r0: 22, r1: 22, scale: [0.8, 1.3], seed: 602 },
     { name: 'reeds', density: 'reeds', spacing: 2.2, near: ['reeds'], far: [], r0: 50, r1: 50, scale: [0.8, 1.4], sway: 0.6, shadow: false },
   ],
   density: vdFlora,
