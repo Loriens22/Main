@@ -441,3 +441,4 @@ if __name__ == "__main__":
         preview("asterion_cover", (2.7, -4.2, 2.6), (2.7, 1.8, 0), res=(1400, 900), lens=35, samples=24, sky=(0.6, 0.65, 0.75), sky_strength=1.0, sun=4.0, sun_rot=(50, 0, 30))
         sys.exit(0)
     export_glb("asterion_cover")
+    save_blend("asterion_cover")

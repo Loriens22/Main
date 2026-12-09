@@ -182,6 +182,29 @@ reading (an air sample on Verdantis) and 3 drops an emergency beacon (eight in t
 The HUD reads radiation, wind and visibility; in a gust the pod's bearing and its beacon light come up. Each world has
 its objectives, kept in the survey pages of the codex (J).
 
+**How the four surfaces are made** (Part 12). The ground is built from 23 texture sets made in Blender: each is a
+patch of real geometry at full size (pebbles, salt polygons and brine crust, leaf litter, moss cushions, frost
+feathers, red glass blades, scree, bark), sculpted and scattered by script, then baked by Cycles into tileable colour,
+normal and occlusion-roughness-height maps at 2048 px. The terrain blends five of them by their baked heights (sand
+settles between the stones, moss tops rise over the mud), mixes in a second copy of each turned by 126° so the tiles
+do not repeat, adds the main layer again at 3.7 times the frequency within a few metres so the ground keeps its grain
+underfoot, and projects the rock on three axes on steep ground. Round the feet lies a ground cover of modelled
+patches that follows the slope and fades out at its edge: Lyravia's feather-grass mat and rose pebbles, Cindervale's
+basalt gravel, wind-cut stones, salt and red glass blades, Verdantis's moss cushions and litter, Nivalith's clear ice
+shards, hoarfrost and scree. Trees, spires and pinnacles gain a close-range level of detail. Within 40–95 m of the
+viewer:
+
+- the white trees' crowns carry about 5,000 single leaves and hanging leafy vines, and the cyan clumps about 2,000
+  leaves;
+- Cindervale's spires are carved by joints, steps and bedding;
+- Nivalith's pinnacles are chamfered and striated, with rime feathers on the windward side;
+- Verdantis's spireferns and jaw trees are hung with beard lichen and moss cushions.
+
+Thin leaves let the sun through when it is behind them. A coat settles on the upward faces of the rock, following its
+relief: rose dust on Cindervale's basalt, rime on Nivalith's dark stone, moss on Verdantis's and Lyravia's. Ice and crystal refract what is behind them and take on more colour the thicker they are (on high
+texture quality). The sun's shadows cover the ground ahead of the camera. The six Lyravia species were re-textured at
+2048 px.
+
 ### Saved games
 
 Pause (Esc, Start, or Menu on a touch screen) → **Save game** (three slots) or **Load game**; the main menu's
@@ -234,7 +257,8 @@ physics does.
 ## Models
 
 All models are made by Python scripts run in Blender (`blender/assets/*.py`, run by `blender/build_all.py`), exported
-to glTF and compressed (`tools/optimize_glb.mjs`, meshopt). Textures are procedural (`tools/textures/`).
+to glTF and compressed (`tools/optimize_glb.mjs`, meshopt). Textures are procedural (`tools/textures/`); the Asterion
+worlds' ground and bark textures are baked by Cycles from modelled geometry (`asterion_ground.py`).
 
 | Model (runtime file) | Script | What it is | Triangles | Size |
 | --- | --- | --- | ---: | ---: |
@@ -247,11 +271,13 @@ to glTF and compressed (`tools/optimize_glb.mjs`, meshopt). Textures are procedu
 | Landing pod (`landing_pod.glb`) | `landing_pod.py` | IMAGES 27–28: orange core, spoked window, side tubes, rear hatch, five legs, cabin with console; one model, four numbered pods | 96 k | 2.4 MB |
 | Pod station (`pod_station.glb`) | `pod_station.py` | Docking column, claws, access bridge, ventral doors of one bay station | 7 k | 0.1 MB |
 | Meridian platform (`platform.glb`, `platform_int.glb`) | `meridian.py` | The orbital yard: cradle, landing deck and berth, arms, gallery; walkable vestibule, airlock, corridor, operations | 125 k + 46 k | 3.4 + 1.3 MB |
-| Lyravia's plants and set (`lyravia_flora.glb`) | `lyravia_flora.py` | Meadow and teal woods, crimson canopy stalks, rock towers, seeps, pools, floating isles | 22 k | 0.8 MB |
-| Lyravia's six species (`creatures/lyravia/*.glb`) | `creatures_lyravia.py` | Bloomback, Blub, Chorister, Monolith, Veilwalker, Slabber: rigged, original designs after IMAGES 15–22 | 5–32 k each | 0.3–1.3 MB |
-| Cindervale set (`cindervale_set.glb`) | `cindervale_set.py` | Needle spires, brine flats, glaze, precipitates, the Faint Horizon beacon | 11 k | 0.4 MB |
-| Verdantis plants (`verdantis_flora.glb`) | `verdantis_flora.py` | Spirefern towers (with a light far stand-in), root mats, sporebeds, glassleaf, marsh plants | 30 k | 1.0 MB |
-| Nivalith set (`nivalith_set.glb`) | `nivalith_set.py` | Glacier slabs, crystal pinnacles, glass ridges, vents, salt crusts | 22 k | 0.7 MB |
+| Lyravia's plants and set (`lyravia_flora.glb`) | `lyravia_flora.py` | Meadow and teal woods (close-range trees with about 5,000 single leaves and hanging vines), crimson canopy stalks with gilled caps, rock towers, crystals, seeps, pools, floating isles; three levels of detail | 192 k (close-range tree 43–49 k, near 6 k, far 0.3 k) | 7.9 MB |
+| Lyravia's six species (`creatures/lyravia/*.glb`) | `creatures_lyravia.py` | Bloomback, Blub, Chorister, Monolith, Veilwalker, Slabber: rigged, original designs after IMAGES 15–22, textures baked at 2048 px | 5–37 k each | 0.5–2.1 MB |
+| Cindervale set (`cindervale_set.glb`) | `cindervale_set.py` | Needle spires (close-range versions carved by joints, steps and bedding), brine flats, glaze, precipitates, the Faint Horizon beacon | 43 k | 1.2 MB |
+| Verdantis plants (`verdantis_flora.glb`) | `verdantis_flora.py` | Spirefern towers with furrowed bark (beard lichen and moss cushions close up; a light far stand-in), jaw trees, root mats, sporebeds, glassleaf, marsh plants | 73 k | 1.9 MB |
+| Nivalith set (`nivalith_set.glb`) | `nivalith_set.py` | Glacier slabs, crystal pinnacles (close-range versions chamfered and striated with windward rime feathers), glass ridges, ice blocks, vents, salt crusts | 51 k | 1.3 MB |
+| Asterion ground cover (`asterion_cover.glb`) | `asterion_cover.py` | Thirteen patches laid round the viewer's feet on the four worlds: feather-grass mat, pebbles, basalt grit, salt, red glass blades, moss cushions, litter, ice shards with hoarfrost, scree | 27 k | 1.0 MB |
+| Asterion ground textures (`{ly,cv,vd,nv}_*_{albedo,normal,orm}.webp`) | `asterion_ground.py` | 23 tileable sets baked by Cycles from real geometry (colour, normal, occlusion-roughness-height), 2048 px | — | 0.3–4.5 MB per set |
 | Field beacon (`field_beacon.glb`) | `field_beacon.py` | The emergency beacon dropped on the surfaces | 3 k | 0.1 MB |
 | Endurance (`endurance.glb`, `endurance_int.glb`) | `endurance.py`, `endurance_int.py` | The ring of twelve modules, hub and spokes; walkable interiors after references 11–16 | 361 k + 547 k | 10 + 17 MB |
 | Ranger 1 (`ranger.glb`) | `ranger.py` | Exterior and cockpit after references 3–7 | 97 k | 2.7 MB |

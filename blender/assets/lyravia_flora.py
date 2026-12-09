@@ -343,10 +343,19 @@ def white_tree(name, seed, H=22.0, crown=9.5, far=False, hd=False):
         sw = rF.uniform(0.15, 0.4)
         if hd:
             vine(C, p0, L, out, rF, LM, acc, sway=sw)
+        elif far:
+            pts = [p0 + Vector((0, 0, -L * t)) + out * sw * math.sin(t * 2.2) for t in (0.0, 0.5, 1.0)]
+            strip(C, pts, [0.12, 0.08, 0.02], Vector((-math.sin(a), math.cos(a), 0)), "ly_stem")
         else:
-            n = 3 if far else 5
-            pts = [p0 + Vector((0, 0, -L * t)) + out * sw * math.sin(t * 2.2) for t in [i / (n - 1) for i in range(n)]]
-            strip(C, pts, [0.42, 0.3, 0.03] if far else [0.42, 0.36, 0.28, 0.16, 0.03], Vector((-math.sin(a), math.cos(a), 0)), "ly_leaflet_w" if k % 3 else "ly_leaflet_c")
+            # seen from 40 m and more, the close-range vines read as dark strands knotted with leaf clusters: a thin
+            # twisting ribbon in the stem's colour, lumpy along its length (a pale straight one read as an icicle)
+            n = 9
+            ts = [i / (n - 1) for i in range(n)]
+            pts = [p0 + Vector((0, 0, -L * t)) + out * sw * math.sin(t * 2.2) for t in ts]
+            sides = [Vector((-math.sin(a + 1.1 * i), math.cos(a + 1.1 * i), 0)) for i in range(n)]
+            ws = [(0.17 if i % 2 else 0.06) * (1.0 - 0.4 * t) + 0.015 for i, t in enumerate(ts)]
+            ws[-1] = 0.015
+            strip(C, pts, ws, sides, "ly_stem")
     if hd:
         leaves(C, blobs, int(5000 * (crown / 9.5) ** 2), rL, LM, size=(0.34, 0.62), acc=acc)
         emit_leaves(C, acc)

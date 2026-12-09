@@ -150,15 +150,15 @@ export class MaterialLibrary {
       m = patchWorldMaterial(g, { glass: true, dust: 1, dirt: 0 }, { vao: false });
     } else if (spec.kind === 'ice') {
       // ice and crystal (Part 12): solid, light refracted through it and turned the crystal's colour with the
-      // distance it travels inside (Beer-Lambert attenuation), a slight rainbow split at the edges on high quality;
-      // on low texture quality a plain see-through surface
+      // distance it travels inside (Beer-Lambert attenuation), a slight rainbow split at the edges, on high texture
+      // quality (the renderer then draws the scene a second time, behind the ice); below it a plain see-through surface
       const col = new THREE.Color(spec.color ?? '#ffffff');
       const q = this.texQuality;
-      const g = q >= 1
+      const g = q >= 2
         ? new THREE.MeshPhysicalMaterial({
           color: col, roughness: spec.rough ?? 0.06, metalness: 0, transmission: 1, thickness: spec.thickness ?? 0.5,
           attenuationColor: new THREE.Color(spec.atten ?? spec.color ?? '#ffffff'), attenuationDistance: spec.attenDist ?? 1.2,
-          ior: spec.ior ?? 1.31, dispersion: q >= 2 ? spec.dispersion ?? 0 : 0, specularIntensity: 1, envMapIntensity: 1.3,
+          ior: spec.ior ?? 1.31, dispersion: spec.dispersion ?? 0, specularIntensity: 1, envMapIntensity: 1.3,
           iridescence: spec.iridescence ?? 0, iridescenceIOR: 1.35, iridescenceThicknessMinimum: 120, iridescenceThicknessMaximum: 480,
           side: spec.side === 'double' ? THREE.DoubleSide : THREE.FrontSide,
         })

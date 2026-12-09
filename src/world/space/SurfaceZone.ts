@@ -50,6 +50,7 @@ import { podDecals, podHatch, setPodHatch } from './PodVisuals';
 import { RegionSurvey } from '../region/Survey';
 
 const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _z = new THREE.Vector3();
+const _fw = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0), _down = new THREE.Vector3(0, -1, 0), _qi = new THREE.Quaternion(), _sunZ = new THREE.Vector3();
 
 interface WorldLook { layers: TerrainLayers; ground: [number, number, number]; sea?: boolean }
@@ -949,8 +950,24 @@ export class SurfaceZone extends Zone {
     this.updateSun();
     this.sea?.update(dt, _v);
     if (this.wave) this.updateWave(dt);
-    this.sky.shadowFocus.copy(_v.distanceTo(this.craft.root.position) < 80 ? this.craft.root.position : g.player.pos);
-    this.sky.shadowRange = 40;
+    if (_v.distanceTo(this.craft.root.position) < 80) {
+      this.sky.shadowFocus.copy(this.craft.root.position);
+      this.sky.shadowRange = 40;
+    } else {
+      // away from the craft: the shadowed square sits ahead of the camera, over the ground in view, and reaches further on higher
+      // shadow quality (texel 4.7 cm on high, 3.1 cm on ultra)
+      const sq = g.settings.g.shadowQuality;
+      const range = sq >= 3 ? 64 : sq === 2 ? 48 : 36;
+      cam.getWorldDirection(_fw);
+      _fw.y = 0;
+      if (_fw.lengthSq() < 1e-6) _fw.set(0, 0, -1);
+      _fw.normalize();
+      this.sky.shadowFocus.copy(_v).addScaledVector(_fw, range * 0.55);
+      this.sky.shadowRange = range;
+      // the plants that can throw a shadow into that square (their shadows reach some way beyond it)
+      const fl = this.ly?.flora ?? this.region?.flora;
+      if (fl) fl.shadowR = range * 1.55 + 15;
+    }
     const ground = this.terrain ? this.terrain.source.height(_v.x, _v.z) : 0;
     this.sky.update(dt, _v, Math.max(2, _v.y - ground + 2));
     this.ly?.update(dt, _v, this.sky.sunDir.y);

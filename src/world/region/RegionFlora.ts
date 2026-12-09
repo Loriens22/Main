@@ -90,6 +90,8 @@ export class RegionFlora {
   private trunkKinds: string[];
   private plantCache = new Map<string, { x: number; y: number; z: number; r: number; kind: string; s: number }[]>();
   private cells = new Map<string, Map<number, Cell | null>>();
+  /** how far from the camera near plants cast shadows (m): the reach of the sun's shadow map, set by the zone */
+  shadowR = 90;
 
   constructor(private cfg: FloraConfig, model: PartSource, private height: (x: number, z: number) => number, private ox: number, private oz: number, private oy: number,
     private phys: PhysicsWorld, vegetation: number) {
@@ -281,11 +283,17 @@ export class RegionFlora {
         if (k.detail.replace) near = near0.filter((p) => Math.hypot(p.x - cam.x, p.z - cam.z) > rd);
         tiers.push([2, close, k.detail.ids]);
       }
-      tiers.push([0, near, k.near], [1, far, k.far]);
+      // near plants beyond the shadow map's reach are drawn without casting (tier 3): they would only be drawn a
+      // second time into the shadow map, outside it
+      const rs = this.shadowR;
+      const nearS = k.shadow === false ? near : near.filter((p) => Math.hypot(p.x - cam.x, p.z - cam.z) <= rs);
+      const nearN = k.shadow === false ? [] : near.filter((p) => Math.hypot(p.x - cam.x, p.z - cam.z) > rs);
+      tiers.push([0, nearS, k.near], [3, nearN, k.near], [1, far, k.far]);
       for (const [tier, plants, ids] of tiers) {
         ids.forEach((id, vi) => {
           const v = this.variants.get(id)!;
           const mine = plants.filter((p) => p.v === vi);
+          if (tier === 3 && mine.length === 0 && !this.meshes.has(`${k.name}:${tier}:${id}`)) return;
           const list = this.ensure(`${k.name}:${tier}:${id}`, v, mine.length, (tier === 0 || (tier === 2 && !!k.detail?.replace)) && k.shadow !== false);
           for (const m of list) {
             for (let i = 0; i < mine.length; i++) {
@@ -296,6 +304,9 @@ export class RegionFlora {
               m.setMatrixAt(i, _m);
             }
             m.count = mine.length;
+            // an empty list is not drawn at all (an empty crystal list would still make the renderer draw the scene
+            // a second time for refraction)
+            m.visible = mine.length > 0;
             m.instanceMatrix.needsUpdate = true;
           }
         });

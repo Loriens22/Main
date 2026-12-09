@@ -795,6 +795,9 @@ def bake_ao(objs, rays=20, local_dist=1.6, sky_dist=45.0, ground_z=None, occlude
         conv = _convexity(me) if convexity else None
         wverts = [mw @ v.co for v in me.vertices]
         colors = [0.0] * (len(me.loops) * 4)
+        # two-sided thin surfaces (leaves, fronds, ribbons, rime) are lit from whichever side is open: bake both
+        # hemispheres and keep the more open one (a leaf whose winding faces into the crown would otherwise go black)
+        dbl = [bool(m) and MATERIAL_DB.get(m.name, {}).get("side") == "double" for m in me.materials] or [False]
         for poly in me.polygons:
             # Edge wear belongs on bevel strips only. A flat panel's corners all sit on bevels, so a plain
             # per-vertex value would paint the whole panel as worn; keep convexity only on narrow faces.
@@ -809,36 +812,44 @@ def bake_ao(objs, rays=20, local_dist=1.6, sky_dist=45.0, ground_z=None, occlude
             ty = n.cross(tx)
             dirs = [tx * h[0] + ty * h[1] + n * h[2] for h in hemi]
             Lp = lgrid.get((int(math.floor(c.x / CELL)), int(math.floor(c.y / CELL)), int(math.floor(c.z / CELL))), ()) if L else ()
+            # the flipped side counts every hit as blocking (a closed two-sided shape's inside is not open: its rays
+            # would otherwise pass out through its own back faces)
+            sides = ((n, dirs, False), (-n, [-d for d in dirs], True)) if dbl[min(poly.material_index, len(dbl) - 1)] else ((n, dirs, False),)
             for li in poly.loop_indices:
                 vi = me.loops[li].vertex_index
-                p = wverts[vi].lerp(c, 0.12) + n * 0.012
-                occl, vis = 0.0, 0.0
-                if bvh is not None:
-                    for d in dirs:
-                        origin, travelled, blocked = p, 0.0, False
-                        for _ in range(3):
-                            loc, hn, _idx, dist = bvh.ray_cast(origin, d, sky_dist - travelled)
-                            if loc is None:
+                best = None
+                for (ns, ds, strict) in sides:
+                    p = wverts[vi].lerp(c, 0.12) + ns * 0.012
+                    occl, vis = 0.0, 0.0
+                    if bvh is not None:
+                        for d in ds:
+                            origin, travelled, blocked = p, 0.0, False
+                            for _ in range(3):
+                                loc, hn, _idx, dist = bvh.ray_cast(origin, d, sky_dist - travelled)
+                                if loc is None:
+                                    break
+                                if hn.dot(d) > 0.0 and not strict:
+                                    # back face: we started inside or behind a solid; step through it
+                                    travelled += dist + 0.002
+                                    origin = loc + d * 0.002
+                                    continue
+                                travelled += dist
+                                blocked = True
                                 break
-                            if hn.dot(d) > 0.0:
-                                # back face: we started inside or behind a solid; step through it
-                                travelled += dist + 0.002
-                                origin = loc + d * 0.002
-                                continue
-                            travelled += dist
-                            blocked = True
-                            break
-                        if blocked:
-                            if travelled < local_dist:
-                                occl += (1.0 - travelled / local_dist)
-                        else:
-                            if ground_z is not None and d.z < -1e-3 and p.z > ground_z:
-                                vis += 0.45
+                            if blocked:
+                                if travelled < local_dist:
+                                    occl += (1.0 - travelled / local_dist)
                             else:
-                                vis += 1.0
-                else:
-                    vis = rays
-                ao = 1.0 - min(1.0, occl / rays * 1.25)
+                                if ground_z is not None and d.z < -1e-3 and p.z > ground_z:
+                                    vis += 0.45
+                                else:
+                                    vis += 1.0
+                    else:
+                        vis = rays
+                    a_s = 1.0 - min(1.0, occl / rays * 1.25)
+                    if best is None or a_s + vis / rays > best[0] + best[1] / rays:
+                        best = (a_s, vis, p)
+                ao, vis, p = best
                 g = conv[vi] if conv else 0.5
                 if g > 0.5 and not thin:
                     g = 0.5
