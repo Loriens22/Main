@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { W } from '../../render/patch';
+import { setRefract } from '../../render/Refraction';
 import { hash2 } from '../../core/math';
 import type { PhysicsWorld } from '../../physics/Physics';
 import { GROUP, groups, RAPIER } from '../../physics/Physics';
@@ -165,6 +166,9 @@ export class RegionFlora {
    */
   private swaying(mat: THREE.Material, amp: number, fadeR = 0) {
     const m = mat.clone() as THREE.MeshStandardMaterial;
+    // ground cover lies everywhere round the camera: its crystal chips keep the plain see-through look (refraction
+    // would make the renderer draw the whole scene twice wherever they lie)
+    if (fadeR && m.userData.refract) { setRefract(m, false); m.userData.refract = false; }
     // (a clone keeps neither the world shading's compile hook nor its defines: carry both over)
     const prev = mat.onBeforeCompile;
     m.defines = { ...(mat as any).defines };

@@ -28,6 +28,7 @@ import type { OrbitZone } from './OrbitZone';
 import { SeaSurface } from '../../render/Sea';
 import { MillerWave } from '../../render/MillerWave';
 import { FrozenClouds } from '../../render/FrozenClouds';
+import { RefractionGate } from '../../render/Refraction';
 import { Model } from '../../render/Assets';
 import type { PartSource } from '../region/RegionFlora';
 import { Building } from '../Building';
@@ -245,6 +246,8 @@ export class SurfaceZone extends Zone {
   survey: RegionSurvey | null = null;
   /** the fog this world's air gives (gusts multiply it) */
   private fogBase = { d: 0, f: 0.0007 };
+  /** ice and crystal refract only while one is near the camera (the renderer draws the scene twice for it) */
+  private refr: RefractionGate | null = null;
   /** the suit's helmet lamp (L on foot) */
   helmetOn = false;
   private helmet: THREE.SpotLight | null = null;
@@ -483,6 +486,8 @@ export class SurfaceZone extends Zone {
   override leave() {
     this.ly?.hide();
     this.region?.hide();
+    this.refr?.dispose();
+    this.refr = null;
     if (this.survey) ui.set({ field: null, gps: null });
     super.leave();
     const g = this.game;
@@ -983,6 +988,7 @@ export class SurfaceZone extends Zone {
     // the world's fog (thicker in a gust); other zones set their own
     this.sky.setFog(this.fogBase.d * (rg?.fogK ?? 1), this.fogBase.f, 0, REGION_WORLDS[this.body.id]?.fogSun ?? 6);
     this.life?.update(dt);
+    (this.refr ??= new RefractionGate(this.root)).update(_v);
     if (this.giant) this.lightning(dt);
     this.lights.update(_v, dt);
     this.updateHelmet();

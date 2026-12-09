@@ -108,6 +108,9 @@ export class MaterialLibrary {
       return base;
     }
     const c = base.clone();
+    // copying marks a texture for upload: a copy made before the image has loaded must wait for it (the load
+    // callback marks it), or the renderer warns that it has no image data
+    if (!base.image) c.version = 0;
     configure(c);
     ((base as any).__clones as THREE.Texture[]).push(c);
     if (base.image) c.needsUpdate = true;
@@ -176,6 +179,9 @@ export class MaterialLibrary {
       if (spec.emissive) { g.emissive = new THREE.Color(spec.emissive); g.emissiveIntensity = spec.emissiveIntensity ?? 1; }
       // clear crystal casts no black shadow
       g.userData.noShadow = true;
+      // refraction is switched on only while a crystal is near the camera (RefractionGate); further off the same
+      // material is drawn see-through
+      if (q >= 2) Object.assign(g.userData, { refract: true, refractOn: true, liteOpacity: spec.opacity ?? 0.55, side: g.side });
       m = patchWorldMaterial(g, { dust: 0.5, dirt: 0 }, { vao });
     } else {
       const tile = spec.uvMode === 'native' ? 1 : spec.tile ?? 1;
