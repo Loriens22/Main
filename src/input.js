@@ -1,5 +1,5 @@
 // One input router: keyboard, mouse, gamepad and multi-touch feed the same named actions.
-export const KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', run: 'ShiftLeft', jump: 'Space', attack: 'Mouse0', heavy: 'KeyF', block: 'Mouse2', dodge: 'KeyC', interact: 'KeyE', ab1: 'Digit1', ab2: 'Digit2', ab3: 'Digit3', ab4: 'Digit4', ab5: 'Digit5', swap: 'Tab', target: 'KeyQ', camera: 'KeyV', horn: 'KeyH', radio: 'KeyR', hand: 'Space', lights: 'KeyL', skip: 'Enter', pause: 'Escape', map: 'KeyM' };
+export const KEYS = { up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', run: 'ShiftLeft', jump: 'Space', attack: 'Mouse0', heavy: 'KeyF', block: 'Mouse2', dodge: 'KeyC', interact: 'KeyE', ab1: 'Digit1', ab2: 'Digit2', ab3: 'Digit3', ab4: 'Digit4', ab5: 'Digit5', ab6: 'Digit6', swap: 'Tab', target: 'KeyQ', camera: 'KeyV', horn: 'KeyH', radio: 'KeyR', hand: 'Space', lights: 'KeyL', skip: 'Enter', pause: 'Escape', map: 'KeyM' };
 const ALT = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', run: 'ShiftRight', attack: 'KeyJ', block: 'KeyK' };
 export const KEYNAME = c => ({ Mouse0: 'Ляв бутон', Mouse1: 'Среден', Mouse2: 'Десен бутон', Space: 'Интервал', ShiftLeft: 'Shift', Escape: 'Esc', Enter: 'Enter', Tab: 'Tab' }[c] || c.replace(/^Key|^Digit/, '').replace('Arrow', '↑↓←→ '));
 export class Input {

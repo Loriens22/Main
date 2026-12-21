@@ -37,3 +37,5 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}button
 .load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(120% 90% at 50% 100%,#24344f,#0a111d 60%);z-index:5;text-align:center;padding:0 6vw}.load h1{font:400 clamp(28px,5vw,58px) Lobster;margin:0;color:#ffe0ad;text-shadow:0 0 30px #ff9d3c55}.load .pbar{width:min(76vw,430px)}.load p{margin:0;color:#b9c7dc;font-size:14px;min-height:1.4em}
 @media (max-height:520px){.menu button{padding:8px 14px;font-size:15px}.menu{gap:7px}.party{width:138px}.obj{font-size:13px;padding:7px 12px}.pan{padding:14px 18px}.timer{font-size:22px}}
 @media (orientation:portrait){.obj{max-width:62vw;top:calc(64px + var(--sat))}.party{top:calc(120px + var(--sat));width:130px}.mid{top:calc(16px + var(--sat))}.route{width:84vw}}
+
+.drv .obj{top:calc(66px + var(--sat))}.drv .route{width:min(44vw,560px)}
