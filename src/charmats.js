@@ -1,5 +1,5 @@
 // Character shading: skin with wrapped red scattering, two-lobe strand hair, wet eyes, detail-mapped cloth with fuzz.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { U } from './materials.js';
 const C = THREE.ShaderChunk;
 const direct = (fn) => { const s = C.lights_physical_pars_fragment; const r = fn(s); if (r === s) console.warn('charmats: chunk changed'); return r; };
 const SKIN_PARS = direct(s => s
@@ -15,6 +15,16 @@ const HAIR_PARS = direct(s => s
 	vec3 specularBRDF = vec3( .055 ) * pow( s1, 90. ) + ( gHairC * .9 + .015 ) * .32 * pow( s2, 22. );`));
 const head = (sh, pars, a, b = '') => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + a).replace('#include <lights_physical_pars_fragment>', pars).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + b); };
 const f90 = (sh, v) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n\tmaterial.specularF90 = ${v};`); };
+// shared tail: interior ambient (x sky, y lamp), lamp direction, status aura rim and Simona's blue half
+const tail = (m, lib) => {
+  const f = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? ''; m.onBeforeCompile = sh => { f?.call(m, sh); sh.uniforms.uAmb = lib.amb; sh.uniforms.uLD = lib.lampD; sh.uniforms.uAura = lib.aura; sh.uniforms.uBlue = lib.blue; sh.uniforms.uLampC = U.uLamp; sh.uniforms.uT = U.uTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = vec3( position );').replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\n vRest = ( bindMatrix * vec4( position, 1. ) ).xyz;\n#endif');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uAmb, uAura; uniform vec3 uLD, uLampC; uniform float uBlue, uT; varying vec3 vRest;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
+	{ vec3 wN = inverseTransformDirection( normal, viewMatrix ); reflectedLight.indirectDiffuse *= uAmb.x; reflectedLight.indirectSpecular *= mix( .22, 1., uAmb.x ); float wr = .38 + .85 * saturate( dot( wN, uLD ) * .72 + .28 ); reflectedLight.indirectDiffuse += material.diffuseColor * uLampC * uAmb.y * wr; }`)
+    .replace('#include <opaque_fragment>', `{ float rim = pow( 1. - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.2 ); outgoingLight = mix( outgoingLight, outgoingLight * ( .45 + uAura.rgb ), uAura.a * .55 ) + uAura.rgb * rim * uAura.a * ( .8 + .3 * sin( uT * 6. ) ); if ( uBlue > .001 ) { float side = smoothstep( -.02, .05, vRest.x + .02 * sin( vRest.y * 40. ) ); float vn = abs( sin( vRest.y * 38. + sin( vRest.x * 55. + uT ) * 2.2 + sin( vRest.z * 47. ) * 1.7 ) ); float br = pow( 1. - vn, 9. ) * .9 + rim * .8; vec3 bl = vec3( .05, .32, 1. ); outgoingLight = mix( outgoingLight, outgoingLight * vec3( .35, .6, 1.5 ) + bl * ( .10 + br * ( 1.2 + .8 * sin( uT * 5. - vRest.y * 7. ) ) ), side * uBlue ); } }
+#include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => key + '|t';
+};
 export function setupCharacterMaterials(root, lib) {
   // lib: { strands: Texture, detail: name -> normal Texture, skinDetail?: Texture }
   const done = new Map();
@@ -51,7 +61,7 @@ export function setupCharacterMaterials(root, lib) {
         m.customProgramCacheKey = () => 'cloth' + (u.detail === 'nylon');
       }
     }
-    m.needsUpdate = true; done.set(src, m); o.material = m;
+    if (n !== 'BROWS' && n !== 'LASHES' && lib.amb) tail(m, lib); m.needsUpdate = true; done.set(src, m); o.material = m;
   });
   return root;
 }
