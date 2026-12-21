@@ -69,6 +69,15 @@ def plaster_old():   # cream-grey cracked smooth plaster
     chip = sm(.70, .73, sn(28, beta=1.5, lo=2, hi=150)); h = .5 + .12 * (g - .5) - .4 * c - .25 * c2 - .16 * chip
     alb = mix(mix(rgb('d9d0bd'), rgb('b7ad98'), sm(.4, .8, big)), rgb('8a8170'), sm(.55, .9, st) * .6); alb = mix(alb, rgb('9d9484'), chip * .8); alb = alb * (.93 + .14 * g)[..., None]; alb = mix(alb, rgb('4a443a'), np.clip(c * .8 + c2 * .6, 0, 1))
     save('plaster_old', alb, h, .9 - .1 * chip, k=9)
+def plaster_clean():   # sound painted interior wall: roller stipple, faint hand marks
+    g = sn(31, beta=.4, lo=60, hi=480); big = sn(32, beta=1.9, lo=1, hi=14); m = sn(33, beta=1.4, lo=3, hi=80); al = mix(rgb('e4ddcc'), rgb('d2c9b4'), sm(.35, .8, big) * .7) * (.97 + .05 * g + .03 * (m - .5))[..., None]; save('plaster_clean', np.clip(al, 0, 1), .5 + .10 * (g - .5) + .05 * (m - .5), .86, k=5)
+def wallpaper():       # faded damask on warm paper
+    u, v = xx * 4, yy * 4; f = np.zeros_like(xx)
+    for ox, oy in ((0, 0), (.5, .5)):
+        a = (u + ox) % 1 - .5; b = (v + oy) % 1 - .5; r = np.hypot(a, b * .8); th = np.arctan2(a, b); f = np.maximum(f, sm(.02, 0, np.abs(r - .26 * (1 + .35 * np.cos(4 * th))) - .012)); f = np.maximum(f, sm(.02, 0, r - .09 * (1 + .4 * np.cos(6 * th)))); f = np.maximum(f, sm(.012, 0, np.abs(np.abs(a) - .47 + .03 * np.cos(v * 12.566)) - .004))
+    g = sn(35, beta=.9, lo=8, hi=400); big = sn(36, beta=1.8, lo=1, hi=16); al = mix(rgb('e2d3b0'), rgb('b9995f'), f * .62) * (.93 + .1 * g - .10 * sm(.55, .9, big))[..., None]; save('wallpaper', np.clip(al, 0, 1), .5 + .10 * f + .06 * (g - .5), .8 - .15 * f, k=4)
+def parquet():         # oak herringbone
+    n = 6; k = 4; a = xx * n * k; b = yy * n * k; i = np.floor(a).astype(int); j = np.floor(b).astype(int); q = (i - j) % (2 * k); hor = q < k; r = np.random.default_rng(37).random((n * k, n * k, 2)); s0 = np.where(hor, (i - q) % (n * k), i % (n * k)); s1 = np.where(hor, j % (n * k), (j - (2 * k - 1 - q)) % (n * k)); t = r[s1, s0, 0]; fu = np.where(hor, b % 1, a % 1); lu = np.where(hor, (q + a % 1) / k, ((2 * k - 1 - q) + b % 1) / k); e = np.minimum(np.minimum(fu, 1 - fu), np.minimum(lu, 1 - lu) * k); gap = sm(0, .06, e); g1 = sn(38, beta=.8, lo=10, hi=500, ax=1, ay=.06); g2 = sn(39, beta=.8, lo=10, hi=500, ax=.06, ay=1); g = np.where(hor, g2, g1); al = mix(rgb('8a5a30'), rgb('c08d55'), .5 * g + .5 * t) * (.35 + .65 * gap)[..., None]; save('parquet', al, gap * .4 + .05 * g, .34 + .15 * g, k=6)
 def brickgen(name, nx, ny, colA, colB, mort, seed, rounded=.10, mw=.10, dirt=.4, white=0):
     row = np.floor(yy * ny); u = (xx * nx + .5 * (row % 2)) % nx; col = np.floor(u); fu = u - col; fv = yy * ny - row
     wx = spec(seed, beta=1.4, lo=6, hi=200) * .012; fu = fu + wx; fv = fv + spec(seed + 1, beta=1.4, lo=6, hi=200) * .025
@@ -115,7 +124,7 @@ def wood_dark():
 def floor_planks():
     p, f, e, off, fine, ring = grain(161, 9); gap = sm(0, .03, e); w = sm(.52, .75, sn(162, beta=1.3, lo=2, hi=200, ax=1, ay=.4)); al = mix(rgb('3a2219'), rgb('5c3a2b'), .6 * fine + .4 * ring) * (.8 + .35 * off)[..., None]; al = mix(al, rgb('8d7762'), w * .55); al = mix(al, rgb('cfc8ba'), sm(.80, .86, sn(163, beta=1, lo=6, hi=200)) * .6); save('floor_planks', al * (.2 + .8 * gap)[..., None], gap * .5 + .08 * fine - .05 * w, .45 + .35 * w, k=9)
 def wood_varnish():
-    p, f, e, off, fine, ring = grain(171, 2, knots=2); al = mix(rgb('4a2113'), rgb('7e3f22'), .4 * fine + .6 * ring) * (.92 + .15 * off)[..., None]; save('wood_varnish', al, .5 + .02 * fine, .16 + .1 * fine, k=2)
+    p, f, e, off, fine, ring = grain(171, 2, knots=2); al = mix(rgb('5c3119'), rgb('985a33'), .4 * fine + .6 * ring) * (.92 + .15 * off)[..., None]; save('wood_varnish', al, .5 + .02 * fine, .16 + .1 * fine, k=2)
 def wood_light():
     p, f, e, off, fine, ring = grain(181, 3, knots=3); al = mix(rgb('8f5d30'), rgb('c08a50'), .4 * fine + .6 * ring) * (.85 + .25 * off)[..., None]; save('wood_light', al, .5 + .05 * fine, .5 + .15 * fine, k=4)
 # ---------------------------------------------------------------- snow, ice, ground

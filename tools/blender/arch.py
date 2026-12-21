@@ -4,8 +4,22 @@ import os, sys, json, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from scipy.spatial import Delaunay, cKDTree
-TILE = dict(amber=.6, asphalt=3., bark=.8, brick=1.2, carpet=2.2, carpet_brown=1.6, cast_iron=.8, cloth_woven=.5, concrete=2.4, corrugated=1.1, fabric=.4, filth=1.6, floor_planks=1.5, floral_robe=.6, floral_scarf=.5, galvanised=1., ice=2.2, knit=.3, lino=1.4, mud=2., nylon=.4, organic=.7, pavers=1.8, planks_blue=1.2, planks_ceil=1.3, planks_green=1.1, planks_grey=1.3, planks_teal=1., plaster_old=2.2, rooftile=1.3, roughcast=1.8, rubber_mat=.5, rusty=1.2, shingle=1.6, slush=2.4, snow=2., snow_packed=2.2, stone_clad=1.5, stripes_teal=.5, stucco_drag=1.6, tablecloth=.7, tile_white=.9, twill=.3, upholstery=.6, velvet=.4, wood_dark=1.2, wood_light=1.2, wood_varnish=1.2, fleece=.5)
+TILE = dict(amber=.6, asphalt=3., bark=.8, brick=1.2, carpet=2.2, carpet_brown=1.6, plaster_clean=2., wallpaper=1.5, parquet=1.4, cast_iron=.8, cloth_woven=.5, concrete=2.4, corrugated=1.1, fabric=.4, filth=1.6, floor_planks=1.5, floral_robe=.6, floral_scarf=.5, galvanised=1., ice=2.2, knit=.3, lino=1.4, mud=2., nylon=.4, organic=.7, pavers=1.8, planks_blue=1.2, planks_ceil=1.3, planks_green=1.1, planks_grey=1.3, planks_teal=1., plaster_old=2.2, rooftile=1.3, roughcast=1.8, rubber_mat=.5, rusty=1.2, shingle=1.6, slush=2.4, snow=2., snow_packed=2.2, stone_clad=1.5, stripes_teal=.5, stucco_drag=1.6, tablecloth=.7, tile_white=.9, twill=.3, upholstery=.6, velvet=.4, wood_dark=1.2, wood_light=1.2, wood_varnish=1.2, fleece=.5)
 Yr = lambda d: rot((0, 1, 0), d)
+def refine(m, L, it=7):
+    """split every edge longer than L (keeps the surface watertight across shared edges)"""
+    P, T = m
+    for _ in range(it):
+        E = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); ln = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1); lg = ln > L
+        if not lg.any(): break
+        k = E[:, 0].astype(np.int64) * len(P) + E[:, 1]; u, fi, inv = np.unique(k, return_index=True, return_inverse=True); ar = np.tile(np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1), 3) / ln; wd = np.zeros(len(u)); np.maximum.at(wd, inv.reshape(-1), ar); sp = lg[fi] & (wd > .07)   # thin bars stay long
+        if not sp.any(): break
+        sp = sp; mid = np.where(sp, len(P) + np.cumsum(sp) - 1, -1); P = np.concatenate([P, (P[E[fi[sp], 0]] + P[E[fi[sp], 1]]) / 2]); M = mid[inv.reshape(-1)].reshape(3, -1).T; a, b, c = T.T; x, y, z = M.T; n = (M >= 0).sum(1); out = [T[n == 0]]
+        q = n == 3; out += [np.stack(v, 1) for v in ((a[q], x[q], z[q]), (x[q], b[q], y[q]), (z[q], y[q], c[q]), (x[q], y[q], z[q]))]
+        for r in range(3):
+            aa, bb, cc = T[:, r], T[:, (r + 1) % 3], T[:, (r + 2) % 3]; xx, yy, zz = M[:, r], M[:, (r + 1) % 3], M[:, (r + 2) % 3]; q = (n == 1) & (xx >= 0); out += [np.stack((aa[q], xx[q], cc[q]), 1), np.stack((xx[q], bb[q], cc[q]), 1)]; q = (n == 2) & (zz < 0); out += [np.stack((xx[q], bb[q], yy[q]), 1), np.stack((aa[q], xx[q], yy[q]), 1), np.stack((aa[q], yy[q], cc[q]), 1)]
+        T = np.concatenate(out)
+    return P, T
 def pol(pts): return Polygon(pts).buffer(0)
 class Fr:
     """local frame: u right, v up, w towards the viewer"""
@@ -21,7 +35,8 @@ class Site(Asm):
     def put(s, mat, m, node=None, tess=None, **k):
         if m is None or (not isinstance(m, tuple) and m.is_empty()): return
         L = s.tess if tess is None else tess
-        if L and not isinstance(m, tuple): m = m.refine_to_length(L)
+        rf = k.pop('rf', False)
+        if L: m = m.refine_to_length(L) if not isinstance(m, tuple) else refine(m, L) if rf or 'uvf' not in k else m
         if 'uv' not in k and 'uvf' not in k: k['uv'] = TILE.get(mat.split(':')[1], 1.) if mat[:2] == 'M:' else 1.
         s.add(node or s.nd, mat, m, **k)
     def col(s, m):
@@ -46,7 +61,7 @@ class Site(Asm):
             for a, (i, j) in enumerate(((2, 1), (0, 2), (0, 1))): k = ax == a; U[k] = q[k][:, :, [i, j]] / tl
             return U
         return g
-    def loc(s, f, mat, m, node=None, **k): s.put(mat, f(m), node, uvf=s._wuv(f, mat), **k)
+    def loc(s, f, mat, m, node=None, **k): u = k.pop('uvf', None); s.put(mat, f(m), node, uvf=u or s._wuv(f, mat), rf=not u, **k)
     def window(s, f, u0, v0, u1, v1, split=(.5,), col='P:e8e8e4:.35', glass='GLASSW', back=.10, fw=.055, sill=True, curtain=None, lit=0., t=.28, blind=None, insill=True, vb=None, sillm='P:b9b6ae:.7', node=None, rail=None):
         """frame + sashes + panes set `back` behind the wall face"""
         W, H = u1 - u0, v1 - v0; g = f.sub(u0, v0, -back); fr = ring(sbox(0, 0, W, H), 0, -fw); s.loc(g, col, pZ(fr, -.07, .0), node, tess=0); cuts = [0.] + list(split) + [1.]
@@ -162,11 +177,11 @@ class Site(Asm):
                 for k in range(n): t = L * (k + .5) / n; sc.append(tube([f(t + math.cos(q) * .034, 0, h * .91 + math.sin(q) * .034) for q in np.linspace(0, 5.6, 9)], .005, 4))
                 s.put(mat, cat(sc), node, ang=60, uv=1.)
             if snow: s.snowline([f(t, 0, h) for t in np.linspace(.0, L, max(4, int(L / .22)))], .055, .055, node)
-            if col: s.col(pt(_bar(a, b, y, h + .05, .06)))
+            if col: s.col(pt(barx(a, b, y, h + .05, .06)))
     def bar_fence(s, a, b, y, h=1.25, sp=.13, mat='P:4a2c22:.6:.4', node=None, tops=(.12, .04), snow=True, col=True, yb=None):
         a, b = A_(a, float), A_(b, float); L = np.linalg.norm(b - a); d = (b - a) / L; n = max(1, int(L / sp)); yb = y if yb is None else yb; yy = lambda t: y + (yb - y) * t / L; f = lambda t, v, o=0: (a[0] + d[0] * t - d[1] * o, yy(t) + v, a[1] + d[1] * t + d[0] * o); s.put(mat, cat([tube([f(L * (k + .5) / n, .04), f(L * (k + .5) / n, h + tops[k % 2])], 1., sec=[(-.011, -.011), (.011, -.011), (.011, .011), (-.011, .011)]) for k in range(n)]), node, uv=1.)
         for v in (.16, h - .10): s.put(mat, tube([f(0, v, .014), f(L, v, .014)], 1., sec=[(-.020, -.006), (.020, -.006), (.020, .006), (-.020, .006)], up=(-d[1], 0, d[0])), node, uv=1.); s.snowline([f(t, v + .02, .014) for t in np.linspace(0, L, max(4, int(L / .3)))], .03, .025, node) if snow else None
-        if col: s.col(pt(_bar(a, b, y, h + .2, .06, yb)))
+        if col: s.col(pt(barx(a, b, y, h + .2, .06, yb)))
     def stairs(s, f, w, n, rise, run, tread='M:pavers', side='M:stone_clad', node=None, snow=True, solid=True):
         """climbs towards -w (away from the viewer) from the frame origin; u centred"""
         for i in range(n):
@@ -184,7 +199,7 @@ class Site(Asm):
     # ------------------------------------------------ export
     def export(s, path, nav=None):
         s.save(path); P = np.concatenate(s.cP); T = np.concatenate(s.cT); K = np.round(P / 1e-3).astype(np.int64); _, fi, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); T = inv.reshape(-1)[T]; T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]; P = P[fi]; b = path[:-4]; open(b + '.col.bin', 'wb').write(struct.pack('<II', len(P), len(T)) + P.astype('<f4').tobytes() + T.astype('<u4').tobytes()); json.dump(dict(marks=s.marks, lights=s.lights, doors=s.boxes, **s.info), open(b + '.json', 'w'), ensure_ascii=False, separators=(',', ':')); return P, T
-def _bar(a, b, y, h, t, yb=None):
+def barx(a, b, y, h, t, yb=None):
     a, b = A_(a, float), A_(b, float); d = b - a; L = np.linalg.norm(d); d /= L; n = A_([-d[1], d[0]]) * t / 2; yb = y if yb is None else yb; q = [(a - n, y), (a + n, y), (b + n, yb), (b - n, yb)]; P = [(p[0], yy, p[1]) for p, yy in q] + [(p[0], yy + h, p[1]) for p, yy in q]; return Manifold.hull_points(np.array(P))
 def noise2(x, z, f=1., seed=0):
     """cheap smooth value noise 0..1"""

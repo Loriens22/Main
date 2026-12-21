@@ -5,7 +5,7 @@
 import sys, os, json, struct, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blender'))
 from glb import GLB
-NAMES = 'amber asphalt bark brick carpet carpet_brown cast_iron cloth_woven concrete coral_knit corrugated fabric filth fleece fleece_mottle floor_planks floral_robe floral_scarf galvanised ice knit lino mud nylon organic pavers planks_blue planks_ceil planks_green planks_grey planks_teal plaster_old rooftile roughcast rubber_mat rusty shingle slush snow snow_packed stone_clad stripes_teal stucco_drag tablecloth tile_white twill upholstery velvet wood_dark wood_light wood_varnish'.split()
+NAMES = 'amber asphalt bark brick carpet carpet_brown cast_iron cloth_woven concrete coral_knit corrugated fabric filth fleece fleece_mottle floor_planks floral_robe floral_scarf galvanised ice knit lino mud nylon organic parquet pavers planks_blue planks_ceil planks_green planks_grey planks_teal plaster_clean plaster_old rooftile roughcast rubber_mat rusty shingle slush snow snow_packed stone_clad stripes_teal stucco_drag tablecloth tile_white twill upholstery velvet wallpaper wood_dark wood_light wood_varnish'.split()
 LAY = {n: i for i, n in enumerate(NAMES)}; CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}; NC = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4)
 METAL = {'galvanised', 'rusty', 'corrugated', 'cast_iron'}
 def read(p):
@@ -18,6 +18,7 @@ def world(n, ind):
     p = n.split(':')
     if p[0] == 'M': r = float(p[3]) if len(p) > 3 and p[3] else 1.; return 'WORLD', (LAY[p[1]], u8(r), 255 if p[1] in METAL else 0, ind), hx(p[2]) if len(p) > 2 and p[2] else (255, 255, 255)
     if p[0] == 'P': e = float(p[4]) if len(p) > 4 else 0; return 'WORLD', (255, u8(float(p[2]) if len(p) > 2 else .6), u8(float(p[3]) if len(p) > 3 else 0), ind if not e else 128 + min(127, int(e * 16))), hx(p[1])
+    if p[0] == 'LEAF': return 'LEAF', (255, 190, 0, ind), hx(p[1])
     return None
 VK = {'PAINT': 1, 'PAINT2': 2, 'ORANGE': 2, 'YELLOW': 2, 'BLUEBAR': 2, 'BOXW': 2, 'SEAT': 4, 'SEAT2': 3, 'CARPET': 3, 'HEADLINER': 3, 'CREAM': 3, 'WOOD': 5, 'TYRE': 6, 'RUBBER': 6, 'LAMP_HEAD': 10, 'LAMP_TAIL': 11, 'LAMP_IND': 12, 'LAMP_REV': 13, 'BLUELAMP': 14, 'BEACON': 15, 'RADIO': 16, 'LAMPWARM': 17}
 def veh(n, m, tex):
@@ -41,7 +42,7 @@ def main(kind, src, out, ch=16.):
             by.setdefault(key, []).append((P, acc(A['NORMAL']), acc(A['TEXCOORD_0']) if 'TEXCOORD_0' in A else np.zeros((k, 2)), acc(A['COLOR_0']), np.tile(r[1] if r else (0, 0, 0, 0), (k, 1)), np.tile([*(r[2] if r else (255, 255, 255)), 255], (k, 1)), T, m))
         res = []
         for key, L in by.items():
-            o = np.cumsum([0] + [len(q[0]) for q in L]); c = [np.concatenate([q[i] for q in L]) for i in range(6)]; T = np.concatenate([q[6] + o[i] for i, q in enumerate(L)]); res.append((key, c, T, L[0][7], key in ('WORLD', 'VEH', 'VGLASS')))
+            o = np.cumsum([0] + [len(q[0]) for q in L]); c = [np.concatenate([q[i] for q in L]) for i in range(6)]; T = np.concatenate([q[6] + o[i] for i, q in enumerate(L)]); res.append((key, c, T, L[0][7], key in ('WORLD', 'VEH', 'VGLASS', 'LEAF')))
         return res
     def prim(key, c, T, m, merged):
         u, inv = np.unique(T, return_inverse=True); T = inv.reshape(-1, 3); c = [q[u] for q in c]; pr = g.prim(c[0], c[1], T, gmat(key, None if merged else m), uv=c[2], col=None)
@@ -53,7 +54,7 @@ def main(kind, src, out, ch=16.):
         k = {a: b for a, b in n.items() if a in ('translation', 'rotation', 'extras')}; ps = j['meshes'][n['mesh']]['primitives'] if 'mesh' in n else []; name = n['name']; ind = int(name.startswith('in_'))
         if kind == 'level' and (name == 'static' or ind and ch) and ps:
             for key, c, T, m, mg in pack(ps, ind):
-                q = c[0][T].mean(1); cell = np.floor(q[:, [0, 2]] / (ch if not ind else 1e6)).astype(int); _, inv = np.unique(cell, axis=0, return_inverse=True); inv = inv.reshape(-1)
+                q = c[0][T].mean(1); far = (np.abs(q[:, 0]) > 62) | (np.abs(q[:, 2]) > 44); cell = np.floor(q[:, [0, 2]] / np.where(far, 1e4, ch if not ind else 1e6)[:, None]).astype(int); cell = np.where(far[:, None], cell * 900 + 90, cell); _, inv = np.unique(cell, axis=0, return_inverse=True); inv = inv.reshape(-1)
                 for z in range(inv.max() + 1): new.setdefault((name, *map(int, cell[inv == z][0])), []).append(prim(key, c, T[inv == z], m, mg)); nd += 1
             nm[i] = None; continue
         if ps:

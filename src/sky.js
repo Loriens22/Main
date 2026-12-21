@@ -1,5 +1,5 @@
 // Winter sky dome with layered cloud, low sun glow, stars at night; also feeds image-based lighting.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { U } from './materials.js';
 export const SKY = {   // zen, hor, gnd: sky colours; sun: colour x intensity; amb: environment strength; fog density
   day: { zen: [.40, .50, .64], hor: [.78, .82, .87], cloud: [.86, .88, .91], dark: [.50, .55, .62], gnd: [.70, .74, .80], sun: [1, .93, .82], sunI: 2.3, elev: 24, az: 38, cover: .55, amb: .95, exp: 1.0, fog: .0042, fogc: [.74, .79, .85], lamp: .35, stars: 0 },
   overcast: { zen: [.52, .57, .64], hor: [.76, .79, .83], cloud: [.80, .82, .85], dark: [.54, .58, .64], gnd: [.70, .74, .80], sun: [1, .96, .9], sunI: .75, elev: 30, az: 50, cover: .92, amb: 1.05, exp: 1.02, fog: .0075, fogc: [.74, .78, .83], lamp: .45, stars: 0 },
@@ -34,6 +34,7 @@ void main(){ vec3 v = normalize( d ); float y = v.y; vec3 c;
     const e = p.elev * Math.PI / 180, a = p.az * Math.PI / 180; this.sunDir.set(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)); u.sd.value.copy(this.sunDir);
     if (sun) { sun.color.setRGB(...p.sun); sun.intensity = p.sunI; }
     if (scene) { if (!scene.fog) scene.fog = new THREE.FogExp2(0xffffff, .004); scene.fog.color.setRGB(...p.fogc); scene.fog.density = p.fog; scene.environmentIntensity = p.amb; }
+    U.uHaze.value.setRGB(...p.fogc); U.uSunD.value.copy(this.sunDir); U.uSunC.value.setRGB(...p.sun).multiplyScalar(p.sunI / Math.PI); U.uSkyC.value.setRGB(...p.zen).lerp(new THREE.Color(...p.hor), .5).multiplyScalar(p.amb);
   }
   bakeEnv(scene) { this.u.env.value = 1; this.scene.add(this.envMesh); const rt = this.pm.fromScene(this.scene, 0, .1, 10); this.u.env.value = 0; if (this.rt) this.rt.dispose(); this.rt = rt; scene.environment = rt.texture; }
 }
