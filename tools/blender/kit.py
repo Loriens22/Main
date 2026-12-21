@@ -164,6 +164,21 @@ class Asm:
                     A[k] = 1 - h / rays
                 p.append(np.maximum(A ** power, floor)[inv.reshape(-1)])
         return s
+    def bake_gi(s, lights=(), samples=48, albedo=None, ground=None, skip=('GLASS', 'CURTAIN', 'ICICLE', 'FAKE', 'CABLE'), bounces=3, scale=1.):
+        """Cycles light bake to corners: p[6] = sky light incl. bounces, p[7] = lamp light"""
+        import bpy, time
+        ps = [p for n in s.order for p in s.nodes[n]['parts']]
+        for p in ps:
+            while len(p) < 8: p.append(np.ones(len(p[1])) if len(p) == 6 else np.zeros(len(p[1])))
+        use = [p for p in ps if not p[0].startswith(tuple(skip)) and p[4]]; P = np.concatenate([p[1] for p in use]); N = np.concatenate([p[2] for p in use]); n = len(P); al = np.concatenate([np.tile(albedo(p[0]) if albedo else (.6, .6, .6), (len(p[1]), 1)) for p in use]); bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; cy = sc.cycles; cy.device = 'CPU'; cy.samples = samples; cy.use_adaptive_sampling = False; cy.max_bounces = bounces; cy.diffuse_bounces = bounces; cy.sample_clamp_indirect = 4.; me = bpy.data.meshes.new('b'); me.vertices.add(n); me.vertices.foreach_set('co', np.stack([P[:, 0], -P[:, 2], P[:, 1]], 1).astype(np.float32).ravel()); m = n // 3; me.loops.add(n); me.loops.foreach_set('vertex_index', np.arange(n)); me.polygons.add(m); me.polygons.foreach_set('loop_start', np.arange(m) * 3); me.update(calc_edges=True); me.normals_split_custom_set(np.stack([N[:, 0], -N[:, 2], N[:, 1]], 1).tolist()); at = me.color_attributes.new('alb', 'FLOAT_COLOR', 'CORNER'); at.data.foreach_set('color', np.hstack([al, np.ones((n, 1))]).astype(np.float32).ravel()); out = me.color_attributes.new('out', 'FLOAT_COLOR', 'CORNER'); me.color_attributes.active_color = out; ob = bpy.data.objects.new('b', me); sc.collection.objects.link(ob); mt = bpy.data.materials.new('m'); mt.use_nodes = True; nt = mt.node_tree; nt.nodes.clear(); o = nt.nodes.new('ShaderNodeOutputMaterial'); d = nt.nodes.new('ShaderNodeBsdfDiffuse'); v = nt.nodes.new('ShaderNodeVertexColor'); v.layer_name = 'alb'; nt.links.new(v.outputs[0], d.inputs[0]); nt.links.new(d.outputs[0], o.inputs[0]); me.materials.append(mt); w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; bg = w.node_tree.nodes.get('Background') or w.node_tree.nodes.new('ShaderNodeBackground'); bpy.context.view_layer.objects.active = ob; ob.select_set(True); bk = sc.render.bake; bk.target = 'VERTEX_COLORS'; bk.use_pass_direct = bk.use_pass_indirect = True; bk.use_pass_color = False; res = np.empty(n * 4, np.float32); K = np.round(np.hstack([P / 4e-3, N * 5])).astype(np.int64); _, inv = np.unique(K, axis=0, return_inverse=True); inv = inv.reshape(-1); cn = np.bincount(inv)
+        def run(): bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT'}); out.data.foreach_get('color', res); q = res.reshape(-1, 4)[:, :3].mean(1).astype(float); q = np.nan_to_num(q); return (np.bincount(inv, q) / cn)[inv]
+        t = time.time(); bg.inputs[0].default_value = (1, 1, 1, 1); bg.inputs[1].default_value = 1.; a = run(); bg.inputs[1].default_value = 0.; b = np.zeros(n)
+        if lights:
+            for l in lights: L = bpy.data.lights.new('l', 'POINT'); L.energy = l['i'] * 42; L.shadow_soft_size = .12; q = bpy.data.objects.new('l', L); q.location = (l['p'][0], -l['p'][2], l['p'][1]); sc.collection.objects.link(q)
+            b = run()
+        i = 0
+        for p in use: k = len(p[1]); p[6] = np.clip(a[i:i + k] * scale, 0, 1); p[7] = 1 - np.exp(-b[i:i + k]); i += k
+        print('gi bake %d corners %.1f s, sky mean %.2f lamp mean %.2f' % (n, time.time() - t, a.mean(), b.mean())); return s
     def count(s): return sum(len(p[1]) // 3 for n in s.order for p in s.nodes[n]['parts'])
     def save(s, path):
         g = GLB(); idx = {}; g.mats = {}; gm = {}
@@ -172,7 +187,7 @@ class Asm:
             for p in nd['parts']: by.setdefault(p[0], []).append(p)
             pr = []
             for mat, ps in by.items():
-                P = np.concatenate([p[1] for p in ps]) - nd['p']; N = np.concatenate([p[2] for p in ps]); U = np.concatenate([p[3] for p in ps]); ao = np.concatenate([p[6] if len(p) > 6 else np.ones(len(p[1])) for p in ps]); tn = np.concatenate([np.broadcast_to(A_(p[5] if p[5] is not None else (1, 1, 1), float), (len(p[1]), 3)) for p in ps]); C = np.hstack([tn * ao[:, None], ao[:, None] * 0 + 1])
+                P = np.concatenate([p[1] for p in ps]) - nd['p']; N = np.concatenate([p[2] for p in ps]); U = np.concatenate([p[3] for p in ps]); ao = np.concatenate([p[6] if len(p) > 6 else np.ones(len(p[1])) for p in ps]); lm = np.concatenate([p[7] if len(p) > 7 else np.zeros(len(p[1])) for p in ps]); bl = np.concatenate([np.broadcast_to(A_(p[5] if p[5] is not None else 0., float), (len(p[1]),)) for p in ps]); C = np.stack([ao, lm, bl, ao * 0 + 1], 1)
                 if nd['rot'] is not None: P = P @ nd['rot']; N = N @ nd['rot']
                 K = np.round(np.hstack([P * 2e4, N * 120, U * 4096, C * 60])).astype(np.int64); _, fi, inv = np.unique(K, axis=0, return_index=True, return_inverse=True); T = inv.reshape(-1, 3); T = T[(T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2])]
                 if mat not in gm: k = dict(s.mats.get(mat, {})); im = k.pop('image', None); k.setdefault('pbrMetallicRoughness', {'baseColorFactor': [.6, .6, .6, 1], 'roughnessFactor': .6, 'metallicFactor': 0}); 
