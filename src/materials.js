@@ -1,7 +1,7 @@
 // World materials. The whole static world is drawn with one array-textured shader (WORLD) plus a few special surfaces;
 // per-vertex: COLOR_0 = baked light (r sky visibility, g warm lamp light, b mask), _MAT = layer/rough/metal/flags, _TINT = colour.
 import * as THREE from 'three';
-export const LAYERS = 'amber asphalt bark brick carpet carpet_brown cast_iron cloth_woven concrete coral_knit corrugated fabric filth fleece fleece_mottle floor_planks floral_robe floral_scarf galvanised ice knit lino mud nylon organic parquet pavers planks_blue planks_ceil planks_green planks_grey planks_teal plaster_clean plaster_old rooftile roughcast rubber_mat rusty shingle slush snow snow_packed stone_clad stripes_teal stucco_drag tablecloth tile_white twill upholstery velvet wallpaper wood_dark wood_light wood_varnish'.split(' ');
+export const LAYERS = 'amber asphalt bark brick carpet carpet_brown cast_iron cloth_woven concrete coral_knit corrugated fabric filth fleece fleece_mottle floor_planks floral_robe floral_scarf galvanised ice knit lino mud nylon organic paint_metal parquet pavers planks_blue planks_ceil planks_green planks_grey planks_teal plaster_clean plaster_old plaster_worn rooftile roughcast rubber_mat rusty shingle slush snow snow_packed stone_clad stripes_teal stucco_drag tablecloth tile_white twill upholstery velvet wallpaper wood_dark wood_light wood_varnish'.split(' ');
 export const L = Object.fromEntries(LAYERS.map((n, i) => [n, i]));
 const f = (v) => { const s = String(+v); return /[.e]/.test(s) ? s : s + '.'; }, l = (n) => f(L[n]);
 export const U = {   // shared by every world material

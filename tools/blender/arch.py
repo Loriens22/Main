@@ -4,7 +4,7 @@ import os, sys, json, struct
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from kit import *
 from scipy.spatial import Delaunay, cKDTree
-TILE = dict(amber=.6, asphalt=3., bark=.8, brick=1.2, carpet=2.2, carpet_brown=1.6, plaster_clean=2., wallpaper=1.5, parquet=1.4, cast_iron=.8, cloth_woven=.5, concrete=2.4, corrugated=1.1, fabric=.4, filth=1.6, floor_planks=1.5, floral_robe=.6, floral_scarf=.5, galvanised=1., ice=2.2, knit=.3, lino=1.4, mud=2., nylon=.4, organic=.7, pavers=1.8, planks_blue=1.2, planks_ceil=1.3, planks_green=1.1, planks_grey=1.3, planks_teal=1., plaster_old=2.2, rooftile=1.3, roughcast=1.8, rubber_mat=.5, rusty=1.2, shingle=1.6, slush=2.4, snow=2., snow_packed=2.2, stone_clad=1.5, stripes_teal=.5, stucco_drag=1.6, tablecloth=.7, tile_white=.9, twill=.3, upholstery=.6, velvet=.4, wood_dark=1.2, wood_light=1.2, wood_varnish=1.2, fleece=.5)
+TILE = dict(amber=.6, asphalt=3., bark=.8, brick=1.2, carpet=2.2, carpet_brown=1.6, plaster_clean=2., wallpaper=1.5, parquet=1.4, cast_iron=.8, cloth_woven=.5, concrete=2.4, corrugated=1.1, fabric=.4, filth=1.6, floor_planks=1.5, floral_robe=.6, floral_scarf=.5, galvanised=1., ice=2.2, knit=.3, lino=1.4, mud=2., nylon=.4, organic=.7, pavers=1.8, planks_blue=1.2, planks_ceil=1.3, planks_green=1.1, planks_grey=1.3, planks_teal=1., plaster_old=2.2, plaster_worn=2.4, paint_metal=1.6, rooftile=1.3, roughcast=1.8, rubber_mat=.5, rusty=1.2, shingle=1.6, slush=2.4, snow=2., snow_packed=2.2, stone_clad=1.5, stripes_teal=.5, stucco_drag=1.6, tablecloth=.7, tile_white=.9, twill=.3, upholstery=.6, velvet=.4, wood_dark=1.2, wood_light=1.2, wood_varnish=1.2, fleece=.5)
 Yr = lambda d: rot((0, 1, 0), d)
 def refine(m, L, it=7):
     """split every edge longer than L (keeps the surface watertight across shared edges)"""
@@ -12,7 +12,7 @@ def refine(m, L, it=7):
     for _ in range(it):
         E = np.sort(np.concatenate([T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]), 1); ln = np.linalg.norm(P[E[:, 0]] - P[E[:, 1]], axis=1); lg = ln > L
         if not lg.any(): break
-        k = E[:, 0].astype(np.int64) * len(P) + E[:, 1]; u, fi, inv = np.unique(k, return_index=True, return_inverse=True); ar = np.tile(np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1), 3) / ln; wd = np.zeros(len(u)); np.maximum.at(wd, inv.reshape(-1), ar); sp = lg[fi] & (wd > .07)   # thin bars stay long
+        k = E[:, 0].astype(np.int64) * len(P) + E[:, 1]; u, fi, inv = np.unique(k, return_index=True, return_inverse=True); ar = np.tile(np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1), 3) / np.maximum(ln, 1e-9); wd = np.zeros(len(u)); np.maximum.at(wd, inv.reshape(-1), ar); sp = lg[fi] & (wd > .07)   # thin bars stay long
         if not sp.any(): break
         sp = sp; mid = np.where(sp, len(P) + np.cumsum(sp) - 1, -1); P = np.concatenate([P, (P[E[fi[sp], 0]] + P[E[fi[sp], 1]]) / 2]); M = mid[inv.reshape(-1)].reshape(3, -1).T; a, b, c = T.T; x, y, z = M.T; n = (M >= 0).sum(1); out = [T[n == 0]]
         q = n == 3; out += [np.stack(v, 1) for v in ((a[q], x[q], z[q]), (x[q], b[q], y[q]), (z[q], y[q], c[q]), (x[q], y[q], z[q]))]

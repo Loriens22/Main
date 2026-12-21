@@ -5,9 +5,9 @@
 import sys, os, json, struct, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blender'))
 from glb import GLB
-NAMES = 'amber asphalt bark brick carpet carpet_brown cast_iron cloth_woven concrete coral_knit corrugated fabric filth fleece fleece_mottle floor_planks floral_robe floral_scarf galvanised ice knit lino mud nylon organic parquet pavers planks_blue planks_ceil planks_green planks_grey planks_teal plaster_clean plaster_old rooftile roughcast rubber_mat rusty shingle slush snow snow_packed stone_clad stripes_teal stucco_drag tablecloth tile_white twill upholstery velvet wallpaper wood_dark wood_light wood_varnish'.split()
+NAMES = 'amber asphalt bark brick carpet carpet_brown cast_iron cloth_woven concrete coral_knit corrugated fabric filth fleece fleece_mottle floor_planks floral_robe floral_scarf galvanised ice knit lino mud nylon organic paint_metal parquet pavers planks_blue planks_ceil planks_green planks_grey planks_teal plaster_clean plaster_old plaster_worn rooftile roughcast rubber_mat rusty shingle slush snow snow_packed stone_clad stripes_teal stucco_drag tablecloth tile_white twill upholstery velvet wallpaper wood_dark wood_light wood_varnish'.split()
 LAY = {n: i for i, n in enumerate(NAMES)}; CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}; NC = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4)
-METAL = {'galvanised', 'rusty', 'corrugated', 'cast_iron'}
+METAL = {'galvanised', 'paint_metal', 'rusty', 'corrugated', 'cast_iron'}
 def read(p):
     b = open(p, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; j = json.loads(b[20:20 + n]); B = b[28 + n:]
     def acc(i): a = j['accessors'][i]; v = j['bufferViews'][a['bufferView']]; o = v['byteOffset'] + a.get('byteOffset', 0); k = NC[a['type']]; q = np.frombuffer(B, CT[a['componentType']], a['count'] * k, o); return q.reshape(-1, k) if k > 1 else q

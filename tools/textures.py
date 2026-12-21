@@ -62,8 +62,8 @@ def roughcast():     # thrown pebbled render of the grey Pernik house
     d1, d2, i = cells(9000, 11); d3, d4, j = cells(3200, 12); r = np.random.default_rng(1).random(9000)
     a = np.clip(1 - d1 * 95, 0, 1) ** .7 * (.5 + r[i] * .5); b = np.clip(1 - d3 * 58, 0, 1) ** .6 * (np.random.default_rng(2).random(3200)[j] > .45)
     h = np.maximum(a * .7, b) + .15 * sn(13, beta=.8, lo=10, hi=400); h = blur(h, .8); big = sn(14, beta=1.7, lo=1, hi=14); st = sn(15, beta=1.4, lo=1, hi=60, ax=1, ay=.12)
-    v = .62 + .26 * (h - .4) + .18 * (big - .5) - .16 * sm(.6, .85, st)
-    save('roughcast', mix(tone([.98, .95, .88], v), tone([.80, .86, .78], v), sm(.55, .8, sn(16, lo=1, hi=30)) * .4), h, .93, k=7)
+    v = .78 + .24 * (h - .4) + .10 * (big - .5) - .06 * sm(.6, .85, st)
+    save('roughcast', mix(tone([.98, .95, .88], v), tone([.80, .86, .78], v), sm(.55, .8, sn(16, lo=1, hi=30)) * .15), h, .93, k=7)
 def plaster_old():   # cream-grey cracked smooth plaster
     g = sn(21, beta=1.2, lo=4, hi=400); c = cracks(22, 14, 1.5); c2 = cracks(25, 60, .8) * sm(.5, .65, sn(27, lo=1, hi=12)); big = sn(24, beta=1.8, lo=1, hi=20); st = sn(26, beta=1.3, lo=1, hi=80, ax=1, ay=.15)
     chip = sm(.70, .73, sn(28, beta=1.5, lo=2, hi=150)); h = .5 + .12 * (g - .5) - .4 * c - .25 * c2 - .16 * chip
@@ -71,6 +71,10 @@ def plaster_old():   # cream-grey cracked smooth plaster
     save('plaster_old', alb, h, .9 - .1 * chip, k=9)
 def plaster_clean():   # sound painted interior wall: roller stipple, faint hand marks
     g = sn(31, beta=.4, lo=60, hi=480); big = sn(32, beta=1.9, lo=1, hi=14); m = sn(33, beta=1.4, lo=3, hi=80); al = mix(rgb('e4ddcc'), rgb('d2c9b4'), sm(.35, .8, big) * .7) * (.97 + .05 * g + .03 * (m - .5))[..., None]; save('plaster_clean', np.clip(al, 0, 1), .5 + .10 * (g - .5) + .05 * (m - .5), .86, k=5)
+def plaster_worn():   # lived-in painted wall: hairline cracks, scuffs, a few stains
+    g = sn(34, beta=.6, lo=20, hi=480); c = cracks(35, 5, .8); big = sn(36, beta=1.8, lo=1, hi=12); st = sm(.62, .9, sn(37, beta=1.5, lo=1, hi=60, ax=1, ay=.2)); ch = sm(.80, .82, sn(38, beta=1.4, lo=3, hi=140)); al = mix(rgb('efeade'), rgb('d9d2c0'), sm(.35, .8, big) * .8) * (.96 + .06 * g)[..., None]; al = mix(al, rgb('c4b89c'), st * .35); al = mix(al, rgb('b8b2a4'), ch * .8); al = mix(al, rgb('7d7568'), c * .6); save('plaster_worn', np.clip(al, 0, 1), .5 + .10 * (g - .5) - .3 * c - .16 * ch, .84 - .1 * ch, k=7)
+def paint_metal():   # painted steel sheet: orange peel, scratches, rust only at a few chips and the lower streaks
+    g = sn(274, beta=.9, lo=10, hi=400); a = sn(275, beta=1.4, lo=3, hi=300); m = sm(.87, .90, a); st = sm(.70, 1., sn(276, beta=1.1, lo=3, hi=120, ax=1, ay=.10)); sc = sm(.86, .9, sn(277, beta=.6, lo=4, hi=400, ax=.05, ay=1)) * .5; al = tone([.97, .97, .97], .80 + .16 * (sn(278, lo=1, hi=30) - .2) + .05 * g - .12 * sc); al = mix(al, al * rgb('b09478'), st * .4); al = mix(al, mix(rgb('5b2d17'), rgb('8a5030'), g), m); save('paint_metal', np.clip(al, 0, 1), .5 + .05 * g - .12 * m - .05 * sc, .42 + .2 * st + .4 * m, k=7)
 def wallpaper():       # faded damask on warm paper
     u, v = xx * 4, yy * 4; f = np.zeros_like(xx)
     for ox, oy in ((0, 0), (.5, .5)):
