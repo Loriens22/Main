@@ -98,8 +98,8 @@ class Char:
         """export a finished Garment"""
         dscale = dscale or {'nylon': .05, 'twill': .05, 'fabric': .07, 'knit': .12, 'fleece': .14}.get(detail, .1)
         c, n = q.textures(k); vi, uv, T = split_uv(q.T, q.TT, q.uv); N = normals(q.P, q.T); col = np.stack([q.aov] * 3 + [np.ones(len(q.P))], 1)[vi] if hasattr(q, 'aov') else None; m = s.g.material('CLOTH_' + q.name, pbrMetallicRoughness={'baseColorTexture': {'index': s.g.image(jpg(c), 'image/jpeg')}, 'roughnessFactor': rough, 'metallicFactor': 0}, normalTexture={'index': s.g.image(jpg(n, 95), 'image/jpeg')}, extras={'detail': detail, 'rep': q.uvm / dscale, 'sheen': sheen}, **({'doubleSided': True} if double else {})); s.addpart(q.name, q.P[vi], N[vi], T, m, uv, W=q.W[vi], col=col, uvflip=True)
-    def hair(s, g, col, tip=None, streak=None):
-        P, N, U, C, T = g.mesh(); r = np.random.default_rng(5); base = np.array(col); c = np.repeat(base[None], len(P), 0) * C[:, None]
+    def hair(s, g, col, tip=None, streak=None, root=1.):
+        P, N, U, C, T = g.mesh(); C = C ** root; r = np.random.default_rng(5); base = np.array(col); c = np.repeat(base[None], len(P), 0) * C[:, None]
         if streak is not None: st, am = streak; k = (np.floor(C * 997) % 7 < am * 7); c[k] = np.array(st) * C[k][:, None]
         if tip is not None: t = np.clip(1 - U[:, 1], 0, 1)[:, None]; c = c * (1 - t) + np.array(tip) * C[:, None] * t
         W = np.zeros((len(P), len(mh.NAMES))); W[:, mh.NAMES.index('head')] = 1; low = P[:, 1].min(); chin = s.J['head'][1]

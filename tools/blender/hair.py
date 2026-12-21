@@ -14,7 +14,7 @@ def strand_texture(path, W=2048, S=1024, strips=8):
     f[m == 0] = .6; cv2.imwrite(path, (np.stack([f] * 3 + [np.clip(A, 0, 1)], -1) * 255).astype(np.uint8))
 def hairline(az, p):  # min height above eye level as a function of azimuth (0 = front, pi = back)
     a = np.degrees(np.abs(az)); return np.interp(a, [0, 25, 50, 68, 84, 100, 118, 150, 180], p)
-FEM = [.066, .064, .048, .028, -.004, .012, -.030, -.070, -.082]; MAL = [.070, .072, .062, .036, -.008, .012, -.022, -.062, -.074]; BALD = [.20, .20, .20, .075, -.006, .010, -.022, -.062, -.074]
+FEM = [.066, .063, .040, .000, -.022, .012, -.030, -.070, -.082]; MAL = [.070, .070, .056, .016, -.028, .012, -.022, -.062, -.074]; BALD = [.20, .20, .20, .075, -.006, .010, -.022, -.062, -.074]
 class Groom:
     def __init__(s, body, seed=1):
         s.b = body; s.r = np.random.default_rng(seed); e = body.J['eyeL']; s.ey = e[1]; s.c = np.array([0, e[1] + .022, e[2] - .082]); s.cards = []

@@ -139,7 +139,7 @@ class Garment:
     def hems(s, d=.004, up=.014):
         """turn the open edges inwards so the cloth has thickness"""
         A, bd, E = adj(len(s.P), s.F); T = quads2tri(s.F); N = normals(s.P, T); L = lap(A)
-        inw = (L @ s.P - s.P); inw -= N * (inw * N).sum(1, keepdims=True); inw /= np.linalg.norm(inw, axis=1, keepdims=True) + 1e-9; C = E.tocoo(); e = np.unique(np.sort(np.stack([C.row, C.col], 1), 1), axis=0); bi = np.unique(e); i0 = len(s.P); mp = {int(b): k for k, b in enumerate(bi)}; n = len(bi)
+        inw = (L @ s.P - s.P); inw -= N * (inw * N).sum(1, keepdims=True); inw /= np.linalg.norm(inw, axis=1, keepdims=True) + 1e-9; C = E.tocoo(); e = np.unique(np.sort(np.stack([C.row, C.col], 1), 1), axis=0); bi = np.unique(e); i0 = s.hem0 = len(s.P); mp = {int(b): k for k, b in enumerate(bi)}; n = len(bi)
         s.P = np.concatenate([s.P, s.P[bi] - N[bi] * d, s.P[bi] - N[bi] * d + inw[bi] * up]); fs = {}
         for f in s.F:
             for a, b in ((f[0], f[1]), (f[1], f[2]), (f[2], f[3]), (f[3], f[0])): fs[(a, b)] = 1

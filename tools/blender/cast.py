@@ -32,7 +32,7 @@ def w_lawrence(ch):
     q.zipper(0, hem, yz + .003, (.45, .45, .47), .006); V_ = np.abs(np.abs(p[..., 0]) - (p[..., 1] - yz) * .42 - .006) * .92; q.paint((p[..., 1] > yz) * (q.nor[..., 2] > .1) * np.exp(-(V_ / .0042) ** 4), g, .8)
     for sg in (1, -1): f = (p[..., 1] - (nk - .20) - np.abs(p[..., 0]) * .20); q.paint(np.exp(-(f / .0022) ** 2) * (p[..., 0] * sg > .03) * (q.nor[..., 2] > .0) * (np.abs(p[..., 0]) < .19), (.26, .26, .28), .5)
     q.decal(crest('mono'), .105, nk - .255, .088, .4); q.line(p[..., 1] - hem - .05, .0015); q.h += (p[..., 1] < hem + .05) * np.sin(np.arctan2(p[..., 0], p[..., 2]) * 150) * .3; q.grime((.3, .3, .3), .05); q.dt = ('fleece', .95)
-    q = pants(ch, 'pants', .016); q.fill((.055, .055, .062)); jeans_lines(ch, q, (.09, .09, .10)); q.dt = ('twill', .9); boots(ch, .20, (.07, .062, .058), paint=laces)
+    q = pants(ch, 'pants', .024); q.fill((.055, .055, .062)); jeans_lines(ch, q, (.09, .09, .10)); q.dt = ('twill', .9); boots(ch, .20, (.07, .062, .058), paint=laces)
 def laces(ch, q):
     p = q.pos
     for S_ in 'LR': f = ch.b.J['foot' + S_]; dx = np.abs(p[..., 0] - f[0] * 1.03); m = (dx < .028) & (q.nor[..., 2] + q.nor[..., 1] > .5) & (p[..., 2] > f[2] + .02) & (p[..., 1] > .055); q.paint(m * (np.sin(p[..., 1] * 2 * np.pi / .02 + dx * 60) > .5), (.16, .13, .10), .8)
@@ -73,14 +73,14 @@ def stains(q, n, cy, seed=4, col=(.45, .24, .08), spread=(.12, .14)):
 def w_stefan(ch):
     b = ch.b; J = b.J; nk = J['neck'][1]; hem = J['hips'][1] - .07; lim = lambda b: (b.fw('foreL', 'foreR', 'ftwL', 'ftwR') > .5) | (np.linalg.norm((b.V - np.where(b.V[:, :1] > 0, J['armL'], J['armR'])), axis=1) * (b.fw('armL', 'armR') > .5) > .19)
     t = top(ch, 'thermal', .009, J['chest'][1], 10, drape=dict(shrink=-.10, frames=16), size=512, neckcut=.7); t.fill((.80, .79, .75)); t.h += np.sin(t.uv[0, 0] + t.pos[..., 0] * 1400 + t.pos[..., 1] * 1400) * .12; cuffs(ch, t, (.76, .75, .70), .05); t.grime((.55, .48, .35), .3); t.dt = ('fabric', .9)
-    q = top(ch, 'polo', .024, hem, 16, sleeve=lim, collar=[(.022, .004), (.030, .012), (.022, .024), (-.008, .034), (-.022, .036)], drape=dict(shrink=-.05)); p = q.pos; red = (.78, .055, .035); q.fill(red); base_seams(ch, q); ph = (np.abs(p[..., 0]) < .017) & (q.nor[..., 2] > .2) & (p[..., 1] > nk - .16); q.paint(ph & (np.abs(p[..., 0] - .004) < .006), (.92, .9, .87)); q.line(np.where((q.nor[..., 2] > .2) & (p[..., 1] > nk - .16), np.abs(p[..., 0]) - .017, 9), .0012)
+    q = top(ch, 'polo', .024, hem, 16, sleeve=lim, neckcut=.75, collar=[(.012, -.004), (.026, -.006), (.030, .002), (.018, .014), (-.006, .024), (-.020, .027)], drape=dict(shrink=-.05)); p = q.pos; red = (.78, .055, .035); q.fill(red); base_seams(ch, q); ph = (np.abs(p[..., 0]) < .017) & (q.nor[..., 2] > .2) & (p[..., 1] > nk - .16); q.paint(ph & (np.abs(p[..., 0] - .004) < .006), (.92, .9, .87)); q.line(np.where((q.nor[..., 2] > .2) & (p[..., 1] > nk - .16), np.abs(p[..., 0]) - .017, 9), .0012)
     for y in (nk - .035, nk - .075, nk - .115): d = np.hypot(p[..., 0], p[..., 1] - y); q.paint(sm(.0062, .0052, d) * (q.nor[..., 2] > 0), (.55, .03, .03), 1.2)
     q.decal(T_('ТОРПЕДО', (.95, .94, .9)), -.095, nk - .115, .098, .35); q.decal(crest('torpedo'), .10, nk - .115, .062, .4); q.line(p[..., 1] - hem - .025, .0012); stains(q, 16, J['spine'][1] + .06); q.grime((.35, .1, .05), .22, 8); q.dt = ('fabric', .9)
-    q = pants(ch, 'pants', .022, drape=dict(shrink=-.06), size=1024); q.fill((.04, .04, .045)); p = q.pos; side = np.abs(q.nor[..., 0]) > .72; out = p[..., 0] * np.sign(q.nor[..., 0]) > 0
+    q = pants(ch, 'pants', .034, drape=dict(shrink=-.05), size=1024); q.fill((.04, .04, .045)); p = q.pos; side = np.abs(q.nor[..., 0]) > .72; out = p[..., 0] * np.sign(q.nor[..., 0]) > 0
     for S_, sg in (('L', 1), ('R', -1)): ax = J['thigh' + S_][0] + (J['foot' + S_][0] - J['thigh' + S_][0]) * np.clip((J['thigh' + S_][1] - p[..., 1]) / (J['thigh' + S_][1] - J['foot' + S_][1]), 0, 1); q.paint((p[..., 0] * sg > ax * sg) * (np.abs(q.nor[..., 2]) < .55) * (q.nor[..., 0] * sg > .3), (.17, .17, .18), .15)
     q.decal(T_('ЗЕВС', (.85, .85, .85)), J['thighL'][0] + .02, J['thighL'][1] - .10, .05, .3); q.grime((.4, .35, .3), .2); q.dt = ('nylon', .62); ch.mhcloth('shoes06', 'shoes', 512, recolor=lambda i: np.clip(np.repeat(i.mean(2, keepdims=True), 3, 2) * 1.5 + .12, 0, 1)); gumsole(ch, (.75, .22, .07))
 def w_danche(ch):
-    b = ch.b; J = b.J; nk = J['neck'][1]; q = top(ch, 'knit', .010, J['hips'][1] - .04, 10, drape=dict(shrink=-.03, frames=14), size=1024, neckcut=.35); q.tile(TEX + 'coral_knit_a.png', .14); q.h += (q.col[..., 1] - .35) * 1.6; q.dt = ('fabric', .9)
+    b = ch.b; J = b.J; nk = J['neck'][1]; q = top(ch, 'knit', .015, J['hips'][1] - .04, 14, hull=.55, drape=dict(shrink=-.03, frames=14), size=1024, neckcut=.35); q.tile(TEX + 'coral_knit_a.png', .14); q.h += (q.col[..., 1] - .35) * 1.6; q.dt = ('fabric', .9)
     q = top(ch, 'furcoat', .036, J['spine'][1] - .05, 22, open_=lambda y: .055 + (y - J['spine'][1]) * .12, collar=[(.012, .02), (.03, .045), (.012, .07), (-.03, .075), (-.055, .06)], drape=dict(shrink=-.03, frames=18)); q.tile(TEX + 'fleece_a.png', .16); q.col *= np.array([.95, .92, .86]) * 1.12; q.h += (q.col[..., 1] - .8) * 2.2; q.grime((.6, .55, .45), .1); q.dt = ('fleece', 1.); q.sheen = .4
     q = pants(ch, 'leggings', .006, drape=None, size=512, smooth=8); q.fill((.022, .022, .026)); q.h += q.noise(40, 2) * .25; q.dt = ('nylon', .32); boots(ch, .40, (.035, .03, .035), paint=lambda c, q: q.paint(sm(.375, .385, q.pos[..., 1]), (.85, .82, .76), .8)); earrings(ch, .027, .0017)
 def w_milena(ch):
@@ -96,7 +96,7 @@ def w_milena(ch):
 def w_dida(ch):
     b = ch.b; J = b.J; nk = J['neck'][1]; hem = J['hips'][1] - .06; t = top(ch, 'tee', .008, J['spine'][1], 8, sleeve=lambda b: b.fw(*ARM) > .5, drape=None, size=256, neckcut=.6); t.fill((.03, .03, .035)); t.dt = ('fabric', .9); yz = nk - .10
     q = top(ch, 'sherpa', .034, hem, 20, open_=lambda y: np.where(y > yz, (y - yz) * .36, -1), collar=[(.025, .004), (.055, .012), (.072, .022), (.066, .030), (.035, .032)], drape=dict(shrink=-.06, bend=1.4)); q.tile(TEX + 'fleece_mottle_a.png', .42); q.h += (cv2.cvtColor(q.col.astype(np.float32), cv2.COLOR_RGB2GRAY) - .5) * .6 + (q.noise(160, 4) - .5) * 2.2 + (q.noise(300, 5) - .5) * 1.6; q.zipper(0, hem, yz, (.60, .60, .60), .007); p = q.pos; q.paint((p[..., 1] > yz) * (q.nor[..., 2] > .1) * np.exp(-((np.abs(p[..., 0]) - (p[..., 1] - yz) * .36 - .005) / .005) ** 4), (.08, .08, .09), .5); base_seams(ch, q); q.dt = ('fleece', 1.); q.sheen = .3
-    q = pants(ch, 'pants', .018, drape=dict(shrink=-.05)); q.fill((.034, .034, .038)); q.h -= np.exp(-(q.edge / .002) ** 2) * .4; q.dt = ('fabric', .92); ch.mhcloth('shoes05', 'shoes', 512, recolor=pinkshoe); gumsole(ch, (.93, .93, .93)); aviators(ch); ring(ch)
+    q = pants(ch, 'pants', .026, drape=dict(shrink=-.05)); q.fill((.034, .034, .038)); q.h -= np.exp(-(q.edge / .002) ** 2) * .4; q.dt = ('fabric', .92); ch.mhcloth('shoes05', 'shoes', 512, recolor=pinkshoe); gumsole(ch, (.93, .93, .93)); aviators(ch); ring(ch)
 def pinkshoe(i): g = i.mean(2); m = (g < .42)[..., None]; k = (i[..., 1] > i[..., 0] + .1)[..., None]; i = np.where(m, np.array([.80, .16, .38]) * (.5 + g[..., None]), np.clip(i * 1.06, 0, 1)); return np.where(k, np.array([.25, .08, .14]), i)
 def ring(ch):
     for bn in ('f31L', 'f41R', 'f21R'): a, c = ch.J[bn], ch.J[bn[:2] + '2' + bn[3]]; d = c - a; P, T, N = torus(a + d * .62, .0115, .0022, d, 18, 6); ch.solid('ring', P, T, 'GOLD', (.95, .74, .36), .22, 1, bn, N)
@@ -122,7 +122,7 @@ def w_marga(ch):
     q = skirt(ch, 'robe', J['spine'][1] + .02, .40, lambda f: .014 + .11 * f, size=1024, drape=dict(shrink=-.03)); q.tile(TEX + 'floral_robe_a.png', .42); p = q.pos; q.line(np.where(q.nor[..., 2] > .25, p[..., 0] - .02, 9), .0016, None, -1.)
     for y in np.arange(.48, J['hips'][1], .10): q.paint(sm(.011, .0095, np.hypot(p[..., 0], p[..., 1] - y)) * (q.nor[..., 2] > .2), (.93, .88, .8), 1.3)
     stains(q, 8, J['hips'][1] - .18, 11, (.32, .2, .1)); q.dt = ('fabric', .9)
-    q = top(ch, 'vest', .040, J['hips'][1] - .05, 24, sleeve=lambda b: b.fw(*ARM) > .42, open_=lambda y: .030 + np.maximum(0, y - J['chest'][1]) * .26, drape=dict(shrink=-.02, frames=16, bend=3.), collar=[(.012, .012), (.028, .02), (.03, .028), (.012, .032)]); q.fill((.055, .125, .085)); p = q.pos; yy = p[..., 1] % .062; q.h += np.sin(yy / .062 * np.pi) ** .6 * 2.6; q.h -= np.exp(-((np.minimum(yy, .062 - yy)) / .0016) ** 2) * 1.; q.col *= (.72 + .36 * np.sin(yy / .062 * np.pi)[..., None] ** .5); q.grime((.45, .40, .32), .22); q.dt = ('nylon', .5)
+    q = top(ch, 'vest', .040, J['hips'][1] - .05, 24, sleeve=lambda b: b.fw(*ARM) > .62, open_=lambda y: .030 + np.maximum(0, y - J['chest'][1]) * .10, drape=dict(shrink=-.02, frames=16, bend=3.), collar=[(.012, .012), (.028, .02), (.03, .028), (.012, .032)]); q.fill((.055, .125, .085)); p = q.pos; yy = p[..., 1] % .062; q.h += np.sin(yy / .062 * np.pi) ** .6 * 2.6; q.h -= np.exp(-((np.minimum(yy, .062 - yy)) / .0016) ** 2) * 1.; q.col *= (.72 + .36 * np.sin(yy / .062 * np.pi)[..., None] ** .5); q.grime((.45, .40, .32), .22); q.dt = ('nylon', .5)
     q = pants(ch, 'leggings', .010, drape=dict(shrink=-.08, frames=14), size=512); q.fill((.075, .07, .085)); q.dt = ('knit', .92); boots(ch, .24, (.085, .085, .09), paint=lambda c, q: q.paint(sm(.205, .212, q.pos[..., 1]), (.62, .58, .50), .9)); earrings(ch, .017, .002)
     q = cap(ch, 'headscarf', [.092, .090, .074, .046, .026, .004, -.040, -.080, -.092], .024, 26, tile=(TEX + 'floral_scarf_a.png', .30), size=1024, detail='fabric'); q.h += np.sin(q.pos[..., 2] * 120 + np.abs(q.pos[..., 0]) * 60) * .5; knot(ch, None); ring(ch)
 def w_mayor(ch): longcoat(ch, (.04, .045, .075), .46, flare=.06, buttons=(.8, .65, .35)); q = pants(ch, 'stockings', .004, drape=None, size=256, smooth=4); q.fill((.05, .045, .05)); q.dt = ('fabric', .6); boots(ch, .36, (.05, .02, .025)); earrings(ch, .008, .004, (.95, .93, .88)); silk(ch)
@@ -172,12 +172,12 @@ def mk_ruddy(ch, q): spot(q, ch.lipc + [0, .045, .02], .016, (.80, .30, .24), .3
 # ================================================================ hair recipes
 def h_lawrence(ch): g = H.Groom(ch.b, 2); H.long_hair(g, .235, .008, 420, (.011, 10), H.MAL, width=(.012, .020), tint=(.75, 1.2), back=.35, wisps=.4); return g, dict(col=(.060, .046, .038), tip=(.10, .072, .055))
 def h_danche(ch): g = H.Groom(ch.b, 3); H.long_hair(g, .56, 0., 420, (.005, 5), H.FEM, width=(.016, .026)); return g, dict(col=(.022, .019, .022), tip=(.034, .028, .032))
-def h_dida(ch): g = H.Groom(ch.b, 4); H.long_hair(g, .44, 0., 420, (.012, 7), H.FEM, width=(.016, .026), tint=(.80, 1.12)); return g, dict(col=(.70, .60, .44), tip=(.92, .85, .70), streak=((.96, .91, .79), .35))
+def h_dida(ch): g = H.Groom(ch.b, 4); H.long_hair(g, .46, 0., 620, (.012, 7), H.FEM, width=(.018, .030), tint=(.86, 1.12)); return g, dict(col=(.86, .70, .44), tip=(1.0, .90, .66), streak=((1.02, .94, .74), .35), root=.4)
 def h_simona(ch): g = H.Groom(ch.b, 5); H.long_hair(g, .52, .022, 420, (.004, 4), H.FEM, width=(.016, .026)); return g, dict(col=(.105, .066, .046), tip=(.18, .115, .08), streak=((.30, .20, .135), .22))
 def short_back(ch, seed, L, line, n=900, lift=.32, clear=(.002, .008), up=.30, side=.0, w=(.008, .014)):
     g = H.Groom(ch.b, seed); P, N = g.roots(n, line); f = lambda X, R, t: np.stack([np.sign(R[:, 0]) * .12 + side, np.where(R[:, 1] > g.ey + .07, up - t * 1.4, -.75), np.full(len(X), -1.)], 1); ln = lambda p: L * (1.0 if p[1] > g.ey + .08 else .62 if p[1] > g.ey + .04 else .42); cl = np.interp(P[:, 1], [g.ey, g.ey + .05, g.ey + .10], [.25, .5, 1.]); g.grow(P, N, f, ln, 7, k=.5, lift=lift, clear=clear, width=w, strips=(0, 5), wave=(.0015, 5), cscale=cl); P, N = g.roots(n // 3, line, top=.10); g.grow(P, N, f, .022, 4, k=.6, lift=.12, clear=(.001, .003), width=w, strips=(1, 5)); return g
-def h_lyubomir(ch): return short_back(ch, 6, .060, H.MAL, 900, .42, (.004, .016)), dict(col=(.13, .125, .12), streak=((.52, .51, .50), .5))
-def h_stefan(ch): return short_back(ch, 7, .034, H.BALD, 700, .2, (.002, .005), .0), dict(col=(.42, .41, .40), streak=((.70, .69, .68), .5))
+def h_lyubomir(ch): return short_back(ch, 6, .060, H.MAL, 900, .42, (.004, .016)), dict(col=(.13, .125, .12), streak=((.52, .51, .50), .5), root=.6)
+def h_stefan(ch): return short_back(ch, 7, .034, H.BALD, 700, .2, (.002, .005), .0), dict(col=(.50, .49, .48), streak=((.76, .75, .74), .5), root=.35)
 def h_milena(ch):
     g = H.Groom(ch.b, 8); P, N = g.roots(420, H.FEM); bk = np.array([0, g.ey + .055, g.c[2] - .115]); f = lambda X, R, t: bk - X + np.array([0, .02, -.02]); g.grow(P, N, f, lambda p: np.linalg.norm(p - bk) * 1.12 + .02, 9, k=.6, lift=.2, clear=(.003, .010), width=(.014, .024), strips=(0, 5)); r = g.r
     m = 46; az = r.uniform(-.75, .75, m); s0 = g.c + np.stack([np.sin(az) * .085, np.full(m, .075) + r.uniform(-.006, .008, m), np.cos(az) * .098], 1); i = ch.b.tree.query(s0)[1]; P = ch.b.V[ch.b.used[i]]; N = ch.b.N[ch.b.used[i]]; g.grow(P, N, lambda X, R, t: np.stack([R[:, 0] * 1.2, np.full(m, .15 - 1.6 * min(1, t * 2.2)), np.full(m, .9 * (1 - t))], 1), .066, 6, k=.6, lift=.7, clear=(.004, .009), width=(.014, .022), strips=(0, 5))
@@ -197,7 +197,7 @@ CAST = {
  'stefan': S(shape=S(gender=.98, age=.80, muscle=.45, weight=.92, height=.50, detail=det({'nose.volume-incr': .6, 'nose.point-width-incr': .5, 'cheek.volume-incr': .6, 'neck.double-incr': .6, 'forehead.scale-vert-incr': .4, 'eye.bag-incr': .6, 'mouth.lowerlip-volume-incr': .3, 'head.round': .4, 'stomach.tone-decr': .8})), skin='old_lightskinned_male_diffuse', eyes='lightblue', brow='eyebrow010', haircol=(.52, .51, .50), browcol=(.40, .36, .32), hair=h_stefan, wear=w_stefan, line=H.BALD, scalp=.35, stubble=((.66, .64, .62), .42), makeup=mk_ruddy),
  'danche': S(shape=S(gender=.02, age=.50, muscle=.42, weight=.46, height=.55, detail=det({'cheek.bones-incr': .55, 'mouth.lowerlip-volume-incr': .55, 'mouth.upperlip-volume-incr': .5, 'nose.width3-decr': .3, 'nose.point-up': .15, 'head.oval': .5, 'eye.scale-incr': .25, 'eyebrows.angle-up': .35, 'chin.triangle': .3})), skin='young_lightskinned_female_diffuse', eyes='ice', brow='eyebrow006', lash='eyelashes04', haircol=(.030, .026, .030), hair=h_danche, wear=w_danche, makeup=mk_danche, nails=(.95, .25, .30), pores=.6),
  'milena': S(shape=S(gender=.05, age=.88, muscle=.42, weight=.76, height=.36, detail=det({'head.round': .5, 'cheek.volume-incr': .45, 'nose.volume-incr': .35, 'nose.point-width-incr': .3, 'mouth.lowerlip-volume-incr': .3, 'neck.double-incr': .35, 'mouth.laugh-lines-in': .5})), skin='middleage_lightskinned_female_diffuse2', eyes='brown', brow='eyebrow007', haircol=(.095, .062, .045), hair=h_milena, wear=w_milena, makeup=mk_soft, pores=1.4, tone=(.97, .93, .90)),
- 'dida': S(shape=S(gender=.04, age=.74, muscle=.45, weight=.80, height=.52, detail=det({'head.rectangular': .3, 'cheek.volume-incr': .25, 'mouth.scale-horiz-incr': .3, 'mouth.angles-up': .3, 'nose.scale-vert-incr': .2, 'chin.height-incr': .3, 'neck.double-incr': .25})), skin='middleage_lightskinned_female_diffuse', eyes='blue', brow='eyebrow008', haircol=(.62, .52, .38), browcol=(.40, .31, .22), scalp=.6, hair=h_dida, wear=w_dida, makeup=mk_dida, nails=(.80, .25, .42)),
+ 'dida': S(shape=S(gender=.04, age=.74, muscle=.45, weight=.80, height=.52, detail=det({'head.rectangular': .3, 'cheek.volume-incr': .25, 'mouth.scale-horiz-incr': .3, 'mouth.angles-up': .3, 'nose.scale-vert-incr': .2, 'chin.height-incr': .3, 'neck.double-incr': .25})), skin='middleage_lightskinned_female_diffuse', eyes='blue', brow='eyebrow008', haircol=(.95, .76, .50), browcol=(.40, .31, .22), scalp=.88, hair=h_dida, wear=w_dida, makeup=mk_dida, nails=(.80, .25, .42)),
  'simona': S(shape=S(gender=.03, age=.50, muscle=.42, weight=.66, height=.53, detail=det({'head.oval': .5, 'nose.scale-vert-incr': .2, 'nose.hump-incr': .15, 'cheek.bones-incr': .3, 'mouth.lowerlip-volume-incr': .35, 'eye.scale-incr': .15, 'eye.corner2-down': .25})), skin='young_lightskinned_female_diffuse2', eyes='brownlight', brow='eyebrow004', haircol=(.13, .085, .06), browcol=(.10, .065, .045), hair=h_simona, wear=w_simona, makeup=mk_simona, tone=(1.0, .99, .97), pores=.7),
  'mayor': S(shape=S(gender=.03, age=.68, muscle=.45, weight=.50, height=.58, detail=det({'head.oval': .4, 'cheek.bones-incr': .5, 'nose.point-up': .2, 'mouth.angles-down': .3, 'eyebrows.angle-up': .5})), skin='middleage_lightskinned_female_diffuse2', eyes='grey', brow='eyebrow005', haircol=(.24, .13, .07), hair=mhhair('bob02', (.62, .40, .20)), wear=w_mayor, makeup=mk_mayor, nails=(.60, .03, .06), sup=1),
  'medic1': S(shape=S(gender=.97, age=.58, muscle=.55, weight=.58, height=.58, detail=det({'chin.width-incr': .3})), skin='young_lightskinned_male_diffuse3', eyes='brown', brow='eyebrow002', haircol=(.09, .07, .055), hair=mhhair('short02', (.35, .27, .2)), wear=w_medic((.80, .10, .05)), line=H.MAL, stubble=((.2, .15, .12), .2), sup=1),
@@ -227,8 +227,28 @@ def cull_hidden(ch, ring=2):
         A, _, _ = G.adj(len(q.P), np.concatenate([q.T, q.T[:, 2:]], 1)); deg = np.asarray(A.sum(1)).ravel()
         for _ in range(ring): h &= np.asarray(A @ h.astype(float)).ravel() >= deg - .5
         keep = ~h[q.T].all(1); q.T = q.T[keep]; q.TT = q.TT[keep]
+def separate(ch):
+    """outer layers always clear the layers below them (no poke-through at hems, cuffs and plackets)"""
+    from mathutils.bvhtree import BVHTree
+    from mathutils import Vector
+    rk = lambda q: 0 if q.name in ('pants', 'leggings', 'stockings') else 1 if q.name in ('boots', 'tee', 'thermal', 'shirt', 'knit', 'turtle', 'sweater') else 2 if q.name in ('skirt', 'robe') else 3
+    gs = sorted(ch.garments, key=rk)
+    for i, q in enumerate(gs):
+        if i == 0 or q.name in ('boots', 'belt', 'silk', 'headscarf', 'beanie', 'knot'): continue
+        A, _, _ = G.adj(len(q.P), np.concatenate([q.T, q.T[:, 2:]], 1)); L = G.lap(A); h0 = getattr(q, 'hem0', len(q.P))
+        for r in gs[:i]:
+            if rk(r) == rk(q) or r.name == 'boots' or not len(r.T): continue
+            t = BVHTree.FromPolygons(r.P.tolist(), r.T.tolist()); D = np.zeros_like(q.P)
+            for k in range(len(q.P)):
+                o, n, _, d = t.find_nearest(Vector(q.P[k]), .035)
+                if o is None: continue
+                n = np.array(n); sd = float((q.P[k] - np.array(o)) @ n); c = .0055 if k < h0 else .0022
+                if abs(sd) > .6 * d and sd < c: D[k] = n * (c - sd)
+            m = np.linalg.norm(D, axis=1)
+            for _ in range(3): S_ = L @ D; D = np.where((np.linalg.norm(S_, axis=1) > np.linalg.norm(D, axis=1))[:, None], S_, D)
+            q.P = q.P + D
 def build(Char, n, OUT):
-    sp = CAST[n]; ch = Char(n, sp); ch.finish_head(); sp['wear'](ch); cull_hidden(ch); bv = ch.bvh()
+    sp = CAST[n]; ch = Char(n, sp); ch.finish_head(); sp['wear'](ch); separate(ch); cull_hidden(ch); bv = ch.bvh()
     for q in ch.garments:
         if not getattr(q, 'folded', 0) and q.name not in ('kojuh', 'furcoat', 'sherpa', 'skirt', 'coattail', 'boots') and (q.dt if hasattr(q, 'dt') else ('fabric', .9))[0] in ('nylon', 'fabric', 'twill') and hasattr(q, 'msk') and q.pos[q.msk][:, 1].min() < ch.J['chest2'][1]: limbfolds(ch, q, .75, q.name in ('pants', 'leggings'))
     for q in ch.garments: q.ao(bv, 14 if sp.get('sup') else 22)
