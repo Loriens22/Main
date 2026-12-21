@@ -5,7 +5,7 @@ export const LAYERS = 'amber asphalt bark brick carpet carpet_brown cast_iron cl
 export const L = Object.fromEntries(LAYERS.map((n, i) => [n, i]));
 const f = (v) => { const s = String(+v); return /[.e]/.test(s) ? s : s + '.'; }, l = (n) => f(L[n]);
 export const U = {   // shared by every world material
-  uTime: { value: 0 }, uLamp: { value: new THREE.Color(1, .76, .50).multiplyScalar(1.6) }, uSnow: { value: 1 }, uSnowCol: { value: new THREE.Color(.80, .85, .93) }, uWet: { value: .4 }, uSkyIn: { value: 1 },
+  uTime: { value: 0 }, uLamp: { value: new THREE.Color(1, .76, .50).multiplyScalar(1.6) }, uSnow: { value: 1 }, uSnowCol: { value: new THREE.Color(.80, .85, .93) }, uWet: { value: .4 }, uSkyIn: { value: 1 }, uLampIn: { value: 1 },
   uTrack: { value: null }, uTrackBox: { value: new THREE.Vector4(0, 0, 64, 0) }, uWinLit: { value: 1 }, uHaze: { value: new THREE.Color() }, uSunD: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Color() }, uSkyC: { value: new THREE.Color() }, tA: { value: null }, tN: { value: null }, tO: { value: null }
 };
 const NOISE = `
@@ -20,7 +20,7 @@ vec3 aN( vec2 u, float l ){ vec2 n = texture( tN, vec3( u.x, - u.y, l ) ).ra * 2
 mat3 tbnOf( vec3 P, vec3 N, vec2 u ){ vec3 q0 = dFdx( P ), q1 = dFdy( P ); vec2 s0 = dFdx( u ), s1 = dFdy( u ); vec3 a = cross( q1, N ), b = cross( N, q0 ); vec3 T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float d = max( dot( T, T ), dot( B, B ) ); float k = d == 0. ? 0. : inversesqrt( d ); return mat3( T * k, B * k, N ); }
 `;
 const PARS = `
-uniform float uTime, uSnow, uWet, uWinLit, uSkyIn; uniform vec3 uLamp, uSnowCol; varying vec3 vWP, vWN; ${ARR}
+uniform float uTime, uSnow, uWet, uWinLit, uSkyIn, uLampIn; uniform vec3 uLamp, uSnowCol; varying vec3 vWP, vWN; ${ARR}
 float gSnow = 0., gBSky = 1., gBLamp = 0., gCav = 1.; ${NOISE}
 `;
 const VPARS = 'varying vec3 vWP, vWN;\n';
@@ -63,20 +63,23 @@ const std = (o) => new THREE.MeshStandardMaterial(o);
 const SPARK = `{ vec2 g = vWP.xz * 260. + vWP.y * 91.; float px = length( fwidth( vWP ) ) * 260.; vec2 id = floor( g ); float h = h21( id ); vec3 dir = normalize( vec3( h - .5, .7, h21( id + 7.7 ) - .5 ) ); vec3 V = normalize( cameraPosition - vWP ); float s = pow( saturate( dot( reflect( - V, dir ), normalize( vec3( .35, .65, .4 ) ) ) ), 60. ) * step( .93, h21( id + 3.1 ) ) * smoothstep( 1.1, .25, px ); reflectedLight.directSpecular += vec3( 2.4, 2.5, 2.7 ) * s * gBSky * SPK; }`;
 const NS = LAYERS.map(n => f({ roughcast: 1.5, stucco_drag: 1.4, stone_clad: 1.4, brick: 1.3, rooftile: 1.3, bark: 1.4 }[n] || 1));
 const MV = { vpars: 'attribute vec4 _mat, _tint; flat varying vec4 vMt; varying vec3 vTn; varying vec2 vUvw;\n', vmain: 'vMt = _mat; vTn = pow( _tint.rgb, vec3( 2.2 ) ); vUvw = uv;\n', pars: 'flat varying vec4 vMt; varying vec3 vTn; varying vec2 vUvw; vec3 gOrm = vec3( 1. );\n' };
+let propId = 0;
 export class Materials {
   constructor(arr, opt = {}) { this.opt = opt; this.cache = new Map(); U.tA.value = arr.a; U.tN.value = arr.n; U.tO.value = arr.o; }
   has(n) { return !!SPECIAL[n]; }
-  get(n, ctx = {}) { const k = n + (ctx.indoor ? '#i' : '') + (ctx.local ? '#l' : ''); let m = this.cache.get(k); if (!m) { m = (SPECIAL[n] || SPECIAL.DEFAULT)(this, ctx); m.name = n; this.cache.set(k, m); } return m; }
+  get(n, ctx = {}) { const k = n + (ctx.indoor ? '#i' : '') + (ctx.local ? '#l' : '') + (ctx.uni ? '#' + (ctx.uni.id ??= ++propId) : ''); let m = this.cache.get(k); if (!m) { m = (SPECIAL[n] || SPECIAL.DEFAULT)(this, ctx); m.name = n; this.cache.set(k, m); } return m; }
 }
 export const SPECIAL = {
   DEFAULT: () => bake(std({ color: 0x888888, roughness: .7 }), {}),
   WORLD: (M, ctx) => bake(std({ color: 0xffffff, roughness: 1, metalness: 1 }), {
-    ...MV, local: ctx.local, snow: ctx.indoor || ctx.local ? 0 : '1. - step( .5, vMt.w ) + step( 100., vMt.w )',
-    pars: MV.pars + `const float NSC[ ${NS.length} ] = float[]( ${NS.join(', ')} );`,
-    col: `bool tx = vMt.x < 200.; float ly = min( vMt.x, ${f(LAYERS.length - 1)} ); { vec3 a = aA( vUvw, ly ); vec3 o = aO( vUvw, ly ); if ( tx ) { gOrm = o; gCav = o.r; diffuseColor.rgb = a * vTn * ( .86 + .28 * fb2( vWP.xz * .37 + vWP.y * .31 ) ); } else diffuseColor.rgb = vTn; }`,
+    ...MV, local: ctx.local, uniforms: ctx.uni, snow: ctx.indoor || ctx.local ? 0 : '1. - step( .5, vMt.w ) + step( 100., vMt.w )',
+    pars: MV.pars + (ctx.uni ? 'uniform vec2 uAmb; uniform float uHot;' : '') + `const float NSC[ ${NS.length} ] = float[]( ${NS.join(', ')} );`,
+    col: `bool tx = vMt.x < 200.; float ly = min( vMt.x, ${f(LAYERS.length - 1)} ); { vec3 a = aA( vUvw, ly ); vec3 o = aO( vUvw, ly ); if ( tx ) { gOrm = o; gCav = o.r; diffuseColor.rgb = a * vTn * ( .86 + .28 * fb2( vWP.xz * .37 + vWP.y * .31 ) ); } else diffuseColor.rgb = vTn; }${ctx.uni ? ' gBLamp = uAmb.y * gBSky; gBSky *= uAmb.x;' : ' if ( vMt.w > .5 && vMt.w < 100. ) gBLamp *= uLampIn;'}`,
     rough: 'roughnessFactor = clamp( tx ? gOrm.g * vMt.y / 255. : vMt.y / 255., .04, 1. );', metal: 'metalnessFactor = tx ? gOrm.b * vMt.z / 255. : vMt.z / 255.;',
     normal: M.opt.low ? '' : `{ vec3 mn = aN( vUvw, ly ); if ( tx ) { mn.xy *= NSC[ int( ly + .5 ) ]; normal = normalize( tbnOf( - vViewPosition, normal, vUvw ) * mn ); } }`,
-    emi: 'if ( vMt.w > 127.5 ) totalEmissiveRadiance = vTn * ( vMt.w - 128. ) / 16. * uWinLit;' }),
+    emi: 'if ( vMt.w > 127.5 ) totalEmissiveRadiance = vTn * ( vMt.w - 128. ) / 16. * ' + (ctx.uni ? '1.; totalEmissiveRadiance += vec3( 1., .72, .25 ) * uHot;' : 'uWinLit;') }),
+  SIGN: (M) => { const m = bake(std({ color: 0xffffff, map: M.signs, roughness: .5, metalness: .1 }), { snow: 0, light: 'reflectedLight.indirectDiffuse += diffuseColor.rgb * ( .10 + .5 * uWinLit * ( 1. - uSkyIn ) );' }); return m; },
+  COLONY: (M, ctx) => bake(std({ color: 0xffffff, roughness: .3 }), { local: 1, uniforms: ctx.uni, vpars: 'varying vec2 vUvw; uniform float uTime;', vmain: 'vUvw = uv; transformed += normal * ( .5 + .5 * sin( uTime * 1.9 + position.x * 23. + position.y * 17. ) ) * .010 * smoothstep( 0., .03, position.z );\n', pars: 'varying vec2 vUvw; uniform vec2 uAmb; uniform float uHot;', col: `vec3 ca = aA( vUvw * 1.9, ${l('amber')} ); diffuseColor.rgb = ca; gBLamp = uAmb.y * gBSky; gBSky *= uAmb.x;`, rough: 'roughnessFactor = .18 + .3 * ca.r;', normal: `normal = normalize( tbnOf( - vViewPosition, normal, vUvw * 1.9 ) * ( aN( vUvw * 1.9, ${l('amber')} ) * vec3( 1.3, 1.3, 1. ) ) );`, emi: 'totalEmissiveRadiance = ca * ca * ( .30 + .22 * sin( uTime * 1.9 + vWP.x * 23. + vWP.y * 17. ) + uHot );' }),
   SNOW: (M) => bake(std({ color: 0xffffff, roughness: .74 }), { col: ' { float n = fb2( vWP.xz * .8 ); diffuseColor.rgb = uSnowCol * ( .95 + .08 * n ); diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( .80, .88, 1. ), saturate( 1. - gBSky ) * .5 ); }',
     normal: `{ vec3 wN = normalize( vWN ); vec3 b = abs( wN ); vec2 uvs = b.y > .6 ? vWP.xz : ( b.x > b.z ? vWP.zy : vWP.xy ); vec3 tn = aN( uvs * .7, ${l('snow')} ); vec3 t2 = aN( uvs * 3.1, ${l('snow')} ); vec2 q = tn.xy * .55 + t2.xy * .35; vec3 d = b.y > .6 ? vec3( q.x, 0., q.y ) : ( b.x > b.z ? vec3( 0., q.y, q.x ) : vec3( q.x, q.y, 0. ) ); normal = normalize( ( viewMatrix * vec4( normalize( wN + d ), 0. ) ).xyz ); }`, light: (M.opt.low ? '' : SPARK.replace('SPK', '1.')) + ' reflectedLight.indirectDiffuse += vec3( .012, .02, .035 ) * gBSky;' }),
   GROUND: (M) => bake(std({ color: 0xffffff, roughness: .8 }), {
@@ -132,6 +135,8 @@ export function setupVehicle(root, M, o = {}) {
   });
   uni.uLampI.value[7] = .15; return { mats, ...uni };
 }
+// free props: own ambient (sky, lamp) and highlight; returns the uniforms
+export function applyProp(root, M) { const uni = { uAmb: { value: new THREE.Vector2(1, 0) }, uHot: { value: 0 } }; Object.defineProperty(uni, 'id', { value: ++propId, enumerable: false }); applyWorld(root, M, { local: 1, uni }); return uni; }
 export function applyWorld(root, M, ctx = {}) {
   root.traverse(q => { if (!q.isMesh) return; const n = q.material.name; q.material = M.get(n, { ...ctx, indoor: ctx.indoor || /^in_/.test(q.parent?.name || '') || /^in_/.test(q.name) });
     const t = q.material.transparent; q.castShadow = !t && !/^(GROUND|FAKE|CABLE)/.test(n); q.receiveShadow = true; if (t) q.renderOrder = 3; });
