@@ -21,6 +21,7 @@ export class UI {
   toast(t, s = 2.6) { const d = el('div', '', this.toastE); d.textContent = t; while (this.toastE.children.length > 3) this.toastE.firstChild.remove(); setTimeout(() => d.remove(), s * 1000); }
   warn(t) { if (this.lw !== t) { this.lw = t; this.warnE.textContent = t || ''; } }
   bigT(t) { this.big.classList.toggle('hid', t === null || t === undefined); if (t !== null && t !== undefined && this.lb !== t) { this.lb = t; this.big.textContent = t; } }
+  side(t, f) { this.sideE ||= el('button.skip.on.hid.sd', '', this.hud); this.sideE.classList.toggle('hid', !t); if (t) { this.sideE.textContent = t; this.sideE.onclick = f; } }
   hazard(k, t) { this.haz.classList.toggle('hid', k === null); if (k !== null) { this.haz.firstChild.textContent = t; this.haz.querySelector('i').style.width = k * 100 + '%'; } }
   choice(list) { const e = this.choiceE; e.innerHTML = ''; e.classList.remove('hid'); this.G.input.unlock(); return new Promise(r => { this.choiceR = r; list.forEach((c, i) => { const b = el('button.on' + (c.alt ? '.alt' : ''), '', e); b.textContent = c.t; b.onclick = () => { e.classList.add('hid'); this.choiceR = null; this.G.audio.play('select', { gain: .5 }); r(c.v ?? i); }; }); }); }
   endChoice(v) { if (this.choiceR) { this.choiceE.classList.add('hid'); const r = this.choiceR; this.choiceR = null; r(v); } }
