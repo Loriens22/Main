@@ -157,5 +157,15 @@ MORPHS = {  # runtime name -> pose unit mix
  'frown': {'MouthLeftPullDown': 1., 'MouthRightPullDown': 1., 'lowerLipUp': .35}, 'smirk': {'MouthLeftPullUp': 1., 'LeftCheekUp': .6, 'MouthMoveLeft': .4}, 'sneer': {'NoseWrinkler': 1., 'UpperLipUp': .8, 'NasolabialDeepener': .7},
  'puff': {'CheeksPump': 1., 'lowerLipUp': .3}, 'browDown': {'LeftBrowDown': 1., 'RightBrowDown': 1.}, 'browUp': {'LeftOuterBrowUp': 1., 'RightOuterBrowUp': 1., 'LeftInnerBrowUp': .8, 'RightInnerBrowUp': .8}, 'browSad': {'LeftInnerBrowUp': 1., 'RightInnerBrowUp': 1.},
  'blinkL': {'LeftUpperLidClosed': 1.}, 'blinkR': {'RightUpperLidClosed': 1.}, 'wide': {'LeftUpperLidOpen': 1., 'RightUpperLidOpen': 1.}, 'squint': {'LeftLowerLidUp': 1., 'RightLowerLidUp': 1., 'LeftUpperLidClosed': .25, 'RightUpperLidClosed': .25}, 'scream': {'JawDropStretched': 1., 'UpperLipUp': .5}}
+def mouth_shapes(V, D, face_delta):
+    """Replace the pose-unit corner motions by smooth, closed-lip smile / frown / smirk fields around the lip line."""
+    side = face_delta(V, {'MouthLeftPullSide': 1.}); n = np.linalg.norm(side, axis=1); n = n * (V[:, 0] > .012); cl = V[np.argmax(n)].copy(); k = np.linalg.norm(D['oo'], axis=1); i = np.argmax(k); k = k * (V[:, 2] > V[i, 2] - .03); mc = (V * k[:, None]).sum(0) / k.sum(); w = float(np.clip(cl[0], .020, .032)); sc = w / .026
+    u = V[:, 0] / w; au = np.abs(u); yl = mc[1] + (cl[1] - mc[1]) * np.minimum(au, 1.2) ** 2 * .8; dy = V[:, 1] - yl; f = np.exp(-np.where(dy > 0, dy / (.024 * sc), dy / (.017 * sc)) ** 2); g = np.where(au < 1, au ** 1.7, np.exp(-((au - 1) / .55) ** 2)); front = 1 / (1 + np.exp(-(V[:, 2] - (cl[2] - .030)) / .004)); a = (f * g * front)[:, None]; sg = np.sign(V[:, 0])
+    base = lambda **m: face_delta(V, m)
+    up = np.stack([sg * .0052, np.full(len(V), .0088), np.full(len(V), -.0030)], 1) * sc; mid = (np.exp(-(au / .75) ** 2) * f * front)[:, None] * np.array([0, .0010, -.0012]) * sc
+    D['smile'] = a * up + mid + base(LeftCheekUp=.75, RightCheekUp=.75, LeftLowerLidUp=.35, RightLowerLidUp=.35, NasolabialDeepener=.35)
+    D['frown'] = a * np.stack([sg * .0010, np.full(len(V), -.0072), np.full(len(V), -.0004)], 1) * sc + base(lowerLipUp=.30)
+    L = 1 / (1 + np.exp(-V[:, 0] / .004)); D['smirk'] = (a * up * 1.05) * L[:, None] + base(LeftCheekUp=.6, LeftLowerLidUp=.4)
+    return D
 def tri_quads(f, ft):
     a = np.concatenate([f[:, [0, 1, 2]], f[:, [0, 2, 3]]]); b = np.concatenate([ft[:, [0, 1, 2]], ft[:, [0, 2, 3]]]); ok = (a[:, 0] != a[:, 1]) & (a[:, 1] != a[:, 2]) & (a[:, 0] != a[:, 2]); return a[ok], b[ok]

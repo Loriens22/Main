@@ -41,7 +41,7 @@ class Char:
         return rgbv, nm
     def mouth(s): return s.b.V[mh.load_obj(mh.MH + '3dobjs/base.obj')[2][0]].mean(0) * 0 + (s.J['head'] * [0, 0, 0] + s.lipc)
     def finish_head(s):
-        sp = s.sp; b = s.b; V = s.V; q = s.headmesh(); D = {k: mh.face_delta(V, v) for k, v in mh.MORPHS.items()}; s.D = D
+        sp = s.sp; b = s.b; V = s.V; q = s.headmesh(); D = {k: mh.face_delta(V, v) for k, v in mh.MORPHS.items()}; D = mh.mouth_shapes(V, D, mh.face_delta); s.D = D
         # mouth centre from the pose-unit weights (oris)
         i = np.argmax(np.linalg.norm(D['oo'], axis=1)); w = np.linalg.norm(D['oo'], axis=1); w = w * (V[:, 2] > V[i, 2] - .03); s.lipc = (V * w[:, None]).sum(0) / w.sum(); s.lipc[0] = 0
         col, nm = s.skin(sp.get('headres', 1024)); g = s.g; vi, uv, T = split_uv(q.T, q.TT, q.uv); ntri = q.T; N0 = normals(V, mh.quads2tri(mh.load_obj(mh.MH + '3dobjs/base.obj')[2][:13378]) if hasattr(mh, 'quads2tri') else ntri); mor = []
@@ -131,10 +131,17 @@ class Char:
                 if hm: [M[i].append(x) for i, x in enumerate(mo)]
             P, N, T, U, W, C = map(np.concatenate, (P, N, T, U, W, C)); jo = np.argsort(-W, 1)[:, :4]; we = np.take_along_axis(W, jo, 1); we /= np.maximum(we.sum(1, keepdims=True), 1e-9); mo = [(np.concatenate([x[0] for x in m]), np.concatenate([x[1] for x in m])) for m in M] if hm else None; hascol = any(p[7] is not None for p in L); pr = g.prim(P, N, T, mat, U, col=C if hascol else None, jo=jo, we=we, morphs=mo); me = g.mesh(L[0][0], [pr], list(mh.MORPHS) if hm else None); g.node('m_' + L[0][0], True, mesh=me, skin=0); tris += len(T)
         g.j['asset']['extras'] = {'name': s.name, 'height': float(s.V[s.b.used, 1].max()), 'hipY': float(s.J['hips'][1])}; g.save(f'{OUT}/{s.name}.glb'); print(s.name, 'tris', tris, 'h', round(float(s.V[s.b.used, 1].max()), 3), flush=True)
+IRIS = {'green': ((.23, .30, .17), (.42, .34, .16)), 'brownlight': ((.33, .21, .10), (.46, .30, .13)), 'brown': ((.17, .095, .05), (.27, .15, .07)), 'lightblue': ((.30, .43, .54), (.50, .55, .52)), 'ice': ((.40, .52, .60), (.56, .60, .58)), 'blue': ((.20, .33, .47), (.40, .46, .44)), 'grey': ((.33, .37, .39), (.46, .45, .40))}
 def eyefix(e, kind):
-    f = e.astype(np.float32) / 255; l = f.mean(2, keepdims=True); sat = f.max(2, keepdims=True) - f.min(2, keepdims=True); dark = sm(.62, .40, l)
-    if kind == 'brown': f = f * (1 - dark) + np.clip(l * 3.0 * np.array([.62, .37, .21]) + np.array([.05, .03, .015]) , 0, 1) * dark
-    f = f * dark + (f * .55 + l * .45) * .93 * (1 - dark); return (np.clip(f, 0, 1) * 255).astype(np.uint8)
+    """repaint the iris with layered fibres, collarette and limbal ring; shade the ball under the upper lid"""
+    n = e.shape[0]; f = e.astype(np.float32) / 255; out = f.copy(); yy, xx = np.mgrid[0:n, 0:n].astype(np.float32) / n * 700; a, b = [np.array(c, np.float32) for c in IRIS[kind]]; r_ = np.random.default_rng(5)
+    for cx, cy in ((205., 491.), (495., 207.)):
+        x, y = xx - cx, yy - cy; r = np.hypot(x, y) / 80; th = np.arctan2(y, x); m = r < 2.6; N = 512; ph = (th + np.pi) / (2 * np.pi) * N
+        def fib(seed, sm_):
+            v = np.random.default_rng(seed).random(N).astype(np.float32); v = np.convolve(np.tile(v, 3), np.ones(sm_) / sm_, 'same')[N:2 * N]; v = (v - v.min()) / (v.max() - v.min()); return np.interp(ph + 3 * np.sin(r * 9 + seed), np.arange(N), v, period=N)
+        F = .5 * fib(1, 3) + .3 * fib(2, 7) + .2 * fib(3, 15); col = a[None, None] * (.45 + 1.05 * F)[..., None]; cr = np.exp(-((r - .46 - .05 * fib(4, 9)) / .13) ** 2)[..., None]; col = col * (1 - cr * .7) + b * (.55 + .9 * F)[..., None] * cr * .7; col = col * (1 - .72 * sm(.74, 1.0, r))[..., None]; col = col * (1 - .35 * sm(.52, .34, r))[..., None]; pu = sm(.345, .305, r)[..., None]; col = col * (1 - pu) + .006 * pu
+        l = f.mean(2, keepdims=True); sc = (f * .5 + l * .5) * np.array([.93, .88, .84]); sc = sc * (1 - .30 * sm(1.0, 1.9, r))[..., None]; k = sm(1.05, .93, r)[..., None]; c = sc * (1 - k) + col * k; lid = 1 - .62 * sm(-.10, -1.05, y / 80) - .18 * sm(.75, 1.4, y / 80); c = c * lid[..., None]; out = np.where((m & (r < 2.55))[..., None], c, out)
+    return (np.clip(out, 0, 1) * 255).astype(np.uint8)
 def pr_t(pr): return mh.tri_quads(pr.f, pr.f)[0]
 mh.quads2tri = G.quads2tri
 from wardrobe import *

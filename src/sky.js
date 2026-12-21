@@ -5,6 +5,7 @@ export const SKY = {   // zen, hor, gnd: sky colours; sun: colour x intensity; a
   overcast: { zen: [.52, .57, .64], hor: [.76, .79, .83], cloud: [.80, .82, .85], dark: [.54, .58, .64], gnd: [.70, .74, .80], sun: [1, .96, .9], sunI: .75, elev: 30, az: 50, cover: .92, amb: 1.05, exp: 1.02, fog: .0075, fogc: [.74, .78, .83], lamp: .45, stars: 0 },
   gold: { zen: [.24, .33, .52], hor: [.93, .66, .46], cloud: [.95, .74, .62], dark: [.38, .38, .50], gnd: [.48, .52, .64], sun: [1, .62, .34], sunI: 2.7, elev: 9, az: 58, cover: .55, amb: .72, exp: 1.08, fog: .0052, fogc: [.72, .62, .62], lamp: .8, stars: 0 },
   dusk: { zen: [.075, .115, .24], hor: [.46, .36, .42], cloud: [.36, .33, .43], dark: [.12, .15, .25], gnd: [.17, .21, .32], sun: [.52, .62, 1], sunI: .55, elev: 32, az: -50, cover: .65, amb: .62, exp: 1.25, fog: .0065, fogc: [.24, .25, .34], lamp: 1.15, stars: .4 },
+  summer: { zen: [.16, .34, .66], hor: [.66, .77, .88], cloud: [.95, .95, .96], dark: [.60, .66, .74], gnd: [.34, .33, .27], sun: [1, .92, .76], sunI: 3.6, elev: 46, az: 36, cover: .36, amb: .95, exp: .92, fog: .0022, fogc: [.70, .79, .88], lamp: .12, stars: 0 },
   night: { zen: [.012, .020, .050], hor: [.060, .075, .125], cloud: [.075, .085, .125], dark: [.015, .02, .04], gnd: [.04, .055, .10], sun: [.50, .64, 1], sunI: .75, elev: 38, az: -45, cover: .5, amb: .42, exp: 1.45, fog: .0085, fogc: [.055, .07, .115], lamp: 1.35, stars: 1 }
 };
 const lerpA = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
