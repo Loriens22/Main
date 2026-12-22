@@ -11,6 +11,9 @@ export const SKY = {   // zen, hor, gnd: sky colours; sun: colour x intensity; a
   rover: { zen: [.36, .41, .48], hor: [.56, .61, .67], cloud: [.60, .64, .69], dark: [.36, .40, .46], gnd: [.50, .55, .62], sun: [1, .95, .9], sunI: .7, elev: 30, az: 50, cover: .94, amb: .92, exp: .96, fog: .0058, fogc: [.55, .60, .66], lamp: .6, stars: 0 },
   rgold: { zen: [.20, .29, .50], hor: [.95, .64, .42], cloud: [.98, .72, .56], dark: [.36, .35, .48], gnd: [.42, .46, .60], sun: [1, .60, .32], sunI: 3.1, elev: 8, az: 70, cover: .50, amb: .62, exp: 1.02, fog: .0024, fogc: [.70, .58, .56], lamp: .8, stars: 0 },
   rdusk: { zen: [.075, .115, .24], hor: [.50, .36, .40], cloud: [.36, .32, .42], dark: [.12, .15, .25], gnd: [.17, .21, .32], sun: [.52, .62, 1], sunI: .55, elev: 32, az: -50, cover: .6, amb: .60, exp: 1.22, fog: .0040, fogc: [.23, .24, .33], lamp: 1.15, stars: .4 },
+  // Pernik: late sun reaching over the opposite roofs, then the blue hour of the family war
+  pern: { zen: [.20, .33, .57], hor: [.80, .66, .56], cloud: [.94, .82, .74], dark: [.42, .44, .55], gnd: [.56, .58, .68], sun: [1, .78, .52], sunI: 3.3, elev: 27, az: 24, cover: .46, amb: .80, exp: 1.0, fog: .0036, fogc: [.66, .64, .68], lamp: .6, stars: 0 },
+  blue: { zen: [.10, .17, .36], hor: [.62, .46, .46], cloud: [.50, .44, .54], dark: [.18, .22, .36], gnd: [.27, .33, .48], sun: [1, .66, .50], sunI: 1.15, elev: 22, az: 34, cover: .52, amb: .82, exp: 1.22, fog: .0050, fogc: [.34, .36, .47], lamp: 1.05, stars: .2 },
   night: { zen: [.012, .020, .050], hor: [.060, .075, .125], cloud: [.075, .085, .125], dark: [.015, .02, .04], gnd: [.04, .055, .10], sun: [.50, .64, 1], sunI: .75, elev: 38, az: -45, cover: .5, amb: .42, exp: 1.45, fog: .0085, fogc: [.055, .07, .115], lamp: 1.35, stars: 1 }
 };
 const lerpA = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
