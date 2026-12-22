@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Леля Гоша и пътешествието към перникУ</title>
+<meta name="description" content="Новогодишна екшън комедия в браузъра: улица „Иван Гешев“, зимната магистрала и Перник.">
+<meta name="theme-color" content="#0a111d">
+<link rel="icon" href="assets/icon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Леля Гоша">
+<meta property="og:title" content="Леля Гоша и пътешествието към перникУ">
+<meta property="og:description" content="Новогодишна екшън комедия в браузъра: улица „Иван Гешев“, зимната магистрала и Перник.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/cover.jpg">
+<link rel="stylesheet" href="build/style.css">
+</head>
+<body>
+<canvas id="c" tabindex="0"></canvas>
+<div id="ui"></div>
+<div class="load" id="boot"><h1>Леля Гоша и пътешествието към перникУ</h1><p id="bootmsg">Зареждане…</p></div>
+<noscript>Играта има нужда от JavaScript.</noscript>
+<script>addEventListener('error',function(e){if(!window.LG){var m=document.getElementById('bootmsg');if(m)m.textContent='Играта не успя да се зареди: '+(e.message||'липсва файл')}},true)</script>
+<script type="module" src="build/game.js"></script>
+</body>
+</html>
