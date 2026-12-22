@@ -4,11 +4,11 @@ import { L, U, ARR } from './materials.js';
 const inject = (m, key, uni, v, f) => { m.onBeforeCompile = (sh) => { for (const k of ['tA', 'tN', 'tO', 'uTime', 'uSkyC']) sh.uniforms[k] = U[k]; Object.assign(sh.uniforms, uni); v(sh); f(sh); }; m.customProgramCacheKey = () => key; return m; };
 export const SHARED = { uDis: 0, uFlash: 0, uGlow: 1, uCharge: 0 };
 export function creatureMaterials(info, low) {
-  const u = { uDis: { value: 0 }, uFlash: { value: 0 }, uGlow: { value: info.glow }, uCharge: { value: 0 } }, ue = { ...u, uGaze: { value: info.eyes.map(e => new THREE.Vector4(...e.n, 0)) }, uIris: { value: new THREE.Color('#' + info.eye[0]) }, uPup: { value: new THREE.Color('#' + info.eye[1]) }, uLid: { value: new THREE.Color('#4a4436') } };
+  const u = { uDis: { value: 0 }, uFlash: { value: 0 }, uGlow: { value: info.glow }, uCharge: { value: 0 }, uDeq: { value: new THREE.Vector4(0, 0, 0, 1) } }, ue = { ...u, uDeq: { value: new THREE.Vector4(0, 0, 0, 1) }, uGaze: { value: info.eyes.map(e => new THREE.Vector4(...e.n, 0)) }, uIris: { value: new THREE.Color('#' + info.eye[0]) }, uPup: { value: new THREE.Color('#' + info.eye[1]) }, uLid: { value: new THREE.Color('#4a4436') } };
   while (ue.uGaze.value.length < 16) ue.uGaze.value.push(new THREE.Vector4(0, 0, 1, 0));
   const dis = `{ vec3 q = floor( vBP * 46. ); float n = fract( sin( dot( q, vec3( 12.99, 78.23, 37.7 ) ) ) * 43758.5 ) * .5 + .5 * fract( sin( dot( floor( vBP * 11. ), vec3( 9.1, 47.3, 21.7 ) ) ) * 9421.3 ); if ( n < uDis ) discard; gEdge = smoothstep( uDis + .10, uDis, n ) * step( .001, uDis ); }`;
   const skin = inject(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }), 'cr-skin' + (low ? 'l' : 'h'), u, (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _tint; varying vec3 vTn, vBP, vBN; varying mat3 vNR;').replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n vTn = pow( _tint.rgb / 255., vec3( 2.2 ) ); vBP = position; vBN = normal;\n#ifdef USE_SKINNING\n vNR = normalMatrix * mat3( bindMatrixInverse * ( skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW ) * bindMatrix );\n#else\n vNR = normalMatrix;\n#endif');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _tint; uniform vec4 uDeq; varying vec3 vTn, vBP, vBN; varying mat3 vNR;').replace('#include <skinnormal_vertex>', '#include <skinnormal_vertex>\n vTn = pow( _tint.rgb / 255., vec3( 2.2 ) ); vBP = position * uDeq.w + uDeq.xyz; vBN = normal;\n#ifdef USE_SKINNING\n vNR = normalMatrix * mat3( bindMatrixInverse * ( skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW ) * bindMatrix );\n#else\n vNR = normalMatrix;\n#endif');
   }, (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${ARR}\nuniform float uTime, uDis, uFlash, uGlow, uCharge; uniform vec3 uSkyC; varying vec3 vTn, vBP, vBN; varying mat3 vNR; float gEdge = 0.; vec3 gW;`)
       .replace('#include <color_fragment>', `${dis}
@@ -25,7 +25,7 @@ export function creatureMaterials(info, low) {
       .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += vTn * vColor.g * uGlow * ( .28 + .16 * sin( uTime * 2.1 + vBP.y * 7. + vBP.z * 4. ) + uCharge * 1.6 ) + vec3( 1., .55, .12 ) * gEdge * 2.5 + vec3( 1., .8, .6 ) * uFlash * .25;`);
   });
   const eye = inject(new THREE.MeshStandardMaterial({ roughness: .06 }), 'cr-eye' + info.eye[2], ue, (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _eye; uniform vec4 uGaze[ 16 ]; varying vec3 vED, vBP; flat varying vec4 vGz;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vBP = position; vED = position - _eye.xyz; vGz = uGaze[ int( _eye.w + .5 ) ];');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _eye; uniform vec4 uDeq, uGaze[ 16 ]; varying vec3 vED, vBP; flat varying vec4 vGz;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vBP = position * uDeq.w + uDeq.xyz; vED = vBP - _eye.xyz; vGz = uGaze[ int( _eye.w + .5 ) ];');
   }, (sh) => {
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTime, uDis, uGlow; uniform vec3 uIris, uPup, uLid; varying vec3 vED, vBP; flat varying vec4 vGz; float gEdge = 0., gLid = 0., gIr = 0.; vec3 gI;')
       .replace('#include <color_fragment>', `${dis}
@@ -37,4 +37,8 @@ export function creatureMaterials(info, low) {
   });
   return { skin, eye, u, ue };
 }
-export function setupCreature(root, info, low) { const m = creatureMaterials(info, low); root.traverse(o => { if (o.isMesh) { o.material = o.name.startsWith('eyes') ? m.eye : m.skin; o.frustumCulled = false; o.castShadow = o.receiveShadow = !o.name.startsWith('eyes'); } }); return m; }
+export function setupCreature(root, info, low) {
+  const m = creatureMaterials(info, low); root.traverse(o => { if (!o.isMesh) return; const eye = o.name.startsWith('eyes'); o.material = eye ? m.eye : m.skin; o.frustumCulled = false; o.castShadow = o.receiveShadow = !eye;
+    // packed meshes store positions as 16-bit fractions; the skin matrices undo that, the pattern and gaze maths need the same transform
+    const k = o.skeleton, b = k && info.bones.find(q => q[0] === k.bones[0].name); if (b) { const e = k.boneInverses[0].elements; (eye ? m.ue : m.u).uDeq.value.set(e[12] + b[2][0], e[13] + b[2][1], e[14] + b[2][2], e[0]); } }); return m;
+}

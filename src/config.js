@@ -9,6 +9,7 @@ export const CFG = {
   warTime: 20 * 60,       // EXACT s of active play
   siegeRound: 10 * 60,    // EXACT s per level
   siegeTargets: [500000, 2000000, 5000000],
+  siegeMul: [100, 200, 300], // displayed points per point of real damage, per level
   scoreMul: 100, stomach: 20, futures: 8, routeLength: 45000, crewMax: 9,
   mu: { dry: .9, wet: .65, snow: .35, ice: .15 },
   siegeCaps: { hi: [8, 12, 16], lo: [6, 8, 10] },
