@@ -157,6 +157,8 @@ input:focus-visible {
   opacity: 1;
 }
 .card small {
+  white-space: pre-line;
+  line-height: 1.5;
   font: 500 clamp(14px, 1.6vw, 20px) Rubik;
   letter-spacing: .06em;
   color: #cfd9e8;
@@ -680,7 +682,7 @@ input:focus-visible {
   width: min(86vw, 350px);
 }
 .pan .menu {
-  max-width: 100%;
+  width: 100%;
 }
 .menu.wide {
   grid-template-columns: 1fr 1fr;
@@ -1486,5 +1488,14 @@ input:focus-visible {
 @media (hover: none) {
   .menu button:hover {
     border-color: var(--line);
+  }
+}
+.pan .menu.wide {
+  width: 100%;
+}
+@media (max-width: 480px) and (orientation: portrait) {
+  .pan .menu.wide button {
+    padding: 10px 8px;
+    font-size: 14.5px;
   }
 }

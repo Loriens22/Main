@@ -47330,27 +47330,39 @@ var init_cine = __esm({
         if (h3 !== null && h3 > 0.04 && h3 < L3) p2.copy(t3).addScaledVector(d2, Math.max(0.35, h3 - 0.05));
         return p2;
       }
-      framed(target, dist2, yaw, pitch) {
+      // how much another person stands in the way of a camera at t + p * d
+      block(t3, p2, d2, who) {
+        let n3 = 0;
+        for (const b2 of this.G.actors) {
+          if (b2 === who || b2.hidden || b2.isCreature || b2.car && b2.car === who?.car) continue;
+          const x2 = b2.pos.x - t3.x, z2 = b2.pos.z - t3.z, h3 = Math.hypot(p2.x, p2.z) || 1, k2 = (x2 * p2.x + z2 * p2.z) / h3;
+          if (k2 < 0.32 || k2 > d2 * h3 + 0.35 || Math.abs(x2 * p2.z - z2 * p2.x) / h3 > 0.36) continue;
+          const y3 = t3.y + p2.y * k2 / h3 - b2.pos.y;
+          if (y3 > -0.1 && y3 < 1.85 * (b2.scale || 1)) n3++;
+        }
+        return n3;
+      }
+      framed(target, dist2, yaw, pitch, who) {
         const p2 = V4();
-        let best = null, bs = -1;
+        let best = null, bs = -9;
         for (const o2 of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6]) {
           const y3 = yaw + o2;
           p2.set(Math.sin(y3) * Math.cos(pitch), Math.sin(pitch), Math.cos(y3) * Math.cos(pitch));
           const h3 = this.G.phys?.sphere(target, p2, dist2, 0.16, 1);
           const f3 = h3 === null || h3 === void 0 ? dist2 : h3;
-          const s2 = f3 - Math.abs(o2) * 0.25;
+          const bl = who ? this.block(target, p2, f3, who) : 0, s2 = f3 - Math.abs(o2) * 0.25 - bl * dist2 * 0.8;
           if (s2 > bs) {
             bs = s2;
             best = V4().copy(target).addScaledVector(p2, Math.min(dist2, f3) - 0.02);
           }
-          if (f3 >= dist2 * 0.98) break;
+          if (f3 >= dist2 * 0.98 && !bl) break;
         }
         return best;
       }
       close(a2, o2 = {}) {
         const h3 = a2.headPos(V4());
         const y3 = a2.yaw + (o2.yaw ?? 0.45), d2 = o2.dist ?? 1.15;
-        const p2 = this.framed(h3, d2, y3, o2.pitch ?? 0.02);
+        const p2 = this.framed(h3, d2, y3, o2.pitch ?? 0.02, a2);
         p2.y += o2.dy ?? 0;
         this.shot({ p: p2, t: o2.t || a2, fov: o2.fov ?? 32, dof: o2.dof ?? 1, hand: o2.hand ?? 0.3, push: o2.push ?? 0.1, dy: o2.ty ?? -0.04, ...o2.x || {} });
       }
@@ -51969,10 +51981,10 @@ async function rage(S3, c2) {
   G4.save.write();
   for (const k2 of ["s", "w", "d"]) if (!P3[k2].car) car.seat(P3[k2], { s: "FR", w: "RL", d: "RR" }[k2], { s: "ride_drink", w: "ride", d: "ride_makeup" }[k2]);
   await G4.cine.run("RAGE2", async (k2) => {
-    k2.shot({ p: () => car.world("body").add(V10(-0.42, 1.16, 0.3).applyAxisAngle(UP10, ride.yaw)), t: () => P3.w.headPos(V10()), fov: 44, dof: 0.6, hand: 0.7, stiff: 999 });
+    k2.shot({ p: () => car.world("body").add(V10(-0.15, 1.21, 0.04).applyAxisAngle(UP10, ride.yaw)), t: () => P3.w.headPos(V10()), fov: 44, dof: 0.6, hand: 0.7, stiff: 999 });
     await k2.fadeIn(0.5);
     await k2.say("rr_w1", { others: false, gest: null });
-    k2.shot({ p: () => car.world("body").add(V10(-0.3, 1.16, 0.9).applyAxisAngle(UP10, ride.yaw)), t: () => m3.headPos(V10()), fov: 42, dof: 0.6, hand: 0.7, stiff: 999, dy: -0.06 });
+    k2.shot({ p: () => car.world("body").add(V10(0.04, 1.02, 0.84).applyAxisAngle(UP10, ride.yaw)), t: () => m3.headPos(V10()), fov: 46, dof: 0.6, hand: 0.7, stiff: 999, dy: -0.04 });
     await k2.say("rr_m3", { others: false, gest: null });
   }, null, { phase: "HIGHWAY" });
   if (!S3.alive) return;
@@ -52465,7 +52477,7 @@ function convoy(S3) {
     C4.mode = "come";
     ride.auto = { v: 27, lat: ride.lat };
     const ok = await G4.cine.run("FLEE", async (c2) => {
-      c2.shot({ p: () => car.world("body").add(V11(-0.3, 1.16, 0.86).applyAxisAngle(UP11, ride.yaw)), t: () => P3.m.headPos(V11()), fov: 40, dof: 0.7, hand: 0.9, stiff: 999, dy: -0.08 });
+      c2.shot({ p: () => car.world("body").add(V11(0.04, 1.02, 0.84).applyAxisAngle(UP11, ride.yaw)), t: () => P3.m.headPos(V11()), fov: 46, dof: 0.7, hand: 0.9, stiff: 999, dy: -0.04 });
       P3.m.face("rage");
       await c2.say("hw_m2", { others: false, gest: null });
     }, null, { phase: "HIGHWAY" });
@@ -52862,7 +52874,7 @@ var init_stage_road = __esm({
         this.sparks(side, 6 + k2 * 16);
         G4.fx.puff(this.car.pos.clone().add(V11(0, 0.6, 0)), 6 + (k2 * 10 | 0), 0.25);
         if (k2 > 0.35) for (const a2 of this.crew()) {
-          a2.play(a2.kind === "marga" ? "hit1" : "flail", { mask: "upper", fade: 0.08, out: 0.4, speed: 1.4, loop: false });
+          a2.play("hit1", { mask: "upper", fade: 0.08, out: 0.4, speed: a2.kind === "marga" ? 1.4 : 1.1, loop: false });
           a2.face("panic", 1);
           G4.after(1.4, () => a2.face("calm", 0.6));
         }
@@ -53179,7 +53191,7 @@ var init_war = __esm({
           G4.ui.toast("\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0430 \u043C\u0438\u043D\u0443\u0442\u0430!", 3);
         }
         const m3 = W2.A.m;
-        if (!this.came && !G4.save.d.flags.dida && m3.f && E4.t > (p2 === m3 ? 165 : 80) && !(E4.ins > 0) && m3.f.st === "idle" && !m3.f.ab && !this.canCall(m3)) {
+        if (!this.came && !G4.save.d.flags.dida && m3.f && E4.t > (p2 === m3 ? 165 : 80) && !(E4.ins > 0) && m3.f.st === "idle" && !m3.f.ab && this.ent.st !== 3 && !this.canCall(m3)) {
           const b2 = POWERS.marga.find((q8) => q8.id === "dida");
           m3.cds.dida = 0;
           E4.use(m3, b2);
@@ -57739,6 +57751,7 @@ var init_home = __esm({
         G4.player.cy = hero.yaw;
         G4.player.cp = 0.12;
         G4.player.snap = true;
+        if (!back) G4.player.roomy();
         this.items();
         G4.mode = "play";
         G4.ui.cine(false);
@@ -82688,6 +82701,10 @@ var UI2 = class {
     });
     this.btn(m3, "\u041A\u041E\u041D\u0422\u0420\u041E\u041B\u0418", () => this.controls());
     this.btn(m3, "\u041D\u0410\u0421\u0422\u0420\u041E\u0419\u041A\u0418", () => this.settings());
+    if (m3.children.length > 6) {
+      m3.classList.add("wide");
+      p2.classList.add("wd");
+    }
     this.btn(m3, "\u041A\u042A\u041C \u041D\u0410\u0427\u0410\u041B\u041D\u0418\u042F \u0415\u041A\u0420\u0410\u041D", () => G4.busy?.() ? this.confirm("\u0422\u0435\u043A\u0443\u0449\u0430\u0442\u0430 \u0431\u0438\u0442\u043A\u0430 \u0449\u0435 \u0431\u044A\u0434\u0435 \u043F\u0440\u0435\u043A\u0440\u0430\u0442\u0435\u043D\u0430.", () => {
       x2();
       G4.toTitle();
@@ -82890,7 +82907,7 @@ var FX = class {
       vertexShader: `attribute vec4 a, b; attribute vec3 c; varying vec2 u; varying vec4 vb; varying vec3 vc; varying float vd; void main(){ float r = b.x, s = sin( r ), k = cos( r ); u = position.xy; vb = b; vc = c; vec4 p = viewMatrix * vec4( a.xyz, 1. ); p.xy += mat2( k, s, - s, k ) * position.xy * a.w; vd = - p.z; gl_Position = projectionMatrix * p; }`,
       fragmentShader: `varying vec2 u; varying vec4 vb; varying vec3 vc; varying float vd; uniform vec3 uSky, uSun, uLamp, fogC; uniform float uT, uAmbK;
 float h( vec2 p ){ return fract( sin( dot( p, vec2( 12.98, 78.23 ) ) ) * 43758.54 ); } float n( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * f ); return mix( mix( h( i ), h( i + vec2( 1., 0. ) ), f.x ), mix( h( i + vec2( 0., 1. ) ), h( i + 1. ), f.x ), f.y ); }
-void main(){ float r = length( u ), A = 0.; vec3 L = ( uSky * .9 + uSun * .5 + uLamp * .05 ) * uAmbK, C = vc; float t = vb.z, al = vb.y, add = 0.;
+void main(){ float r = length( u ), A = 0.; vec3 L = ( uSky * .62 + uSun * .22 + uLamp * .05 ) * uAmbK, C = vc; float t = vb.z, al = vb.y, add = 0.;
  if ( t < 1.5 || t > 7.5 ) { vec2 q = u * 1.7 + vb.w * 17.; float f = n( q + uT * .12 ) * .55 + n( q * 2.3 - uT * .2 ) * .3 + n( q * 5.1 ) * .15; A = smoothstep( 1., .15, r + ( f - .5 ) * .95 ) * ( .55 + .6 * f ); if ( t > 7.5 ) { C *= .7 + .7 * f; L = max( L, vec3( .30 ) ); } C *= L * ( .82 + .4 * ( u.y * .5 + .5 ) ); }
  else if ( t < 2.5 ) { A = pow( max( 0., 1. - r ), 2. ); add = 1.; } else if ( t < 3.5 ) { A = smoothstep( 1., .7, r ); C *= L * ( .5 + .9 * smoothstep( .5, .0, length( u - vec2( -.3, .35 ) ) ) ); } else if ( t < 4.5 ) { A = smoothstep( .16, .0, abs( r - .84 ) ); add = 1.; } else if ( t < 5.5 ) { A = step( max( abs( u.x ) * 1.2 + abs( u.y ) * .5, abs( u.y ) ), .8 ); C *= L * ( .6 + .5 * u.y ); }
  else if ( t < 6.5 ) { float an = atan( u.y, u.x ); float st = r * ( 1. + .55 * cos( an * 5. ) ); A = smoothstep( .75, .62, st ); add = .3; } else { A = pow( max( 0., 1. - r ), 3. ); add = 1.; }
@@ -83292,9 +83309,31 @@ var Player = class {
       }
     }
   }
+  // face the camera where there is room behind the hero
+  roomy() {
+    this.room = 4;
+  }
+  // a few frames later, once the colliders are in the query tree
+  turnRoom() {
+    const a2 = this.a, G4 = this.G;
+    const o2 = V5().set(a2.pos.x, a2.pos.y + a2.scale * 1.45, a2.pos.z), d2 = V5();
+    let best = a2.yaw, bs = -1;
+    for (let i2 = 0; i2 < 16; i2++) {
+      const y3 = a2.yaw + i2 * Math.PI / 8;
+      d2.set(-Math.sin(y3), 0.12, -Math.cos(y3)).normalize();
+      const h3 = G4.phys.sphere(o2, d2, 3, 0.2, 1 | 8), s2 = Math.min(h3 ?? 3, 2.4) - Math.abs(wrap(y3 - a2.yaw)) * 0.12;
+      if (s2 > bs) {
+        bs = s2;
+        best = y3;
+      }
+    }
+    a2.yaw = this.cy = wrap(best);
+    this.snap = true;
+  }
   cam(dt2, o2 = {}) {
     const G4 = this.G, a2 = this.a, c2 = G4.engine.camera, I2 = G4.input;
     if (!a2) return;
+    if (this.room && !--this.room) this.turnRoom();
     const l4 = I2.look();
     this.cy = wrap(this.cy - l4.x);
     this.cp = clamp2(this.cp + l4.y, -0.85, 1.15);
