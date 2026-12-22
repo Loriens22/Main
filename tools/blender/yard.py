@@ -40,17 +40,19 @@ def clump(s, f, r_, node=None, sy=.45):
     m = Manifold.sphere(1., 12); P, T = pt(m); a = s.r.uniform(0, 6, 3); P = P * (1 + .18 * np.sin(P[:, :1] * 3 + a[0]) * np.sin(P[:, 2:] * 3 + a[1])) * [r_, r_ * sy, r_]; P[:, 1] = np.where(P[:, 1] < 0, P[:, 1] * .4, P[:, 1]); s.loc(f, 'SNOW', (P, T), node, tess=0, ang=80)
 def bare_tree(s, f, h=6., r_=.13, node=None, seed=None, mat='M:bark', depth=4, spread=.55, snow=True, col=True, lean=0.):
     """recursive winter tree; upper sides whiten through the shader, thick limbs carry real snow"""
-    r = np.random.default_rng(seed if seed is not None else int(s.r.integers(1e9))); big = []; thin = []
+    r = np.random.default_rng(seed if seed is not None else int(s.r.integers(1e9))); big = []; thin = []; twig = []
     def grow(p, d, L, R, k):
         n = 5 if k < 2 else 4; pts = [p]; q = p.copy(); dd = d.copy(); R1 = R * (.62 if k else .55)
         for i in range(n): dd = dd + r.normal(0, .10 + .04 * k, 3) + [0, .05 * (k > 0), 0]; dd /= np.linalg.norm(dd); q = q + dd * L / n; pts.append(q)
         C = curve(pts, 3 if k < 3 else 1) if k < 3 else pts; rr = np.linspace(R, R1, len(C)); (big if k < 2 else thin).append(tube(C, rr, 9 if k == 0 else 6 if k < 3 else 4 if k < 4 else 3, caps=k == 0))
+        if k >= min(2, depth): twig.extend((q_, dd) for q_ in pts[1:])
         if snow and k in (1, 2) and abs(dd[1]) < .75: s.snowline([f.p(*(A_(c) + [0, rr[i] * .8, 0])) for i, c in enumerate(C)][1:], max(.02, R * 1.5), max(.018, R * 1.2), node)
         if k >= depth: return
         m = {0: 6, 1: 5, 2: 5, 3: 4}[k] if k < 4 else 3
         for i in range(m):
             t = (.42 + .58 * (i + r.uniform(.2, .9)) / m) if k == 0 else (.25 + .75 * (i + r.uniform(0, 1)) / m); j = min(len(pts) - 2, int(t * n)); o = pts[j] + (pts[j + 1] - pts[j]) * (t * n - j); ax = r.normal(0, 1, 3); ax -= ax @ dd * dd; ax /= np.linalg.norm(ax); an = r.uniform(.55, 1.15) * spread * 1.5; nd = dd * math.cos(an) + ax * math.sin(an); grow(o, nd, L * r.uniform(.45, .68), R1 * r.uniform(.50, .75), k + 1)
     grow(A_([0., -.1, 0.]), A_([lean, 1., 0.]), h * .55, r_, 0); s.loc(f, mat, cat(big), node, tess=0, ang=70); s.loc(f, mat, cat(thin), node, tess=0, ang=70)
+    if node is None and getattr(s, 'summer', None) is not None: s.summer.append((f, A_([t[0] for t in twig]), A_([t[1] for t in twig]), h, seed or 0))
     if col: s.col(f(cyl(r_ * 1.1, h * .5, 'y', (0, h * .25, 0), 8)))
 def spruce(s, f, h=7., r_=1.9, node=None, seed=None, tiers=16, per=11, snow=True, col=True, lod=1., cols=('1f3a22', '294a2a', '193020', '34553a'), snowy=.9, trunk=True, base=.5):
     r = np.random.default_rng(seed if seed is not None else int(s.r.integers(1e9))); s.loc(f, 'M:bark', tube([(0, -.1, 0), (0, h * .5, 0), (.03, h * .97, 0)], [r_ * .075, r_ * .045, .012], 9), node, tess=0) if trunk else None; V = []; Nn = []; br = []
@@ -62,15 +64,18 @@ def spruce(s, f, h=7., r_=1.9, node=None, seed=None, tiers=16, per=11, snow=True
                 u = .18 + .82 * (z + .5) / nt; jx = min(3, int(u * 4)); c = q[jx] + (q[jx + 1] - q[jx]) * (u * 4 - jx); w = L * .34 * (1 - u) ** .6 * 1.1 + .07; g = (q[jx + 1] - q[jx]); g /= np.linalg.norm(g)
                 for sg in (-1, 1): e = c + (sd * sg * .85 + g * .55) * w + [0, -.12 * w, 0]; V.append((c, e, g))
             if snow and r.random() < snowy: s.snowline([f.p(*(q[m] + [0, .03, 0])) for m in (1, 2, 3, 4)], L * .13 + .05, .06 + .02 * L, node)
+    if node is None and getattr(s, 'summer', None) is not None: s.firs.append((f, A_([v[0] for v in V]), A_([v[1] for v in V]), h, lod, seed or 0))
     s.loc(f, 'M:bark', cat(br), node, tess=0); m = int(12 * lod); O = A_([v[0] for v in V]); E = A_([v[1] for v in V]); u = (np.arange(m) + .5) / m; n = len(O); D = E - O; ln = np.linalg.norm(D, axis=1, keepdims=True); D /= ln; ll = np.clip(.075 / lod ** .5, .05, .16); pos = (O[:, None] + D[:, None] * (ln[:, None] * u[None, :, None])).reshape(-1, 3); dr = np.repeat(D, m, 0); sd = r.normal(0, 1, (len(pos), 3)); sd[:, 1] *= .6; sd -= (sd * dr).sum(1, keepdims=True) * dr; sd /= np.linalg.norm(sd, axis=1, keepdims=True); tip = pos + dr * ll * .75 + sd * ll; w = np.cross(sd, dr) * .006 / lod + dr * .009 / lod; P = np.stack([pos - w, pos + w, tip], 1).reshape(-1, 3); T = np.arange(len(P)).reshape(-1, 3); k = r.integers(0, len(cols), len(T)); fn = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]); T = np.where((fn[:, 1] < 0)[:, None], T[:, ::-1], T); [s.loc(f, 'LEAF:' + cols[c], (P, T[k == c]), node, tess=0, ang=5, ao=True) for c in range(len(cols))]
     if col: s.col(f(cyl(r_ * .35, h * .6, 'y', (0, h * .3, 0), 8)))
 def xmas_tree(s, f, h=1.9, node=None, lights=True):
+    node = node or getattr(s, 'fest', None)
     spruce(s, f, h, h * .36, node, 7, 11, 9, False, False, 1.15, ('1f4a26', '2a5a2e', '193a20', '356a3a'), trunk=True, base=.30); L = pen(s, f, node); L('M:planks_grey', lathe([(0, 0), (.15, 0), (.18, .26), (0, .26)], n=20)); r = np.random.default_rng(5)
     for i in range(46): t = r.random() ** .8; a = r.random() * 6.28; y = .36 + t * (h - .55); R = h * .36 * (1 - (y - .30) / (h - .30)) ** .85 * .98 + .03; c = r.choice(['b01c22', 'd8a83a', 'c8ccd4', '2a4fa0', 'b01c22']); L('P:' + c + ':.12:.55', Manifold.sphere(.030, 14).translate((math.cos(a) * R, y - .03 - .1 * R, math.sin(a) * R)))
     q = np.linspace(0, 1, 260); a = q * 9 * 6.283; y = .38 + q * (h - .52); R = h * .36 * (1 - (y - .30) / (h - .30)) ** .85 * 1.02 + .03; C = np.stack([np.cos(a) * R, y - .1 * R, np.sin(a) * R], 1); L('P:d8b84a:.25:.8', tube(C, .009, 5), ang=70); [L('P:' + ['ff5a3a', 'ffd070', '58a8ff', '6aff8a'][i % 4] + ':.3:0:4', Manifold.sphere(.012, 8).translate(tuple(C[k] * [1.03, 1, 1.03])), ao=False) for i, k in enumerate(range(3, 260, 5))] if lights else None
     st = Polygon([(math.sin(i * math.pi / 5) * (.09 if i % 2 == 0 else .038), math.cos(i * math.pi / 5) * (.09 if i % 2 == 0 else .038)) for i in range(10)]); L('P:ffc83a:.25:0:3', xf(bevel(pZ(st, -.012, .012), .004, 1), None, (0, h + .06, 0)), ao=False); s.light(f.p(0, h * .6, .4), 'ffb878', .35, 3., 'xmas')
 def garland(s, pts, step=.16, cols=('ffd9a0',), r=.013, node=None, drop=.0, e=5, wire=True):
     """string of lit bulbs along a world polyline"""
+    node = node or getattr(s, 'fest', None)
     C = []
     for a, b in zip(pts[:-1], pts[1:]): a, b = A_(a, float), A_(b, float); n = max(3, int(np.linalg.norm(b - a) / .12)); C += [a + (b - a) * t - [0, drop * 4 * t * (1 - t), 0] for t in np.linspace(0, 1, n)]
     C = A_(C); s.put('CABLE', tube(C, .0035, 4), node, tess=0) if wire else None; d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]; by = {}
@@ -124,6 +129,7 @@ def tyre_old(s, f, node=None): L = pen(s, f, node); L('P:161617:.9', torus(.24, 
 def shovel(s, f, node=None): L = pen(s, f, node); L('M:planks_grey:d8b888', T_([(0, .30, 0), (0, 1.30, -.0)], .016, 8, 0)); L('P:c0392b:.45', xf(bevel(pZ(rrect(.42, .34, .03, 0, 0), -.006, .006), .003, 1), rot((1, 0, 0), 8), (0, .17, .015))); L('M:planks_grey:d8b888', tube([(-.07, 1.30, 0), (.07, 1.30, 0)], .015, 8))
 def ladder(s, f, h=2.6, node=None): L = pen(s, f, node); [L('M:planks_grey', B(.05, h, .035, (x, h / 2, 0), .004)) for x in (-.19, .19)]; [L('M:planks_grey', cyl(.016, .38, 'x', (0, y, 0), 8)) for y in np.arange(.25, h, .30)]
 def snowman(s, f, node=None):
+    node = node or getattr(s, 'fest', None)
     for y, q in ((.36, .42), (.93, .31), (1.37, .21)): m = Manifold.sphere(q, 30); P, T = pt(m); P = P * (1 + .03 * np.sin(P[:, :1] * 11) * np.sin(P[:, 2:] * 13)); s.loc(f, 'SNOW', (P + [0, y, 0], T), node, tess=0, ang=80)
     L = pen(s, f, node); L('P:d8641c:.6', cyl(.026, .22, 'z', (0, 1.37, .30), 10, .003)); [L('P:15130f:.6', Manifold.sphere(.021, 10).translate(c)) for c in ((-.075, 1.44, .185), (.075, 1.44, .185), (0, .98, .31), (0, .82, .30))]; [L('P:15130f:.6', Manifold.sphere(.012, 8).translate((math.sin(a) * .11, 1.31 - .03 * math.cos(a * 2), .175))) for a in np.linspace(-.7, .7, 6)]; [L('M:bark', T_([(x * .28, .98, 0), (x * .55, 1.12, .04), (x * .72, 1.24, .02)], .012, 6)) for x in (-1, 1)]; L('P:2f4f9a:.3', lathe([(0, 0), (.13, 0), (.16, .20), (.165, .20), (.14, -.006), (0, -.006)], n=24).rotate((180, 0, 0)).translate((0, 1.74, 0))); s.col(f(cyl(.38, 1.4, 'y', (0, .7, 0), 8)))
 def bank(s, C, w=1.1, h=.45, node=None, col=True, seed=0):
@@ -144,3 +150,77 @@ def gate_leaf(s, name, piv, w, h=1.45, yaw=0., sg=1, mat='P:4a2c22:.6:.4', open_
 def solar(s, f, node=None, w=1.0, h=1.65): L = pen(s, f, node); L('P:0d1424:.12:.3', cbox(w, h, .03, (0, 0, .06))); L('P:b8babc:.35:.9', pZ(ring(sbox(-w / 2, -h / 2, w / 2, h / 2), .02, -.01), .03, .085)); [L('P:5a6a80:.3:.5', cbox(.006, h, .003, (x, 0, .0765))) for x in np.linspace(-w / 2, w / 2, 7)[1:-1]]; [L('P:5a6a80:.3:.5', cbox(w, .006, .003, (0, y, .0765))) for y in np.linspace(-h / 2, h / 2, 11)[1:-1]]
 def lantern(s, f, node=None, power=1.): L = pen(s, f, node); q = 'P:231f1c:.5:.6'; L(q, T_([(0, 0, 0), (0, .02, .08), (0, .10, .14)], .012, 8)); L(q, lathe([(0, .17), (.085, .10), (.085, .09), (0, .09)], n=6, c=(0, 0, .15))); L('P:ffd9a0:.3:0:5', lathe([(0, -.08), (.045, -.08), (.065, .09), (0, .09)], n=6, c=(0, 0, .15)), ao=False); L(q, lathe([(0, -.10), (.05, -.10), (.05, -.08), (0, -.08)], n=6, c=(0, 0, .15))); s.light(f.p(0, 0, .30), 'ffc078', power, 7., 'wall')
 def mailbox(s, f, node=None, c='7a1f1a'): L = pen(s, f, node); L(f'P:{c}:.4:.3', B(.30, .22, .10, (0, 0, .05), .01)); L('P:1a1a1a:.5', cbox(.20, .014, .004, (0, .06, .101))); L(f'P:{c}:.4:.3', B(.33, .03, .14, (0, .12, .06), .008))
+
+# ---------------------------------------------------------------- summer dressing: lives in its own node, shown only in the summer street
+GREEN = ('4a7a28', '5a8a30', '3c6a22', '6a9638', '46702a'); LAWN = ('4c7a26', '5d8c30', '3f6a20', '76983c', '8a9a48')
+def foliage(s, node='summer', near=30., dens=1.):
+    """leaf crowns on every recorded winter tree, needle sprays on every fir that has lost its snow"""
+    keep = s.r; PT = s.nodes[node]['parts']
+    def shade(k0, c, q, lo):   # self-shadowing: the heart of a crown sees little sky
+        for p in PT[k0:]:
+            d = np.linalg.norm((p[1] - c) / q, axis=1)
+            while len(p) < 6: p.append(None)
+            p.append(np.clip(lo + (1 - lo) * d ** 1.6, lo, 1.))
+    for f, P, D, h, seed in s.summer:
+        s.r = np.random.default_rng(seed + 77); r = s.r; o = f.p(0, 0, 0); close = abs(o[0]) < near; n = int((6800 if close else 1500) * (h / 6.5) * dens); i = r.integers(0, len(P), n); p = P[i] + r.normal(0, .16 if close else .24, (n, 3)); c = P.mean(0); N = p - c; N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-6; N = N * .6 + [0, .7, 0]; k0 = len(PT)
+        leaves(s, f, p, N, .115 if close else .25, GREEN, node, .60, fold=.18, up=-.5, jit=.6); shade(k0, f.p(*c), np.percentile(np.linalg.norm(P - c, axis=1), 92), .30)
+    for f, O, E, h, lod, seed in s.firs:
+        s.r = np.random.default_rng(seed + 5); r = s.r; D = E - O; L = np.linalg.norm(D, axis=1, keepdims=True); D = D / L; m = 3 if lod > .8 else 2; k0 = len(PT)
+        for z in range(m):
+            t = (z + .5) / m * .7; o = O + D * L * t; g = D + r.normal(0, .22, D.shape) + [0, -.12, 0]; g /= np.linalg.norm(g, axis=1, keepdims=True); up = np.array([0, 1., 0]) + r.normal(0, .35, D.shape); b = np.cross(up, g); b /= np.linalg.norm(b, axis=1, keepdims=True); l = np.clip(L * r.uniform(.55, .95, L.shape), .10, .8 if lod > .8 else 1.2); w = l * (.16 if lod > .8 else .30); V = np.stack([o, o + g * l * .45 + b * w - [0, .02, 0], o + g * l, o + g * l * .45 - b * w - [0, .02, 0]], 1).reshape(-1, 3); q = np.arange(len(o))[:, None] * 4; T = np.concatenate([q + [0, 1, 2], q + [0, 2, 3]]); c = r.integers(0, 3, len(o))
+            for k in range(3):
+                M = c[T[:, 0] // 4] == k
+                if M.any(): s.loc(f, 'LEAF:' + ('274a26', '305a2c', '1e3c20')[k], (V, T[M]), node, tess=0, ang=20)
+        P = np.concatenate([O, E]); rad = np.percentile(np.hypot(P[:, 0], P[:, 2]), 96)
+        for p in PT[k0:]:
+            C = (p[1] - f.o) @ f.R; y = np.clip(C[:, 1] / h, 0, 1); d = np.hypot(C[:, 0], C[:, 2]) / (rad * (1 - y) ** .85 + .1)
+            while len(p) < 6: p.append(None)
+            p.append(np.clip(.22 + .78 * d ** 1.5, .22, 1.))
+    s.r = keep
+def lawn(s, X0, X1, Z0, Z1, n, H, ok, node='summer', seed=3, hh=(.07, .20)):
+    """three-blade tufts; ok(x, z) masks out the hard surfaces"""
+    r = np.random.default_rng(seed); x = r.uniform(X0, X1, n); z = r.uniform(Z0, Z1, n); k = ok(x, z); x, z = x[k], z[k]; y = H(x, z); m = len(x); B = np.stack([x, y - .01, z], 1); V = []; col = r.integers(0, len(LAWN), m)
+    for b in range(3):
+        a = r.uniform(0, 6.283, m); w = r.uniform(.008, .016, m); hb = r.uniform(*hh, m) * (1 - .15 * b); L = r.uniform(.02, .10, m); a2 = r.uniform(0, 6.283, m); d = np.stack([np.cos(a) * w, 0 * a, np.sin(a) * w], 1); q = B + np.stack([np.cos(a2) * .03, 0 * a, np.sin(a2) * .03], 1); V.append(np.stack([q - d, q + d, q + np.stack([np.cos(a2) * L, hb, np.sin(a2) * L], 1)], 1))
+    V = np.stack(V, 1)
+    for c in range(len(LAWN)):
+        q = V[col == c].reshape(-1, 3)
+        if len(q): s.put('LEAF:' + LAWN[c], (q, np.arange(len(q)).reshape(-1, 3)), node, tess=0, ang=20)
+def blooms(s, P, N, size, cols, node='summer', seed=1):
+    """little five-petal flowers"""
+    r = np.random.default_rng(seed); n = len(P); k = r.integers(0, len(cols), n); T0 = []
+    for i in range(5): a = i * 1.2566; T0 += [[0, 1 + i * 2, 2 + i * 2]]
+    base = [[0, 0, .10]] + [q for i in range(5) for q in ((math.cos(i * 1.2566 - .5), math.sin(i * 1.2566 - .5), .35), (math.cos(i * 1.2566 + .5), math.sin(i * 1.2566 + .5), .35))]; base = A_(base, float)
+    for c in range(len(cols)):
+        V, T = [], []
+        for j in np.flatnonzero(k == c):
+            nn = A_(N[j] + r.normal(0, .35, 3), float); nn /= np.linalg.norm(nn); u = np.cross(nn, [.3, .1, .9]); u /= np.linalg.norm(u); v = np.cross(nn, u); q = base * size * r.uniform(.8, 1.2); V.append(P[j] + q[:, :1] * u + q[:, 1:2] * v + q[:, 2:] * nn); T.append(A_(T0) + 11 * len(T))
+        if V: s.put('LEAF:' + cols[c], (np.concatenate(V), np.concatenate(T)), node, tess=0, ang=20)
+def geranium(s, f, node='summer', seed=1, w=.13, cols=('d81e28', 'e8323c', 'c01830')):
+    """terracotta pot, round leaves, red heads"""
+    r = np.random.default_rng(seed); L = pen(s, f, node); L('P:a85a34:.85', lathe([(0, 0), (w * .68, 0), (w * .95, w * 1.35), (w * 1.08, w * 1.35), (w * 1.08, w * 1.62), (w * .94, w * 1.62), (w * .90, w * 1.45), (0, w * 1.45)], n=22)); keep = s.r; s.r = np.random.default_rng(seed + 9)
+    n = 90; a = r.random(n) * 6.283; q = np.sqrt(r.random(n)) * w * 1.75; y = w * 1.5 + r.random(n) * w * 1.6 * (1 - q / (w * 2.4)); p = np.stack([np.cos(a) * q, y, np.sin(a) * q], 1); N = np.stack([np.cos(a) * .5, 0 * a + 1, np.sin(a) * .5], 1); leaves(s, f, p, N, w * .62, ('3f7030', '548a3a', '2f5c28'), node, .95, fold=.08, jit=.4); s.r = keep; P, M = [], []
+    for i in range(7):
+        a = r.random() * 6.283; q = r.random() * w * 1.2; c = A_([math.cos(a) * q, w * (3.0 + r.random() * .9), math.sin(a) * q]); L('P:4a7a34:.8', T_([(c[0] * .4, w * 1.6, c[2] * .4), tuple(c)], w * .022, 4), tess=0); d = r.normal(0, 1, (16, 3)); d /= np.linalg.norm(d, axis=1, keepdims=True); d[:, 1] = np.abs(d[:, 1]); P.append(c + d * w * .24); M.append(d)
+    P = np.concatenate(P); M = np.concatenate(M); g = A_([f.p(*q) for q in P]); o = f.p(0, 0, 0); m = A_([f.p(*q) for q in M]) - o; blooms(s, g, m, w * .115, cols, node, seed)
+def parasol(s, f, node='summer', h=2.25, r_=1.35, cols=('d83a2c', 'f4ecd8')):
+    L = pen(s, f, node); L('P:e8e8e4:.4:.2', cyl(.022, h, 'y', (0, h / 2, 0), 14)); L('M:concrete', bevel(cyl(.24, .09, 'y', (0, .045, 0), 28), .012, 1)); K = 8
+    for i in range(K):
+        a, b = i / K * 6.283, (i + 1) / K * 6.283; n = 5; V, T = [], []
+        for j in range(n + 1):
+            t = j / n; R_ = r_ * t; y = h - .02 - .36 * t ** 1.35
+            for u in range(4): q = a + (b - a) * u / 3; sag = 1 - .045 * math.sin(u / 3 * math.pi) * t; V.append([math.cos(q) * R_ * sag, y, math.sin(q) * R_ * sag])
+        for j in range(n):
+            for u in range(3): o = j * 4 + u; T += [[o, o + 1, o + 5], [o, o + 5, o + 4]]
+        for u in range(3): o = n * 4 + u; k = len(V); V += [[V[o][0], V[o][1] - .11, V[o][2]], [V[o + 1][0], V[o + 1][1] - .11, V[o + 1][2]]]; T += [[o, o + 1, k + 1], [o, k + 1, k]]
+        V, T = A_(V, float), A_(T); V, T = np.concatenate([V, V - [0, .004, 0]]), np.concatenate([T[:, ::-1], T + len(V)]); s.loc(f, 'P:' + cols[i % 2] + ':.85', (V, T), node, tess=0, ang=70); L('P:d8d8d4:.4:.5', T_([(0, h - .05, 0), (math.cos(a) * r_ * .97, h - .39, math.sin(a) * r_ * .97)], .006, 5), tess=0)
+def laundry(s, a, b, node='summer', seed=2):
+    """a washing line with sheets, shirts and one heroic pair of long johns"""
+    r = np.random.default_rng(seed); a, b = A_(a, float), A_(b, float); d = b - a; L = np.linalg.norm(d); e = d / L; n = A_([-e[2], 0, e[0]]); line = lambda t: a + d * t - [0, .22 * 4 * t * (1 - t), 0]; s.put('CABLE', tube(A_([line(t) for t in np.linspace(0, 1, 24)]), .004, 5), node, tess=0); x = .35
+    for w, h, c, kind in ((1.25, 1.05, 'e8ecf4', 0), (.52, .62, '4a78b8', 1), (.50, .60, 'd8564a', 1), (.42, .92, 'f0ead8', 2), (.95, .80, 'e8c878', 0), (.50, .60, '6a9a5a', 1), (.60, .36, 'd8a0b8', 0)):
+        if x + w > L - .2: break
+        def pat(P2, w=w, h=h, x=x): t = (x + P2[:, 0]) / L; o = A_([line(q) for q in t]); return o + np.outer(P2[:, 1], [0, 1, 0]) + np.outer(np.sin(P2[:, 0] * 9 + x * 5) * .035 * (-P2[:, 1] / h) + np.sin(P2[:, 1] * 5) * .02, n)
+        q = sbox(0, -h, w, 0) if kind == 0 else pol([(0, 0), (w, 0), (w * 1.18, -h * .34), (w * .98, -h * .42), (w * .92, -h * .28), (w * .92, -h), (w * .08, -h), (w * .08, -h * .28), (w * .02, -h * .42), (-w * .18, -h * .34)]) if kind == 1 else pol([(0, 0), (w, 0), (w * .98, -h), (w * .62, -h), (w * .5, -h * .32), (w * .38, -h), (w * .02, -h)])
+        P, T = pt(pZ(q, -.003, .003).refine_to_length(.09)); W = pat(P); W = W + np.outer(P[:, 2], n); s.put('P:' + c + ':.92', (W, T), node, tess=0, ang=70)
+        for t in (.06, .94): c_ = line((x + w * t) / L); s.put('P:d8a868:.7', cbox(.012, .07, .012, tuple(c_)), node, tess=0)
+        x += w + .16

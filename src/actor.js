@@ -96,6 +96,6 @@ export class Actor {
     for (let i = 0; i < 18; i++) M[i] = damp(M[i], T[i], i === D.blinkL || i === D.blinkR ? 40 : vo ? 26 : 9, dt); for (const o of this.morphs) { const f = o.morphTargetInfluences; for (let i = 0; i < f.length; i++) f[i] = M[i]; }
   }
   setLod(l) { if (this.lod === l) return; this.lod = l; const f = l === 1 && this.far; for (const o of this.meshes) o.visible = !f; if (this.far) for (const o of this.far) o.visible = !!f; }
-  dispose() { this.o.removeFromParent(); this.pathRes?.(false); for (const o of this.meshes) { o.material.dispose(); } this.far?.forEach(o => o.material.dispose()); }
+  dispose() { this.o.removeFromParent(); this.pathRes?.(false); const S = new Set(); this.o.traverse(o => o.skeleton && S.add(o.skeleton)); for (const o of [...this.meshes, ...(this.far || [])]) { o.material.dispose(); if (o.skeleton) S.add(o.skeleton); } for (const k of S) k.dispose(); }
 }
 const eu = new THREE.Euler();

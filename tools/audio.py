@@ -29,6 +29,14 @@ for i in range(4):
     S[f'wood{i}'] = lambda i=i: modes(.25, [95 + i * 9, 210 + i * 17, 420, 760], [34, 45, 70, 90], [1, .55, .3, .15]) + bp(ns(.25), 900, 3500) * ex(.25, 90) * .18
     S[f'punch{i}'] = lambda i=i: lp(ns(.25), 700 + i * 150) * ex(.25, 32) * 1.6 + sweep(.25, 170 - i * 12, 55) * ex(.25, 24) * 1.2 + bp(ns(.25), 1800, 5000) * ex(.25, 85) * .5
     S[f'squelch{i}'] = lambda i=i: sum(put(np.zeros(int(.45 * SR)), bp(ns(.16), 260 + 160 * j, 900 + 420 * j) * np.sin(np.pi * tt(.16) / .16) ** 2 * (1 + .8 * np.sin(2 * np.pi * (24 + 9 * j) * tt(.16))), .02 + .07 * j + R.random() * .03) for j in range(4 + i % 2))
+for i in range(4):
+    S[f'stone{i}'] = lambda i=i: lp(ns(.20), 420 + i * 60) * ex(.20, 46) * 1.1 + bp(ns(.20), 1500, 5200) * ex(.20, 120) * .30 + grains(.20, 9, 2200, 7000, (160, 420), dist=1.6) * .35
+def chirp(d, f0, f1, n=1, gap=.09, vib=0.):
+    b = np.zeros(int((d + gap) * n * SR) + 400)
+    for i in range(n): t = tt(d); f = f0 + (f1 - f0) * (t / d) + vib * np.sin(2 * np.pi * 38 * t); put(b, np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t / d) ** 1.4, i * (d + gap) * R.uniform(.9, 1.1), R.uniform(.6, 1))
+    return b
+@sfx
+def splash(): return bp(ns(.8), 900, 6500) * ex(.8, 7, .03) * .8 + grains(.8, 60, 1200, 6000, (90, 300)) * .6
 @sfx
 def whoosh(): t = tt(.38); return bp(ns(.38), 350, 2600) * np.sin(np.pi * t / .38) ** 3
 @sfx
@@ -146,6 +154,17 @@ def cn(d, a, b): n = int(d * SR); F = np.fft.rfft(R.standard_normal(n)); f = np.
 def per(d, ks, s=1.): t = tt(d); return sum(np.sin(2 * np.pi * k * t / d + p) for k, p in zip(ks, R.random(len(ks)) * 6)) / len(ks) * s
 @loop(12)
 def wind(): d = 12; return cn(d, 180, 900) * (.55 + .45 * per(d, (1, 2, 5), 1.6)) + cn(d, 700, 1500) * np.clip(per(d, (2, 3, 7), 1.5), 0, 1) * .8 + cn(d, 60, 200) * .6
+@loop(16)
+def summer():
+    d = 16; t = tt(d); b = cn(d, 200, 1100) * .10 * (.6 + .4 * per(d, (1, 2, 3), 1.6)); cic = cn(d, 4300, 6400) * (.55 + .45 * np.sign(np.sin(2 * np.pi * 31 * t)) * np.clip(np.sin(2 * np.pi * 31 * t) * 3, -1, 1)); b += cic * .11 * np.clip(per(d, (1, 2, 5), 1.8), 0, 1)
+    for _ in range(26): f = R.uniform(2900, 4300); put(b, chirp(R.uniform(.045, .08), f, f * R.uniform(.82, 1.22), R.integers(1, 5), .08, 160), R.uniform(0, d - 1), R.uniform(.05, .26))
+    for q in (3.2, 10.4): put(b, np.concatenate([lp(chirp(.24, 620, 640), 900), np.zeros(int(.02 * SR)), lp(chirp(.42, 610, 560), 900), np.zeros(int(.05 * SR)), lp(chirp(.22, 560, 540), 900)]), q, .16)
+    return b
+@loop(12)
+def crickets():
+    d = 12; t = tt(d); b = cn(d, 120, 700) * .05
+    for f, r, g, p in ((4350, 2.25, .20, 0.), (4720, 1.75, .13, 1.1), (3980, 2.5, .10, 2.3)): b += np.sin(2 * np.pi * f * t) * np.clip(np.sin(2 * np.pi * r * t + p) * 3 - 1.2, 0, 1) * (.5 + .5 * np.sin(2 * np.pi * 58 * t)) * g
+    return b
 @loop(8)
 def roadnoise(): return cn(8, 70, 420) + cn(8, 500, 2400) * .35
 @loop(6)

@@ -50,9 +50,11 @@ def main(kind, src, out, ch=16.):
         if merged: pr['attributes']['_MAT'] = g.acc(c[4], 'VEC4', 5121, 34962); pr['attributes']['_TINT'] = g.acc(c[5], 'VEC4', 5121, 34962, norm=True)
         return pr
     par = {c: i for i, n in enumerate(j['nodes']) for c in n.get('children', [])}; new = {}; mm = {}; nd = 0
+    pick = os.environ.get('PICK'); drop = os.environ.get('DROP')   # one season's planting travels in its own file
     for i, n in enumerate(j['nodes']):
+        if (pick and n['name'] != pick) or n['name'] == drop: nm[i] = None; continue
         k = {a: b for a, b in n.items() if a in ('translation', 'rotation', 'extras')}; ps = j['meshes'][n['mesh']]['primitives'] if 'mesh' in n else []; name = n['name']; ind = int(name.startswith('in_'))
-        if kind == 'level' and (name == 'static' or ind and ch) and ps:
+        if kind == 'level' and (name in ('static', 'summer') or ind and ch) and ps:
             for key, c, T, m, mg in pack(ps, ind):
                 q = c[0][T].mean(1); far = (np.abs(q[:, 0]) > 62) | (np.abs(q[:, 2]) > 44); cell = np.floor(q[:, [0, 2]] / np.where(far, 1e4, ch if not ind else 1e6)[:, None]).astype(int); cell = np.where(far[:, None], cell * 900 + 90, cell); _, inv = np.unique(cell, axis=0, return_inverse=True); inv = inv.reshape(-1)
                 for z in range(inv.max() + 1): new.setdefault((name, *map(int, cell[inv == z][0])), []).append(prim(key, c, T[inv == z], m, mg)); nd += 1
@@ -62,7 +64,7 @@ def main(kind, src, out, ch=16.):
             k['mesh'] = mm[n['mesh']]
         nm[i] = g.node(name, root=i not in par, **k)
     for c, p in par.items():
-        if nm[c] is not None: g.j['nodes'][nm[p]].setdefault('children', []).append(nm[c])
-    for (n, a, b), pr in new.items(): g.node(f'{n}_{a}_{b}' if n == 'static' else n, root=True, mesh=g.mesh(n, pr))
+        if nm[c] is not None and nm[p] is not None: g.j['nodes'][nm[p]].setdefault('children', []).append(nm[c])
+    for (n, a, b), pr in new.items(): g.node(f'{n}_{a}_{b}' if n in ('static', 'summer') else n, root=True, mesh=g.mesh(n, pr))
     g.save(out); print(os.path.basename(out), 'prims', nd, 'nodes', len(g.j['nodes']), os.path.getsize(out) // 1024, 'KB')
 if __name__ == '__main__': main(sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4]) if len(sys.argv) > 4 else 16.)

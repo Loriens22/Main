@@ -2,6 +2,7 @@
 import sys, time
 from houses import *
 t0 = time.time(); s = Site(17); R = s.r; OUT = sys.argv[1]; FAST = os.environ.get('FAST')
+s.node('fest'); s.node('summer'); s.fest = 'fest'; s.summer = []; s.firs = []
 ST, STR = 'M:stucco_drag:f4b296', 'M:stucco_drag:efa98a'; PL = 'M:wallpaper'; IRON = 'P:2b2523:.55:.6'
 # ------------------------------------------------ ground
 zc = lambda x: 1.8 + np.where(x > 28, .020 * (x - 28) ** 2, 0.)
@@ -62,8 +63,8 @@ icicles(s, (-5.7, TE - .06, -10.0), (5.7, TE - .06, -10.0), 46, .42)
 s.pipe([(5.62, 7.8, -10.1), (5.45, 7.55, -10.5), (4.95, 7.0, -11.1), (4.92, 6.6, -11.14), (4.92, .3, -11.14), (5.1, .12, -11.0)], .05); dish(s, Fr((5.02, 5.75, -10.05), 25)); lantern(s, Fr((-1.35, 4.12, -10.99)), power=1.1); s.put('P:2a2522:.6', B(.05, .09, .03, (-1.62, 3.45, -10.98), .005)); mailbox(s, Fr((-5.05, 1.05, -3.04)))
 s.put(IRON, torus(.09, .010, 'z', (-.95, 7.05, -10.93), 24, 6))
 # festive dressing
-WARM = ('ffd28a',); MULTI = ('ff4a34', 'ffd070', '4a90ff', '58f078'); garland(s, [(-5.75, 7.76, -9.98), (5.75, 7.76, -9.98)], .17, WARM, .014, wire=False); garland(s, [(-5.88, 6.08, -9.90), (-3.7, 6.08, -9.88), (-1.52, 6.08, -9.90)], .13, MULTI, .013, drop=.07); garland(s, [(.40, 6.08, -9.90), (2.6, 6.08, -9.88), (4.92, 6.08, -9.90)], .13, WARM, .013, drop=.07); garland(s, [(-2.92, 3.22, -8.70), (-.4, 3.22, -8.68), (2.2, 3.22, -8.68), (4.86, 3.22, -8.70)], .15, MULTI, .013, drop=.08); wreath(s, Fr((-2.25, 3.92, -11.02)), .20, 'door_front'); xmas_tree(s, Fr((-4.15, 2.25, -10.35)), 1.55)
-st = Polygon([(math.sin(i * math.pi / 5) * (.30 if i % 2 == 0 else .12), math.cos(i * math.pi / 5) * (.30 if i % 2 == 0 else .12)) for i in range(10)]); s.put('P:ffc860:.4:0:3', bevel(pZ(st, -.02, .02), .006, 1) and xf(bevel(pZ(st, -.02, .02), .006, 1), None, (.95, 6.75, -10.93)), tess=0, ao=False)
+WARM = ('ffd28a',); MULTI = ('ff4a34', 'ffd070', '4a90ff', '58f078'); garland(s, [(-5.75, 7.76, -9.98), (5.75, 7.76, -9.98)], .17, WARM, .014, wire=False); garland(s, [(-5.88, 6.08, -9.90), (-3.7, 6.08, -9.88), (-1.52, 6.08, -9.90)], .13, MULTI, .013, drop=.07); garland(s, [(.40, 6.08, -9.90), (2.6, 6.08, -9.88), (4.92, 6.08, -9.90)], .13, WARM, .013, drop=.07); garland(s, [(-2.92, 3.22, -8.70), (-.4, 3.22, -8.68), (2.2, 3.22, -8.68), (4.86, 3.22, -8.70)], .15, MULTI, .013, drop=.08); s.node('fest_door', pivot=tuple(s.nodes['door_front']['p']), parent='door_front'); wreath(s, Fr((-2.25, 3.92, -11.02)), .20, 'fest_door'); xmas_tree(s, Fr((-4.15, 2.25, -10.35)), 1.55)
+st = Polygon([(math.sin(i * math.pi / 5) * (.30 if i % 2 == 0 else .12), math.cos(i * math.pi / 5) * (.30 if i % 2 == 0 else .12)) for i in range(10)]); s.put('P:ffc860:.4:0:3', bevel(pZ(st, -.02, .02), .006, 1) and xf(bevel(pZ(st, -.02, .02), .006, 1), None, (.95, 6.75, -10.93)), 'fest', tess=0, ao=False)
 # terrace furniture: table by the window, white chairs
 ft = Fr((1.75, 2.25, -9.78)); table(s, ft, 1.35, .80, .74, mat=W2, cloth='M:tablecloth', drop=.16)
 for n_, x, z, y in (('seat_lyu', -.28, -.72, 0), ('seat_law', 1.02, .02, -90), ('seat_mar', .42, -.72, 0), ('seat_ste', -1.02, .05, 90)): q = ft.sub(x, 0, z, y); plastic_chair(s, q, snow=False, col=False); s.mark(n_, q.p(0, .43, .02), y)
@@ -128,5 +129,13 @@ for i in range(14 if FAST else 40):
 mountain(s, -14., 520., 95., 265., 230.); mountain(s, -14., 760., -90., 92., 70., 9)
 # ------------------------------------------------ gameplay marks
 s.mark('spawn', (-3.8, .1, -2.4), 180); s.mark('actor_enter', (-43., float(sy(-43.)) + .1, -2.6), 90); s.mark('audi_park', (7.6, 0., -.05), 90); s.mark('stairs_bottom', (-3.82, .1, -4.4), 180); s.mark('stairs_top', (-3.82, 2.25, -9.2), 180); s.mark('gate', (-3.82, .1, -2.5), 180); s.mark('road_exit', (70., float(sy(70.)), float(zc(70.))), 90); s.info['road'] = [[float(x), float(sy(x)), float(zc(x))] for x in np.linspace(-120, 120, 61)]; s.info['bounds'] = [-60, 60, -30, 24]
+# ------------------------------------------------ the same street in July
+foliage(s, dens=.5 if FAST else 1.); soft = lambda X, Z: (mask(X, Z)[0] > .80) & ~((X > -4.75) & (X < 4.75) & (Z > -20.5) & (Z < -8.6)) & ~((X > -4.75) & (X < -3.0) & (Z < -4.) & (Z > -9.8)) & ~((X > .9) & (X < 4.3) & (Z < -3.)); Hs = lambda X, Z: H2(X, Z)
+for a, b, c, d_, n_ in ((-6.7, 10.3, -11.5, -3.4, 5200), (-24., -6.9, -12., -3.4, 3600), (10.6, 26., -10., -3.4, 2600), (-26., 27., 6.9, 12., 5200), (-22., 22., -23., -12., 2400), (-40., 40., -3.25, 7.0, 2600)): lawn(s, a, b, c, d_, n_ // (3 if FAST else 1), Hs, soft, seed=int(abs(a) * 7 + n_))
+rs_ = np.random.default_rng(12); fx, fz = rs_.uniform(-20, 20, 900), np.where(rs_.random(900) < .6, rs_.uniform(-11, -3.6, 900), rs_.uniform(7, 11, 900)); k_ = soft(fx, fz); fp = np.stack([fx, Hs(fx, fz) + rs_.uniform(.05, .13, 900), fz], 1)[k_]; blooms(s, fp, np.tile([0., 1., 0.], (len(fp), 1)), .020, ('f4f2ea', 'f2d23a', 'f4f2ea', 'c8a0e0'), seed=4)
+for i, (x, z, w_) in enumerate(((-.55, -8.86, .12), (.15, -8.86, .13), (.85, -8.86, .12), (1.55, -8.86, .13), (2.25, -8.86, .12), (2.95, -8.86, .13), (4.45, -10.6, .17), (-1.45, -10.7, .16))): geranium(s, Fr((x, 2.25, z), i * 40), seed=20 + i, w=w_)
+geranium(s, Fr((-4.5, 1.63, -3.2)), seed=40, w=.15); geranium(s, Fr((.72, 1.80, -3.2)), seed=41, w=.15); geranium(s, Fr((4.48, 1.80, -3.2)), seed=42, w=.15)
+parasol(s, Fr((3.35, 2.25, -9.35), 12), h=2.32, r_=1.25); [s.put('P:e8e8e4:.5:.3', cyl(.03, 2.1, 'y', (x, 1.15, z), 12), 'summer', tess=0) for x, z in ((9.7, -4.6), (9.7, -10.6))]; laundry(s, (9.7, 2.1, -4.6), (9.7, 2.1, -10.6))
+for p in s.nodes['summer']['parts']: p[4] = False
 print('tris', s.count(), 'build %.1f s' % (time.time() - t0)); ALB = lambda m: (.78, .82, .88) if m in ('SNOW', 'GROUND') else (.5, .45, .4)
 s.bake_gi(s.lights, int(os.environ.get('SPP', 24)), ALB, skip=('GLASS', 'CURTAIN', 'ICICLE', 'FAKE', 'CABLE', 'FAR')); s.export(OUT); print('done %.1f s' % (time.time() - t0))

@@ -38,5 +38,5 @@ export class Creature {
   restW(n) { this._rw ||= {}; if (!this._rw[n]) { const q = new THREE.Quaternion(); let k = n; const ch = []; while (k && this.rest[k]) { ch.push(this.rest[k].q); const i = this.I.bones.find(b => b[0] === k)[1]; k = i < 0 ? null : this.I.bones[i][0]; } for (const c of ch.reverse()) q.multiply(c); this._rw[n] = q; } return this._rw[n]; }
   aim(B, from, to) { q1.setFromUnitVectors(from.normalize(), to.normalize()); B.getWorldQuaternion(q2).premultiply(q1); B.parent.getWorldQuaternion(q4).invert(); B.quaternion.copy(q4.multiply(q2)); }
   strike(i = 0, d = .7) { const a = this.arms[i % Math.max(1, this.arms.length)]; if (a) a.hit = { t: 0, d }; }
-  dispose() { this.o.removeFromParent(); this.mat.skin.dispose(); this.mat.eye.dispose(); }
+  dispose() { this.o.removeFromParent(); this.o.traverse(o => o.skeleton?.dispose()); this.mat.skin.dispose(); this.mat.eye.dispose(); }
 }

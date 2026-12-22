@@ -14,8 +14,8 @@ export const CFG = {
   mu: { dry: .9, wet: .65, snow: .35, ice: .15 },
   siegeCaps: { hi: [8, 12, 16], lo: [6, 8, 10] },
   heroes: ['marga', 'lawrence', 'lyubomir', 'stefan', 'danche', 'milena', 'dida', 'simona'],
-  names: { marga: 'Маргарита', lawrence: 'Лорънс', lyubomir: 'Любомир', stefan: 'Стефан', danche: 'Данче', milena: 'Милена', dida: 'Дида', simona: 'Симона', mayor: 'Кметицата', medic1: 'Спешна помощ', medic2: 'Спешна помощ', rival: 'Шофьорът', chauffeur: 'Шофьор', vanche: 'Ванче', crew1: 'Свитата', crew2: 'Свитата', crew3: 'Свитата', crew4: 'Свитата', crew5: 'Свитата', warden: 'Пазителя на клозета' },
-  colors: { marga: '#ff8a6b', lawrence: '#8fc7ff', lyubomir: '#d9b56a', stefan: '#8fe08a', danche: '#ff86c8', milena: '#e0c4ff', dida: '#ffd84f', simona: '#7ad9ff', mayor: '#ffffff', medic1: '#ff6a5a', medic2: '#ff6a5a', rival: '#ffb27a', vanche: '#b9ffb0', warden: '#c2d65a' },
+  names: { marga: 'Маргарита', lawrence: 'Лорънс', lyubomir: 'Любомир', stefan: 'Стефан', danche: 'Данче', milena: 'Милена', dida: 'Дида', simona: 'Симона', mayor: 'Кметицата', medic1: 'Спешна помощ', medic2: 'Спешна помощ', rival: 'Шофьорът', chauffeur: 'Шофьор', vanche: 'Ванче', neighbour: 'Комшията', crew1: 'Свитата', crew2: 'Свитата', crew3: 'Свитата', crew4: 'Свитата', crew5: 'Свитата', warden: 'Пазителя на клозета' },
+  colors: { marga: '#ff8a6b', lawrence: '#8fc7ff', lyubomir: '#d9b56a', stefan: '#8fe08a', danche: '#ff86c8', milena: '#e0c4ff', dida: '#ffd84f', simona: '#7ad9ff', mayor: '#ffffff', medic1: '#ff6a5a', medic2: '#ff6a5a', rival: '#ffb27a', vanche: '#b9ffb0', neighbour: '#c9d2dc', warden: '#c2d65a' },
   hp: { marga: 300, stefan: 260, danche: 240, lawrence: 220, milena: 180, dida: 250, simona: 230, lyubomir: 220, rival: 170, crew: 90 }
 };
 export const TIERS = {
