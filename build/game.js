@@ -45866,6 +45866,7 @@ var init_actor = __esm({
       setVis(v15) {
         this.hidden = !v15;
         this.o.visible = v15;
+        this._nh = false;
       }
       headPos(out = V()) {
         return this.b.head.getWorldPosition(out).add(v6.set(0, 0.07 * this.scale, 0));
@@ -51718,18 +51719,27 @@ async function rage(S3, c2) {
     k2.shot({ p: () => rel(car, 3.6, 1.35, 2.3), t: m3, fov: 38, dof: 0.5, hand: 0.5, stiff: 9 });
     m3.face("rage");
     await alight(G4, k2, m3, car, "FL");
-    const pan = G4.prop("pan");
-    m3.attach(pan, "R", { p: [0, 0.02, 0], r: [-Math.PI / 2, 0, 0], g: "grip" });
-    G4.audio.at(m3.pos, "pan", 0.8);
     hop(G4, r3, rv, "FL");
     rv.door("door_FL", 1);
     r3.face("angry");
     r3.turnTo = Math.atan2(m3.pos.x - r3.pos.x, m3.pos.z - r3.pos.z);
     m3.turnTo = Math.atan2(r3.pos.x - m3.pos.x, r3.pos.z - m3.pos.z);
+    r3.yaw = r3.turnTo;
+    m3.yaw = m3.turnTo;
     k2.close(r3, { yaw: -0.55, fov: 34, dist: 1.5, dy: -0.05 });
     await k2.say("rival_1", { look: m3, gest: "argue1" });
-    k2.close(m3, { yaw: -0.45, fov: 32, dist: 1.25 });
+    k2.close(m3, { yaw: 0.62, fov: 34, dist: 1.45 });
     await k2.say("rr_m1", { look: r3, gest: "argue2" });
+    {
+      const d2 = m3.pos.clone().sub(r3.pos).setY(0).normalize(), pan = G4.prop("pan");
+      k2.shot({ p: m3.pos.clone().addScaledVector(d2, -2.7).add(V10(d2.z * 0.55, 1.02, -d2.x * 0.55)), t: () => m3.chestPos(V10()), fov: 40, dof: 0.4, hand: 0.5, push: 0.25 });
+      await k2.wait(0.35);
+      m3.attach(pan, "R", { p: [0, 0.02, 0], r: [-Math.PI / 2, 0, 0], g: "grip" });
+      m3.play("rage", { mask: "upper", fade: 0.15 });
+      m3.face("rage");
+      G4.audio.at(m3.pos, "pan", 1);
+      await k2.wait(1.25);
+    }
   }, () => {
     if (m3.car) hop(G4, m3, car, "FL");
     if (r3.car) hop(G4, r3, rv, "FL");
@@ -52288,7 +52298,7 @@ async function play(G4, o2 = {}) {
   }
   ride.radio = 1;
   S3.free();
-  G4.ui.toast(G4.input.touch ? "\u0413\u0430\u0437 \u0438 \u0441\u043F\u0438\u0440\u0430\u0447\u043A\u0430 \u0432\u0434\u044F\u0441\u043D\u043E, \u0432\u043E\u043B\u0430\u043D \u0432\u043B\u044F\u0432\u043E" : "W/S \u0433\u0430\u0437 \u0438 \u0441\u043F\u0438\u0440\u0430\u0447\u043A\u0430 \xB7 A/D \u0432\u043E\u043B\u0430\u043D \xB7 Space \u0440\u044A\u0447\u043D\u0430 \xB7 V \u043A\u0430\u043C\u0435\u0440\u0430 \xB7 R \u0440\u0430\u0434\u0438\u043E", 6);
+  G4.ui.toast(G4.input.touch ? G4.settings.steer === "tilt" ? "\u0413\u0430\u0437 \u0438 \u0441\u043F\u0438\u0440\u0430\u0447\u043A\u0430 \u0441 \u043F\u0440\u044A\u0441\u0442, \u0437\u0430\u0432\u0438\u0432\u0430\u043D\u0435 \u0441 \u043D\u0430\u043A\u043B\u0430\u043D\u044F\u043D\u0435" : G4.settings.lefty ? "\u0413\u0430\u0437 \u0438 \u0441\u043F\u0438\u0440\u0430\u0447\u043A\u0430 \u0432\u043B\u044F\u0432\u043E, \u0432\u043E\u043B\u0430\u043D \u0432\u0434\u044F\u0441\u043D\u043E" : "\u0413\u0430\u0437 \u0438 \u0441\u043F\u0438\u0440\u0430\u0447\u043A\u0430 \u0432\u0434\u044F\u0441\u043D\u043E, \u0432\u043E\u043B\u0430\u043D \u0432\u043B\u044F\u0432\u043E" : "W/S \u0433\u0430\u0437 \u0438 \u0441\u043F\u0438\u0440\u0430\u0447\u043A\u0430 \xB7 A/D \u0432\u043E\u043B\u0430\u043D \xB7 Space \u0440\u044A\u0447\u043D\u0430 \xB7 V \u043A\u0430\u043C\u0435\u0440\u0430 \xB7 R \u0440\u0430\u0434\u0438\u043E", 6);
 }
 function convoy(S3) {
   const { G: G4, R: R11, ride, tf, car, P: P3 } = S3;
@@ -58612,7 +58622,7 @@ var init_original = __esm({
         const t3 = TASKS.find((q8) => q8[0] === k2);
         if (this.count(k2) === t3[2]) {
           this.G.audio.play("fanfare", { gain: 0.45 });
-          this.G.ui.toast(`\u0413\u043E\u0442\u043E\u0432\u043E: ${t3[1].toLowerCase()} (${this.nDone()}/${TASKS.length})`, 3.2);
+          this.G.ui.toast(`\u0413\u043E\u0442\u043E\u0432\u043E: ${t3[1][0].toLowerCase() + t3[1].slice(1)} (${this.nDone()}/${TASKS.length})`, 3.2);
         }
         this.save();
       }
@@ -82008,6 +82018,7 @@ var Touch = class {
   }
   layout() {
     if (!this.mode) return;
+    this.co?.classList.toggle("lefty", !!this.G.settings.lefty);
     const S3 = this.G.settings, w2 = innerWidth, h3 = innerHeight, k2 = this.k = S3.touchScale * clamp3(Math.min(w2, h3) / 400, 0.8, 1.32), L3 = S3.lefty ? "left" : "right", O2 = S3.lefty ? "right" : "left";
     const pr = this.pr ||= el("div", "sprobe", this.r), q8 = getComputedStyle(pr);
     this.sl = parseFloat(q8.paddingLeft) || 0;
@@ -84713,6 +84724,7 @@ var Game = class {
     if (!this.loading && this.level) {
       this.engine.adapt(rdt);
       this.eye(rdt);
+      this.clearView();
       this.engine.render(rdt, this.time);
     }
     this.input.end();
@@ -84724,6 +84736,22 @@ var Game = class {
     this._sh = sh;
     (this._cp ||= V14()).copy(c2);
     this.engine.room(r3, dt2, cut2);
+  }
+  // in small rooms somebody can stand right in front of the lens: leave them out of the picture until they move away
+  clearView() {
+    const c2 = this.engine.camera.position, on2 = this.mode === "play" && !this.cine.active;
+    for (const a2 of this.actors) {
+      if (a2.hidden || a2.isCreature || !a2.b?.head) continue;
+      let n3 = false;
+      if (on2 && a2 !== this.player.a && !a2.car && a2._d < 5) {
+        const h3 = a2.headPos(pv), y3 = clamp2(c2.y, a2.pos.y + 0.3, h3.y), k2 = (h3.y - y3) / Math.max(0.4, h3.y - a2.pos.y);
+        n3 = Math.hypot(c2.x - h3.x + (h3.x - a2.pos.x) * k2, c2.y - y3, c2.z - h3.z + (h3.z - a2.pos.z) * k2) < (a2._nh ? 0.56 : 0.46);
+      }
+      if (!!a2._nh !== n3) {
+        a2._nh = n3;
+        a2.o.visible = !n3;
+      }
+    }
   }
   updActors(dt2) {
     const c2 = this.engine.camera.position, T4 = this.engine.T;

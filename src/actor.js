@@ -35,7 +35,7 @@ export class Actor {
   look(t, w = 1) { this.lookT = t; this.lookW2 = t ? w : 0; }
   attach(prop, s = 'R', o = {}) { this.detach(s); this.grip[s].add(prop); prop.position.set(...(o.p || [0, 0, 0])); prop.rotation.set(...(o.r || [0, 0, 0])); prop.scale.setScalar(o.s || 1); prop.visible = true; this.held = this.held || {}; this.held[s] = prop; this.hand(s, o.g || 'grip'); return prop; }
   detach(s = 'R', parent) { const p = this.held?.[s]; if (!p) return null; this.held[s] = null; if (parent) parent.attach(p); else p.removeFromParent(); this.hand(s, 'relax'); return p; }
-  setVis(v) { this.hidden = !v; this.o.visible = v; }
+  setVis(v) { this.hidden = !v; this.o.visible = v; this._nh = false; }
   headPos(out = V()) { return this.b.head.getWorldPosition(out).add(v6.set(0, .07 * this.scale, 0)); }
   chestPos(out = V()) { return this.b.chest2.getWorldPosition(out).add(v6.set(0, .1, 0)); }
   fwd(out = V()) { return out.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); }

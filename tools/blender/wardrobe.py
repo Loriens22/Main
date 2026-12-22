@@ -16,7 +16,7 @@ def armlab(ch, C):   # 0 front, 1 back torso, 2/3 left sleeve up/down, 4/5 right
     for S_, o in (('L', 2), ('R', 4)):
         A, B, H_ = b.J['arm' + S_], b.J['fore' + S_], b.J['hand' + S_]; sd = (C[:, 0] > 0) if S_ == 'L' else (C[:, 0] < 0); m = (a > .5) & sd; t = np.clip(np.abs(C[:, 0]), 0, 9); X = [abs(A[0]), abs(B[0]), abs(H_[0])]; o_ = np.argsort(X); az = np.interp(t, np.array(X)[o_], np.array([A[2], B[2], H_[2]])[o_]); lab = np.where(m, np.where(C[:, 2] > az, o, o + 1), lab)
     return lab
-def top(ch, name, off, hem, smooth=18, sleeve=None, collar=None, open_=None, size=1024, drape={}, minoff=.008, female=False, sub=1, neckcut=.5, extra_mask=None, hull=None):
+def top(ch, name, off, hem, smooth=18, sleeve=None, collar=None, open_=None, size=1024, drape={}, minoff=.008, female=False, sub=1, neckcut=.5, extra_mask=None, hull=None, snug=None):
     hull = (.6 if off >= .02 and not open_ else .35 if off >= .018 else 0.) if hull is None and not callable(off) else (hull or 0.)
     b = ch.b; V = b.V; hw = b.fw(*HANDS); nk = b.fw('neck', 'head'); lg = b.fw('thighL', 'thighR', 'shinL', 'shinR'); m = (nk < neckcut) & (hw < .5) & (V[:, 1] > hem - .02) & ((b.fw(*TOR, *ARM) > .4) | ((lg > .3) & (V[:, 1] > hem)))
     if sleeve is not None: m &= ~sleeve(b)
@@ -33,7 +33,7 @@ def top(ch, name, off, hem, smooth=18, sleeve=None, collar=None, open_=None, siz
     if drape is not None:
         cu = lambda P: P0(P) + sum(.6 * sm(.07, .03, np.linalg.norm(P - J['hand' + s], axis=1)) for s in 'LR'); q.drape(cu, **{**dict(frames=26, shrink=-.05), **drape})
     q.tidy()
-    if collar: q.collar(collar, lining=not open_)
+    if collar: q.collar(collar, lining=not open_, snug=snug)
     q.hems(); q.weights(5); q.unwrap(lambda C: armlab(ch, C), size); q.raster(); b.cover |= erode(b, m, 3 if not open_ else 5, open_); ch.garments.append(q); return q
 def erode(b, m, n=3, open_=None):
     F = b.F; m = m.copy()

@@ -45,7 +45,7 @@ class Summer extends Home {
     G.ui.mark(m && !this.busy ? m : null, l, '#ffcf6a');
   }
   save() { this.G.save.write(); this.goal(); this.mt = 0; }
-  tick1(k) { const t = TASKS.find(q => q[0] === k); if (this.count(k) === t[2]) { this.G.audio.play('fanfare', { gain: .45 }); this.G.ui.toast(`Готово: ${t[1].toLowerCase()} (${this.nDone()}/${TASKS.length})`, 3.2); } this.save(); }
+  tick1(k) { const t = TASKS.find(q => q[0] === k); if (this.count(k) === t[2]) { this.G.audio.play('fanfare', { gain: .45 }); this.G.ui.toast(`Готово: ${t[1][0].toLowerCase() + t[1].slice(1)} (${this.nDone()}/${TASKS.length})`, 3.2); } this.save(); }
   pause() { const go = f => () => { this.G.resume(); f(); }, L = [['ТУПАНИЦА НА УЛИЦАТА', go(() => this.ask())]]; if (this.o.party) L.push(['КЮЧЕК', go(() => this.party())]); if (this.nDone()) L.push(['ЗАДАЧИТЕ ОТНАЧАЛО', go(() => { this.D.og = blank(); this.leave('again'); })]); return L; }
   leave(next) { if (this.gone) return; this.gone = 1; const { G, W } = this; W.cur = null; if (this.car) this.outCar(1); this.pc?.cancel(); this.pc?.done(); for (const r of this.R) if (!r.off) r.stop(); if (this.sat) { this.p.seat = null; this.p.floorY = null; this.p.place(this.from(this.sat)); this.p.footIK = 1; } this.bowl?.removeFromParent(); this.dropBowl(1); for (const b of this.bot) b?.removeFromParent(); G.player.items = []; G.ui.mark(null); G.ui.prompt(null); G.ui.subtitle(null); G.ui.midHtml(''); G.ui.setAb([]); G.audio.stopLoop('air'); if (!W.dead) for (const a of Object.values(W.A)) reset(a); if (next) G.ui.fade(1, .3); this.done?.(next); }
   // ---------- things to use

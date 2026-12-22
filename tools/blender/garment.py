@@ -110,11 +110,16 @@ class Garment:
         return s
     def compact(s):
         u = np.unique(s.F); mp = -np.ones(len(s.P), int); mp[u] = np.arange(len(u)); s.P = s.P[u]; s.F = mp[s.F]; return s
-    def collar(s, prof, sel=None, front_open=0., lining=True):
+    def collar(s, prof, sel=None, front_open=0., lining=True, snug=None):
         """extrude the neck loop: prof = [(up, out)], relative metres, front_open widens the front"""
         A, bd, E = adj(len(s.P), s.F); L = loops(E); J = s.b.J; nk = J['neck']; l = min(L, key=lambda q: np.linalg.norm(s.P[q].mean(0) - (nk + [0, .02, 0])) + (0 if len(q) > 20 else 9)); base = s.P[l].copy(); c = base.mean(0); out = base - c; out[:, 1] = 0; out /= np.linalg.norm(out, axis=1, keepdims=True) + 1e-9; prev = np.array(l); a = np.clip(out[:, 2], 0, 1); n = len(l); fl = None; lined = False
+        d0 = s.b.dist(base)[0]; um = max(1e-3, max(float(np.max(u(out))) if callable(u) else u for u, _ in prof))
+        def hug(Q, t, k):   # a closed collar follows the neck instead of standing around it like a ring
+            if snug is None: return Q
+            for _ in range(3): d = s.b.dist(Q)[0]; e = np.maximum(d - (d0 * (1 - t) + (snug - k) * t), 0); e = (np.roll(e, 1) + 2 * e + np.roll(e, -1)) / 4; Q = Q - out * e[:, None] * .8
+            return Q
         for up, ou in prof:
-            u = up(out) if callable(up) else up; o = ou(out) if callable(ou) else ou; Q = base + out * np.reshape(o, (-1, 1)) + np.array([0, 1, 0]) * np.reshape(u, (-1, 1)); i0 = len(s.P); s.P = np.concatenate([s.P, Q]); cur = np.arange(i0, i0 + n); f = np.stack([prev, np.roll(prev, -1), np.roll(cur, -1), cur], 1)
+            u = up(out) if callable(up) else up; o = ou(out) if callable(ou) else ou; Q = base + out * np.reshape(o, (-1, 1)) + np.array([0, 1, 0]) * np.reshape(u, (-1, 1)); Q = hug(Q, float(np.clip(np.mean(u) / um * 1.5, 0, 1)), 0.); i0 = len(s.P); s.P = np.concatenate([s.P, Q]); cur = np.arange(i0, i0 + n); f = np.stack([prev, np.roll(prev, -1), np.roll(cur, -1), cur], 1)
             if fl is None:  # consistent winding
                 nb = np.cross(s.P[f[0, 1]] - s.P[f[0, 0]], s.P[f[0, 2]] - s.P[f[0, 0]]); fl = nb @ out[0] < 0
             s.F = np.concatenate([s.F, f[:, ::-1] if fl else f]); prev = cur
@@ -122,7 +127,7 @@ class Garment:
         if lining and t0(prof[-1][1]) <= t0(prof[0][1]) + .012: u0 = float(np.min(prof[-1][0](out) if callable(prof[-1][0]) else prof[-1][0])); o0 = prof[-1][1]; o1 = (lambda q: o0(q) - .008) if callable(o0) else o0 - .008; lined = True; prof2 = [(-.015, o1), (-.05, o1)]
         else: prof2 = []
         for up, o_ in prof2:
-            o = o_(out) if callable(o_) else o_; Q = base + out * np.reshape(o, (-1, 1)) + np.array([0, up, 0]); i0 = len(s.P); s.P = np.concatenate([s.P, Q]); cur = np.arange(i0, i0 + n); f = np.stack([prev, np.roll(prev, -1), np.roll(cur, -1), cur], 1); s.F = np.concatenate([s.F, f[:, ::-1] if fl else f]); prev = cur
+            o = o_(out) if callable(o_) else o_; Q = base + out * np.reshape(o, (-1, 1)) + np.array([0, up, 0]); Q = hug(Q, 1., .006); i0 = len(s.P); s.P = np.concatenate([s.P, Q]); cur = np.arange(i0, i0 + n); f = np.stack([prev, np.roll(prev, -1), np.roll(cur, -1), cur], 1); s.F = np.concatenate([s.F, f[:, ::-1] if fl else f]); prev = cur
         return s
     def tidy(s, rmax=.14):
         """cuffs and ankles: make small open loops planar and round"""
