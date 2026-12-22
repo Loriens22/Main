@@ -77,7 +77,7 @@ export class Game {
   async awake() { try { if (navigator.wakeLock && !this.wl && this.input.touch) { this.wl = await navigator.wakeLock.request('screen'); this.wl.addEventListener('release', () => { this.wl = null; }); } } catch { /* not allowed */ } }
   applySettings() { this.audio.apply(); this.ui.size(); }
   setTier() { const t = this.settings.tier, n = t === 'auto' ? this.auto : t, o = this.engine.T; if (n === this.engine.tierName) return; this.engine.setTier(n); this.engine.setScene(this.level.scene); if (TIERS[n].mesh !== this.meshTier || TIERS[n].tex !== o.tex || !!TIERS[n].low !== !!o.low) this.ui.toast('Пълното качество влиза след презареждане на страницата.', 4); this.fx && (this.lib.a2c = TIERS[n].msaa > 0); }
-  async setCue(f) { await putCue(f.name, f); this.ownCue = f.name; this.cueBlob = f; }
+  async setCue(f) { await putCue(f.name, f); this.audio.buf.delete('own'); this.ownCue = f.name; this.cueBlob = f; }
   _B(o) { const b = new THREE.Box3().setFromObject(o); return [b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z]; }
   heroKind() { return this.player.a?.kind; }
 }

@@ -85102,6 +85102,7 @@ var Game = class {
   }
   async setCue(f3) {
     await putCue(f3.name, f3);
+    this.audio.buf.delete("own");
     this.ownCue = f3.name;
     this.cueBlob = f3;
   }
