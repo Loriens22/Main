@@ -8,7 +8,7 @@ Everything on screen and every line of dialogue is in Bulgarian, with optional E
 ## Play
 
 Open the published page in a current Chrome, Edge, Firefox or Safari with WebGL 2. No account or install is needed.
-On a phone, "Add to Home Screen" opens it full screen. The first load downloads roughly 60-150 MB depending on the quality preset; later stages load as you reach them.
+On a phone, "Add to Home Screen" opens it full screen. The title downloads about 42 MB on the phone presets and 81 MB on Ultra; later chapters load as you reach them. The browser keeps the files for next time.
 
 | Chapter | What you do |
 | --- | --- |

@@ -8,13 +8,13 @@ Built from scratch (no code or assets from earlier versions). Runtime: Three.js 
 - Fictional plates and house numbers only. No Street View imagery.
 - Public build uses an ORIGINAL instrumental cue for the Moskvich scene; player can load their own MP3 locally (IndexedDB).
 - Combat = knockouts, never gore. Pregnancy = dialogue only. Danche's dentures = individual magic prop.
-- Dialogue text is verbatim from the directive (src/dialogue.js).
+- Dialogue text is verbatim from the directive (src/lines.js).
 
 ## Conventions
 - Metres, Y-up in runtime, characters and vehicles face +Z. Vehicle driver (left) = +X.
 - Blender: Z-up, facing -Y (exporter converts).
-- Material names in GLBs start with `M_` and are resolved by src/materials.js (tileable KTX2 sets). Lightmaps = 2nd UV.
-- Empties: `mk_*` markers. Meshes `COL_*` = collision only. `HG_*` = hinged node (origin at hinge).
+- Level meshes share array-textured materials from src/materials.js; the texture layer, roughness and metal are stored per vertex, and so is baked light (sky and lamps).
+- Marks, doors, lamps and rooms are in the level's `.json`, collision in `.col.bin`, the walkable grid in `.nav.bin`.
 - Characters: one skeleton for everybody, rest-pose bone rotations = identity (world aligned), so clips are shared.
 - Timers use active gameplay time only.
 
