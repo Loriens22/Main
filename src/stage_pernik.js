@@ -1,11 +1,11 @@
 // Pernik: one loaded street, house and yard shared by the arrival, the dinner, the family war, free time at home and the outhouse siege.
 import * as THREE from 'three'; import { sit, sitDown, standUp, rise, alight, cases, CASE, carry, put, steam, flies, smoke, exhaust, spray, tracks, clamp, smooth, lerp } from './stagekit.js'; import { U } from './materials.js'; import { applyProp } from './materials.js';
-import { War } from './war.js'; import { home } from './home.js'; import { siege, capture, cleanup } from './siege.js';
+import { War, extras } from './war.js'; import { home } from './home.js'; import { siege, capture, cleanup } from './siege.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random, UP = V(0, 1, 0);
 export const INSIDE = [[-4.15, .55, -18.95, 4.15, 9, -8.1], [1.72, .1, -35, 3.08, 2.45, -33.36]];
 const CAST = ['marga', 'stefan', 'danche', 'lawrence', 'milena'], ID = { m: 'marga', s: 'stefan', d: 'danche', w: 'lawrence', n: 'milena' };
 export async function play(G, st) {
-  const L = await G.load('pernik', { chars: CAST, vehs: ['audi', 'lada', 'sedan', 'hatch'] }, 'Към Перник…'); const W = world(G, L, st); await G.warm(); const F = { ny04: scene('ny04', ny04, 'ARRIVAL', 'ny05'), ny05: scene('ny05', ny05, 'DINNER', 'ny06'), ny06: scene('ny06', ny06, 'DINNER', 'war'), war: (g, w) => new War(g, w).play(), home, siege, capture, cleanup };
+  const L = await G.load('pernik', { chars: CAST, vehs: ['audi', 'lada', 'sedan', 'hatch'] }, 'Към Перник…'); const W = world(G, L, st); await G.warm(); G.after(1.5, () => extras(G).catch(() => 0)); const F = { ny04: scene('ny04', ny04, 'ARRIVAL', 'ny05'), ny05: scene('ny05', ny05, 'DINNER', 'ny06'), ny06: scene('ny06', ny06, 'DINNER', 'war'), war: (g, w) => new War(g, w).play(), home, siege, capture, cleanup };
   let s = st; while (s && !W.dead) { if (G.save.d.stage !== s) G.save.stage(s); W.st = s; s = await F[s](G, W); }
 }
 const scene = (id, f, phase, next) => async (G, W) => { const ok = await G.cine.run(id.toUpperCase(), c => f(G, c, W), () => END[id](G, W), { keep: true, black: true, phase }); return ok && !W.dead ? next : null; };
@@ -65,7 +65,7 @@ async function ny04(G, c, W) {
 }
 const END = {
   ny04(G, W) { const { A, L } = W, { m, s, d, w, n } = A; G.ui.fade(1, .2); G.audio.stopLoop('eng'); W.ex?.(); G.hooks.forEach(h => { }); const car = W.audi; for (const a of [m, s, d, w]) { if (a.car) a.car.unseat(a); a.wheelIK = null; } car.manual = false; car.place(L.mark('audi_stop')); car.o.rotation.x = 0; for (const k in car.hinge) if (!car.hinge[k].off) { car.hinge[k].to = 0; car.hinge[k].k = Math.min(car.hinge[k].k, .02); } car.on('head', 0).on('tail', 0).on('warm', 0); car.vib = 0; if (!car.doorBody) doorOff(G, W); G.carBox(car); s.detach('L'); s.detach('R'); W.can?.removeFromParent(); bags(G, W); for (const a of Object.values(A)) reset(a); L.door('gate_front', 0); L.door('door_front', 0); G.ui.bigT(null); },
-  ny05(G, W) { G.ui.fade(0, .4); }, ny06(G, W) { const { A } = W; table(G, W, false); for (const a of Object.values(A)) { a.detach('R'); a.detach('L'); reset(a); } street(G, W); G.ui.fade(1, .2); }
+  ny05(G, W) { G.ui.fade(0, .4); }, ny06(G, W) { const { A } = W; table(G, W, false); for (const a of Object.values(A)) { a.detach('R'); a.detach('L'); reset(a); } street(G, W); W.streeted = 1; G.ui.fade(1, .2); }
 };
 export function reset(a) { if (a.rag) a.rag.free(); if (a.car) a.car.unseat(a); a.stop(null, .05); a.halt(); a.setBase(null); a.basePrev = null; a.seat = null; a.floorY = null; a.fixed = false; a.manual = false; a.turnTo = undefined; a.onPose = null; a.chew = 0; a.headShake = 0; a.leanT[0] = a.leanT[1] = 0; a.breath = 1.7; a.breathA = 1; a.ik.L = a.ik.R = null; a.look(null); a.lookLock = false; a.push = null; a.combat = 0; a.hipY = 0; a.footIK = 1; a.gait.walk = { marga: 'walk_proud', stefan: 'walk_heavy', lawrence: 'walk_sad', milena: 'stroll' }[a.kind] || 'walk'; a.setVis(true); a.face('calm', .6); }
 export function street(G, W) { const { m, s, d, w, n } = W.A; m.place([-1.0, 0, -.4, 90]); d.place([2.4, 0, .3, -95]); s.place([-2.6, 0, -.9, 80]); w.place([1.2, .02, -2.1, 10]); n.place([4.6, .05, -4.2, 0]); for (const a of [m, s, d, w, n]) { const g = W.L.groundAt(a.pos.x, a.pos.z, .1); if (g !== null) a.pos.y = g; } }

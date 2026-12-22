@@ -13,7 +13,7 @@ void main(){ float r = length( u ), A = 0.; vec3 L = ( uSky * .9 + uSun * .5 + u
  if ( t < 1.5 || t > 7.5 ) { vec2 q = u * 1.7 + vb.w * 17.; float f = n( q + uT * .12 ) * .55 + n( q * 2.3 - uT * .2 ) * .3 + n( q * 5.1 ) * .15; A = smoothstep( 1., .15, r + ( f - .5 ) * .95 ) * ( .55 + .6 * f ); if ( t > 7.5 ) { C *= .7 + .7 * f; L = max( L, vec3( .30 ) ); } C *= L * ( .82 + .4 * ( u.y * .5 + .5 ) ); }
  else if ( t < 2.5 ) { A = pow( max( 0., 1. - r ), 2. ); add = 1.; } else if ( t < 3.5 ) { A = smoothstep( 1., .7, r ); C *= L * ( .5 + .9 * smoothstep( .5, .0, length( u - vec2( -.3, .35 ) ) ) ); } else if ( t < 4.5 ) { A = smoothstep( .16, .0, abs( r - .84 ) ); add = 1.; } else if ( t < 5.5 ) { A = step( max( abs( u.x ) * 1.2 + abs( u.y ) * .5, abs( u.y ) ), .8 ); C *= L * ( .6 + .5 * u.y ); }
  else if ( t < 6.5 ) { float an = atan( u.y, u.x ); float st = r * ( 1. + .55 * cos( an * 5. ) ); A = smoothstep( .75, .62, st ); add = .3; } else { A = pow( max( 0., 1. - r ), 3. ); add = 1.; }
- A *= al; if ( A < .004 ) discard; float fg = 1. - exp( - vd * vd * .00002 ); C = mix( C, fogC * ( 1. - add ), fg ); gl_FragColor = vec4( C * A, A * ( 1. - add ) );
+ A *= al; if ( t < 1.5 || t > 7.5 ) A *= smoothstep( .3, 2.2, vd ); if ( A < .004 ) discard; float fg = 1. - exp( - vd * vd * .00002 ); C = mix( C, fogC * ( 1. - add ), fg ); gl_FragColor = vec4( C * A, A * ( 1. - add ) );
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` }); this.mesh = new THREE.Mesh(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 8;

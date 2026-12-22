@@ -43,7 +43,7 @@ export class Ride { // the Audi on the route: physics, barriers, collisions, cam
   }
 }
 // weather and light along the route
-class Weather {
+export class Weather {
   constructor(G, R) { this.G = G; this.R = R; this.k = ''; } set(s, force) { let i = 0; while (i < WX.length - 2 && WX[i + 1][0] <= s) i++; const [a, A] = WX[i], [b, B] = WX[i + 1], t = A === B ? 0 : Math.round(clamp((s - a) / (b - a), 0, 1) * 12) / 12, k = A + B + t; if (k !== this.k || force) { this.k = k; const e = this.G.engine; e.skyName = A; e.setSky(SKY[A], B, t); const L = clamp((e.skyP.lamp - .5) / .5, 0, 1) * prof(s, 8); this.R.clr.value.w = L; } const sn = { rday: .16, rover: 1.7, rgold: .35, rdusk: .9 }; this.G.fx.snowOn = Math.min(1, lerp(sn[A], sn[B], t)); this.snow = lerp(sn[A], sn[B], t); this.R.ovc.value = lerp(A === 'rover' ? 1 : 0, B === 'rover' ? 1 : 0, t); this.dark = clamp((this.G.engine.skyP.lamp - .5) / .6, 0, 1); }
 }
 export async function play(G, o = {}) {

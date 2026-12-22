@@ -16,14 +16,14 @@ const HAIR_PARS = direct(s => s
 const head = (sh, pars, a, b = '') => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + a).replace('#include <lights_physical_pars_fragment>', pars).replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + b); };
 const f90 = (sh, v) => { sh.fragmentShader = sh.fragmentShader.replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\n\tmaterial.specularF90 = ${v};`); };
 // shared tail: interior ambient (x sky, y lamp), lamp direction, status aura rim and Simona's blue half
-const tail = (m, lib) => {
+const tail = (m, lib, rk = 1) => {
   const f = m.onBeforeCompile, key = m.customProgramCacheKey?.() ?? ''; m.onBeforeCompile = sh => { f?.call(m, sh); sh.uniforms.uAmb = lib.amb; sh.uniforms.uLD = lib.lampD; sh.uniforms.uAura = lib.aura; sh.uniforms.uBlue = lib.blue; sh.uniforms.uLampC = U.uLamp; sh.uniforms.uT = U.uTime;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = vec3( position );').replace('#include <skinning_vertex>', '#include <skinning_vertex>\n#ifdef USE_SKINNING\n vRest = ( bindMatrix * vec4( position, 1. ) ).xyz;\n#endif');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec4 uAmb, uAura; uniform vec3 uLD, uLampC; uniform float uBlue, uT; varying vec3 vRest;').replace('#include <aomap_fragment>', `#include <aomap_fragment>
 	{ vec3 wN = inverseTransformDirection( normal, viewMatrix ); reflectedLight.indirectDiffuse *= uAmb.x; reflectedLight.indirectSpecular *= mix( .22, 1., uAmb.x ); float wr = .38 + .85 * saturate( dot( wN, uLD ) * .72 + .28 ); reflectedLight.indirectDiffuse += material.diffuseColor * uLampC * uAmb.y * wr; }`)
-    .replace('#include <opaque_fragment>', `{ float rim = pow( 1. - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.2 ); outgoingLight = mix( outgoingLight, outgoingLight * ( .45 + uAura.rgb ), uAura.a * .55 ) + uAura.rgb * rim * uAura.a * ( .8 + .3 * sin( uT * 6. ) ); if ( uBlue > .001 ) { float side = smoothstep( -.02, .05, vRest.x + .02 * sin( vRest.y * 40. ) ); float vn = abs( sin( vRest.y * 38. + sin( vRest.x * 55. + uT ) * 2.2 + sin( vRest.z * 47. ) * 1.7 ) ); float br = pow( 1. - vn, 9. ) * .9 + rim * .8; vec3 bl = vec3( .05, .32, 1. ); outgoingLight = mix( outgoingLight, outgoingLight * vec3( .35, .6, 1.5 ) + bl * ( .10 + br * ( 1.2 + .8 * sin( uT * 5. - vRest.y * 7. ) ) ), side * uBlue ); } }
+    .replace('#include <opaque_fragment>', `{ float rim = pow( 1. - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.2 ) * ${rk.toFixed(2)}; outgoingLight = mix( outgoingLight, outgoingLight * ( .45 + uAura.rgb ), uAura.a * .55 ) + uAura.rgb * rim * uAura.a * ( .8 + .3 * sin( uT * 6. ) ); if ( uBlue > .001 ) { float side = smoothstep( -.02, .05, vRest.x + .02 * sin( vRest.y * 40. ) ); float vn = abs( sin( vRest.y * 38. + sin( vRest.x * 55. + uT ) * 2.2 + sin( vRest.z * 47. ) * 1.7 ) ); float br = pow( 1. - vn, 9. ) * .9 + rim * .8; vec3 bl = vec3( .05, .32, 1. ); outgoingLight = mix( outgoingLight, outgoingLight * vec3( .35, .6, 1.5 ) + bl * ( .10 + br * ( 1.2 + .8 * sin( uT * 5. - vRest.y * 7. ) ) ), side * uBlue ); } }
 #include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => key + '|t';
+  m.customProgramCacheKey = () => key + '|t' + rk;
 };
 export function setupCharacterMaterials(root, lib) {
   // lib: { strands: Texture, detail: name -> normal Texture, skinDetail?: Texture }
@@ -61,7 +61,7 @@ export function setupCharacterMaterials(root, lib) {
         m.customProgramCacheKey = () => 'cloth' + (u.detail === 'nylon');
       }
     }
-    if (n !== 'BROWS' && n !== 'LASHES' && lib.amb) tail(m, lib); m.needsUpdate = true; done.set(src, m); o.material = m;
+    if (n !== 'BROWS' && n !== 'LASHES' && lib.amb) tail(m, lib, /HAIR/.test(n) ? .12 : 1); m.needsUpdate = true; done.set(src, m); o.material = m;
   });
   return root;
 }
