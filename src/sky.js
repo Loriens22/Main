@@ -32,7 +32,7 @@ float n( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * 
 float fb( vec2 p ){ float a = .5, s = 0.; for( int i = 0; i < 5; i ++ ){ s += a * n( p ); p = p * 2.07 + 3.1; a *= .5; } return s; }
 void main(){ vec3 v = normalize( d ); float y = v.y; vec3 c;
  float up = max( y, 0. ); c = mix( hor, zen, pow( up, .55 ) ); float mu = max( dot( v, sd ), 0. );
- c += sunc * ( pow( mu, 6. ) * .10 + pow( mu, 40. ) * .22 + pow( mu, 900. ) * ( 1. - cover ) * 9. * ( 1. - env ) );
+ c += sunc * ( pow( mu, 6. ) * .10 + pow( mu, 40. ) * .22 + ( smoothstep( .99990, .99996, mu ) * 16. + pow( mu, 2600. ) * 1.3 + pow( mu, 260. ) * .28 ) * ( 1. - cover ) * ( 1. - env ) );
  if ( stars > 0. && y > 0. && env < .5 ){ vec2 q = v.xz / ( y + .35 ) * 160.; vec2 id = floor( q ); float s = h( id ); vec2 o = fract( q ) - .5; c += step( .987, s ) * smoothstep( .16, .0, length( o ) ) * stars * ( .5 + .5 * s ) * up; }
  if ( y > -.02 ){ vec2 q = v.xz / ( up + .16 ); vec2 w = vec2( t * .006, t * .0025 ); float a = fb( q * .9 + w ), b = fb( q * 2.3 - w * 1.4 + a * 1.2 ); float m = smoothstep( 1. - cover, 1.25 - cover * .75, a * .65 + b * .5 + .12 ); float den = smoothstep( .35, .85, b + a * .4 ); vec3 cc = mix( cloud, dark, den * ( .35 + .5 * up ) ) + sunc * pow( mu, 5. ) * .16 * ( 1. - den ); c = mix( c, cc, m * smoothstep( -.02, .14, y ) * .95 ); }
  c = mix( c, mix( hor, gnd, .7 ), smoothstep( .015, -.10, y ) ); gl_FragColor = vec4( c, 1. );

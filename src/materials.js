@@ -116,8 +116,8 @@ export const SPECIAL = {
   LEAF: () => bake(std({ color: 0x2c4a24, roughness: .75, side: THREE.DoubleSide }), { ...MV, snow: '.8', col: 'diffuseColor.rgb = vTn * ( .7 + .6 * h21( floor( vUvw * 3. ) ) );', light: 'reflectedLight.indirectDiffuse += diffuseColor.rgb * .05 * gBSky; if ( uSnow < .5 ) reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( 1.1, 1.25, .55 ) * uSunC * .16 * gBSky;' })
 };
 // ---------------------------------------------------------------- vehicles
-const DIRT = (amt) => `{ float n = fb2( vWP.xy * 3.3 + vWP.z * 2.1 ), n2 = fb2( vec2( vWP.z * 9. + vWP.x * 7., vWP.y * 2.2 ) ); float low = smoothstep( .92, .10, vWP.y + ( n - .5 ) * .35 ); gDirt = saturate( low * ( .35 + .65 * n2 ) * uDirt * ${amt} ); vec3 dc = mix( vec3( .15, .14, .125 ), vec3( .33, .325, .32 ), n * .7 ); diffuseColor.rgb = mix( diffuseColor.rgb, dc, gDirt );
- float sn = smoothstep( .55, .86, normalize( vWN ).y + ( fb2( vWP.xz * 4. ) - .5 ) * .5 ) * uRoof; gSnow = max( gSnow, sn * smoothstep( .3, .6, gBSky ) ); diffuseColor.rgb = mix( diffuseColor.rgb, uSnowCol, gSnow ); }`;
+const DIRT = (amt, ext = '1.') => `{ float n = fb2( vWP.xy * 3.3 + vWP.z * 2.1 ), n2 = fb2( vec2( vWP.z * 9. + vWP.x * 7., vWP.y * 2.2 ) ); float low = smoothstep( .92, .10, vWP.y + ( n - .5 ) * .35 ); gDirt = saturate( low * ( .35 + .65 * n2 ) * uDirt * ${amt} ); vec3 dc = mix( vec3( .15, .14, .125 ), vec3( .33, .325, .32 ), n * .7 ); diffuseColor.rgb = mix( diffuseColor.rgb, dc, gDirt );
+ float sn = smoothstep( .55, .86, normalize( vWN ).y + ( fb2( vWP.xz * 4. ) - .5 ) * .5 ) * uRoof * ${ext}; gSnow = max( gSnow, sn * smoothstep( .3, .6, gBSky ) ); diffuseColor.rgb = mix( diffuseColor.rgb, uSnowCol, gSnow ); }`;
 export const LAMPS = { head: 0, tail: 1, ind: 2, rev: 3, blue: 4, beacon: 5, radio: 6, warm: 7 };
 export function setupVehicle(root, M, o = {}) {
   // returns { uPaint, uDirt, uRoof, uLampI (Float32Array 8), uAmb (sky, lamp) } shared by all meshes of this vehicle
@@ -127,8 +127,8 @@ export function setupVehicle(root, M, o = {}) {
     if (!q.isMesh) return; const s = q.material, n = s.name; if (mats[n]) { q.material = mats[n]; return; } let m;
     if (n === 'VEH') {
       m = bake(M.opt.low ? std({ roughness: 1, metalness: 1 }) : new THREE.MeshPhysicalMaterial({ roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: .06 }), { local: 1, uniforms: uni, ...MV, pars: MV.pars + pars + ' float gKind;',
-        col: `${AMB} gKind = vMt.x; diffuseColor.rgb = vTn; bool isP = gKind > .5 && gKind < 2.5; if ( abs( gKind - 1. ) < .3 ) diffuseColor.rgb = mix( uPaint, vTn, uOwn );
- if ( gKind > 3.5 && gKind < 4.5 ) diffuseColor.rgb = aA( vUvw / .4, ${l('upholstery')} ) * vTn * 3. * mix( .55, 1.1, smoothstep( .25, .6, fb2( vWP.xz * 5. + vWP.y * 3. ) ) ); else if ( gKind > 4.5 && gKind < 5.5 ) diffuseColor.rgb = aA( vUvw / .6, ${l('wood_varnish')} ); ${DIRT('vMt.w / 255.')}`,
+        col: `if ( vMt.w < 25. ) gBSky = max( gBSky, .34 ); ${AMB} gKind = vMt.x; diffuseColor.rgb = vTn; bool isP = gKind > .5 && gKind < 2.5; if ( abs( gKind - 1. ) < .3 ) diffuseColor.rgb = mix( uPaint, vTn, uOwn );
+ if ( gKind > 3.5 && gKind < 4.5 ) diffuseColor.rgb = aA( vUvw / .4, ${l('upholstery')} ) * vTn * 3. * mix( .55, 1.1, smoothstep( .25, .6, fb2( vWP.xz * 5. + vWP.y * 3. ) ) ); else if ( gKind > 4.5 && gKind < 5.5 ) diffuseColor.rgb = aA( vUvw / .6, ${l('wood_varnish')} ); ${DIRT('vMt.w / 255.', 'step( .1, vMt.w / 255. )')}`,
         rough: 'roughnessFactor = vMt.y / 255.; if ( isP ) roughnessFactor = .42; roughnessFactor = clamp( mix( roughnessFactor, .85, gDirt ), .04, 1. );', metal: 'metalnessFactor = isP ? .3 : vMt.z / 255.; metalnessFactor *= 1. - gDirt;',
         normal: M.opt.low ? '' : `if ( gKind > 2.5 && gKind < 5.5 ) { vec3 mn = aN( vUvw / ( gKind < 3.5 ? .4 : .5 ), gKind < 3.5 ? ${l('fabric')} : gKind < 4.5 ? ${l('upholstery')} : ${l('wood_varnish')} ); normal = normalize( tbnOf( - vViewPosition, normal, vUvw ) * mn ); } else if ( isP ) { vec2 fp = floor( ( vWP.xz + vWP.y ) * 900. ); normal = normalize( normal + ( vec3( h21( fp ), h21( fp + 3. ), .5 ) - .5 ) * .05 ); }`,
         phys: M.opt.low ? '' : 'material.clearcoat = isP ? 1. - max( gDirt, gSnow ) : gKind > 9.5 ? .8 : 0.;',

@@ -44818,8 +44818,8 @@ function setupVehicle(root, M2, o2 = {}) {
         uniforms: uni,
         ...MV,
         pars: MV.pars + pars + " float gKind;",
-        col: `${AMB} gKind = vMt.x; diffuseColor.rgb = vTn; bool isP = gKind > .5 && gKind < 2.5; if ( abs( gKind - 1. ) < .3 ) diffuseColor.rgb = mix( uPaint, vTn, uOwn );
- if ( gKind > 3.5 && gKind < 4.5 ) diffuseColor.rgb = aA( vUvw / .4, ${l("upholstery")} ) * vTn * 3. * mix( .55, 1.1, smoothstep( .25, .6, fb2( vWP.xz * 5. + vWP.y * 3. ) ) ); else if ( gKind > 4.5 && gKind < 5.5 ) diffuseColor.rgb = aA( vUvw / .6, ${l("wood_varnish")} ); ${DIRT("vMt.w / 255.")}`,
+        col: `if ( vMt.w < 25. ) gBSky = max( gBSky, .34 ); ${AMB} gKind = vMt.x; diffuseColor.rgb = vTn; bool isP = gKind > .5 && gKind < 2.5; if ( abs( gKind - 1. ) < .3 ) diffuseColor.rgb = mix( uPaint, vTn, uOwn );
+ if ( gKind > 3.5 && gKind < 4.5 ) diffuseColor.rgb = aA( vUvw / .4, ${l("upholstery")} ) * vTn * 3. * mix( .55, 1.1, smoothstep( .25, .6, fb2( vWP.xz * 5. + vWP.y * 3. ) ) ); else if ( gKind > 4.5 && gKind < 5.5 ) diffuseColor.rgb = aA( vUvw / .6, ${l("wood_varnish")} ); ${DIRT("vMt.w / 255.", "step( .1, vMt.w / 255. )")}`,
         rough: "roughnessFactor = vMt.y / 255.; if ( isP ) roughnessFactor = .42; roughnessFactor = clamp( mix( roughnessFactor, .85, gDirt ), .04, 1. );",
         metal: "metalnessFactor = isP ? .3 : vMt.z / 255.; metalnessFactor *= 1. - gDirt;",
         normal: M2.opt.low ? "" : `if ( gKind > 2.5 && gKind < 5.5 ) { vec3 mn = aN( vUvw / ( gKind < 3.5 ? .4 : .5 ), gKind < 3.5 ? ${l("fabric")} : gKind < 4.5 ? ${l("upholstery")} : ${l("wood_varnish")} ); normal = normalize( tbnOf( - vViewPosition, normal, vUvw ) * mn ); } else if ( isP ) { vec2 fp = floor( ( vWP.xz + vWP.y ) * 900. ); normal = normalize( normal + ( vec3( h21( fp ), h21( fp + 3. ), .5 ) - .5 ) * .05 ); }`,
@@ -45021,8 +45021,8 @@ float gSnow = 0., gBSky = 1., gBLamp = 0., gCav = 1.; ${NOISE}
       // needles / leaves: cards cut in the shader, with frost on the upper side
       LEAF: () => bake(std({ color: 2902564, roughness: 0.75, side: DoubleSide }), { ...MV, snow: ".8", col: "diffuseColor.rgb = vTn * ( .7 + .6 * h21( floor( vUvw * 3. ) ) );", light: "reflectedLight.indirectDiffuse += diffuseColor.rgb * .05 * gBSky; if ( uSnow < .5 ) reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( 1.1, 1.25, .55 ) * uSunC * .16 * gBSky;" })
     };
-    DIRT = (amt) => `{ float n = fb2( vWP.xy * 3.3 + vWP.z * 2.1 ), n2 = fb2( vec2( vWP.z * 9. + vWP.x * 7., vWP.y * 2.2 ) ); float low = smoothstep( .92, .10, vWP.y + ( n - .5 ) * .35 ); gDirt = saturate( low * ( .35 + .65 * n2 ) * uDirt * ${amt} ); vec3 dc = mix( vec3( .15, .14, .125 ), vec3( .33, .325, .32 ), n * .7 ); diffuseColor.rgb = mix( diffuseColor.rgb, dc, gDirt );
- float sn = smoothstep( .55, .86, normalize( vWN ).y + ( fb2( vWP.xz * 4. ) - .5 ) * .5 ) * uRoof; gSnow = max( gSnow, sn * smoothstep( .3, .6, gBSky ) ); diffuseColor.rgb = mix( diffuseColor.rgb, uSnowCol, gSnow ); }`;
+    DIRT = (amt, ext = "1.") => `{ float n = fb2( vWP.xy * 3.3 + vWP.z * 2.1 ), n2 = fb2( vec2( vWP.z * 9. + vWP.x * 7., vWP.y * 2.2 ) ); float low = smoothstep( .92, .10, vWP.y + ( n - .5 ) * .35 ); gDirt = saturate( low * ( .35 + .65 * n2 ) * uDirt * ${amt} ); vec3 dc = mix( vec3( .15, .14, .125 ), vec3( .33, .325, .32 ), n * .7 ); diffuseColor.rgb = mix( diffuseColor.rgb, dc, gDirt );
+ float sn = smoothstep( .55, .86, normalize( vWN ).y + ( fb2( vWP.xz * 4. ) - .5 ) * .5 ) * uRoof * ${ext}; gSnow = max( gSnow, sn * smoothstep( .3, .6, gBSky ) ); diffuseColor.rgb = mix( diffuseColor.rgb, uSnowCol, gSnow ); }`;
     LAMPS = { head: 0, tail: 1, ind: 2, rev: 3, blue: 4, beacon: 5, radio: 6, warm: 7 };
   }
 });
@@ -45077,7 +45077,7 @@ float n( vec2 p ){ vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3. - 2. * 
 float fb( vec2 p ){ float a = .5, s = 0.; for( int i = 0; i < 5; i ++ ){ s += a * n( p ); p = p * 2.07 + 3.1; a *= .5; } return s; }
 void main(){ vec3 v = normalize( d ); float y = v.y; vec3 c;
  float up = max( y, 0. ); c = mix( hor, zen, pow( up, .55 ) ); float mu = max( dot( v, sd ), 0. );
- c += sunc * ( pow( mu, 6. ) * .10 + pow( mu, 40. ) * .22 + pow( mu, 900. ) * ( 1. - cover ) * 9. * ( 1. - env ) );
+ c += sunc * ( pow( mu, 6. ) * .10 + pow( mu, 40. ) * .22 + ( smoothstep( .99990, .99996, mu ) * 16. + pow( mu, 2600. ) * 1.3 + pow( mu, 260. ) * .28 ) * ( 1. - cover ) * ( 1. - env ) );
  if ( stars > 0. && y > 0. && env < .5 ){ vec2 q = v.xz / ( y + .35 ) * 160.; vec2 id = floor( q ); float s = h( id ); vec2 o = fract( q ) - .5; c += step( .987, s ) * smoothstep( .16, .0, length( o ) ) * stars * ( .5 + .5 * s ) * up; }
  if ( y > -.02 ){ vec2 q = v.xz / ( up + .16 ); vec2 w = vec2( t * .006, t * .0025 ); float a = fb( q * .9 + w ), b = fb( q * 2.3 - w * 1.4 + a * 1.2 ); float m = smoothstep( 1. - cover, 1.25 - cover * .75, a * .65 + b * .5 + .12 ); float den = smoothstep( .35, .85, b + a * .4 ); vec3 cc = mix( cloud, dark, den * ( .35 + .5 * up ) ) + sunc * pow( mu, 5. ) * .16 * ( 1. - den ); c = mix( c, cc, m * smoothstep( -.02, .14, y ) * .95 ); }
  c = mix( c, mix( hor, gnd, .7 ), smoothstep( .015, -.10, y ) ); gl_FragColor = vec4( c, 1. );
@@ -45512,7 +45512,7 @@ function setupCharacterMaterials(root, lib) {
 	#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
 	{ vec3 upv = normalize( ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz + geometryNormal * .55 ), hh = normalize( upv + geometryViewDir ); vec3 t1 = normalize( gHairT + geometryNormal * ( gHairShift - .06 ) ), t2 = normalize( gHairT + geometryNormal * ( gHairShift + .14 ) );
 	float a1 = dot( t1, hh ), a2 = dot( t2, hh ), s1 = sqrt( max( 0., 1. - a1 * a1 ) ), s2 = sqrt( max( 0., 1. - a2 * a2 ) ); // strand sheen from the whole sky
-	reflectedLight.indirectSpecular += getIBLIrradiance( upv ) * ( vec3( .055 ) * pow( s1, 30. ) + ( gHairC * .8 + .012 ) * .30 * pow( s2, 9. ) ); }
+	reflectedLight.indirectSpecular += getIBLIrradiance( upv ) * ( vec3( .042 ) * pow( s1, 24. ) + ( gHairC * .8 + .012 ) * .30 * pow( s2, 9. ) ); }
 	#endif`);
       };
       m3.customProgramCacheKey = () => "hair" + (lib.a2c ? 1 : 0);
@@ -46804,16 +46804,29 @@ var init_road = __esm({
         return A2;
       }
       far() {
-        const n3 = 160, R11 = 1180, rows = 5, P3 = [], N3 = [], I2 = [];
-        const h3 = (a2) => 46 + 235 * Math.max(0, 0.5 + 0.5 * Math.sin(a2 * 1 + 2.2)) * (0.55 + 0.45 * (fbm(a2 * 5, 2) + 0.6)) + 34 * (fbm(a2 * 14, 7) + 0.5);
+        const n3 = 420, R11 = 1180, rows = 13, P3 = [], I2 = [], W2 = Math.PI * 2, rg2 = (x2, y3) => 1 - Math.min(1, Math.abs(fbm(x2, y3)) * 2.6);
+        const h3 = (a2) => {
+          const e3 = Math.max(0, 0.5 + 0.5 * Math.sin(a2 + 2.2));
+          return 40 + 215 * e3 * (0.62 + 0.5 * (fbm(a2 * 4, 2) + 0.4)) + (18 + 34 * e3) * rg2(a2 * 7, 7) + 13 * rg2(a2 * 19, 3) + 5 * rg2(a2 * 47, 5);
+        };
         for (let j2 = 0; j2 < rows; j2++) for (let i2 = 0; i2 <= n3; i2++) {
-          const a2 = i2 / n3 * Math.PI * 2, k2 = j2 / (rows - 1), H2 = h3(i2 === n3 ? 0 : a2) * k2 + (j2 && j2 < rows - 1 ? 10 * fbm(a2 * 30, j2) : 0), rr = R11 - 260 * (1 - k2);
+          const a2 = i2 % n3 / n3 * W2, k2 = j2 / (rows - 1), warp = a2 + 0.05 * fbm(k2 * 3, a2 * 6), H2 = h3(a2) * Math.pow(k2, 1.25) + Math.sin(k2 * Math.PI) * (30 * rg2(warp * 16, k2 * 0.8) + 11 * rg2(warp * 41, k2 * 2) - 16) * (0.35 + h3(a2) / 230), rr = R11 - 330 * (1 - k2) + 26 * fbm(a2 * 23, k2 * 4) * Math.sin(k2 * Math.PI);
           P3.push(Math.sin(a2) * rr, H2 - 30, Math.cos(a2) * rr);
-          N3.push(-Math.sin(a2) * 0.7 + fbm(a2 * 22, j2 * 0.7) * 1.3, 0.55, -Math.cos(a2) * 0.7 + fbm(a2 * 22 + 9, j2 * 0.7) * 1.3);
         }
         for (let j2 = 0; j2 < rows - 1; j2++) for (let i2 = 0; i2 < n3; i2++) {
           const a2 = j2 * (n3 + 1) + i2, b2 = a2 + 1, c2 = a2 + n3 + 1, d2 = c2 + 1;
-          I2.push(a2, b2, c2, b2, d2, c2);
+          I2.push(a2, c2, b2, b2, c2, d2);
+        }
+        const N3 = new Float32Array(P3.length), at = (i2, j2, o2) => {
+          const q8 = (Math.min(rows - 1, Math.max(0, j2)) * (n3 + 1) + (i2 % n3 + n3) % n3) * 3;
+          return o2.set(P3[q8], P3[q8 + 1], P3[q8 + 2]);
+        }, u3 = V3(), v15 = V3(), w2 = V3();
+        for (let j2 = 0; j2 < rows; j2++) for (let i2 = 0; i2 <= n3; i2++) {
+          at(i2 + 1, j2, u3).sub(at(i2 - 1, j2, w2));
+          at(i2, j2 + 1, v15).sub(at(i2, j2 - 1, w2));
+          u3.cross(v15).normalize();
+          if (u3.y < 0) u3.negate();
+          N3.set([u3.x, u3.y, u3.z], (j2 * (n3 + 1) + i2) * 3);
         }
         const g2 = new BufferGeometry();
         g2.setAttribute("position", new Float32BufferAttribute(P3, 3));
@@ -47681,8 +47694,9 @@ var init_vehicle = __esm({
         for (const n3 of this.needles) {
           const t3 = n3.k === "needle_speed" ? Math.abs(sp) * 3.6 / 240 : n3.k === "needle_rpm" ? (this.rpm || 0) / 7e3 : n3.k === "needle_fuel" ? 0.6 : 0.45;
           n3.v = damp2(n3.v, clamp2(t3, 0, 1), 9, dt2);
-          n3.o.rotation.set(-n3.tilt, 0, 0);
-          n3.o.rotateZ(-(lerp3(n3.a0, n3.a1, n3.v + (vb > 0.5 ? Math.sin(this.t * 60) * 0.01 : 0)) - Math.PI / 2));
+          n3.o.rotation.set(n3.tilt, 0, 0);
+          n3.o.rotateZ(-lerp3(n3.a0, n3.a1, n3.v + (vb > 0.5 ? Math.sin(this.t * 60) * 0.01 : 0)));
+          n3.o.rotateX(-n3.tilt);
         }
         if (this.wiper) {
           const a2 = (Math.sin(this.t * 4.6) * 0.5 + 0.5) * 1.5;
@@ -52955,7 +52969,7 @@ var init_stage_road = __esm({
           fov2 = 56 + this.v * 0.38;
           G4.engine.focus.copy(car.pos).add(b17.set(Math.sin(this.yaw) * 8, 0, Math.cos(this.yaw) * 8));
         } else {
-          const drv = this.cm === 1, e3 = drv ? [0.37, 1.135, 0.16] : [-0.02, 1.16, -0.62];
+          const drv = this.cm === 1, e3 = drv ? [0.37, 1.1, 0] : [-0.02, 1.16, -0.62];
           const b2 = car.body;
           b2.updateWorldMatrix(true, false);
           c2.position.set(e3[0] + j2() * 0.4, e3[1] - (b2.position.y || 0) * 0.5 + j2() * 0.4, e3[2]).applyMatrix4(b2.matrixWorld);
@@ -82631,8 +82645,27 @@ var UI2 = class {
     this.btn(m3, "\u0418\u0417\u0411\u041E\u0420 \u041D\u0410 \u0413\u0415\u0420\u041E\u0419", () => this.heroes(true));
     this.btn(m3, "\u041D\u0410\u0421\u0422\u0420\u041E\u0419\u041A\u0418", () => this.settings());
     this.btn(m3, "\u041A\u041E\u041D\u0422\u0420\u041E\u041B\u0418", () => this.controls());
+    this.btn(s2, "\u0418\u0437\u043C\u0438\u0441\u043B\u0435\u043D\u0430 \u0438\u0441\u0442\u043E\u0440\u0438\u044F \xB7 \u0441\u0438\u043D\u0442\u0435\u0437\u0438\u0440\u0430\u043D\u0438 \u0433\u043B\u0430\u0441\u043E\u0432\u0435 \xB7 \u0437\u0430 \u0438\u0433\u0440\u0430\u0442\u0430", () => this.about(), ".foot");
     this.hudOn(false);
     this.touch(null);
+  }
+  lost() {
+    if (this.lostEl) return;
+    const [o2, p2] = this.overlay();
+    this.lostEl = o2;
+    el2("h2", "\u0413\u0440\u0430\u0444\u0438\u043A\u0430\u0442\u0430 \u043F\u0440\u0435\u043A\u044A\u0441\u043D\u0430", p2);
+    el2("p", "", p2).textContent = "\u0423\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E\u0442\u043E \u043E\u0441\u0432\u043E\u0431\u043E\u0434\u0438 \u0432\u0438\u0434\u0435\u043E\u043F\u0430\u043C\u0435\u0442\u0442\u0430. \u0418\u0433\u0440\u0430\u0442\u0430 \u0435 \u0437\u0430\u043F\u0430\u0437\u0435\u043D\u0430 \u0438 \u0449\u0435 \u0441\u0435 \u0432\u044A\u0440\u043D\u0435 \u0441\u0430\u043C\u0430 \u0441\u043B\u0435\u0434 \u043C\u0438\u0433.";
+    const m3 = el2("div.menu", "", p2);
+    this.btn(m3, "\u0417\u0410\u0420\u0415\u0414\u0418 \u041E\u0422\u041D\u041E\u0412\u041E", () => location.reload(), ".pri");
+  }
+  about() {
+    const [, p2] = this.overlay();
+    el2("h2", "\u0417\u0430 \u0438\u0433\u0440\u0430\u0442\u0430", p2);
+    for (const [a2, b2] of [["\u0418\u0441\u0442\u043E\u0440\u0438\u044F\u0442\u0430", "\u041F\u0430\u0440\u043E\u0434\u0438\u044F. \u0413\u0435\u0440\u043E\u0438\u0442\u0435, \u043B\u0438\u0446\u0430\u0442\u0430, \u043D\u043E\u043C\u0435\u0440\u0430\u0442\u0430 \u043D\u0430 \u043A\u043E\u043B\u0438\u0442\u0435 \u0438 \u0430\u0434\u0440\u0435\u0441\u0438\u0442\u0435 \u0441\u0430 \u0438\u0437\u043C\u0438\u0441\u043B\u0435\u043D\u0438 \u0438 \u043D\u0435 \u0438\u0437\u043E\u0431\u0440\u0430\u0437\u044F\u0432\u0430\u0442 \u0438\u0441\u0442\u0438\u043D\u0441\u043A\u0438 \u0445\u043E\u0440\u0430."], ["\u0413\u043B\u0430\u0441\u043E\u0432\u0435\u0442\u0435", "\u0412\u0441\u0438\u0447\u043A\u0438 \u0440\u0435\u043F\u043B\u0438\u043A\u0438 \u0441\u0430 \u0441\u0438\u043D\u0442\u0435\u0437\u0438\u0440\u0430\u043D\u0438 \u043E\u0442 \u043A\u043E\u043C\u043F\u044E\u0442\u044A\u0440 (Supertonic 3). \u041D\u0435 \u0441\u0430 \u0437\u0430\u043F\u0438\u0441\u0438 \u0438 \u043D\u0435 \u0438\u043C\u0438\u0442\u0438\u0440\u0430\u0442 \u0438\u0441\u0442\u0438\u043D\u0441\u043A\u0438 \u0445\u043E\u0440\u0430."], ["\u041C\u0443\u0437\u0438\u043A\u0430\u0442\u0430", "\u0418\u0437\u0446\u044F\u043B\u043E \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u043D\u0430, \u0441\u044A\u0437\u0434\u0430\u0434\u0435\u043D\u0430 \u0437\u0430 \u0438\u0433\u0440\u0430\u0442\u0430. \u041E\u0442 \u201E\u041D\u0430\u0441\u0442\u0440\u043E\u0439\u043A\u0438\u201C \u043C\u043E\u0436\u0435\u0448 \u0434\u0430 \u043F\u0443\u0441\u043D\u0435\u0448 \u0441\u0432\u043E\u0439 MP3 \u0437\u0430 \u0441\u0446\u0435\u043D\u0430\u0442\u0430 \u0441 \u043C\u043E\u0441\u043A\u0432\u0438\u0447\u0430. \u0424\u0430\u0439\u043B\u044A\u0442 \u043E\u0441\u0442\u0430\u0432\u0430 \u0441\u0430\u043C\u043E \u043D\u0430 \u0442\u0432\u043E\u0435\u0442\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E."], ["\u0413\u0440\u0430\u0444\u0438\u043A\u0430\u0442\u0430", "\u041C\u043E\u0434\u0435\u043B\u0438\u0440\u0430\u043D\u0430 \u0432 Blender. \u0422\u0435\u043B\u0430: MakeHuman (CC0). \u0414\u0432\u0438\u0436\u0435\u043D\u0438\u044F: CMU Motion Capture Database, mocap.cs.cmu.edu, \u0441\u044A\u0437\u0434\u0430\u0434\u0435\u043D\u0430 \u0441 \u0444\u0438\u043D\u0430\u043D\u0441\u0438\u0440\u0430\u043D\u0435 \u043E\u0442 NSF EIA-0196217."], ["\u0422\u0435\u0445\u043D\u043E\u043B\u043E\u0433\u0438\u0438", "three.js, Rapier, postprocessing, N8AO. \u0428\u0440\u0438\u0444\u0442\u043E\u0432\u0435 Rubik \u0438 Lobster (OFL). \u041F\u044A\u043B\u043D\u0438\u0442\u0435 \u043B\u0438\u0446\u0435\u043D\u0437\u0438 \u0441\u0430 \u0432 LICENSES.md."]]) {
+      const r3 = el2("div.row", "", p2);
+      el2("b", "", r3).textContent = a2;
+      el2("span", "", r3).textContent = b2;
+    }
   }
   overlay() {
     const o2 = el2("div.ov.on", "", this.r);
@@ -82819,7 +82852,7 @@ var UI2 = class {
       }
       el2("h3", "\u041A\u043B\u0430\u0432\u0438\u0430\u0442\u0443\u0440\u0430", p2);
     }
-    const N3 = { up: "\u041D\u0430\u043F\u0440\u0435\u0434 / \u0433\u0430\u0437", down: "\u041D\u0430\u0437\u0430\u0434 / \u0441\u043F\u0438\u0440\u0430\u0447\u043A\u0430", left: "\u041D\u0430\u043B\u044F\u0432\u043E", right: "\u041D\u0430\u0434\u044F\u0441\u043D\u043E", run: "\u0422\u0438\u0447\u0430\u043D\u0435", jump: "\u0421\u043A\u043E\u043A / \u0440\u044A\u0447\u043D\u0430 \u0441\u043F\u0438\u0440\u0430\u0447\u043A\u0430", attack: "\u0423\u0434\u0430\u0440", heavy: "\u0421\u0438\u043B\u0435\u043D \u0443\u0434\u0430\u0440", block: "\u0411\u043B\u043E\u043A", dodge: "\u0418\u0437\u0431\u044F\u0433\u0432\u0430\u043D\u0435", interact: "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435", ab1: "\u0423\u043C\u0435\u043D\u0438\u0435 1", ab2: "\u0423\u043C\u0435\u043D\u0438\u0435 2", ab3: "\u0423\u043C\u0435\u043D\u0438\u0435 3", ab4: "\u0423\u043C\u0435\u043D\u0438\u0435 4", ab5: "\u0423\u043C\u0435\u043D\u0438\u0435 5", target: "\u0418\u0437\u0431\u043E\u0440 \u043D\u0430 \u0446\u0435\u043B", swap: "\u0421\u043C\u044F\u043D\u0430 \u043D\u0430 \u0433\u0435\u0440\u043E\u0439", camera: "\u041A\u0430\u043C\u0435\u0440\u0430", horn: "\u041A\u043B\u0430\u043A\u0441\u043E\u043D", radio: "\u0420\u0430\u0434\u0438\u043E", lights: "\u0424\u0430\u0440\u043E\u0432\u0435", skip: "\u041F\u0440\u043E\u043F\u0443\u0441\u043D\u0438 \u0441\u0446\u0435\u043D\u0430", pause: "\u041F\u0430\u0443\u0437\u0430" };
+    const N3 = { up: "\u041D\u0430\u043F\u0440\u0435\u0434 / \u0433\u0430\u0437", down: "\u041D\u0430\u0437\u0430\u0434 / \u0441\u043F\u0438\u0440\u0430\u0447\u043A\u0430", left: "\u041D\u0430\u043B\u044F\u0432\u043E", right: "\u041D\u0430\u0434\u044F\u0441\u043D\u043E", run: "\u0422\u0438\u0447\u0430\u043D\u0435", jump: "\u0421\u043A\u043E\u043A / \u0440\u044A\u0447\u043D\u0430 \u0441\u043F\u0438\u0440\u0430\u0447\u043A\u0430", attack: "\u0423\u0434\u0430\u0440", heavy: "\u0421\u0438\u043B\u0435\u043D \u0443\u0434\u0430\u0440", block: "\u0411\u043B\u043E\u043A", dodge: "\u0418\u0437\u0431\u044F\u0433\u0432\u0430\u043D\u0435", interact: "\u0414\u0435\u0439\u0441\u0442\u0432\u0438\u0435", ab1: "\u0423\u043C\u0435\u043D\u0438\u0435 1", ab2: "\u0423\u043C\u0435\u043D\u0438\u0435 2", ab3: "\u0423\u043C\u0435\u043D\u0438\u0435 3", ab4: "\u0423\u043C\u0435\u043D\u0438\u0435 4", ab5: "\u0423\u043C\u0435\u043D\u0438\u0435 5", ab6: "\u0423\u043C\u0435\u043D\u0438\u0435 6", target: "\u0418\u0437\u0431\u043E\u0440 \u043D\u0430 \u0446\u0435\u043B", swap: "\u0421\u043C\u044F\u043D\u0430 \u043D\u0430 \u0433\u0435\u0440\u043E\u0439", camera: "\u041A\u0430\u043C\u0435\u0440\u0430", horn: "\u041A\u043B\u0430\u043A\u0441\u043E\u043D", radio: "\u0420\u0430\u0434\u0438\u043E", lights: "\u0424\u0430\u0440\u043E\u0432\u0435", skip: "\u041F\u0440\u043E\u043F\u0443\u0441\u043D\u0438 \u0441\u0446\u0435\u043D\u0430", pause: "\u041F\u0430\u0443\u0437\u0430" };
     for (const k2 in N3) {
       const r3 = el2("div.row", "", p2);
       el2("span", "", r3).textContent = N3[k2];
@@ -84558,7 +84591,7 @@ var Game = class {
     probe.getExtension("WEBGL_lose_context")?.loseContext();
     const q8 = new URLSearchParams(location.search);
     this.q = q8;
-    const tier = q8.get("tier") || (t3 === "auto" || !TIERS[t3] ? this.auto : t3);
+    const tier = TIERS[q8.get("tier")] && q8.get("tier") || (t3 === "auto" || !TIERS[t3] ? this.auto : t3);
     this.meshTier = TIERS[tier].mesh;
     this.engine = new Engine(cv, tier);
     if (q8.has("noadapt")) this.engine.noAdapt = true;
@@ -84582,7 +84615,7 @@ var Game = class {
     this.loadN = 14;
     this.progress("\u041F\u043E\u0434\u0433\u043E\u0442\u0432\u044F\u043C\u0435 \u0441\u043D\u0435\u0433\u0430\u2026");
     const T4 = this.engine.T;
-    const [arr, ab, am, str] = await Promise.all([this.assets.arrays("tex", Math.min(T4.tex, this.engine.r.capabilities.maxTextureSize), T4.aniso), this.assets.bin("anim/anim.bin"), this.assets.json("anim/anim.json"), this.assets.tex("tex/strands.webp", true), Physics.init(), this.audio.meta0(), MeshoptDecoder.ready, document.fonts?.load("40px Lobster", "\u041B\u0435\u043B\u044F").catch(() => 0)]);
+    const [arr, ab, am, str] = await Promise.all([this.assets.arrays("tex", Math.min(T4.tex, this.engine.r.capabilities.maxTextureSize), T4.aniso), this.assets.bin("anim/anim.bin"), this.assets.json("anim/anim.json"), this.assets.tex("tex/strands.webp", true), Physics.init(), this.audio.meta0(), MeshoptDecoder.ready, document.fonts?.load("40px LGTitle,Lobster", "\u041B\u0435\u043B\u044F \u0413").catch(() => 0)]);
     str.flipY = false;
     str.anisotropy = 4;
     str.needsUpdate = true;
@@ -84613,6 +84646,7 @@ var Game = class {
     this.engine.onLost = () => {
       this.lost = true;
       this.save.write();
+      this.ui.lost();
     };
     this.engine.onRestored = () => location.reload();
     getCue().then((c2) => {

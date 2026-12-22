@@ -1,30 +1,15 @@
 """python title.py FONT_CYR.ttf OUT.glb : festive 3D lettering, gold bevelled edge, ivory face, snow lying on every upward edge."""
 import sys, numpy as np
 from fontTools.ttLib import TTFont
-from fontTools.pens.recordingPen import DecomposingRecordingPen
 from shapely.geometry import Polygon, box
 from shapely.ops import unary_union
 from shapely import affinity
-from kit import *; from car import pbr
+from kit import *; from car import pbr; from outline import glyph_outline; from gfont import clear_g
 F = TTFont(sys.argv[1]); G = F.getGlyphSet(); CM = F.getBestCmap(); U = F['head'].unitsPerEm
 def glyph(ch):
-    pen = DecomposingRecordingPen(G); G[CM[ord(ch)]].draw(pen); C = []; cur = []
-    for op, a in pen.value:
-        if op == 'moveTo': cur = [np.array(a[0], float)]
-        elif op == 'lineTo': cur.append(np.array(a[0], float))
-        elif op == 'qCurveTo':
-            pts = [np.array(q, float) for q in a]; p0 = cur[-1]
-            for i in range(len(pts) - 1):
-                c = pts[i]; e = pts[i + 1] if i == len(pts) - 2 else (pts[i] + pts[i + 1]) / 2
-                for t in np.linspace(0, 1, 8)[1:]: cur.append((1 - t) ** 2 * p0 + 2 * t * (1 - t) * c + t * t * e)
-                p0 = e
-        elif op == 'curveTo':
-            p0 = cur[-1]; b, c, e = [np.array(q, float) for q in a]
-            for t in np.linspace(0, 1, 10)[1:]: cur.append((1 - t) ** 3 * p0 + 3 * t * (1 - t) ** 2 * b + 3 * t * t * (1 - t) * c + t ** 3 * e)
-        elif op in ('closePath', 'endPath') and len(cur) > 2: C.append(np.array(cur) / U)
-    P = None
-    for c in sorted(C, key=lambda c: -abs(Polygon(c).area)): q = Polygon(c).buffer(0); P = q if P is None else P.symmetric_difference(q)
-    return P, F['hmtx'][CM[ord(ch)]][0] / U
+    P = glyph_outline(F, ch); w = F['hmtx'][CM[ord(ch)]][0] / U
+    if ch == 'Г': b = P.bounds[0]; P = clear_g(P); d = (P.bounds[0] - b) * .6; P = affinity.translate(P, -d, 0); w -= d
+    return P, w
 def line(t):
     x = 0; o = []
     for ch in t:

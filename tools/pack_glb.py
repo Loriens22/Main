@@ -39,6 +39,9 @@ def main(kind, src, out, ch=16.):
         by = {}
         for p in prims:
             m = j['materials'][p['material']]; n = m['name']; r = world(n, ind) if kind == 'level' else veh(n, m, 'baseColorTexture' in m.get('pbrMetallicRoughness', {})); A = p['attributes']; P = acc(A['POSITION']); k = len(P); T = acc(p['indices']).astype(np.int64).reshape(-1, 3); key = r[0] if r else n
+            if kind == 'vehicle' and n == 'PAINT' and os.path.basename(src) == 'audi.glb':   # trim on the cabin side of pillars, roof and window frames
+                W = P + off; tc = W[T].mean(1); fn = np.cross(W[T[:, 1]] - W[T[:, 0]], W[T[:, 2]] - W[T[:, 0]]); fn /= np.linalg.norm(fn, axis=1, keepdims=True) + 1e-12; d = np.stack([-tc[:, 0], 1.12 - tc[:, 1], np.clip(tc[:, 2], -1.5, .35) - tc[:, 2]], 1); d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-9; q = ((d * fn).sum(1) > .30) & (tc[:, 1] > .84) & (tc[:, 2] > -2.0) & (tc[:, 2] < 1.02)
+                if q.any(): by.setdefault(key, []).append((P, acc(A['NORMAL']), acc(A['TEXCOORD_0']) if 'TEXCOORD_0' in A else np.zeros((k, 2)), acc(A['COLOR_0']), np.tile((3, 235, 0, 0), (k, 1)), np.tile([92, 92, 90, 255], (k, 1)), T[q], m)); T = T[~q]
             by.setdefault(key, []).append((P, acc(A['NORMAL']), acc(A['TEXCOORD_0']) if 'TEXCOORD_0' in A else np.zeros((k, 2)), acc(A['COLOR_0']), np.tile(r[1] if r else (0, 0, 0, 0), (k, 1)), np.tile([*(r[2] if r else (255, 255, 255)), 255], (k, 1)), T, m))
         res = []
         for key, L in by.items():
@@ -50,6 +53,10 @@ def main(kind, src, out, ch=16.):
         if merged: pr['attributes']['_MAT'] = g.acc(c[4], 'VEC4', 5121, 34962); pr['attributes']['_TINT'] = g.acc(c[5], 'VEC4', 5121, 34962, norm=True)
         return pr
     par = {c: i for i, n in enumerate(j['nodes']) for c in n.get('children', [])}; new = {}; mm = {}; nd = 0
+    def world_t(i):
+        t = np.zeros(3)
+        while i is not None: t = t + np.array(j['nodes'][i].get('translation', (0, 0, 0))); i = par.get(i)
+        return t
     pick = os.environ.get('PICK'); drop = os.environ.get('DROP')   # one season's planting travels in its own file
     for i, n in enumerate(j['nodes']):
         if (pick and n['name'] != pick) or n['name'] == drop: nm[i] = None; continue
@@ -60,7 +67,7 @@ def main(kind, src, out, ch=16.):
                 for z in range(inv.max() + 1): new.setdefault((name, *map(int, cell[inv == z][0])), []).append(prim(key, c, T[inv == z], m, mg)); nd += 1
             nm[i] = None; continue
         if ps:
-            if n['mesh'] not in mm: mm[n['mesh']] = g.mesh(name, [prim(*r) for r in pack(ps, ind)]); nd += len(g.j['meshes'][-1]['primitives'])
+            if n['mesh'] not in mm: mm[n['mesh']] = g.mesh(name, [prim(*r) for r in pack(ps, ind, world_t(i))]); nd += len(g.j['meshes'][-1]['primitives'])
             k['mesh'] = mm[n['mesh']]
         nm[i] = g.node(name, root=i not in par, **k)
     for c, p in par.items():
