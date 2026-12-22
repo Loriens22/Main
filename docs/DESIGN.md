@@ -6,7 +6,7 @@ Built from scratch (no code or assets from earlier versions). Runtime: Three.js 
 - Photos are *design references only*. Never ship them, never project them on meshes. Faces are original/fictional;
   wardrobe, hair silhouette, colours, props, cars and buildings follow the references closely.
 - Fictional plates and house numbers only. No Street View imagery.
-- Public build uses an ORIGINAL instrumental cue for the Moskvich scene; player can load their own MP3 locally (IndexedDB).
+- The Moskvich arrival plays the clip supplied by the project owner (`assets/audio/moskvich_cue.mp3`, third-party recording, see LICENSES.md). The original instrumental `m_montage` is the fallback when the file is missing and an option in Settings; a player can also load their own MP3 locally (IndexedDB).
 - Combat = knockouts, never gore. Pregnancy = dialogue only. Danche's dentures = individual magic prop.
 - Dialogue text is verbatim from the directive (src/lines.js).
 

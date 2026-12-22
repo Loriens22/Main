@@ -53510,7 +53510,7 @@ function convoy(S3) {
     C4.mode = "come";
     ride.auto = { v: 27, lat: ride.lat };
     const ok = await G4.cine.run("FLEE", async (c2) => {
-      c2.shot({ p: () => car.world("body").add(V12(0.04, 1.02, 0.84).applyAxisAngle(UP12, ride.yaw)), t: () => P3.m.headPos(V12()), fov: 46, dof: 0.7, hand: 0.9, stiff: 999, dy: -0.04 });
+      c2.shot({ p: () => car.world("body").add(V12(-0.1, 1.06, 0.56).applyAxisAngle(UP12, ride.yaw)), t: () => P3.m.headPos(V12()), fov: 54, dof: 0.7, hand: 0.9, stiff: 999, dy: -0.04 });
       P3.m.face("rage");
       await c2.say("hw_m2", { others: false, gest: null });
     }, null, { phase: "HIGHWAY" });
@@ -54487,22 +54487,33 @@ var init_war = __esm({
         };
         return Rd;
       }
+      // music for the Moskvich: the supplied clip, the player's own file, or the original instrumental (also when the clip is missing)
       async cue() {
-        const G4 = this.G;
-        if (G4.cueBlob && G4.audio.ctx && !G4.audio.buf.get("own")) {
+        const G4 = this.G, A2 = G4.audio, m3 = G4.settings.cue || "song";
+        let n3 = "m_montage", o2 = {};
+        if (m3 === "own" && G4.cueBlob && A2.ctx) {
           try {
-            const b2 = await G4.audio.ctx.decodeAudioData(await G4.cueBlob.arrayBuffer());
-            const p2 = Promise.resolve(b2);
-            p2.buf = b2;
-            G4.audio.buf.set("own", p2);
+            if (!A2.buf.get("own")) {
+              const b2 = await A2.ctx.decodeAudioData(await G4.cueBlob.arrayBuffer()), p2 = Promise.resolve(b2);
+              p2.buf = b2;
+              A2.buf.set("own", p2);
+            }
+            n3 = "own";
           } catch {
             G4.ui.toast("\u0412\u0430\u0448\u0438\u044F\u0442 MP3 \u043D\u0435 \u043C\u043E\u0436\u0430 \u0434\u0430 \u0441\u0435 \u043E\u0442\u0432\u043E\u0440\u0438. \u041F\u0443\u0441\u043A\u0430\u043C\u0435 \u043E\u0440\u0438\u0433\u0438\u043D\u0430\u043B\u043D\u0430\u0442\u0430 \u043C\u0443\u0437\u0438\u043A\u0430.", 4);
           }
+        } else if (m3 !== "inst") {
+          const b2 = await Promise.race([A2.load("moskvich_cue"), new Promise((r3) => setTimeout(r3, 1500, null))]);
+          if (b2 || !A2.ctx) {
+            n3 = "moskvich_cue";
+            o2 = { gain: 1.4, once: true };
+          } else console.warn("moskvich_cue.mp3 is missing or slow, playing the instrumental");
         }
-        G4.audio.music(G4.cueBlob && G4.audio.buf.get("own") ? "own" : "m_montage", 0.25);
+        A2.music(n3, 0.25, o2);
       }
       async montage(c2) {
         const { G: G4 } = this, Rd = this.leave();
+        if (G4.settings.cue !== "inst") G4.audio.warm("moskvich_cue");
         try {
           const car = G4.car("moskvich", null, { dirt: 0.85, snow: 0.35 }), i2 = G4.add("dida2", "dida", [0, 0, 0]), o2 = G4.add("simona2", "simona", [0, 0, 0]);
           car.route = 1;
@@ -54556,12 +54567,12 @@ var init_war = __esm({
           await c2.wait(0.1);
           G4.ui.fade(0, 0.25);
           await this.cue();
-          S3(W2(1.7, 0.38, 4.9), W2(0, 0.72, 0.3), 40, { hand: 1.1, to: { p: W2(-0.6, 0.34, 4.2) }, dur: 3.4 });
-          await c2.wait(3.3);
-          S3(W2(0.75, 1.05, -4), W2(0, 0.82, -2), 38, { hand: 0.9, to: { p: W2(0.15, 1, -3.3) }, dur: 2.2 });
-          await c2.wait(2.2);
-          S3(inn(0.44, 1.1, -0.06), inn(0.31, 0.87, 0.5), 36, { hand: 0.8, dof: 0.5 });
+          S3(W2(1.7, 0.38, 4.9), W2(0, 0.72, 0.3), 40, { hand: 1.1, to: { p: W2(-0.6, 0.34, 4.2) }, dur: 2.3 });
+          await c2.wait(2.1);
+          S3(W2(0.75, 1.05, -4), W2(0, 0.82, -2), 38, { hand: 0.9, to: { p: W2(0.15, 1, -3.3) }, dur: 1.5 });
           await c2.wait(1.4);
+          S3(inn(0.44, 1.1, -0.06), inn(0.31, 0.87, 0.5), 36, { hand: 0.8, dof: 0.5 });
+          await c2.wait(1.1);
           i2.look(o2);
           o2.look(null);
           S3(inn(-0.02, 1.13, 0.66), inn(-0.02, 1.02, -0.3), 74, { hand: 1.6 });
@@ -54595,14 +54606,14 @@ var init_war = __esm({
           i2.look(bag);
           i2.play("bag", { mask: "upper", speed: 1.8, fade: 0.1 });
           const e3 = c2.say("mosk_i2", { gest: null, others: false, keepFace: false, face: "sly", holdFace: true });
-          await c2.wait(0.75);
+          await c2.wait(0.6);
           const g2 = G4.prop("gadget");
           i2.attach(g2, "R", { p: [0, 0.03, 0], g: "grip", s: 0.8 });
           i2.ik.R = { obj: car.body, p: [-0.16, 1.02, 0.22], k: 9 };
           await c2.wait(0.35);
           S3(inn(0.02, 1.18, 0.74), inn(-0.18, 1.02, 0.06), 50, { hand: 1, dof: 0.5 });
           G4.audio.play("magic", { gain: 0.6 });
-          await c2.wait(0.95);
+          await c2.wait(0.75);
           i2.ik.R = { obj: car.body, p: [0.12, 1.02, 0.02], k: 9 };
           await c2.wait(0.35);
           S3(inn(-0.12, 1.12, 0.6), o2, 46, { hand: 1.6, dy: -0.03 });
@@ -54625,10 +54636,10 @@ var init_war = __esm({
             return p2.add(V10(0, 0, -4).applyAxisAngle(UP13, car.yaw));
           }, () => car.pos.clone().add(V10(0, 0, 1.5).applyAxisAngle(UP13, car.yaw)), 46, { hand: 0.5, roll: 0.35 });
           G4.audio.play("monC", { gain: 0.8, rate: 1.1 });
-          await c2.wait(1.9);
+          await c2.wait(1.2);
           S3(W2(-0.9, 0.42, 5.2), W2(0, 0.7, 0.2), 34, { hand: 1.6, to: { p: W2(-0.1, 0.5, 3.4) }, dur: 1.6 });
-          await Promise.race([e3, c2.wait(1.5)]);
-          await c2.wait(0.2);
+          await Promise.race([e3, c2.wait(1.2)]);
+          await c2.wait(0.15);
           G4.ui.fade(1, 0.12);
           await c2.wait(0.14);
         } finally {
@@ -54662,7 +54673,7 @@ var init_war = __esm({
           b2.pos.x = Math.max(b2.pos.x, -7);
           E4.fixPos(b2);
         }
-        const car = W2.mosk || (W2.mosk = G4.car("moskvich", [-58, 0, -1.1, 90], { dirt: 0.85, snow: 0.35 }));
+        const car = W2.mosk || (W2.mosk = G4.car("moskvich", [-49, 0, -1.1, 90], { dirt: 0.85, snow: 0.35 }));
         const [i2, o2] = ladies(G4, W2);
         this.keep = [i2, o2];
         car.seat(o2, "FL", "drive");
@@ -54673,7 +54684,7 @@ var init_war = __esm({
         i2.face("shout");
         car.on("head", 5).on("tail", 1.6);
         const ex = exhaust(G4, car, 1.4), eng = G4.audio.engine();
-        let x2 = -58, v15 = 21, z2 = -1.1, T4 = 0, brk = 0, done = 0, sn2 = 0;
+        let x2 = -49, v15 = 21, z2 = -1.1, T4 = 0, brk = 0, done = 0, sn2 = 0;
         const X1 = MOSK[0], last = V10(99, 0, 99), y1 = MOSK[3] * Math.PI / 180;
         car.manual = true;
         let kicked = 0;
@@ -54748,12 +54759,12 @@ var init_war = __esm({
         G4.audio.at(car.pos, "horn", 1.2);
         await c2.when(() => car.pos.x > -19, 6);
         c2.shot({ p: this.pick([[2.4, 0.7, -1.6], [2.2, 1.9, 1.6], [1, 2.5, -0.4], [3.6, 2.9, -1]], [-14, -0.5]), t: () => car.pos.clone().add(V10(0, 0.8, 0)), fov: 46, hand: 1.6, stiff: 14 });
-        G4.slow = 0.45;
+        G4.slow = 0.55;
         await c2.when(() => car.pos.x > -11, 3);
         G4.slow = 1;
+        G4.audio.music(null, 1.5);
         await c2.when(() => done, 6);
         car.on("tail", 7);
-        G4.audio.music(null, 1.6);
         G4.fx.puff(car.pos, 22, 0.5);
         G4.after(0.4, () => {
           this.stopCar?.();
@@ -82243,7 +82254,7 @@ var AudioSys = class {
       if (this.want) {
         const w2 = this.want;
         this.want = null;
-        this.music(w2[0], w2[1]);
+        this.music(w2[0], w2[1], w2[2]);
       }
       for (const [k2, l4] of this.loops) if (!l4.src) this.startLoop(k2, l4);
     } catch {
@@ -82380,7 +82391,7 @@ var AudioSys = class {
       if (!b2 || l4.dead || l4.src || !this.ctx) return;
       const c2 = this.ctx, s2 = c2.createBufferSource(), g2 = c2.createGain(), m3 = this.meta[l4.n] || [b2.duration - 0.25, 1];
       s2.buffer = b2;
-      s2.loop = true;
+      s2.loop = !l4.once;
       s2.loopStart = 0.06;
       s2.loopEnd = Math.min(b2.duration, 0.06 + m3[0]);
       s2.playbackRate.value = l4.rate || 1;
@@ -82410,7 +82421,7 @@ var AudioSys = class {
       return l4;
     }
     this.stopLoop(k2);
-    l4 = { n: n3, gain, bus: o2.bus || "sfx", pos: o2.pos, rate: o2.rate };
+    l4 = { n: n3, gain, bus: o2.bus || "sfx", pos: o2.pos, rate: o2.rate, once: o2.once };
     this.loops.set(k2, l4);
     if (this.ctx) this.startLoop(k2, l4);
     return l4;
@@ -82426,15 +82437,15 @@ var AudioSys = class {
       l4.src.stop(c2.currentTime + f3 * 1.6);
     }
   }
-  music(n3, f3 = 1.5) {
+  music(n3, f3 = 1.5, o2 = {}) {
     if (!this.ctx) {
-      this.want = [n3, f3];
+      this.want = [n3, f3, o2];
       return;
     }
     if (this.cur === n3) return;
     if (this.cur) this.stopLoop("music", f3);
     this.cur = n3;
-    if (n3) this.loop("music", n3, 1, { bus: "music" });
+    if (n3) this.loop("music", n3, o2.gain ?? 1, { bus: "music", once: o2.once });
   }
   voice(id, o2 = {}) {
     const m3 = this.vmeta[id] || [2 + (o2.text?.length || 20) * 0.06, ""];
@@ -82754,7 +82765,7 @@ init_config();
 // src/save.js
 init_config();
 var K2 = { ny: "lelyaGosha.newYear.save", og: "lelyaGosha.original.save", set: "lelyaGosha.settings" };
-var DEFSET = { master: 0.9, music: 0.7, voice: 1, sfx: 0.85, sens: 1, invert: false, subs: "bg", subSize: 1, shake: 1, flash: 1, motion: 0, blood: 0, horror: 1, tier: "auto", touchScale: 1, touchOp: 0.8, lefty: false, steer: "stick", haptic: 1, full: 1, seen: {}, toggleRun: false, keys: {} };
+var DEFSET = { master: 0.9, music: 0.7, voice: 1, sfx: 0.85, sens: 1, invert: false, subs: "bg", subSize: 1, shake: 1, flash: 1, motion: 0, blood: 0, horror: 1, tier: "auto", touchScale: 1, touchOp: 0.8, lefty: false, steer: "stick", cue: "song", haptic: 1, full: 1, seen: {}, toggleRun: false, keys: {} };
 var get = (k2) => {
   try {
     return JSON.parse(localStorage.getItem(k2));
@@ -83876,6 +83887,7 @@ var UI2 = class {
           cb?.(v15);
         };
       }
+      return d3;
     };
     seg("\u041A\u0430\u0447\u0435\u0441\u0442\u0432\u043E", "tier", [["auto", "\u0410\u0432\u0442\u043E"], ...Object.entries(TIERS).map(([k2, t3]) => [k2, t3.name])], () => G4.setTier());
     seg("\u0421\u0443\u0431\u0442\u0438\u0442\u0440\u0438", "subs", [["bg", "\u0411\u044A\u043B\u0433\u0430\u0440\u0441\u043A\u0438"], ["en", "English"], ["both", "BG + EN"], ["off", "\u0411\u0435\u0437"]]);
@@ -83907,7 +83919,11 @@ var UI2 = class {
       save();
       rr.textContent = "\u0413\u043E\u0442\u043E\u0432\u043E";
     };
-    const d2 = row("\u0421\u0432\u043E\u044F \u043C\u0443\u0437\u0438\u043A\u0430 \u0437\u0430 \u041C\u043E\u0441\u043A\u0432\u0438\u0447\u0430"), f3 = el2("input", "", d2);
+    el2("h3", "\u041C\u0443\u0437\u0438\u043A\u0430 \u0437\u0430 \u041C\u043E\u0441\u043A\u0432\u0438\u0447\u0430", p2);
+    const cs = seg("\u041A\u043E\u0433\u0430\u0442\u043E \u043F\u0440\u0438\u0441\u0442\u0438\u0433\u0430 \u041C\u043E\u0441\u043A\u0432\u0438\u0447\u044A\u0442", "cue", [["song", "\u041F\u0435\u0441\u0435\u043D\u0442\u0430"], ["inst", "\u0418\u043D\u0441\u0442\u0440\u0443\u043C\u0435\u043D\u0442\u0430\u043B"], ["own", "\u041C\u043E\u0439 \u0444\u0430\u0439\u043B"]], (v15) => {
+      if (v15 === "own" && !G4.cueBlob) f3.click();
+    });
+    const d2 = row("\u041C\u043E\u0439 \u0444\u0430\u0439\u043B"), f3 = el2("input", "", d2);
     f3.type = "file";
     f3.accept = "audio/*";
     f3.style.maxWidth = "100%";
@@ -83917,6 +83933,9 @@ var UI2 = class {
     f3.onchange = async () => {
       if (f3.files[0]) {
         await G4.setCue(f3.files[0]);
+        S3.cue = "own";
+        save();
+        [...cs.children].forEach((q8, i2) => q8.classList.toggle("sel", i2 === 2));
         n3.textContent = "\u0417\u0430\u0440\u0435\u0434\u0435\u043D: " + f3.files[0].name;
       }
     };

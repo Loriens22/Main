@@ -1,7 +1,7 @@
 // Versioned saves, separate per edition; writes never throw and never touch other keys.
 import { CFG, TIERS } from './config.js';
 const K = { ny: 'lelyaGosha.newYear.save', og: 'lelyaGosha.original.save', set: 'lelyaGosha.settings' };
-export const DEFSET = { master: .9, music: .7, voice: 1, sfx: .85, sens: 1, invert: false, subs: 'bg', subSize: 1, shake: 1, flash: 1, motion: 0, blood: 0, horror: 1, tier: 'auto', touchScale: 1, touchOp: .8, lefty: false, steer: 'stick', haptic: 1, full: 1, seen: {}, toggleRun: false, keys: {} };
+export const DEFSET = { master: .9, music: .7, voice: 1, sfx: .85, sens: 1, invert: false, subs: 'bg', subSize: 1, shake: 1, flash: 1, motion: 0, blood: 0, horror: 1, tier: 'auto', touchScale: 1, touchOp: .8, lefty: false, steer: 'stick', cue: 'song', haptic: 1, full: 1, seen: {}, toggleRun: false, keys: {} };
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, put = (k, v) => { try { const t = JSON.stringify(v); localStorage.setItem(k + '.tmp', t); localStorage.setItem(k, t); localStorage.removeItem(k + '.tmp'); return true; } catch { return false; } };
 const tidy = s => { if (s.tier !== 'auto' && !TIERS[s.tier]) s.tier = 'auto'; for (const k in DEFSET) if (s[k] === null || typeof s[k] !== typeof DEFSET[k]) s[k] = DEFSET[k]; return s; };
 export const loadSettings = () => tidy({ ...DEFSET, ...get(K.set) }), saveSettings = s => put(K.set, s);
