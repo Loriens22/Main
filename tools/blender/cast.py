@@ -171,9 +171,10 @@ def mk_mayor(ch, q): lips(ch, q, (.66, .06, .10), .85); eyeshadow(ch, q, (.12, .
 def mk_ruddy(ch, q): spot(q, ch.lipc + [0, .045, .02], .016, (.80, .30, .24), .35); blush(ch, q, (.80, .32, .26), .32, .026)
 # ================================================================ hair recipes
 def h_lawrence(ch): g = H.Groom(ch.b, 2); H.long_hair(g, .235, .008, 420, (.011, 10), H.MAL, width=(.012, .020), tint=(.75, 1.2), back=.35, wisps=.4); return g, dict(col=(.060, .046, .038), tip=(.10, .072, .055))
-def h_danche(ch): g = H.Groom(ch.b, 3); H.long_hair(g, .56, 0., 420, (.005, 5), H.FEM, width=(.016, .026)); return g, dict(col=(.022, .019, .022), tip=(.034, .028, .032))
-def h_dida(ch): g = H.Groom(ch.b, 4); H.long_hair(g, .46, 0., 620, (.012, 7), H.FEM, width=(.018, .030), tint=(.86, 1.12)); return g, dict(col=(.86, .70, .44), tip=(1.0, .90, .66), streak=((1.02, .94, .74), .35), root=.4)
-def h_simona(ch): g = H.Groom(ch.b, 5); H.long_hair(g, .52, .022, 420, (.004, 4), H.FEM, width=(.016, .026)); return g, dict(col=(.105, .066, .046), tip=(.18, .115, .08), streak=((.30, .20, .135), .22))
+def drape(ch, g, close=.028): g.drape = H.Drape(ch.b, ch.garments, ch.J['head'][1], close=close); return g
+def h_danche(ch): g = drape(ch, H.Groom(ch.b, 3), .060); H.long_hair(g, .60, 0., 520, (.005, 5), H.FEM, width=(.016, .026)); return g, dict(col=(.022, .019, .022), tip=(.034, .028, .032))
+def h_dida(ch): g = drape(ch, H.Groom(ch.b, 4)); H.long_hair(g, .46, 0., 620, (.012, 7), H.FEM, width=(.018, .030), tint=(.86, 1.12)); return g, dict(col=(.86, .70, .44), tip=(1.0, .90, .66), streak=((1.02, .94, .74), .35), root=.4)
+def h_simona(ch): g = drape(ch, H.Groom(ch.b, 5)); H.long_hair(g, .52, .022, 420, (.004, 4), H.FEM, width=(.016, .026)); return g, dict(col=(.105, .066, .046), tip=(.18, .115, .08), streak=((.30, .20, .135), .22))
 def short_back(ch, seed, L, line, n=900, lift=.32, clear=(.002, .008), up=.30, side=.0, w=(.008, .014)):
     g = H.Groom(ch.b, seed); P, N = g.roots(n, line); f = lambda X, R, t: np.stack([np.sign(R[:, 0]) * .12 + side, np.where(R[:, 1] > g.ey + .07, up - t * 1.4, -.75), np.full(len(X), -1.)], 1); ln = lambda p: L * (1.0 if p[1] > g.ey + .08 else .62 if p[1] > g.ey + .04 else .42); cl = np.interp(P[:, 1], [g.ey, g.ey + .05, g.ey + .10], [.25, .5, 1.]); g.grow(P, N, f, ln, 7, k=.5, lift=lift, clear=clear, width=w, strips=(0, 5), wave=(.0015, 5), cscale=cl); P, N = g.roots(n // 3, line, top=.10); g.grow(P, N, f, .022, 4, k=.6, lift=.12, clear=(.001, .003), width=w, strips=(1, 5)); return g
 def h_lyubomir(ch): return short_back(ch, 6, .060, H.MAL, 900, .42, (.004, .016)), dict(col=(.13, .125, .12), streak=((.52, .51, .50), .5), root=.6)

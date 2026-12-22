@@ -15,7 +15,19 @@ def strand_texture(path, W=2048, S=1024, strips=8):
 def hairline(az, p):  # min height above eye level as a function of azimuth (0 = front, pi = back)
     a = np.degrees(np.abs(az)); return np.interp(a, [0, 25, 50, 68, 84, 100, 118, 150, 180], p)
 FEM = [.066, .063, .040, .000, -.022, .012, -.030, -.070, -.082]; MAL = [.070, .070, .056, .016, -.028, .012, -.022, -.062, -.074]; BALD = [.20, .20, .20, .075, -.006, .010, -.022, -.062, -.074]
+class Drape:
+    """distance field of body + clothes with pockets (collar gaps, open fronts) closed, so long hair lies on top of the coat"""
+    def __init__(s, body, garments, chin, h=.005, close=.028):
+        from scipy import ndimage as nd; s.h = h; s.lo = np.array([-.34, chin - .62, body.V[:, 2].min() - .12]); up = max([chin] + [q.P[(np.abs(q.P[:, 0]) < .08) & (q.P[:, 2] < body.J['head'][2] - .04)][:, 1].max(initial=chin) for q in garments]); hi = np.array([.34, up + .08, .34]); s.n = np.ceil((hi - s.lo) / h).astype(int); G = np.zeros(s.n, bool); r = np.random.default_rng(1)
+        for V, T in [(body.V, body.T)] + [(q.P, q.T) for q in garments]:
+            a, b, c = V[T[:, 0]], V[T[:, 1]], V[T[:, 2]]; ar = np.linalg.norm(np.cross(b - a, c - a), axis=1) / 2; k = np.maximum(1, np.ceil(ar / (h * h * .30)).astype(int)); i = np.repeat(np.arange(len(T)), k); w = r.dirichlet([1, 1, 1], len(i)); p = a[i] * w[:, :1] + b[i] * w[:, 1:2] + c[i] * w[:, 2:]; j = np.floor((p - s.lo) / h).astype(int); m = ((j >= 0) & (j < s.n)).all(1); j = j[m]; G[j[:, 0], j[:, 1], j[:, 2]] = True
+        R = int(round(close / h)); P = np.pad(G, R + 1); d = nd.distance_transform_edt(~P); C = nd.distance_transform_edt(d <= R) > R; C = (C | P)[R + 1:-R - 1, R + 1:-R - 1, R + 1:-R - 1]
+        for y in range(s.n[1]): C[:, y] = nd.binary_fill_holes(C[:, y])
+        s.D = nd.gaussian_filter(((nd.distance_transform_edt(~C) - nd.distance_transform_edt(C)) * h).astype(np.float32), 1.2); s.g = np.stack(np.gradient(s.D, h), -1); s.top = max(chin - .005, up + .022); print('collar top', round(up - chin, 3))
+    def __call__(s, X):
+        from scipy.ndimage import map_coordinates as mc; q = ((X - s.lo) / s.h - .5).T; d = mc(s.D, q, order=1, mode='nearest'); g = np.stack([mc(s.g[..., i], q, order=1, mode='nearest') for i in range(3)], 1); g /= np.linalg.norm(g, axis=1, keepdims=True) + 1e-9; return d, g, np.clip((s.top - X[:, 1]) / .03, 0, 1)
 class Groom:
+    drape = None
     def __init__(s, body, seed=1):
         s.b = body; s.r = np.random.default_rng(seed); e = body.J['eyeL']; s.ey = e[1]; s.c = np.array([0, e[1] + .022, e[2] - .082]); s.cards = []
     def roots(s, n, line, top=9., jitter=.004):
@@ -26,7 +38,11 @@ class Groom:
         for q in range(seg):
             t = q / seg; F = flow(X, P, t); F = F / (np.linalg.norm(F, axis=1, keepdims=True) + 1e-9)
             if D is None: D = F * (1 - lift) + N * lift
-            D = D * (1 - k) + F * k + np.array([0, -grav * t, 0]); D /= np.linalg.norm(D, axis=1, keepdims=True); X = X + D * (L / seg)[:, None]; d, nn = s.b.dist(X); c = cl * min(1, .35 + t * 2.5); push = np.maximum(c - d, 0); X = X + nn * push[:, None]; pw = np.clip((X[:, 1] - s.ey + .07) / .06, 0, 1) * hug; X = X - nn * (np.maximum(d - c - .002, 0) * pw)[:, None]; ns.append(nn); pts.append(X.copy())
+            D = D * (1 - k) + F * k + np.array([0, -grav * t, 0]); D /= np.linalg.norm(D, axis=1, keepdims=True); X = X + D * (L / seg)[:, None]; d, nn = s.b.dist(X); c = cl * min(1, .35 + t * 2.5); push = np.maximum(c - d, 0); X = X + nn * push[:, None]
+            if s.drape is not None:
+                for _ in range(3): dd, gg, wt = s.drape(X); X = X + gg * (np.maximum(c + .009 - dd, 0) * wt)[:, None]
+                nn = nn * (1 - wt[:, None]) + gg * wt[:, None]
+            pw = np.clip((X[:, 1] - s.ey + .07) / .06, 0, 1) * hug; X = X - nn * (np.maximum(d - c - .002, 0) * pw)[:, None]; ns.append(nn); pts.append(X.copy())
         C = np.stack(pts, 1); NN = np.stack(ns, 1)
         if sub > 1:   # Catmull-Rom refinement so tight curls stay round up close
             m = C.shape[1]; q = np.linspace(0, m - 1, seg * sub + 1); i1 = np.minimum(q.astype(int), m - 2); e = (q - i1)[None, :, None]; g0 = lambda A, k: A[:, np.clip(k, 0, m - 1)]; a, b, c, d = g0(C, i1 - 1), g0(C, i1), g0(C, i1 + 1), g0(C, i1 + 2); C = .5 * (2 * b + (c - a) * e + (2 * a - 5 * b + 4 * c - d) * e ** 2 + (3 * b - a - 3 * c + d) * e ** 3); NN = g0(NN, i1) * (1 - e) + g0(NN, i1 + 1) * e; seg = seg * sub

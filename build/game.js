@@ -45508,7 +45508,12 @@ function setupCharacterMaterials(root, lib) {
 	vec3 tt = dpy * dux.x - dpx * duy.x; gHairT = length( tt ) > 1e-12 ? normalize( tt ) : vec3( 0., 1., 0. ); gHairC = diffuseColor.rgb; gHairShift = ( fract( floor( vMapUv.x * 220. ) * .618 ) - .5 ) * .12; normal = normalize( mix( normal, vec3( 0., 0., 1. ), .06 ) ); }`);
         f90(sh, ".12");
         sh.fragmentShader = sh.fragmentShader.replace("#include <map_fragment>", `#include <map_fragment>
-	{ vec2 ts = vec2( textureSize( map, 0 ) ); vec2 dx = dFdx( vMapUv * ts ), dy = dFdy( vMapUv * ts ); float lod = max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) ); diffuseColor.a *= 1. + lod * .32; }`);
+	{ vec2 ts = vec2( textureSize( map, 0 ) ); vec2 dx = dFdx( vMapUv * ts ), dy = dFdy( vMapUv * ts ); float lod = max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) ); diffuseColor.a *= 1. + lod * .32; }`).replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
+	#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
+	{ vec3 upv = normalize( ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz + geometryNormal * .55 ), hh = normalize( upv + geometryViewDir ); vec3 t1 = normalize( gHairT + geometryNormal * ( gHairShift - .06 ) ), t2 = normalize( gHairT + geometryNormal * ( gHairShift + .14 ) );
+	float a1 = dot( t1, hh ), a2 = dot( t2, hh ), s1 = sqrt( max( 0., 1. - a1 * a1 ) ), s2 = sqrt( max( 0., 1. - a2 * a2 ) ); // strand sheen from the whole sky
+	reflectedLight.indirectSpecular += getIBLIrradiance( upv ) * ( vec3( .055 ) * pow( s1, 30. ) + ( gHairC * .8 + .012 ) * .30 * pow( s2, 9. ) ); }
+	#endif`);
       };
       m3.customProgramCacheKey = () => "hair" + (lib.a2c ? 1 : 0);
     } else if (n3 === "EYES") {
@@ -45539,7 +45544,7 @@ function setupCharacterMaterials(root, lib) {
           sh.uniforms.dR = { value: u3.rep || 8 };
           sh.uniforms.dS = { value: { nylon: 0.35, twill: 0.6, fabric: 0.6, knit: 1.1, fleece: 1 }[u3.detail] || 0.6 };
           sh.uniforms.dF = { value: sheen };
-          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D dN; uniform float dR, dS, dF;").replace("#include <normal_fragment_maps>", C2.normal_fragment_maps.replaceAll("mapN.xy *= normalScale;", "mapN.xy *= normalScale; mapN.xy += ( texture2D( dN, vNormalMapUv * dR ).xy * 2. - 1. ) * dS;")).replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n{ float fz = pow( 1. - saturate( dot( normal, geometryViewDir ) ), 3. ) * dF; reflectedLight.indirectDiffuse += ( diffuseColor.rgb * .6 + .05 ) * fz * irradiance; }");
+          sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform sampler2D dN; uniform float dR, dS, dF;").replace("#include <normal_fragment_maps>", C2.normal_fragment_maps.replaceAll("mapN.xy *= normalScale;", "mapN.xy *= normalScale; mapN.xy += ( texture2D( dN, vNormalMapUv * dR ).xy * 2. - 1. ) * dS;")).replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n{ float nv = 1. - saturate( dot( normal, geometryViewDir ) ), fz = ( .10 + .90 * nv * nv * nv ) * ( dF + .10 ); reflectedLight.indirectDiffuse += ( diffuseColor.rgb * .6 + .05 ) * fz * irradiance; }");
         };
         m3.customProgramCacheKey = () => "cloth" + (u3.detail === "nylon");
       }
@@ -81681,7 +81686,12 @@ var put = (k2, v15) => {
     return false;
   }
 };
-var loadSettings = () => ({ ...DEFSET, ...get(K2.set) });
+var tidy = (s2) => {
+  if (s2.tier !== "auto" && !TIERS[s2.tier]) s2.tier = "auto";
+  for (const k2 in DEFSET) if (s2[k2] === null || typeof s2[k2] !== typeof DEFSET[k2]) s2[k2] = DEFSET[k2];
+  return s2;
+};
+var loadSettings = () => tidy({ ...DEFSET, ...get(K2.set) });
 var saveSettings = (s2) => put(K2.set, s2);
 var fresh = () => ({ edition: "ny", saveVersion: CFG.version, stage: "ny01", heroes: ["marga"], hero: "marga", flags: {}, route: 0, car: { dents: 0, crack: 0, doorFL: 0, luggage: 0, dirt: 0.5, health: 100 }, party: {}, war: { won: 0, lost: 0, draw: 0, best: 0 }, siege: { level: 0, unlocked: 1, best: [0, 0, 0], done: 0 }, clean: [], chapters: [], seed: Math.random() * 1e9 | 0, time: 0 });
 var Save = class {
@@ -81696,8 +81706,12 @@ var Save = class {
   peek() {
     const d2 = get(this.k) || get(this.k + ".tmp");
     if (!d2) return null;
-    if (d2.saveVersion > CFG.version) return null;
-    return { ...fresh(), ...d2 };
+    if (typeof d2 !== "object" || !d2.stage || d2.saveVersion > CFG.version) return null;
+    const f3 = fresh(), r3 = { ...f3, ...d2 };
+    for (const k2 of ["flags", "car", "party", "war", "siege"]) r3[k2] = { ...f3[k2], ...d2[k2] || {} };
+    for (const k2 of ["heroes", "clean", "chapters"]) if (k2 in f3 && !Array.isArray(r3[k2])) r3[k2] = f3[k2];
+    if (!Array.isArray(r3.siege.best)) r3.siege.best = [0, 0, 0];
+    return r3;
   }
   start() {
     this.d = fresh();

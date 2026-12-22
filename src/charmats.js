@@ -42,7 +42,12 @@ export function setupCharacterMaterials(root, lib) {
         head(sh, HAIR_PARS, 'vec3 gHairT; vec3 gHairC; float gHairShift;', `{ vec3 dpx = dFdx( - vViewPosition ), dpy = dFdy( - vViewPosition ); vec2 dux = dFdx( vMapUv ), duy = dFdy( vMapUv );
 	vec3 tt = dpy * dux.x - dpx * duy.x; gHairT = length( tt ) > 1e-12 ? normalize( tt ) : vec3( 0., 1., 0. ); gHairC = diffuseColor.rgb; gHairShift = ( fract( floor( vMapUv.x * 220. ) * .618 ) - .5 ) * .12; normal = normalize( mix( normal, vec3( 0., 0., 1. ), .06 ) ); }`);
         f90(sh, '.12'); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-	{ vec2 ts = vec2( textureSize( map, 0 ) ); vec2 dx = dFdx( vMapUv * ts ), dy = dFdy( vMapUv * ts ); float lod = max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) ); diffuseColor.a *= 1. + lod * .32; }`);
+	{ vec2 ts = vec2( textureSize( map, 0 ) ); vec2 dx = dFdx( vMapUv * ts ), dy = dFdy( vMapUv * ts ); float lod = max( 0., .5 * log2( max( dot( dx, dx ), dot( dy, dy ) ) ) ); diffuseColor.a *= 1. + lod * .32; }`).replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+	#if defined( USE_ENVMAP ) && defined( ENVMAP_TYPE_PMREM )
+	{ vec3 upv = normalize( ( viewMatrix * vec4( 0., 1., 0., 0. ) ).xyz + geometryNormal * .55 ), hh = normalize( upv + geometryViewDir ); vec3 t1 = normalize( gHairT + geometryNormal * ( gHairShift - .06 ) ), t2 = normalize( gHairT + geometryNormal * ( gHairShift + .14 ) );
+	float a1 = dot( t1, hh ), a2 = dot( t2, hh ), s1 = sqrt( max( 0., 1. - a1 * a1 ) ), s2 = sqrt( max( 0., 1. - a2 * a2 ) ); // strand sheen from the whole sky
+	reflectedLight.indirectSpecular += getIBLIrradiance( upv ) * ( vec3( .042 ) * pow( s1, 24. ) + ( gHairC * .8 + .012 ) * .30 * pow( s2, 9. ) ); }
+	#endif`);
       };
       m.customProgramCacheKey = () => 'hair' + (lib.a2c ? 1 : 0);
     } else if (n === 'EYES') { m.roughness = .06; m.envMapIntensity = 1.2; }
@@ -56,7 +61,7 @@ export function setupCharacterMaterials(root, lib) {
           f90(sh, u.detail === 'nylon' ? '.7' : '.35'); sh.uniforms.dN = { value: t }; sh.uniforms.dR = { value: u.rep || 8 }; sh.uniforms.dS = { value: { nylon: .35, twill: .6, fabric: .6, knit: 1.1, fleece: 1. }[u.detail] || .6 }; sh.uniforms.dF = { value: sheen };
           sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D dN; uniform float dR, dS, dF;')
             .replace('#include <normal_fragment_maps>', C.normal_fragment_maps.replaceAll('mapN.xy *= normalScale;', 'mapN.xy *= normalScale; mapN.xy += ( texture2D( dN, vNormalMapUv * dR ).xy * 2. - 1. ) * dS;'))
-            .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float fz = pow( 1. - saturate( dot( normal, geometryViewDir ) ), 3. ) * dF; reflectedLight.indirectDiffuse += ( diffuseColor.rgb * .6 + .05 ) * fz * irradiance; }');
+            .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n{ float nv = 1. - saturate( dot( normal, geometryViewDir ) ), fz = ( .10 + .90 * nv * nv * nv ) * ( dF + .10 ); reflectedLight.indirectDiffuse += ( diffuseColor.rgb * .6 + .05 ) * fz * irradiance; }');
         };
         m.customProgramCacheKey = () => 'cloth' + (u.detail === 'nylon');
       }
