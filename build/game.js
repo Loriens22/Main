@@ -49430,6 +49430,7 @@ var init_combat = __esm({
         const f3 = a2.f, A2 = f3.act;
         A2.t += dt2;
         const b2 = A2.tgt;
+        if (A2.fy !== void 0 && A2.t < A2.hit) a2.yaw += wrap(A2.fy - a2.yaw) * Math.min(1, dt2 * 14);
         if (b2?.pos && A2.t < A2.hit) {
           const dx = b2.pos.x - a2.pos.x, dz = b2.pos.z - a2.pos.z, D2 = hyp(dx, dz) || 0.01, d2 = D2 - (b2.r || 0.3), w2 = b2.isCreature ? (b2.r || 0.3) + A2.reach * 0.62 : A2.W ? 0.6 + A2.W.len * 0.62 : 0.8, e3 = D2 - w2;
           a2.yaw = wrap(a2.yaw + clamp2(wrap(Math.atan2(dx, dz) - a2.yaw), -dt2 * 9, dt2 * 9));
@@ -49728,8 +49729,15 @@ var init_combat = __esm({
         return best;
       }
       // brief camera insert while the fight holds its breath (never pauses menus)
+      // other people's powers get their close-up once per battle, and at least 12 s apart
       insert(s2, f3, a2, room = 1.75) {
         if (this.o.noInsert) return;
+        if (a2?.f && a2 !== this.p) {
+          const k2 = a2.kind + (a2.f.ab?.b?.id || ""), S3 = this.insK ||= /* @__PURE__ */ new Set();
+          if (S3.has(k2) || this.t - (this.insT ?? -99) < 12) return;
+          S3.add(k2);
+          this.insT = this.t;
+        }
         this.insA = a2;
         if (a2) for (const q8 of this.L) {
           if (q8 === a2 || !q8.f || q8.car || q8.isCreature || /ko|rag|scene/.test(q8.f.st)) continue;
@@ -49891,11 +49899,29 @@ var init_combat = __esm({
           return false;
         }
         this.take(a2);
+        if (!/rag|up|stun|ab/.test(a2.f.st)) this.face(a2);
         this.G.player.snap = true;
         this.G.fx.emit("ring", { p: a2.chestPos(V9()), n: 2, s: 0.3, gr: 3, l: 0.5, c: [1, 0.85, 0.5], a: 0.8 });
         this.G.ui.toast("\u0418\u0433\u0440\u0430\u0435\u0442\u0435 \u0441 " + CFG.names[a2.kind], 1.6);
         this.o.onSwap?.(a2);
         return true;
+      }
+      // after a swap the new hero and the camera look at the closest opponent
+      face(a2) {
+        let b2 = null, m3 = 26;
+        for (const q8 of this.L) {
+          if (!this.hostile(a2, q8) || q8.f.st === "ko" || q8.f.hide) continue;
+          const d2 = a2.pos.distanceTo(q8.pos);
+          if (d2 < m3) {
+            m3 = d2;
+            b2 = q8;
+          }
+        }
+        if (b2) {
+          const y3 = Math.atan2(b2.pos.x - a2.pos.x, b2.pos.z - a2.pos.z);
+          if (a2.f.st === "idle") a2.yaw = y3;
+          this.G.player.cy = y3;
+        }
       }
       player(dt2) {
         const G4 = this.G, a2 = this.p, P3 = G4.player, I2 = G4.input, f3 = a2.f;
@@ -49932,8 +49958,9 @@ var init_combat = __esm({
               this.guard(a2, false);
               const H2 = f3.wpn ? WPN[f3.wpn].light : HANDS[a2.kind] || ["jab", "cross", "hook"];
               f3.ci = f3.st === "idle" && f3.t > 0.5 ? 0 : (f3.ci || 0) + 1;
-              if (!near && m3.l > 0.2) a2.yaw = P3.cy + Math.atan2(-m3.x, m3.y);
+              const far = near ? null : this.pick(a2, 9), fy = m3.l > 0.2 ? P3.cy + Math.atan2(-m3.x, m3.y) : far ? Math.atan2(far.pos.x - a2.pos.x, far.pos.z - a2.pos.z) : P3.cy;
               this.strike(a2, hv ? f3.wpn ? WPN[f3.wpn].heavy : "fist" : H2[f3.ci % H2.length], this.lock || near);
+              if (!this.lock && !near && f3.act) f3.act.fy = fy;
             }
             this.buf = null;
           }
@@ -54256,8 +54283,8 @@ var init_war = __esm({
       }
       lie(a2, t3) {
         if (a2.crew) return;
-        const me = a2 === this.E.p;
-        if (t3 > (me ? 9 : 16)) {
+        const E4 = this.E, me = a2 === E4.p, all = !me && E4.hostile(E4.p, a2) && !E4.L.some((b2) => b2 !== a2 && E4.hostile(E4.p, b2) && !/ko|scene/.test(b2.f.st));
+        if (t3 > (me ? 9 : all ? 5.5 : 16)) {
           this.E.revive(a2, me ? 0.7 : 0.55);
           G_star(this.G, a2);
         }
@@ -56210,8 +56237,7 @@ var init_siege = __esm({
         }
         if (!W2.A.i && this.run && this.lt > 22 && !this.lad) {
           this.lad = 1;
-          if (G4.cs?.simona) this.arrive();
-          else extras(G4).then(() => this.arrive()).catch(() => 0);
+          extras(G4).then(() => this.arrive()).catch(() => 0);
         }
       }
       late(dt2) {
