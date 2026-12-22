@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { Strand, Denture, Swarm, Tesseract, Ghosts, cloud, lob, V, wrap, lerp, clamp, damp, smooth } from './magic.js'; import { CFG } from './config.js'; import { WPN } from './combat.js'; import { line } from './cine.js';
 const R = Math.random, UP = V(0, 1, 0), hyp = Math.hypot, pid = E => `${E.id}.p${++E.aid}`, foes = (E, a, r = 99) => E.L.filter(b => E.hostile(a, b) && b.f.st !== 'ko' && !b.f.hide && hyp(b.pos.x - a.pos.x, b.pos.z - a.pos.z) < r), dist = (a, b) => hyp(a.pos.x - b.pos.x, a.pos.z - b.pos.z), aim = (a, p) => Math.atan2(p.x - a.pos.x, p.z - a.pos.z);
 // the player's power may borrow the camera; an NPC's only now and then and briefly
-const cut = (E, a, s, f, lite) => { if (a === E.p) { E.insert(s, f); return true; } if (lite && E.t - (E.cutT ?? -99) > 28 && E.p && E.p.f.st !== 'ko' && dist(a, E.p) < 26) { E.cutT = E.t; E.insert(Math.min(s, lite), f); return true; } return false; };
+const cut = (E, a, s, f, lite) => { if (a === E.p) { E.insert(s, f, a); return true; } if (lite && E.t - (E.cutT ?? -99) > 28 && E.p && E.p.f.st !== 'ko' && dist(a, E.p) < 26) { E.cutT = E.t; E.insert(Math.min(s, lite), f, a); return true; } return false; };
 const free = (E, a, c) => { const k = a.f.wpn, h = a.f.whp; if (!k) return; E.disarm(a); c.clean(() => { if (a.f && !a.f.wpn && a.f.st !== 'ko') { E.arm(a, k); a.f.whp = h; } }); };
 const turn = (a, c, t, k = 7) => c.on(dt => { const q = typeof t === 'function' ? t() : t; if (!q) return; const p = q.pos || q; a.yaw = wrap(a.yaw + clamp(wrap(aim(a, p) - a.yaw), -dt * k, dt * k)); a.spd = damp(a.spd, 0, 9, dt); });
 const say = (E, a, id, o = {}) => { if (E.G.cine.active) return null; if (E.talk && !o.force) return null; return E.say(a, id, o); };
