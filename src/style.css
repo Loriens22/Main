@@ -39,3 +39,5 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}button
 @media (orientation:portrait){.obj{max-width:62vw;top:calc(64px + var(--sat))}.party{top:calc(120px + var(--sat));width:130px}.mid{top:calc(16px + var(--sat))}.route{width:84vw}}
 
 .drv .obj{top:calc(66px + var(--sat))}.drv .route{width:min(44vw,560px)}
+
+.mkr{position:absolute;left:0;top:0;width:0;height:0;text-align:center;filter:drop-shadow(0 2px 4px #000a)}.mkr i{position:absolute;left:0;top:-26px;width:16px;height:16px;transform:translate(-50%,-50%) rotate(180deg);background:var(--mc);clip-path:polygon(50% 0,100% 100%,50% 74%,0 100%)}.mkr b,.mkr span{position:absolute;left:0;transform:translateX(-50%);white-space:nowrap;text-shadow:0 1px 3px #000}.mkr b{top:-56px;font-size:13px;color:var(--mc)}.mkr span{top:-14px;font-size:12px;opacity:.9}.mkr.out b{display:none}.mkr.out i{top:0}.mkr.out span{top:12px}

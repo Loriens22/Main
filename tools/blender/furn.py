@@ -5,7 +5,7 @@ B = lambda w, h, d, c=(0, 0, 0), r=.006, n=2: bevel(cbox(w, h, d, c), r, n)
 def T_(pts, r=.01, n=8, c=6): return tube(curve([tuple(map(float, p)) for p in pts], c) if len(pts) > 2 and c else pts, r, n)
 def pen(s, f, node, **d): return lambda mt, m, **k: s.loc(f, mt, m, node, **{'tess': .30, **d, **k})
 def box_col(s, f, w, h, d, c=None, node=None):
-    if node is None: s.col(f(cbox(w, h, d, c or (0, h / 2, 0))))
+    if node is None or node == 'in_house': s.col(f(cbox(w, h, d, c or (0, h / 2, 0))))   # movable nodes get their bodies at run time
 # ------------------------------------------------ seating, tables
 def chair(s, f, node=None, kind=0, mat=W1, seat=None, col=True):
     L = pen(s, f, node); h = .455
