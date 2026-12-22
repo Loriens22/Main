@@ -359,6 +359,7 @@ input:focus-visible {
   align-items: flex-end;
 }
 .ab {
+  flex: none;
   width: 74px;
   height: 74px;
   border-radius: 18px;
@@ -1531,4 +1532,25 @@ input:focus-visible {
 .title .foot:focus-visible {
   color: #fff;
   text-decoration: underline;
+}
+@media (max-width: 920px) {
+  :not(.tact) > .abil .ab {
+    width: 54px;
+    height: 54px;
+    border-radius: 13px;
+  }
+  :not(.tact) > .abil {
+    gap: 7px;
+  }
+  :not(.tact) > .abil .ab svg {
+    width: 26px;
+    height: 26px;
+    margin-bottom: 13px;
+  }
+  :not(.tact) > .abil .ab .nm {
+    font-size: 7.5px;
+  }
+  :not(.tact) > .me {
+    width: min(26vw, 220px);
+  }
 }

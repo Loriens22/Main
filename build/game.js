@@ -45172,7 +45172,7 @@ function setupCharacterMaterials(root, lib) {
   });
   return root;
 }
-var C, direct, SKIN_PARS, HAIR_PARS, head, f90, tail;
+var C, direct, SKIN_PARS, HAIR_PARS, head, f90, ONE, tail;
 var init_charmats = __esm({
   "src/charmats.js"() {
     init_three_module();
@@ -45198,6 +45198,7 @@ var init_charmats = __esm({
       sh.fragmentShader = sh.fragmentShader.replace("#include <lights_physical_fragment>", `#include <lights_physical_fragment>
 	material.specularF90 = ${v15};`);
     };
+    ONE = { value: 1 };
     tail = (m3, lib, rk = 1) => {
       const f3 = m3.onBeforeCompile, key = m3.customProgramCacheKey?.() ?? "";
       m3.onBeforeCompile = (sh) => {
@@ -45206,10 +45207,12 @@ var init_charmats = __esm({
         sh.uniforms.uLD = lib.lampD;
         sh.uniforms.uAura = lib.aura;
         sh.uniforms.uBlue = lib.blue;
+        sh.uniforms.uGhost = lib.ghost || ONE;
         sh.uniforms.uLampC = U.uLamp;
         sh.uniforms.uT = U.uTime;
         sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vRest;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvRest = vec3( position );").replace("#include <skinning_vertex>", "#include <skinning_vertex>\n#ifdef USE_SKINNING\n vRest = ( bindMatrix * vec4( position, 1. ) ).xyz;\n#endif");
-        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec4 uAmb, uAura; uniform vec3 uLD, uLampC; uniform float uBlue, uT; varying vec3 vRest;").replace("#include <aomap_fragment>", `#include <aomap_fragment>
+        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform vec4 uAmb, uAura; uniform vec3 uLD, uLampC; uniform float uBlue, uT, uGhost; varying vec3 vRest; float bay2( vec2 a ) { a = floor( a ); return fract( a.x * .5 + a.y * a.y * .75 ); }").replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
+	if ( uGhost < .99 && bay2( gl_FragCoord.xy * .5 ) * .25 + bay2( gl_FragCoord.xy ) + .03 > uGhost ) discard;`).replace("#include <aomap_fragment>", `#include <aomap_fragment>
 	{ vec3 wN = inverseTransformDirection( normal, viewMatrix ); reflectedLight.indirectDiffuse *= uAmb.x; reflectedLight.indirectSpecular *= mix( .22, 1., uAmb.x ); float wr = .38 + .85 * saturate( dot( wN, uLD ) * .72 + .28 ); reflectedLight.indirectDiffuse += material.diffuseColor * uLampC * uAmb.y * wr; }`).replace("#include <opaque_fragment>", `{ float rim = pow( 1. - saturate( dot( normal, normalize( vViewPosition ) ) ), 2.2 ) * ${rk.toFixed(2)}; outgoingLight = mix( outgoingLight, outgoingLight * ( .45 + uAura.rgb ), uAura.a * .55 ) + uAura.rgb * rim * uAura.a * ( .8 + .3 * sin( uT * 6. ) ); if ( uBlue > .001 ) { float side = smoothstep( -.02, .05, vRest.x + .02 * sin( vRest.y * 40. ) ); float vn = abs( sin( vRest.y * 38. + sin( vRest.x * 55. + uT ) * 2.2 + sin( vRest.z * 47. ) * 1.7 ) ); float br = pow( 1. - vn, 9. ) * .9 + rim * .8; vec3 bl = vec3( .05, .32, 1. ); outgoingLight = mix( outgoingLight, outgoingLight * vec3( .35, .6, 1.5 ) + bl * ( .10 + br * ( 1.2 + .8 * sin( uT * 5. - vRest.y * 7. ) ) ), side * uBlue ); } }
 #include <opaque_fragment>`);
       };
@@ -45284,12 +45287,13 @@ var init_actor = __esm({
         this.aura = { value: new Vector4(0, 0, 0, 0) };
         this.blue = { value: 0 };
         this.wet = { value: 0 };
+        this.ghost = { value: 1 };
         this.model.traverse((o2) => {
           if (o2.isMesh) {
             o2.material = o2.material.clone();
           }
         });
-        setupCharacterMaterials(this.model, { ...lib, amb: this.amb, lampD: this.lampD, aura: this.aura, blue: this.blue });
+        setupCharacterMaterials(this.model, { ...lib, amb: this.amb, lampD: this.lampD, aura: this.aura, blue: this.blue, ghost: this.ghost });
         shareSkel(this.model);
         this.b = {};
         this.bones = [];
@@ -45341,7 +45345,7 @@ var init_actor = __esm({
           }
           const g3 = new Group();
           for (const o2 of this.far) g3.add(o2);
-          setupCharacterMaterials(g3, { ...lib, far: 1, amb: this.amb, lampD: this.lampD, aura: this.aura, blue: this.blue });
+          setupCharacterMaterials(g3, { ...lib, far: 1, amb: this.amb, lampD: this.lampD, aura: this.aura, blue: this.blue, ghost: this.ghost });
           for (const o2 of this.far) B2.hips.parent.add(o2);
           shareSkel({ traverse: (f3) => this.far.forEach(f3) });
         }
@@ -45392,6 +45396,8 @@ var init_actor = __esm({
         this.spdA = 0;
         this.base = null;
         this.combat = 0;
+        this.legY = 0;
+        this.rev = false;
         this.pos = this.o.position;
         this.yaw = 0;
         this.lookT = null;
@@ -45594,6 +45600,11 @@ var init_actor = __esm({
           if (gy !== void 0 && gy !== null) this.pos.y = Math.abs(gy - this.pos.y) > 1.2 ? gy : damp2(this.pos.y, gy, 14, dt2);
         }
       }
+      flinch(x2, z2, k2) {
+        const I2 = this.im ||= [0, 0, 0, 0];
+        I2[2] += x2 * k2;
+        I2[3] += z2 * k2;
+      }
       // ---------- per frame
       update(dt2, ctx = {}) {
         const A2 = this.lib.anim, P3 = this.P, h3 = this.hip;
@@ -45608,9 +45619,17 @@ var init_actor = __esm({
         for (let i2 = 3; i2 < 88; i2 += 4) P3[i2] = 1;
         const idle = A2.get(this.combat ? this.gait.fight : this.gait.idle);
         A2.mix(idle, this.t * (this.combat ? 1 : 0.9), P3, 1, MASK.full);
+        let rel = 0;
+        if (this.vd !== void 0 && sp > 0.1) {
+          rel = wrap(this.vd - this.yaw);
+          this.rev = Math.abs(rel) > (this.rev ? 1.35 : 1.85);
+          if (this.rev) rel = wrap(rel - Math.PI);
+          rel = clamp2(rel, -1.35, 1.35);
+        } else this.rev = false;
+        this.legY = damp2(this.legY, rel, 11, dt2);
         if (sp > 0.03) {
           const wc = A2.get(this.gait.walk), rc = A2.get(this.gait.run), wv = wc.speed * h3, rv = rc.speed * h3, u3 = smooth((sp - wv * 1.25) / Math.max(0.2, rv * 0.8 - wv * 1.25)), dur = lerp2(wc.dur, rc.dur, u3), rate = clamp2(sp / lerp2(wv, rv, u3), 0.45, 1.7);
-          this.phase = (this.phase + dt2 * rate / dur * (this.back ? -1 : 1) + 1) % 1;
+          this.phase = (this.phase + dt2 * rate / dur * (this.back || this.rev ? -1 : 1) + 1) % 1;
           const k2 = smooth(sp / 0.45);
           if (u3 < 0.999) A2.mix(wc, this.phase * wc.dur, P3, k2, MASK.full);
           if (u3 > 1e-3) A2.mix(rc, this.phase * rc.dur, P3, k2 * u3, MASK.full);
@@ -45643,6 +45662,13 @@ var init_actor = __esm({
         const B2 = this.bone;
         for (let i2 = 0; i2 < 22; i2++) B2[i2].quaternion.set(P3[i2 * 4], P3[i2 * 4 + 1], P3[i2 * 4 + 2], P3[i2 * 4 + 3]);
         B2[0].position.set(this.rest.x + P3[88] * h3, this.rest.y + P3[89] * h3 + (this.hipY || 0), this.rest.z + P3[90] * h3);
+        if (Math.abs(this.legY) > 4e-3) {
+          q1.setFromAxisAngle(UP, this.legY);
+          B2[0].quaternion.premultiply(q1);
+          B2[0].position.applyQuaternion(q1);
+          q1.setFromAxisAngle(UP, -this.legY * 0.34);
+          for (let i2 = 1; i2 < 4; i2++) B2[i2].quaternion.multiply(q1);
+        }
         if (this.snap) {
           const S3 = this.snap, k2 = smooth((S3.t += dt2) / S3.d);
           for (let i2 = 0; i2 < 22; i2++) {
@@ -45663,6 +45689,21 @@ var init_actor = __esm({
           q1.setFromAxisAngle(v1.set(0, 0, 1), -this.lean[1] * 0.6);
           B2[4].quaternion.multiply(q1);
         }
+        if (this.im) {
+          const I2 = this.im, n3 = Math.max(1, Math.ceil(dt2 / 0.012)), e3 = dt2 / n3;
+          for (let i2 = 0; i2 < n3; i2++) {
+            I2[2] += (-150 * I2[0] - 17 * I2[2]) * e3;
+            I2[3] += (-150 * I2[1] - 17 * I2[3]) * e3;
+            I2[0] += I2[2] * e3;
+            I2[1] += I2[3] * e3;
+          }
+          const l4 = Math.hypot(I2[0], I2[1]);
+          if (l4 > 2e-3) {
+            q1.setFromAxisAngle(v1.set(I2[1] / l4, 0, -I2[0] / l4).applyAxisAngle(UP, -this.yaw), Math.min(0.5, l4) * 0.5);
+            B2[1].quaternion.multiply(q1);
+            B2[2].quaternion.multiply(q1);
+          } else if (Math.hypot(I2[2], I2[3]) < 0.02) this.im = null;
+        }
         if (this.headShake > 0) {
           this.headShake -= dt2;
           q1.setFromAxisAngle(UP, Math.sin(this.t * 13) * 0.22 * Math.min(1, this.headShake * 2));
@@ -45678,6 +45719,10 @@ var init_actor = __esm({
         else if (this.car && this.well) this.footwell();
         this.onArms?.(dt2);
         this.arms(dt2);
+        if (this.ready || this.cyW > 0.02) this.carry(dt2);
+        if (this.rh) this.reachHit();
+        if (this.two || this.twoW > 0.02) this.twoHand(dt2);
+        if (this.held && near) this.dangle(dt2);
         this.expr(dt2, near);
         if (this.onPose) {
           this.onPose(dt2);
@@ -45767,40 +45812,116 @@ var init_actor = __esm({
           }
         }
       }
+      // feet follow the ground and stay where they were put: a planted shoe never slides, it is lifted and set down again
       feet(dt2, level) {
-        const B2 = this.b, F3 = this.fk, base = this.pos.y;
-        let d2 = [0, 0], lo = 0;
-        const seated = this.seat;
-        for (let i2 = 0; i2 < 2; i2++) {
-          const f3 = B2[i2 ? "footR" : "footL"];
-          f3.getWorldPosition(v1);
-          const g2 = seated ? this.floorY : level.groundAt(v1.x, v1.z, base + 0.1);
-          let q8 = g2 === void 0 || g2 === null ? 0 : clamp2(g2 - base, -0.34, 0.34);
-          if (seated) {
-            const ank = 0.075 * this.scale;
-            q8 = g2 === null || g2 === void 0 ? 0 : g2 + ank - v1.y;
-            q8 = clamp2(q8, -0.3, 0.45);
-          }
-          F3[i2] = damp2(F3[i2], q8, seated ? 30 : 12, dt2);
-          d2[i2] = F3[i2];
-          lo = Math.min(lo, F3[i2]);
-        }
-        if (!seated) {
-          F3[2] = damp2(F3[2], lo, 10, dt2);
-          if (Math.abs(F3[2]) > 4e-3) {
-            B2.hips.position.y += F3[2];
-            B2.hips.updateMatrixWorld(true);
-          }
-        }
-        for (let i2 = 0; i2 < 2; i2++) {
-          const e3 = d2[i2] - (seated ? 0 : F3[2]);
-          if (Math.abs(e3) > 6e-3) {
+        const B2 = this.b, F3 = this.fk, base = this.pos.y, S3 = this.scale;
+        if (this.seat) {
+          for (let i2 = 0; i2 < 2; i2++) {
             const s2 = i2 ? "R" : "L", f3 = B2["foot" + s2];
             f3.getWorldPosition(v1);
-            v1.y += e3;
-            f3.getWorldQuaternion(q3);
-            this.twoBone(B2["thigh" + s2], B2["shin" + s2], f3, v1, this.fwd(v5), q3);
+            const g2 = this.floorY;
+            F3[i2] = damp2(F3[i2], g2 === null || g2 === void 0 ? 0 : clamp2(g2 + 0.075 * S3 - v1.y, -0.3, 0.45), 30, dt2);
+            if (Math.abs(F3[i2]) > 6e-3) {
+              v1.y += F3[i2];
+              f3.getWorldQuaternion(q3);
+              this.twoBone(B2["thigh" + s2], B2["shin" + s2], f3, v1, this.fwd(v5), q3);
+            }
           }
+          this.fl = null;
+          return;
+        }
+        const L3 = this.fl ||= [0, 1].map(() => ({ st: 0, a: V(), p: V(), o: V(), f: V(), y: 0, dy: 0, u: 0, up: 0, n: 0 })), full = this.tracks.some((q8) => q8.M === MASK.full && q8.w > 0.3 && q8.state < 3), loose = this.air || this.snap || this.fixed || this.tracks.some((q8) => q8.w > 0.05 && /getup|^ko|fall|jump|land|dodge|roll|dance|crawl|kneel|sit|lie|sleep/.test(q8.name)) || this.base && this.baseK > 0.3 && this.base.name !== "stance", move = this.spdA > 0.22, step = !move && !loose && (this.combat || !full), yw = this.yaw + this.legY;
+        let lo = 0, mx = 0, mz = 0;
+        const d2 = [0, 0];
+        for (let i2 = 0; i2 < 2; i2++) {
+          const s2 = i2 ? "R" : "L", f3 = B2["foot" + s2], l4 = L3[i2], o2 = L3[1 - i2];
+          f3.getWorldPosition(v1);
+          const jump = !l4.n || Math.hypot(v1.x - l4.a.x, v1.z - l4.a.z) > 0.6;
+          if (jump) {
+            l4.st = 0;
+            l4.o.set(0, 0, 0);
+            l4.dy = 0;
+            l4.up = 0;
+            l4.a.copy(v1);
+            l4.n = 1;
+          }
+          const vx = (v1.x - l4.a.x) / dt2, vz = (v1.z - l4.a.z) / dt2, v15 = Math.hypot(vx, vz), low = v1.y - base < 0.135 * S3;
+          l4.a.copy(v1);
+          if (l4.st === 0) {
+            const k2 = Math.exp(-13 * dt2);
+            l4.o.multiplyScalar(k2);
+            l4.dy *= k2;
+            l4.up *= k2;
+            if (low && !loose && (move ? v15 < 0.5 + this.spdA * 0.18 : 1)) {
+              l4.st = 1;
+              l4.p.copy(v1).add(l4.o);
+              l4.y = yw + l4.dy;
+            }
+          }
+          if (l4.st === 1) {
+            l4.o.set(l4.p.x - v1.x, 0, l4.p.z - v1.z);
+            l4.dy = wrap(l4.y - yw);
+            const e3 = l4.o.length(), t3 = Math.abs(l4.dy);
+            if (loose || v1.y - base > (step ? 0.22 : 0.165) * S3 || move && (e3 > 0.15 || t3 > 0.7) || !move && !step && (e3 > 0.1 || t3 > 0.35)) l4.st = 0;
+            else if (step && (e3 > 0.17 || t3 > 0.5) && (o2.st !== 2 || e3 > 0.42)) {
+              l4.st = 2;
+              l4.u = 0;
+              l4.f.copy(l4.p);
+              l4.T = clamp2(0.24 - e3 * 0.16, 0.13, 0.24);
+              l4.y0 = l4.dy;
+            }
+          }
+          if (l4.st === 2) {
+            l4.u = Math.min(1, l4.u + dt2 / l4.T);
+            const k2 = smooth(l4.u), r3 = (1 - l4.u) * l4.T * 0.8;
+            v2.set(v1.x + clamp2(vx, -4, 4) * r3, 0, v1.z + clamp2(vz, -4, 4) * r3);
+            l4.p.set(lerp2(l4.f.x, v2.x, k2), 0, lerp2(l4.f.z, v2.z, k2));
+            l4.o.set(l4.p.x - v1.x, 0, l4.p.z - v1.z);
+            l4.dy = l4.y0 * (1 - k2);
+            l4.up = Math.sin(Math.PI * l4.u) * 0.075 * S3;
+            if (l4.u >= 1) {
+              l4.st = 1;
+              l4.y = yw;
+              l4.up = 0;
+              if (this.combat && this._d < 150) this.onStep?.(s2, 0.8, 0);
+            }
+            if (loose || move) l4.st = 0;
+          }
+          const g2 = level.groundAt(v1.x + l4.o.x, v1.z + l4.o.z, base + 0.1);
+          F3[i2] = damp2(F3[i2], g2 === void 0 || g2 === null ? 0 : clamp2(g2 - base, -0.34, 0.34), 12, dt2);
+          d2[i2] = F3[i2];
+          lo = Math.min(lo, F3[i2]);
+          mx += l4.o.x * 0.5;
+          mz += l4.o.z * 0.5;
+        }
+        F3[2] = damp2(F3[2], lo, 10, dt2);
+        F3[3] = damp2(F3[3] || 0, clamp2(mx * 0.4, -0.12, 0.12), 9, dt2);
+        F3[4] = damp2(F3[4] || 0, clamp2(mz * 0.4, -0.12, 0.12), 9, dt2);
+        let sink = 0;
+        for (let i2 = 0; i2 < 2; i2++) {
+          const s2 = i2 ? "R" : "L", l4 = L3[i2];
+          if (l4.o.lengthSq() < 4e-4) continue;
+          B2["thigh" + s2].getWorldPosition(v1);
+          const x2 = l4.a.x + l4.o.x - v1.x - F3[3], z2 = l4.a.z + l4.o.z - v1.z - F3[4], y3 = v1.y + F3[2] - (l4.a.y + d2[i2] + l4.up), ln = (this.legL ||= B2.thighL.getWorldPosition(v2).distanceTo(B2.shinL.getWorldPosition(v3)) + v3.distanceTo(B2.footL.getWorldPosition(v4))) * 0.992, h3 = Math.sqrt(Math.max(0.04, ln * ln - x2 * x2 - z2 * z2));
+          sink = Math.max(sink, y3 - h3);
+        }
+        F3[5] = damp2(F3[5] || 0, clamp2(sink, 0, 0.2), 16, dt2);
+        if (Math.abs(F3[2] - F3[5]) > 3e-3 || Math.abs(F3[3]) + Math.abs(F3[4]) > 3e-3) {
+          q1.setFromAxisAngle(UP, -this.yaw);
+          v1.set(F3[3], 0, F3[4]).applyQuaternion(q1);
+          B2.hips.position.x += v1.x;
+          B2.hips.position.z += v1.z;
+          B2.hips.position.y += F3[2] - F3[5];
+          B2.hips.updateMatrixWorld(true);
+        }
+        for (let i2 = 0; i2 < 2; i2++) {
+          const s2 = i2 ? "R" : "L", f3 = B2["foot" + s2], l4 = L3[i2], e3 = d2[i2] + l4.up;
+          if (Math.abs(e3) < 4e-3 && l4.o.lengthSq() < 1e-5 && Math.abs(F3[2] - F3[5]) < 4e-3) continue;
+          f3.getWorldQuaternion(q3);
+          if (Math.abs(l4.dy) > 0.01) q3.premultiply(q1.setFromAxisAngle(UP, l4.dy));
+          v1.set(l4.a.x + l4.o.x, l4.a.y + e3, l4.a.z + l4.o.z);
+          v5.set(Math.sin(yw + l4.dy * 0.6), 0, Math.cos(yw + l4.dy * 0.6));
+          this.twoBone(B2["thigh" + s2], B2["shin" + s2], f3, v1, v5, q3.clone());
         }
       }
       // shoes stand on the floor of the car, whatever the leg length
@@ -45846,6 +45967,130 @@ var init_actor = __esm({
           if (src.pole) v5.copy(src.pole);
           else v5.set(s2 === "L" ? 0.5 : -0.5, -0.75, -0.5).applyAxisAngle(UP, this.yaw);
           this.twoBone(B2["arm" + s2], B2["fore" + s2], H2, v1, v5, src.q ? H2.getWorldQuaternion(q3).slerp(src.q, w2) : null);
+        }
+      }
+      // the last centimetres of a blow: the fist, or the end of whatever it holds, meets the target; a held weapon is whipped round the wrist
+      // rh: { s hand, p point, w reach, m travel in the actor's frame, aw wrist, th angle between forearm and handle, z the thing hangs along the fingers }
+      reachHit() {
+        const r3 = this.rh;
+        if (!r3 || r3.w < 0.02 && !(r3.aw > 0.02)) return;
+        const B2 = this.b, s2 = r3.s, H2 = B2["hand" + s2], F3 = B2["fore" + s2], g2 = this.grip[s2];
+        for (let it2 = 0; it2 < (r3.m ? 2 : 1); it2++) {
+          if (r3.m && r3.aw > 0.02) {
+            H2.getWorldPosition(v1);
+            F3.getWorldPosition(v2);
+            const u3 = v1.sub(v2).normalize(), m3 = v2.copy(r3.m).applyAxisAngle(UP, this.yaw);
+            m3.addScaledVector(u3, -m3.dot(u3));
+            if (m3.lengthSq() < 1e-4) m3.set(0, -1, 0).addScaledVector(u3, u3.y);
+            m3.normalize();
+            const c2 = Math.cos(r3.th), n3 = Math.sin(r3.th), A2 = v3.copy(u3).multiplyScalar(c2).addScaledVector(m3, -n3), C4 = v4.copy(u3).multiplyScalar(n3).addScaledVector(m3, c2);
+            if (r3.z) m1.makeBasis(C4, v5.crossVectors(A2, C4), A2);
+            else m1.makeBasis(v5.crossVectors(A2, C4), A2, C4);
+            q1.setFromRotationMatrix(m1).multiply(q2.copy(g2.quaternion).invert());
+            H2.getWorldQuaternion(q3).slerp(q1, r3.aw);
+            F3.getWorldQuaternion(q4).invert();
+            H2.quaternion.copy(q4.multiply(q3));
+            H2.updateMatrixWorld(true);
+          }
+          if (r3.w > 0.02) {
+            H2.getWorldPosition(v1);
+            if (r3.tip) v2.copy(r3.tip).applyMatrix4(g2.matrixWorld);
+            else {
+              v2.copy(g2.position).multiplyScalar(1.1);
+              H2.localToWorld(v2);
+            }
+            v3.copy(r3.p).sub(v2);
+            const l4 = v3.length();
+            if (l4 > 0.46) v3.multiplyScalar(0.46 / l4);
+            v1.addScaledVector(v3, r3.w);
+            F3.getWorldPosition(v5);
+            B2["arm" + s2].getWorldPosition(v2);
+            v5.sub(v2.add(H2.getWorldPosition(v3)).multiplyScalar(0.5));
+            if (v5.lengthSq() < 1e-4) v5.set(0, -1, 0);
+            this.twoBone(B2["arm" + s2], F3, H2, v1.clone(), v5.clone(), H2.getWorldQuaternion(q3));
+          }
+        }
+      }
+      // how a weapon is carried between blows: low in front of the hip, clear of the face
+      carry(dt2) {
+        const r3 = this.ready, busy = this.tracks.some((q9) => q9.w > 0.2 && q9.state < 2 && /full|upper|armR/.test(q9.mask)), on2 = r3 && this.held?.R === r3.o && !this.ik.R && !this.base;
+        this.cyW = damp2(this.cyW || 0, on2 && !busy ? 1 - 0.45 * smooth((this.spdA - 1.8) / 1.4) : 0, busy ? 15 : 7, dt2);
+        const w2 = this.cyW * (1 - (this.rh?.aw || 0));
+        if (!r3 || w2 < 0.02) return;
+        const B2 = this.b, S3 = this.scale, bob = Math.sin(this.t * 1.7) * 8e-3;
+        v1.set(r3.p[0] * S3, r3.p[1] * S3 + bob, r3.p[2] * S3).applyAxisAngle(UP, this.yaw).add(this.pos);
+        v1.y += this.fk[2] || 0;
+        const Y2 = v2.set(...r3.y).normalize(), X4 = v3.set(...r3.x);
+        X4.addScaledVector(Y2, -X4.dot(Y2)).normalize();
+        m1.makeBasis(X4, Y2, v4.crossVectors(X4, Y2));
+        q1.setFromRotationMatrix(m1).premultiply(q2.setFromAxisAngle(UP, this.yaw + this.legY * 0.15));
+        const g2 = this.grip.R;
+        q1.multiply(q2.copy(g2.quaternion).invert());
+        const q8 = B2.handR.getWorldQuaternion(q3).slerp(q1, w2).clone();
+        v2.copy(g2.position).applyQuaternion(q1);
+        v1.sub(v2);
+        B2.handR.getWorldPosition(v4);
+        v1.lerp(v4, 1 - w2);
+        v5.set(-0.55, -0.7, -0.45).applyAxisAngle(UP, this.yaw);
+        this.twoBone(B2.armR, B2.foreR, B2.handR, v1.clone(), v5.clone(), q8);
+      }
+      // second hand on a long handle or on the back of a chair
+      twoHand(dt2) {
+        const t3 = this.two, on2 = t3 && this.held?.R === t3.o && !this.held.L && !this.ik.L && t3.on !== false;
+        this.twoW = damp2(this.twoW || 0, on2 ? 1 : 0, 10, dt2);
+        if (!t3 || this.twoW < 0.02) return;
+        const B2 = this.b, G4 = this.grip.R, g2 = this.grip.L, H2 = B2.handL;
+        const p2 = v1.set(0, t3.y, 0).applyMatrix4(G4.matrixWorld);
+        v2.set(0, t3.flip ? -1 : 1, 0).applyQuaternion(G4.getWorldQuaternion(q1));
+        H2.getWorldQuaternion(q3);
+        v3.set(0, 1, 0).applyQuaternion(g2.getWorldQuaternion(q2));
+        q1.setFromUnitVectors(v3, v2);
+        q3.premultiply(q1);
+        v4.copy(g2.position).applyQuaternion(q3);
+        p2.sub(v4);
+        B2.armL.getWorldPosition(v2);
+        const L3 = this.armLen ||= v2.distanceTo(B2.foreL.getWorldPosition(v3)) + v3.distanceTo(H2.getWorldPosition(v4));
+        const far = p2.distanceTo(v2) / L3, w2 = this.twoW * clamp2((1.22 - far) / 0.2, 0, 1);
+        if (w2 < 0.02) return;
+        H2.getWorldPosition(v4);
+        p2.lerp(v4, 1 - w2);
+        H2.getWorldQuaternion(q2);
+        const q8 = q2.slerp(q3, w2).clone();
+        v5.set(0.55, -0.8, -0.25).applyAxisAngle(UP, this.yaw);
+        this.twoBone(B2.armL, B2.foreL, H2, p2.clone(), v5.clone(), q8);
+      }
+      // things with a loose handle hang and swing by their own weight
+      dangle(dt2) {
+        for (const s2 of ["R", "L"]) {
+          const o2 = this.held?.[s2], D2 = o2?.userData.dng;
+          if (!D2 || o2.parent !== this.grip[s2]) continue;
+          const g2 = this.grip[s2], P3 = g2.getWorldPosition(v1), n3 = Math.max(1, Math.ceil(dt2 / 0.017));
+          if (!D2.b || D2.b.distanceTo(P3) > D2.l * 3) {
+            D2.b = V().copy(P3);
+            D2.b.y -= D2.l;
+            D2.q = D2.b.clone();
+          }
+          const h3 = Math.max(1e-3, dt2 / n3);
+          if (dt2 > 1e-4) for (let i2 = 0; i2 < n3; i2++) {
+            v2.copy(D2.b).sub(D2.q).multiplyScalar(Math.exp(-2.2 * h3));
+            D2.q.copy(D2.b);
+            D2.b.add(v2);
+            D2.b.y -= 9.8 * h3 * h3;
+            D2.b.sub(P3).setLength(D2.l).add(P3);
+          }
+          const r3 = this.rh;
+          if (r3 && r3.w > 0.05 && r3.s === s2) D2.b.lerp(r3.p, r3.w * 0.8).sub(P3).setLength(D2.l).add(P3);
+          const y3 = v3.copy(P3).sub(D2.b).normalize(), x2 = v4.set(0, 1, 0).applyQuaternion(g2.getWorldQuaternion(q1));
+          x2.addScaledVector(y3, -x2.dot(y3));
+          if (x2.lengthSq() < 1e-3) x2.set(1, 0, 0).addScaledVector(y3, -y3.x);
+          x2.normalize();
+          m1.makeBasis(x2, y3, v5.crossVectors(x2, y3));
+          q2.setFromRotationMatrix(m1);
+          q1.invert();
+          o2.quaternion.copy(q1).multiply(q2);
+          v6.set(0, -D2.top, 0).applyQuaternion(q2).applyQuaternion(q1);
+          o2.position.copy(v6);
+          o2.updateMatrixWorld(true);
         }
       }
       twoBone(A2, Bn, C4, t3, pole, keep) {
@@ -48008,8 +48253,8 @@ var init_cine = __esm({
         for (const o2 of [0, 0.35, -0.35, 0.7, -0.7, 1.1, -1.1, 1.6, -1.6]) {
           const y3 = yaw + o2;
           p2.set(Math.sin(y3) * Math.cos(pitch), Math.sin(pitch), Math.cos(y3) * Math.cos(pitch));
-          const h3 = this.G.phys?.sphere(target, p2, dist2, 0.16, 1);
-          const f3 = h3 === null || h3 === void 0 ? dist2 : h3;
+          const h3 = this.G.phys?.sphere(target, p2, dist2, 0.16, this.active ? 1 : 9);
+          const f3 = h3 === null || h3 <= 0.04 || h3 === void 0 ? dist2 : h3;
           const bl = who ? this.block(target, p2, f3, who) : 0, s2 = f3 - Math.abs(o2) * 0.25 - bl * dist2 * 0.8;
           if (s2 > bs) {
             bs = s2;
@@ -48485,7 +48730,7 @@ var init_vehicle = __esm({
 });
 
 // src/combat.js
-var V9, a14, b14, c12, UP7, R2, hyp, ATT, WPN, HANDS, BASE, HURT, KO, SWING, STAT, Ctx, Fight;
+var V9, a14, b14, c12, UP7, R2, hyp, ATT, WPN, SIDEWAYS, DOWNWARD, DANGLE, HANDS, BASE, HURT, KO, SWING, STAT, Ctx, Fight;
 var init_combat = __esm({
   "src/combat.js"() {
     init_three_module();
@@ -48511,14 +48756,17 @@ var init_combat = __esm({
     };
     WPN = {
       pan: { bg: "\u0442\u0438\u0433\u0430\u043D", prop: "pan", len: 0.55, k: 1.35, p: [0, 0.02, 0], r: [-Math.PI / 2, 0, 0], light: ["over", "swing", "over"], heavy: "slam", snd: "pan", hp: 999 },
-      broom: { bg: "\u043C\u0435\u0442\u043B\u0430", prop: "broom", len: 0.75, k: 1.15, p: [0, 0.28, 0], r: [0, 0, 0], light: ["swing", "over", "swing"], heavy: "slam", snd: "wood1", hp: 14 },
-      shovel: { bg: "\u043B\u043E\u043F\u0430\u0442\u0430", prop: "shovel", len: 0.75, k: 1.45, p: [0, 0.3, 0], r: [Math.PI, 0, 0], light: ["swing", "over", "swing"], heavy: "slam", snd: "clank", hp: 18 },
-      chair: { bg: "\u0441\u0442\u043E\u043B", prop: "chair", len: 0.45, k: 1.6, p: [0, 0.1, 0.18], r: [-Math.PI / 2, 0, 0], light: ["swing", "swing", "over"], heavy: "slam", snd: "wood2", hp: 6 },
-      case: { bg: "\u043A\u0443\u0444\u0430\u0440", prop: "case", len: 0.4, k: 1.4, p: [0, -0.02, 0.4], r: [-Math.PI / 2, -Math.PI / 2, 0], light: ["swing", "swing", "swing"], heavy: "slam", snd: "thud", hp: 9 },
+      broom: { bg: "\u043C\u0435\u0442\u043B\u0430", prop: "broom", two: { y: -0.32 }, len: 0.75, k: 1.15, p: [0, 0.46, 0], r: [Math.PI, 0, 0], light: ["swing", "over", "swing"], heavy: "slam", snd: "wood1", hp: 14 },
+      shovel: { bg: "\u043B\u043E\u043F\u0430\u0442\u0430", prop: "shovel", two: { y: -0.26 }, len: 0.75, k: 1.45, p: [0, 0.3, 0], r: [Math.PI, 0, 0], light: ["swing", "over", "swing"], heavy: "slam", snd: "clank", hp: 18 },
+      chair: { bg: "\u0441\u0442\u043E\u043B", prop: "chair", len: 0.45, k: 1.6, p: [-0.21, 0.12, 0.68], r: [-Math.PI / 2, -Math.PI / 2, 0], s: 0.8, z: 1, two: { y: 0.24, flip: 1 }, light: ["swing", "swing", "over"], heavy: "slam", snd: "wood2", hp: 6 },
+      case: { bg: "\u043A\u0443\u0444\u0430\u0440", prop: "case", z: 1, len: 0.4, k: 1.4, p: [0, -0.02, 0.4], r: [-Math.PI / 2, -Math.PI / 2, 0], light: ["swing", "swing", "swing"], heavy: "slam", snd: "thud", hp: 9 },
       pin: { bg: "\u0442\u043E\u0447\u0438\u043B\u043A\u0430", prop: "pin", len: 0.22, k: 1.2, p: [0, 0.12, 0], r: [0, 0, 0], light: ["over", "slap", "over"], heavy: "fist", snd: "wood0", hp: 24 },
-      bag: { bg: "\u0447\u0430\u043D\u0442\u0430", prop: "handbag", len: 0.3, k: 1.15, p: [0, 0, 0.02], r: [0, 0, 0], light: ["swing", "slap", "swing"], heavy: "fist", snd: "thud", hp: 999 },
-      bucket: { bg: "\u043A\u043E\u0444\u0430", prop: "bucket", len: 0.3, k: 1.25, p: [0, -0.02, 0.32], r: [-Math.PI / 2, 0, 0], light: ["swing", "over", "swing"], heavy: "slam", snd: "clank", hp: 10 }
+      bag: { bg: "\u0447\u0430\u043D\u0442\u0430", prop: "handbag", len: 0.3, k: 1.15, p: [0, 0, 0.02], r: [0, 0, 0], z: 1, dng: [0.2, 0.01], light: ["swing", "slap", "swing"], heavy: "fist", snd: "thud", hp: 999 },
+      bucket: { bg: "\u043A\u043E\u0444\u0430", prop: "bucket", len: 0.3, k: 1.25, p: [0, -0.02, 0.32], r: [-Math.PI / 2, 0, 0], z: 1, dng: [0.24, 0.355], light: ["swing", "over", "swing"], heavy: "slam", snd: "clank", hp: 10 }
     };
+    SIDEWAYS = new Vector3(1, -0.08, 0.3);
+    DOWNWARD = new Vector3(0, -1, 0.3);
+    DANGLE = new Vector3(0, 0, 0.22);
     HANDS = { marga: ["slap", "over", "slap"], danche: ["slap", "slap", "over"], simona: ["jab", "cross", "hook"], dida: ["slap", "over", "slap"], milena: ["slap", "over", "slap"] };
     BASE = { marga: "pan", dida: "bag", lyubomir: "shovel", milena: "broom" };
     HURT = { marga: ["marga_hit1", "marga_hit2"], stefan: ["stefan_hit"], lawrence: ["lawrence_hit"], danche: ["danche_hit"], dida: ["dida_hit"], simona: ["simona_hit"], milena: ["milena_hit"], lyubomir: ["lyubomir_hit"] };
@@ -48623,6 +48871,9 @@ var init_combat = __esm({
             a2.aura.value.set(0, 0, 0, 0);
             a2.headShake = 0;
             a2.back = false;
+            a2.vd = void 0;
+            a2.rh = null;
+            this.unveil([a2]);
             a2.spd = 0;
             a2.push = null;
             a2.tempo = 1;
@@ -48633,7 +48884,11 @@ var init_combat = __esm({
       arm(a2, k2) {
         this.disarm(a2);
         const W2 = WPN[k2], o2 = this.G.prop(W2.prop);
-        a2.attach(o2, "R", { p: W2.p, r: W2.r, g: "grip" });
+        a2.attach(o2, "R", { p: W2.p, r: W2.r, s: W2.s, g: "grip" });
+        if (W2.dng) o2.userData.dng = { l: W2.dng[0], top: W2.dng[1] };
+        a2.two = W2.two ? { ...W2.two, o: o2 } : null;
+        a2.ready = k2 === "chair" ? null : W2.z ? { o: o2, p: [-0.3, 1, 0.2], y: [0, 0.62, 0.78], x: [1, 0, 0] } : W2.two ? { o: o2, p: [-0.2, 1.1, 0.3], y: [-0.42, 0.86, 0.22], x: [0.8, 0.3, -0.3] } : { o: o2, p: [-0.31, 1.04, 0.3], y: [-0.22, 0.8, 0.52], x: [1, 0.1, 0] };
+        if (W2.two && !a2.held?.L) a2.hand("L", "grip");
         a2.f.wpn = k2;
         a2.f.wo = o2;
         a2.f.whp = W2.hp;
@@ -48643,7 +48898,12 @@ var init_combat = __esm({
         if (!f3?.wpn) return;
         const k2 = f3.wpn, o2 = a2.held?.R;
         f3.wpn = null;
+        a2.two = null;
+        a2.ready = null;
+        a2.rh = null;
         if (o2 === f3.wo) {
+          delete o2.userData.dng;
+          if (!a2.held?.L) a2.hand("L", "fist");
           if (drop) {
             this.G.level.scene.attach(o2);
             a2.held.R = null;
@@ -48801,6 +49061,7 @@ var init_combat = __esm({
         }
         if (src?.f) src.rage = Math.min(100, (src.rage || 0) + n3 * 0.22);
         b2.rage = Math.min(100, (b2.rage || 0) + n3 * 0.3);
+        if (!b2.isCreature) b2.flinch(dir.x, dir.z, clamp2(1.6 + n3 * 0.11, 1.8, 6));
         if (b2.hp <= 0) {
           this.ko(b2, src, dir, o2.kb || 2);
           return n3;
@@ -48859,6 +49120,7 @@ var init_combat = __esm({
       cancelAct(b2) {
         const f3 = b2.f;
         f3.act = null;
+        b2.rh = null;
         f3.guard = 0;
         if (f3.ab && !f3.ab.armor) {
           const c2 = f3.ab;
@@ -48926,6 +49188,16 @@ var init_combat = __esm({
         if (BASE[b2.kind]) this.G.after(1.8, () => b2.f && !b2.f.wpn && this.arm(b2, BASE[b2.kind]));
         if (b2 === this.p) this.G.after(0.1, () => this.fixPos(b2));
       }
+      // small corrections after a fall are walked, not teleported
+      settle(b2) {
+        const x2 = b2.pos.x, y3 = b2.pos.y, z2 = b2.pos.z;
+        this.fixPos(b2);
+        const d2 = hyp(b2.pos.x - x2, b2.pos.z - z2);
+        if (d2 > 0.03 && d2 < 1.6 && b2.f) {
+          b2.f.slip = [b2.pos.x, b2.pos.z];
+          b2.pos.set(x2, y3, z2);
+        }
+      }
       fixPos(b2) {
         const B2 = Array.isArray(this.box) ? this.box : null, P3 = b2.pos;
         if (this.free(P3.x, P3.z, P3.y)) return;
@@ -48953,6 +49225,25 @@ var init_combat = __esm({
         const B2 = this.box, R0 = a2.rag;
         if (!R0 || !Array.isArray(B2)) return;
         const t3 = R0.B.pel.b.translation(), l4 = R0.B.pel.b.linvel(), m3 = 0.45;
+        {
+          const n3 = this.G.level.nav, f3 = a2.f;
+          if (n3 && (f3.rs = (f3.rs || 0) - 1) < 0) {
+            f3.rs = 5;
+            const g2 = this.G.level.groundAt(t3.x, t3.z, 1) ?? 0;
+            f3.rq = null;
+            if (!this.free(t3.x, t3.z, g2)) {
+              const s2 = n3.near(clamp2(t3.x, B2[0] + 0.6, B2[2] - 0.6), clamp2(t3.z, B2[1] + 0.6, B2[3] - 0.6), g2, 24);
+              if (s2 >= 0) f3.rq = n3.pt(s2);
+            }
+          }
+          if (f3.rq && a2.rag.t > 0.35) {
+            const dx = f3.rq[0] - t3.x, dz = f3.rq[2] - t3.z, d2 = hyp(dx, dz);
+            if (d2 > 0.12) for (const k2 of ["pel", "che", "thL", "thR"]) {
+              const b2 = R0.B[k2].b, v15 = b2.linvel(), s2 = Math.min(2.6, d2 * 5);
+              b2.setLinvel({ x: lerp2(v15.x, dx / d2 * s2, 0.16), y: v15.y, z: lerp2(v15.z, dz / d2 * s2, 0.16) }, true);
+            }
+          }
+        }
         const x2 = t3.x < B2[0] + m3 && l4.x < 0 || t3.x > B2[2] - m3 && l4.x > 0, z2 = t3.z < B2[1] + m3 && l4.z < 0 || t3.z > B2[3] - m3 && l4.z > 0;
         if (x2 || z2) for (const k2 in R0.B) {
           const b2 = R0.B[k2].b, v15 = b2.linvel();
@@ -49063,10 +49354,10 @@ var init_combat = __esm({
         }
         const my = Math.atan2(M2[0], M2[1]);
         let ty = my;
-        a2.back = false;
+        a2.vd = void 0;
         if (face !== void 0 && face !== null) {
           ty = face;
-          if (Math.cos(my - face) < -0.3 && sp > 0.2) a2.back = true;
+          if (sp > 0.1) a2.vd = my;
         } else if (sp < 0.15) ty = a2.yaw;
         a2.yaw = wrap(a2.yaw + clamp2(wrap(ty - a2.yaw), -dt2 * (a2.turn || 8), dt2 * (a2.turn || 8)));
         return D2;
@@ -49081,10 +49372,16 @@ var init_combat = __esm({
         f3.st = "att";
         f3.act = { n: n3, A: A2, t: 0, hit: A2.hit / sp, end: A2.end / sp, id: `${this.id}.${++this.aid}`, tgt, reach: A2.reach + (W2 ? W2.len : 0), k: W2 ? W2.k : 1, snd: W2?.snd, W: W2 };
         a2.sta = Math.max(0, a2.sta - A2.sta);
-        a2.back = false;
+        this.fist(a2, n3 === "slap" ? "open" : "fist");
         a2.play(A2.clip, { mask: a2.spd > 1.2 && !A2.heavy ? "upper" : "full", fade: 0.07, out: 0.18, speed: sp, root: 0 });
         if (A2.heavy && a2 !== this.p) this.tell(a2);
         if (SWING[a2.kind] && R2() < (A2.heavy ? 0.35 : 0.08)) this.bark(a2, SWING[a2.kind]);
+      }
+      // knuckles for a punch, a flat palm for a slap, loose fists in between; whatever is being held stays held
+      fist(a2, g2) {
+        if (a2.isCreature) return;
+        if (!a2.held?.R) a2.hand("R", g2);
+        if (!a2.held?.L && !a2.two) a2.hand("L", g2 === "open" ? "open" : "fist");
       }
       tell(a2) {
         const p2 = a2.headPos(V9());
@@ -49096,15 +49393,15 @@ var init_combat = __esm({
         A2.t += dt2;
         const b2 = A2.tgt;
         if (b2?.pos && A2.t < A2.hit) {
-          const dx = b2.pos.x - a2.pos.x, dz = b2.pos.z - a2.pos.z, d2 = hyp(dx, dz) - (b2.r || 0.3);
-          a2.yaw = wrap(a2.yaw + clamp2(wrap(Math.atan2(dx, dz) - a2.yaw), -dt2 * 7, dt2 * 7));
-          if (d2 > A2.reach * 0.72 && d2 < A2.reach + 1.7) {
-            const v15 = 3.4 * dt2;
-            const x2 = Math.sin(a2.yaw) * v15, z2 = Math.cos(a2.yaw) * v15;
-            if (a2 === this.p) (a2.push ||= V9()).set(Math.sin(a2.yaw) * 3.4, 0, Math.cos(a2.yaw) * 3.4);
-            else this.shift(a2, x2, z2);
+          const dx = b2.pos.x - a2.pos.x, dz = b2.pos.z - a2.pos.z, D2 = hyp(dx, dz) || 0.01, d2 = D2 - (b2.r || 0.3), w2 = b2.isCreature ? (b2.r || 0.3) + A2.reach * 0.62 : A2.W ? 0.6 + A2.W.len * 0.62 : 0.8, e3 = D2 - w2;
+          a2.yaw = wrap(a2.yaw + clamp2(wrap(Math.atan2(dx, dz) - a2.yaw), -dt2 * 9, dt2 * 9));
+          if (d2 < A2.reach + 1.7 && Math.abs(e3) > 0.03) {
+            const v15 = clamp2(e3 / Math.max(0.06, A2.hit - A2.t), -1.6, 3.6), x2 = dx / D2 * v15, z2 = dz / D2 * v15;
+            if (a2 === this.p) (a2.push ||= V9()).set(x2, 0, z2);
+            else this.shift(a2, x2 * dt2, z2 * dt2);
           }
         }
+        this.aimHit(a2, A2);
         if (!A2.w && A2.t > A2.hit - 0.12) {
           A2.w = 1;
           this.G.audio.at(a2.pos, A2.A.heavy ? "whoosh_big" : "whoosh", A2.A.heavy ? 0.8 : 0.45, { gap: 30 });
@@ -49128,6 +49425,150 @@ var init_combat = __esm({
           f3.act = null;
           f3.st = "idle";
           f3.t = 0;
+          a2.rh = null;
+          this.fist(a2, "fist");
+        }
+      }
+      // where the fist or the weapon should land; the arm bends the last bit of the way (never through walls of bodies: see part())
+      aimHit(a2, A2) {
+        if (!a2.b) return;
+        const b2 = A2.tgt, t3 = A2.t - A2.hit, W2 = A2.W && a2.held?.R ? A2.W : null, H2 = a2.rh ||= { p: V9(), w: 0, s: "R", tip: null, aw: 0 };
+        H2.w = 0;
+        if (W2) {
+          H2.s = "R";
+          H2.m = /swing|hook|slap/.test(A2.n) ? SIDEWAYS : DOWNWARD;
+          H2.z = W2.z;
+          H2.aw = t3 < 0 ? smooth((t3 + 0.34) / 0.12) : 1 - smooth((t3 - 0.1) / 0.16);
+          H2.th = t3 < -0.02 ? lerp2(1.72, 0.66, smooth((t3 + 0.2) / 0.18)) : lerp2(0.66, 0.28, smooth((t3 + 0.02) / 0.14));
+          H2.tip = W2.dng ? DANGLE : this.tip(a2.held.R, a2);
+        } else {
+          H2.m = null;
+          H2.aw = 0;
+          H2.tip = null;
+        }
+        const k2 = t3 < 0 ? smooth(1 + t3 / 0.15) : smooth(1 - t3 / 0.13);
+        if (k2 <= 0 || !b2?.pos || !b2.f || b2.f.st === "ko" && !A2.done) {
+          if (k2 <= 0) H2.on = 0;
+          return;
+        }
+        if (!H2.on) {
+          H2.on = 1;
+          if (!W2) {
+            const q8 = b2.chestPos(a14);
+            H2.s = a2.b.handL.getWorldPosition(b14).distanceTo(q8) < a2.b.handR.getWorldPosition(c12).distanceTo(q8) ? "L" : "R";
+          }
+        }
+        if (b2.isCreature) {
+          const p2 = a14.set(a2.pos.x + Math.sin(a2.yaw) * 0.9, a2.pos.y + 1.05 * a2.scale, a2.pos.z + Math.cos(a2.yaw) * 0.9), q8 = b2.touch?.(p2, 0.5);
+          if (!q8) return;
+          H2.p.copy(q8);
+        } else {
+          b2.headPos(H2.p);
+          b2.chestPos(a14);
+          H2.p.lerp(a14, /swing|hook/.test(A2.n) ? 0.85 : 0.25);
+        }
+        a14.copy(a2.pos).sub(H2.p).setY(0).normalize();
+        H2.p.addScaledVector(a14, b2.isCreature ? 0.03 : 0.11);
+        H2.w = k2 * 0.92;
+      }
+      // far end of a held object, in the frame of the hand that holds it
+      tip(o2, a2) {
+        if (o2.userData.tip) return o2.userData.tip;
+        const g2 = a2.grip.R, m3 = new Matrix4(), i2 = g2.matrixWorld.clone().invert(), q8 = V9(), best = V9();
+        let bd = -1;
+        o2.updateWorldMatrix(true, true);
+        o2.traverse((x2) => {
+          if (!x2.isMesh) return;
+          const P3 = x2.geometry.attributes.position;
+          m3.multiplyMatrices(i2, x2.matrixWorld);
+          for (let k2 = 0; k2 < P3.count; k2 += Math.max(1, P3.count >> 8)) {
+            q8.fromBufferAttribute(P3, k2).applyMatrix4(m3);
+            const d2 = q8.lengthSq();
+            if (d2 > bd) {
+              bd = d2;
+              best.copy(q8);
+            }
+          }
+        });
+        return o2.userData.tip = best.multiplyScalar(0.86);
+      }
+      // people are solid: nobody stands inside anybody else, whatever they are doing
+      part(dt2) {
+        const L3 = this.L, k2 = 1 - Math.exp(-dt2 * 22);
+        for (const a2 of L3) {
+          const q8 = a2.f?.slip;
+          if (!q8) continue;
+          const dx = q8[0] - a2.pos.x, dz = q8[1] - a2.pos.z, d2 = hyp(dx, dz), s2 = Math.min(d2, dt2 * 1.6);
+          if (d2 < 0.02 || a2.rag) a2.f.slip = null;
+          else {
+            a2.pos.x += dx / d2 * s2;
+            a2.pos.z += dz / d2 * s2;
+          }
+        }
+        for (let i2 = 0; i2 < L3.length; i2++) {
+          const a2 = L3[i2];
+          if (!a2.f || a2.isCreature || a2.car || a2.rag || /scene|gone/.test(a2.f.st) || a2.air) continue;
+          for (let j2 = 0; j2 < L3.length; j2++) {
+            const b2 = L3[j2];
+            if (a2 === b2 || !b2.f || b2.isCreature || b2.car || b2.f.st === "scene" || Math.abs(a2.pos.y - b2.pos.y) > 1.1) continue;
+            const down = /ko|rag/.test(b2.f.st);
+            if (a2.f.st === "ko" || !down && j2 < i2) continue;
+            let x2 = b2.pos.x, z2 = b2.pos.z;
+            if (down) {
+              b2.b.chest.getWorldPosition(a14);
+              x2 = a14.x;
+              z2 = a14.z;
+            }
+            let dx = a2.pos.x - x2, dz = a2.pos.z - z2, d2 = hyp(dx, dz);
+            const m3 = down ? 0.46 : a2.f.st === "up" || b2.f.st === "up" ? 0.5 : 0.64;
+            if (d2 >= m3) continue;
+            if (d2 < 0.01) {
+              dx = Math.cos(i2 * 2.4);
+              dz = Math.sin(i2 * 2.4);
+              d2 = 1;
+            }
+            const s2 = (m3 - d2) * k2 / d2;
+            if (down) {
+              this.shift(a2, dx * s2, dz * s2);
+              continue;
+            }
+            const w2 = a2.f.st === "up" ? 0.15 : b2.f.st === "up" ? 0.85 : a2 === this.p ? 0.35 : b2 === this.p ? 0.65 : 0.5;
+            if (!this.shift(a2, dx * s2 * w2, dz * s2 * w2)) this.shift(b2, -dx * s2, -dz * s2);
+            else if (!this.shift(b2, -dx * s2 * (1 - w2), -dz * s2 * (1 - w2))) this.shift(a2, dx * s2 * (1 - w2), dz * s2 * (1 - w2));
+          }
+        }
+      }
+      // whoever stands between the lens and the hero turns see-through instead of filling the screen
+      unveil(L3 = this.L) {
+        for (const a2 of L3) {
+          if (!a2.ghost) continue;
+          a2.ghost.value = 1;
+          a2.gv = true;
+          for (const s2 of ["L", "R"]) if (a2.held?.[s2]) a2.held[s2].visible = true;
+        }
+      }
+      veil(dt2, keep) {
+        const G4 = this.G, c2 = G4.engine.camera.position, p2 = this.p, ins = keep || this.ins > 0 && !G4.cine.active, on2 = keep ? !!G4.cine.T : !G4.cine.active && (ins ? !!G4.cine.T : !!p2);
+        if (on2) {
+          if (ins) a14.copy(G4.cine.T);
+          else p2.chestPos(a14);
+        }
+        const dx = a14.x - c2.x, dy = a14.y - c2.y, dz = a14.z - c2.z, l22 = dx * dx + dy * dy + dz * dz + 1e-4;
+        for (const a2 of this.L) {
+          if (!a2.ghost) continue;
+          let t3 = 1;
+          if (on2 && !a2.rag && a2.f && a2.f.st !== "ko" && (keep ? !keep.includes(a2) : ins ? a2 !== this.insA && a2.f.st !== "scene" : a2 !== p2)) {
+            const x2 = a2.pos.x - c2.x, y3 = a2.pos.y + 1.25 * a2.scale - c2.y, z2 = a2.pos.z - c2.z, k2 = (x2 * dx + y3 * dy + z2 * dz) / l22, m3 = Math.hypot(x2 - dx * k2, z2 - dz * k2);
+            if (k2 > -0.15 && k2 < (ins ? 0.8 : 0.9) && m3 < 0.62) t3 = Math.max(ins ? 0 : 0.12, smooth((m3 - 0.3) / 0.32));
+            if (Math.hypot(x2, z2) < (keep ? 2.6 : ins ? 1.1 : 0.75)) t3 = 0;
+          }
+          a2.ghost.value = keep ? t3 : damp2(a2.ghost.value, t3, ins && t3 < a2.ghost.value ? 60 : t3 < a2.ghost.value ? 14 : 6, dt2);
+          if (t3 === 1 && a2.ghost.value > 0.985) a2.ghost.value = 1;
+          const vis = a2.ghost.value > 0.45;
+          if (vis !== (a2.gv ?? true)) {
+            a2.gv = vis;
+            for (const s2 of ["L", "R"]) if (a2.held?.[s2]) a2.held[s2].visible = vis;
+          }
         }
       }
       sweep(a2, A2) {
@@ -49156,6 +49597,7 @@ var init_combat = __esm({
         const f3 = a2.f;
         if (a2.sta < 14 || f3.st === "stun" || f3.st === "rag") return false;
         f3.act = null;
+        a2.rh = null;
         f3.st = "dodge";
         f3.t = 0.42;
         f3.inv = 0.34;
@@ -49248,13 +49690,13 @@ var init_combat = __esm({
         return best;
       }
       // brief camera insert while the fight holds its breath (never pauses menus)
-      insert(s2, f3, a2) {
+      insert(s2, f3, a2, room = 1.75) {
         if (this.o.noInsert) return;
         this.insA = a2;
         if (a2) for (const q8 of this.L) {
           if (q8 === a2 || !q8.f || q8.car || q8.isCreature || /ko|rag|scene/.test(q8.f.st)) continue;
           const dx = q8.pos.x - a2.pos.x, dz = q8.pos.z - a2.pos.z, d2 = Math.hypot(dx, dz) || 0.01;
-          if (d2 < 1.7) for (let i2 = 0; i2 < 6; i2++) this.shift(q8, dx / d2 * (1.75 - d2) / 6, dz / d2 * (1.75 - d2) / 6);
+          if (d2 < room - 0.05) for (let i2 = 0; i2 < 8; i2++) this.shift(q8, dx / d2 * (room - d2) / 8, dz / d2 * (room - d2) / 8);
         }
         this.ins = s2;
         this.hold = Math.max(this.hold, s2);
@@ -49531,6 +49973,7 @@ var init_combat = __esm({
             this.insA = null;
           }
           G4.cine.applyShot(dt2);
+          this.veil(dt2);
           if (this.ins <= 0) {
             G4.cine.shotS = null;
             G4.engine.dofOn = 0;
@@ -49559,6 +50002,7 @@ var init_combat = __esm({
           }
         }
         P3.cam(dt2, { dist: (this.o.dist || 3.7) + (a2.f.st === "ko" ? 0.8 : 0), target: !!T4, fov: 57 });
+        this.veil(dt2);
       }
       // ---------- frame
       update(dt2) {
@@ -49613,7 +50057,7 @@ var init_combat = __esm({
               f3.st = "up";
               f3.t = 1.9;
               f3.inv = 1.4;
-              this.fixPos(a2);
+              this.settle(a2);
             } else if (!a2.rag) {
               f3.st = "idle";
             }
@@ -49621,7 +50065,7 @@ var init_combat = __esm({
             f3.t += dt2;
             if (a2.rag && f3.t > 1.6 && (a2.rag.speed < 0.3 || f3.t > 3.6)) {
               a2.endRag(0);
-              this.fixPos(a2);
+              this.settle(a2);
             }
             this.o.onLie?.(a2, f3.t);
           }
@@ -49635,6 +50079,7 @@ var init_combat = __esm({
           if (a2.isCreature && f3.st !== "gone") a2.update(dt2, a2.lvl || G4.level);
         }
         if (this.p) this.player(dt2);
+        this.part(dt2);
         if (this.p?.f) {
           const p2 = this.p, L3 = this.abs(p2);
           G4.ui.setAb(L3.map((b2) => ({ id: b2.id, bg: b2.bg, icon: b2.icon, cd: b2.cd, left: Math.max(0, p2.cds[b2.id] || 0), why: this.why(p2, b2) })));
@@ -50417,7 +50862,17 @@ async function torpedo(E4, a2, t3, c2) {
   const full = a2 === E4.p || s2 === E4.p;
   if (full || E4.t - (E4.cutT ?? -99) > 28) {
     E4.cutT = E4.t;
-    E4.insert(5.9, (k2) => k2.two(a2, s2, { side: 1, ang: 1, dist: 2.7, fov: 40, dof: 0.5 }));
+    E4.insert(5.9, (k2) => k2.close(a2, { yaw: 0.75, dist: 2.35, fov: 44, dy: -0.12, ty: -0.22, dof: 0.3 }), a2, 2.7);
+    {
+      const p2 = V10(0.34, 0, 1.02).applyAxisAngle(UP9, aim(a2, t3.pos)).add(a2.pos), d2 = hyp2(s2.pos.x - p2.x, s2.pos.z - p2.z);
+      if (d2 > 4.2) {
+        const n4 = L3.nav, i2 = n4 ? n4.near(p2.x + (s2.pos.x - p2.x) / d2 * 3.8, p2.z + (s2.pos.z - p2.z) / d2 * 3.8, a2.pos.y, 14) : -1;
+        if (i2 >= 0) {
+          const q8 = n4.pt(i2);
+          s2.place([q8[0], q8[1], q8[2]], aim(s2, a2.pos));
+        }
+      }
+    }
   }
   say(E4, a2, "war_m1", { force: a2 === E4.p });
   a2.face("rage");
@@ -51083,9 +51538,25 @@ async function sweep(E4, a2, t3, c2) {
   if (a2.f.wpn !== "broom") {
     free(E4, a2, c2);
     const o2 = G4.prop("broom");
-    a2.attach(o2, "R", { p: WPN.broom.p, r: WPN.broom.r, g: "grip" });
+    a2.attach(o2, "R", { p: [0, 0.1, 0], g: "grip" });
+    a2.two = { y: 0.32, o: o2 };
     c2.clean(() => {
-      if (a2.held?.R === o2) a2.detach("R");
+      if (a2.held?.R === o2) {
+        a2.detach("R");
+        a2.two = null;
+      }
+    });
+  } else {
+    const o2 = a2.f.wo, W2 = WPN.broom, t4 = a2.two;
+    o2.position.set(0, 0.1, 0);
+    o2.rotation.set(0, 0, 0);
+    a2.two = { y: 0.32, o: o2 };
+    c2.clean(() => {
+      if (a2.held?.R === o2) {
+        o2.position.set(...W2.p);
+        o2.rotation.set(...W2.r);
+        a2.two = t4;
+      }
     });
   }
   a2.play("sweep2", { mask: "full", root: 0, fade: 0.12, speed: 1.7 });
@@ -53557,6 +54028,7 @@ var init_war = __esm({
         if (!E4 || E4.over || this.dead) return;
         if (G4.cine.active) {
           this.tick?.(dt2);
+          if (this.keep) E4.veil(dt2, this.keep);
           return;
         }
         E4.update(dt2);
@@ -54023,6 +54495,7 @@ var init_war = __esm({
         }
         const car = W2.mosk || (W2.mosk = G4.car("moskvich", [-58, 0, -1.1, 90], { dirt: 0.85, snow: 0.35 }));
         const [i2, o2] = ladies(G4, W2);
+        this.keep = [i2, o2];
         car.seat(o2, "FL", "drive");
         car.seat(i2, "FR", "ride");
         car.hold(o2);
@@ -54148,6 +54621,8 @@ var init_war = __esm({
       }
       landed(m3, w0, cur) {
         const { G: G4, W: W2, E: E4 } = this;
+        this.keep = null;
+        E4.unveil();
         this.back?.();
         this.stopCar?.();
         G4.slow = 1;
@@ -83642,6 +84117,7 @@ var Player = class {
   release() {
     const a2 = this.a;
     if (!a2) return;
+    a2.vd = void 0;
     a2.manual = false;
     a2.manualMove = false;
     a2.leanT[0] = 0;
@@ -83675,6 +84151,7 @@ var Player = class {
       sp = (this.run && can ? a2.runV || 3.5 : lerp2(0.5, a2.walkV || 1.55, m3.l)) * f3;
       if (strafe) sp *= 0.8;
       this.mv.set(Math.sin(ty), 0, Math.cos(ty));
+      a2.vd = strafe !== void 0 && strafe !== null && strafe !== false ? ty : void 0;
       if (this.run && can) {
         this.sta -= dt2 * 9;
       }
@@ -83816,7 +84293,11 @@ var Player = class {
     const inn = !!G4.level.roomAt(a2.pos.x, a2.pos.z, a2.pos.y), H2 = a2.scale * 1.45;
     this.want = (o2.dist || (inn ? 1.9 : 3.3)) + this.zoom * (inn ? 0.3 : 0.8);
     const p2 = a13.set(a2.pos.x, a2.pos.y + H2 + (inn ? 0.02 : 0.08), a2.pos.z);
-    if (this.snap) {
+    if (a2.rag) {
+      const t3 = a2.rag.B.pel.b.translation();
+      p2.set(t3.x, Math.max(a2.pos.y + 0.75, t3.y + 0.55), t3.z);
+    } else if (a2.combat) p2.y = Math.min(p2.y, Math.max(a2.pos.y + 0.75, a2.b.hips.getWorldPosition(b13).y + 0.6 * a2.scale));
+    if (this.snap || this.piv.distanceToSquared(p2) > 36) {
       this.piv.copy(p2);
       this.cd = this.want;
     } else {
@@ -83827,7 +84308,7 @@ var Player = class {
     const y3 = this.cy, pt = this.cp, sd = (inn ? 0.26 : this.side) * (o2.side ?? 1);
     const back = b13.set(-Math.sin(y3) * Math.cos(pt), Math.sin(pt), -Math.cos(y3) * Math.cos(pt));
     const rt = c1.set(-Math.cos(y3), 0, Math.sin(y3));
-    const sh = G4.phys.sphere(this.piv, rt, sd, 0.13, 1);
+    const sh = G4.phys.sphere(this.piv, rt, sd, 0.13, 1 | 8);
     const s2 = sh === null ? sd : Math.max(0, sh - 0.02);
     const o1 = this.o1 ||= V7();
     o1.copy(this.piv).addScaledVector(rt, s2);
