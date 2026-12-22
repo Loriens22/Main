@@ -48998,7 +48998,7 @@ var init_combat = __esm({
           return n3;
         }
         if (f3.inv > 0) {
-          if ((sp || pl) && f3.inv < 5) G4.ui.damage(p2, "\u0438\u0437\u0431\u0435\u0433\u043D\u0430", "#cfe6ff");
+          if ((sp || pl) && f3.inv < 5 && f3.st !== "up" && f3.st !== "rag") G4.ui.damage(p2, "\u0438\u0437\u0431\u0435\u0433\u043D\u0430", "#cfe6ff");
           return 0;
         }
         if (o2.type === "melee" && src && this.has(b2, "future") && !/stun|rag|scene/.test(f3.st)) {
@@ -49753,7 +49753,7 @@ var init_combat = __esm({
             const d3 = hyp(b3.pos.x - a2.pos.x, b3.pos.z - a2.pos.z);
             if (d3 > 34) continue;
             const n3 = this.L.reduce((k2, q8) => k2 + (q8 !== a2 && q8.f.tgt === b3 && q8.f.team === f3.team), 0);
-            let s2 = d3 + n3 * 1.5 - (b3 === f3.tgt ? 1.4 : 0) - (b3 === f3.grudge && b3.f.team !== f3.team ? 2.2 : 0) + (b3.f.inv > 0 ? 4 : 0) + (f3.pref?.(b3) || 0);
+            let s2 = d3 + n3 * 1.5 - (b3 === f3.tgt ? 1.4 : 0) - (b3 === f3.grudge && b3.f.team !== f3.team ? 2.2 : 0) + (b3.f.inv > 0 ? 4 : 0) + (/rag|up/.test(b3.f.st) ? 3 : 0) + (f3.pref?.(b3) || 0);
             if (s2 < bs) {
               bs = s2;
               best = b3;
@@ -49828,6 +49828,14 @@ var init_combat = __esm({
             }
             return;
           }
+        }
+        if (!a2.isCreature && (b2.f.st === "rag" || b2.f.st === "up" && b2.f.t > 0.4)) {
+          f3.go = 0;
+          f3.cool = Math.max(f3.cool, 0.3);
+          const rr2 = 2 + a2.id.charCodeAt(a2.id.length - 1) % 3 * 0.3;
+          if (d2 > rr2 + 0.5) this.steer(a2, dt2, b2.pos.x, b2.pos.z, d2 > 5 ? run : wk * 1.3, y3);
+          else this.steer(a2, dt2, b2.pos.x - dx / d2 * rr2, b2.pos.z - dz / d2 * rr2, d2 < rr2 - 0.25 ? wk : 0, y3);
+          return;
         }
         const reach2 = 1.12 + (f3.wpn ? WPN[f3.wpn].len : 0) + (b2.r || 0.3);
         const busy = this.L.reduce((k2, q8) => k2 + (q8 !== a2 && q8.f.team === f3.team && q8.f.tgt === b2 && (q8.f.st === "att" || q8.f.go)), 0), cap = b2 === this.p ? this.o.press || 2 : 3;
@@ -50023,7 +50031,7 @@ var init_combat = __esm({
         const T4 = this.lock;
         if (T4?.pos && a2.f.st !== "ko") {
           const y3 = Math.atan2(T4.pos.x - a2.pos.x, T4.pos.z - a2.pos.z), d2 = hyp(T4.pos.x - a2.pos.x, T4.pos.z - a2.pos.z);
-          if (G4.input.lookId === null) P3.cy = wrap(P3.cy + wrap(y3 - P3.cy) * (1 - Math.exp(-dt2 * 3.4)));
+          if (G4.input.lookId === null) P3.cy = wrap(P3.cy + wrap(y3 + 0.16 + 0.4 * clamp2((3.4 - d2) / 2.2, 0, 1) - P3.cy) * (1 - Math.exp(-dt2 * 3.4)));
           G4.ui.cross.classList.remove("hid");
           const p2 = T4.chestPos(a14).project(G4.engine.camera);
           G4.ui.cross.style.left = (p2.x * 0.5 + 0.5) * 100 + "%";
@@ -50034,12 +50042,16 @@ var init_combat = __esm({
           if (I2.touch) {
             this.lk = I2.lookId !== null ? 1.1 : (this.lk || 0) - dt2;
             if (this.lk < 0 && N3?.pos && N3.f && a2.f?.st !== "ko") {
-              const d2 = wrap(Math.atan2(N3.pos.x - a2.pos.x, N3.pos.z - a2.pos.z) - P3.cy);
-              if (Math.abs(d2) > 0.35) P3.cy = wrap(P3.cy + d2 * (1 - Math.exp(-dt2 * 1.5)));
+              const d2 = wrap(Math.atan2(N3.pos.x - a2.pos.x, N3.pos.z - a2.pos.z) + 0.34 - P3.cy);
+              if (Math.abs(d2) > 0.3) P3.cy = wrap(P3.cy + d2 * (1 - Math.exp(-dt2 * 1.5)));
             }
           }
         }
-        P3.cam(dt2, { dist: (this.o.dist || 3.7) + (a2.f.st === "ko" ? 0.8 : 0), target: !!T4, fov: 57 });
+        {
+          const q8 = T4 || this.near, on2 = q8?.pos && q8.f && q8.f.st !== "ko" && hyp(q8.pos.x - a2.pos.x, q8.pos.z - a2.pos.z) < 6;
+          this.over2 = damp2(this.over2 ?? 1, on2 ? 1.9 : 1, 2.5, dt2);
+        }
+        P3.cam(dt2, { dist: (this.o.dist || 3.7) + (a2.f.st === "ko" ? 0.8 : 0), target: !!T4, fov: 57, side: this.over2 });
         this.veil(dt2);
       }
       // ---------- frame
@@ -52586,45 +52598,68 @@ async function rage(S3, c2) {
     }
   };
   S3.footTick = tick;
+  const face = () => {
+    m3.yaw = Math.atan2(r3.pos.x - m3.pos.x, r3.pos.z - m3.pos.z);
+    r3.yaw = wrap(m3.yaw + Math.PI);
+  }, MM = at(-1.35, -19), MR = at(1.05, -18.9), mid2 = (h3 = 1.2) => V11().copy(m3.pos).add(r3.pos).multiplyScalar(0.5).add(V11(0, h3, 0));
+  let out = 0;
   const ok = await G4.cine.run("RAGE", async (k2) => {
-    k2.shot({ p: at(18, -20, 1.3), t: () => rel(rv, 0, 0.9, 1), fov: 40, hand: 0.7 });
+    k2.shot({ p: at(13.5, -21.5, 1.35), t: () => rel(rv, 0, 0.9, -1.5), fov: 40, hand: 0.7 });
     await k2.fadeIn(0.6);
-    await k2.wait(0.5);
+    await k2.wait(0.3);
     G4.audio.at(car.pos, "horn", 1);
-    await k2.wait(0.7);
+    await k2.wait(0.45);
+    r3.face("angry");
+    await alight(G4, k2, r3, rv, "FL");
+    out |= 2;
     car.release(m3);
     k2.shot({ p: () => rel(car, 3.6, 1.35, 2.3), t: m3, fov: 38, dof: 0.5, hand: 0.5, stiff: 9 });
     m3.face("rage");
     await alight(G4, k2, m3, car, "FL");
-    hop(G4, r3, rv, "FL");
-    rv.door("door_FL", 1);
-    r3.face("angry");
-    r3.turnTo = Math.atan2(m3.pos.x - r3.pos.x, m3.pos.z - r3.pos.z);
+    out |= 1;
+    m3.place([...at(-4, -16.9)]);
+    r3.place([...at(3.7, -16.7)]);
+    face();
+    m3.look(r3);
+    r3.look(m3);
+    k2.shot({ p: at(-0.4, -24.6, 1.45), t: () => mid2(1), fov: 46, hand: 0.7, stiff: 6, push: 0.5 });
+    await Promise.all([k2.walk(m3, MM, { face: null, direct: true, speed: 1.75 }), k2.walk(r3, MR, { face: null, direct: true, speed: 1.6 })]);
     m3.turnTo = Math.atan2(r3.pos.x - m3.pos.x, r3.pos.z - m3.pos.z);
-    r3.yaw = r3.turnTo;
-    m3.yaw = m3.turnTo;
+    r3.turnTo = wrap(m3.turnTo + Math.PI);
+    await k2.wait(0.45);
     k2.close(r3, { yaw: -0.55, fov: 34, dist: 1.5, dy: -0.05 });
     await k2.say("rival_1", { look: m3, gest: "argue1" });
     k2.close(m3, { yaw: 0.62, fov: 34, dist: 1.45 });
     await k2.say("rr_m1", { look: r3, gest: "argue2" });
     {
-      const d2 = m3.pos.clone().sub(r3.pos).setY(0).normalize(), pan = G4.prop("pan");
-      k2.shot({ p: m3.pos.clone().addScaledVector(d2, -2.7).add(V11(d2.z * 0.55, 1.02, -d2.x * 0.55)), t: () => m3.chestPos(V11()), fov: 40, dof: 0.4, hand: 0.5, push: 0.25 });
-      await k2.wait(0.35);
+      const d2 = m3.pos.clone().sub(r3.pos).setY(0).normalize(), s2 = V11(d2.z, 0, -d2.x), pan = G4.prop("pan");
+      k2.shot({ p: r3.pos.clone().addScaledVector(d2, -0.8).addScaledVector(s2, 0.78).add(V11(0, 1.42, 0)), t: () => m3.chestPos(V11()).add(V11(0, 0.12, 0)), fov: 44, dof: 0.5, hand: 0.5, push: 0.25 });
+      m3.play("reach", { mask: "armR", fade: 0.15, speed: 1.3 });
+      await k2.wait(0.4);
       m3.attach(pan, "R", { p: [0, 0.02, 0], r: [-Math.PI / 2, 0, 0], g: "grip" });
       m3.play("rage", { mask: "upper", fade: 0.15 });
       m3.face("rage");
       G4.audio.at(m3.pos, "pan", 1);
-      await k2.wait(1.25);
+      r3.face("nervous", 0.8);
+      await k2.wait(0.5);
+      r3.play("tremble", { mask: "upper", fade: 0.2 });
+      await k2.wait(0.85);
     }
   }, () => {
-    if (m3.car) hop(G4, m3, car, "FL");
-    if (r3.car) hop(G4, r3, rv, "FL");
-    m3.place(at(-4.5, -21.2));
-    r3.place(at(3.2, -20.9));
-    m3.yaw = Math.atan2(r3.pos.x - m3.pos.x, r3.pos.z - m3.pos.z);
-    r3.yaw = m3.yaw + Math.PI;
-    m3.turnTo = r3.turnTo = void 0;
+    for (const [a2, q8] of [[m3, car], [r3, rv]]) {
+      if (a2.car) hop(G4, a2, q8, "FL");
+      a2.halt?.();
+      a2.fixed = false;
+      a2.setBase(null);
+      a2.leanT[0] = 0;
+      a2.hipY = 0;
+      a2.look(null);
+      a2.turnTo = void 0;
+      a2.stop(null, 0.15);
+    }
+    m3.place(MM);
+    r3.place(MR);
+    face();
     m3.detach("R");
     car.door("door_FL", 0);
     rv.door("door_FL", 0);
@@ -52640,7 +52675,7 @@ async function rage(S3, c2) {
   E4.add(r3, "R", { hp: CFG.hp.rival + 40, wpn: null, skill: 0.45 });
   r3.f.cool = 1.4;
   E4.take(m3);
-  G4.player.cy = Math.atan2(r3.pos.x - m3.pos.x, r3.pos.z - m3.pos.z);
+  G4.player.cy = wrap(Math.atan2(r3.pos.x - m3.pos.x, r3.pos.z - m3.pos.z) + 0.42);
   G4.player.cp = 0.16;
   G4.player.snap = true;
   G4.ui.hudOn(true);
@@ -52649,8 +52684,8 @@ async function rage(S3, c2) {
   G4.ui.objective("\u041F\u043E\u0431\u0435\u0434\u0438 \u043D\u0430\u0445\u0430\u043B\u043D\u0438\u044F \u0448\u043E\u0444\u044C\u043E\u0440");
   G4.audio.music("m_war", 0.6);
   G4.ui.toast(G4.input.touch ? "\u042E\u043C\u0440\u0443\u043A \xB7 \u0442\u0435\u0436\u044A\u043A \u0443\u0434\u0430\u0440 \xB7 \u0431\u043B\u043E\u043A \xB7 \u043E\u0442\u0441\u043A\u043E\u043A" : "\u041B\u044F\u0432 \u0431\u0443\u0442\u043E\u043D \u0443\u0434\u0430\u0440 \xB7 F \u0442\u0435\u0436\u044A\u043A \xB7 \u0434\u0435\u0441\u0435\u043D \u0431\u0443\u0442\u043E\u043D \u0431\u043B\u043E\u043A \xB7 C \u043E\u0442\u0441\u043A\u043E\u043A \xB7 Q \u043F\u0440\u0438\u0446\u0435\u043B", 5);
-  E4.item("case", at(1, -23, 0.02));
-  E4.item("shovel", [...at(-1.5, -20.4, 0.06), 40]).rotation.set(Math.PI / 2, 0.6, 0);
+  E4.item("case", at(2.6, -23, 0.02));
+  E4.item("shovel", [...at(-3.6, -22.2, 0.06), 40]).rotation.set(Math.PI / 2, 0.6, 0);
   await new Promise((res) => {
     const h3 = () => {
       if (!S3.alive || win !== null) {
@@ -52679,7 +52714,7 @@ async function rage(S3, c2) {
   amb.manual = 1;
   amb.beaconOn = 1;
   amb.on("head", 5).on("tail", 2);
-  let as = bay - 90, av = 13, alat = -14.6, atgt = bay + 17;
+  let as = bay - 58, av = 13, alat = -14.6, atgt = bay + 17;
   const pose = (dt2) => {
     const q8 = R11.at(as, alat), y3 = R11.yawAt(as);
     amb.pos.set(q8.x, q8.y, q8.z);
@@ -52705,8 +52740,9 @@ async function rage(S3, c2) {
   };
   pose(0);
   G4.audio.loop("siren", "siren", 0.8, { pos: amb.pos });
-  const lie = at(9.6, -20.6);
-  los2.place(lie, yaw + 1.2);
+  const ST2 = V11(...at(9.9, -19.4)), SY = yaw + 0.9, BY = wrap(SY + Math.PI), sx = V11(Math.cos(SY), 0, -Math.sin(SY)), lp = [1, -1].map((q8) => ST2.clone().addScaledVector(sx, q8 * 1.12)).sort((p2, q8) => R11.proj(p2.x, p2.z, bay).lat - R11.proj(q8.x, q8.z, bay).lat)[0];
+  lp.y = R11.groundAt(lp.x, lp.z, lp.y) ?? lp.y;
+  los2.place(lp, BY);
   los2.fixed = true;
   los2.footIK = 0;
   los2.play("ko", { loop: true, instant: true });
@@ -52718,6 +52754,29 @@ async function rage(S3, c2) {
   const st = G4.prop("stretcher");
   G4.level.scene.add(st);
   st.visible = false;
+  let fold = () => {
+  };
+  st.traverse((o2) => {
+    if (!o2.isMesh) return;
+    const g2 = o2.geometry = o2.geometry.clone(), P4 = g2.attributes.position, n3 = P4.count, F3 = new Float32Array(n3 * 3);
+    for (let i2 = 0; i2 < n3; i2++) {
+      F3[i2 * 3] = P4.getX(i2);
+      F3[i2 * 3 + 1] = P4.getY(i2);
+      F3[i2 * 3 + 2] = P4.getZ(i2);
+    }
+    const y3 = F3.filter((_2, i2) => i2 % 3 === 1), A2 = new BufferAttribute(F3, 3), sy = o2.scale.y || 1, ty = o2.position.y;
+    g2.setAttribute("position", A2);
+    let last = 0;
+    fold = (u3) => {
+      if (u3 === last) return;
+      last = u3;
+      for (let i2 = 0; i2 < n3; i2++) {
+        const w2 = y3[i2] * sy + ty;
+        if (w2 < 0.74) F3[i2 * 3 + 1] = (lerp2(w2, 0.64 + w2 * 0.13, u3) - ty) / sy;
+      }
+      A2.needsUpdate = true;
+    };
+  });
   const sp = { p: V11(...at(13.2, -16)), y: yaw };
   const rails = (a2, z2) => {
     a2.ik.L = { obj: st, p: [0.27, 0.93, z2], k: 14 };
@@ -52738,7 +52797,7 @@ async function rage(S3, c2) {
       a2.yaw = sp.y + f3;
       a2.manual = true;
       a2.spd = roll2;
-      a2.back = f3 > 0;
+      a2.vd = f3 ? wrap(a2.yaw + Math.PI) : void 0;
     }
     if (on2) {
       on2.fixed = true;
@@ -52782,19 +52841,64 @@ async function rage(S3, c2) {
     await k2.say("rr_p1", { others: false, gest: null });
     free2(M1);
     free2(M2);
-    k2.shot({ p: at(13.8, -23, 1.5), t: () => sp.p.clone().add(V11(0, 0.7, 0)), fov: 44, hand: 0.6, stiff: 9 });
+    k2.shot({ p: at(13.8, -23, 1.5), t: () => sp.p.clone().lerp(los2.pos, 0.5).add(V11(0, 0.7, 0)), fov: 44, hand: 0.6, stiff: 9 });
     roll2 = 0;
-    M1.play("lift_box", { from: 0.5, to: 2.2, speed: 1.6 });
-    M2.play("lift_box", { from: 0.5, to: 2.2, speed: 1.6 });
-    await k2.wait(0.45);
-    const p0 = los2.pos.clone();
-    los2.stop(null, 0.3);
-    los2.play("sleep", { loop: true, fade: 0.4 });
+    const fw = V11(Math.sin(BY), 0, Math.cos(BY)), pair = [[M2, -1.02, BY], [M1, 1.2, wrap(BY + Math.PI)]], B2 = new Object3D();
+    G4.level.scene.add(B2);
+    k2.clean?.(() => B2.removeFromParent());
+    const side = async (d2, to, fn) => {
+      const P0 = pair.map((q8) => q8[0].pos.clone());
+      await k2.tween(d2, (u3) => {
+        fn?.(u3);
+        pair.forEach(([a2, z2, y3], i2) => {
+          const q8 = to(z2, u3), g2 = R11.groundAt(q8.x, q8.z, q8.y) ?? q8.y, x0 = a2.pos.x, z0 = a2.pos.z, w2 = fn ? 1 : smooth(u3);
+          a2.pos.set(lerp2(P0[i2].x, q8.x, w2), g2, lerp2(P0[i2].z, q8.z, w2));
+          a2.yaw = y3;
+          a2.spd = clamp2(Math.hypot(a2.pos.x - x0, a2.pos.z - z0) * 60, 0, 1.4);
+          if (a2.spd > 0.1) a2.vd = Math.atan2(a2.pos.x - x0, a2.pos.z - z0);
+        });
+      });
+      for (const [a2] of pair) {
+        a2.spd = 0;
+        a2.vd = void 0;
+      }
+    };
+    const p0 = los2.pos.clone(), hold = () => {
+      B2.position.copy(los2.pos);
+      B2.rotation.set(0, BY, 0);
+      B2.updateMatrixWorld(true);
+    };
+    hold();
+    await side(0.95, (z2) => p0.clone().addScaledVector(fw, z2));
+    for (const [a2] of pair) a2.play("pickup", { from: 0.55, to: 1.5, hold: true, speed: 1.35, fade: 0.15, root: 0 });
+    await k2.wait(0.42);
+    for (const [a2, ,] of pair) {
+      const s2 = a2 === M2 ? 1 : -1, z2 = a2 === M2 ? -0.42 : 0.62, w2 = a2 === M2 ? 0.2 : 0.12;
+      a2.ik.L = { obj: B2, p: [w2 * s2, 0.07, z2], k: 9 };
+      a2.ik.R = { obj: B2, p: [-w2 * s2, 0.07, z2], k: 9 };
+    }
+    await k2.wait(0.5);
+    los2.stop(null, 0.5);
+    los2.play("sleep", { loop: true, fade: 0.5 });
+    G4.audio.at(los2.pos, "whoosh", 0.25);
+    for (const [a2] of pair) a2.stop(null, 0.8);
+    const p1 = V11(0, 0.72, 0).add(sp.p);
     await k2.tween(0.8, (u3) => {
-      los2.pos.lerpVectors(p0, V11(0, 0.72, 0).applyAxisAngle(UP11, sp.y).add(sp.p), u3);
-      los2.pos.y += Math.sin(u3 * Math.PI) * 0.35;
-      los2.yaw = lerp2(yaw + 1.2, sp.y + Math.PI, u3);
+      los2.pos.copy(p0);
+      los2.pos.y = p0.y + 0.84 * smooth(u3);
+      hold();
     });
+    const h0 = los2.pos.clone();
+    await side(1.05, (z2) => los2.pos.clone().addScaledVector(fw, z2), (u3) => {
+      los2.pos.lerpVectors(h0, p1, smooth(u3));
+      los2.pos.y = lerp2(h0.y, p1.y, smooth(clamp2(u3 * 3 - 2, 0, 1)));
+      hold();
+    });
+    G4.audio.at(los2.pos, "dish", 0.35);
+    await k2.wait(0.2);
+    free2(M1);
+    free2(M2);
+    await k2.wait(0.25);
     on2 = los2;
     rails(M1, -0.96);
     rails(M2, 0.96);
@@ -52805,14 +52909,37 @@ async function rage(S3, c2) {
     }
     k2.shot({ p: at(15.6, -21.6, 1.7), t: () => sp.p.clone().add(V11(0, 0.9, 0)), fov: 42, hand: 0.6, stiff: 9 });
     await go(at(13, -16), 2, yaw);
-    await go(at(13.4, -14.65), 1.2, yaw);
-    const lift = sp.p.clone();
+    await go(at(12.15, -14.62), 0.9, yaw);
     roll2 = 0;
-    M1.play("push", { mask: "upper", fade: 0.2 });
-    await k2.tween(1.3, (u3) => {
-      sp.p.copy(lift).lerp(V11(...at(15.8, -14.6)), u3);
-      sp.p.y = lift.y + u3 * 0 + smooth(clamp2(u3 * 2.2, 0, 1)) * 0.12;
-    });
+    M1.spd = M2.spd = 0;
+    M2.ik.L = M2.ik.R = null;
+    M2.vd = void 0;
+    k2.walk(M2, [...at(12.75, -15.95), 0], { face: yaw - 1.9, direct: true, speed: 1.3, nowait: true });
+    await k2.wait(0.75);
+    {
+      const l0 = sp.p.clone(), l1 = V11(...at(15.75, -14.6)), y0 = yaw;
+      await k2.tween(2.1, (u3) => {
+        const e3 = u3;
+        sp.p.lerpVectors(l0, l1, e3);
+        const run = l0.distanceTo(l1) * e3;
+        fold(smooth(clamp2((run - 0.55) / 0.6, 0, 1)));
+        sp.p.y = lerp2(l0.y, l1.y, e3) + smooth(clamp2((run - 0.35) / 0.5, 0, 1)) * 0.1;
+        const q8 = V11(0, 0, -1.32).applyAxisAngle(UP11, y0).add(sp.p), st0 = M1.pos.clone(), lim = V11(...at(12.95, -14.62)), f3 = V11(Math.sin(y0), 0, Math.cos(y0));
+        if (q8.clone().sub(lim).dot(f3) > 0) {
+          q8.copy(lim);
+          if (M1.ik.L) {
+            free2(M1);
+            M1.play("push", { mask: "upper", fade: 0.2, hold: true, to: 0.9 });
+          }
+        }
+        q8.y = R11.groundAt(q8.x, q8.z, q8.y) ?? q8.y;
+        M1.pos.copy(q8);
+        M1.yaw = y0;
+        M1.spd = clamp2(Math.hypot(q8.x - st0.x, q8.z - st0.z) * 60, 0, 1.6);
+      }, (u3) => u3);
+      M1.spd = 0;
+      M1.stop("upper", 0.3);
+    }
     free2(M1);
     free2(M2);
     amb.door("rear_L", 0);
@@ -52890,7 +53017,7 @@ async function rage(S3, c2) {
     k2.shot({ p: () => car.world("body").add(V11(-0.15, 1.21, 0.04).applyAxisAngle(UP11, ride.yaw)), t: () => P3.w.headPos(V11()), fov: 44, dof: 0.6, hand: 0.7, stiff: 999 });
     await k2.fadeIn(0.5);
     await k2.say("rr_w1", { others: false, gest: null });
-    k2.shot({ p: () => car.world("body").add(V11(0.04, 1.02, 0.84).applyAxisAngle(UP11, ride.yaw)), t: () => m3.headPos(V11()), fov: 46, dof: 0.6, hand: 0.7, stiff: 999, dy: -0.04 });
+    k2.shot({ p: () => car.world("body").add(V11(-0.1, 1.06, 0.56).applyAxisAngle(UP11, ride.yaw)), t: () => m3.headPos(V11()), fov: 54, dof: 0.6, hand: 0.7, stiff: 999, dy: -0.04 });
     await k2.say("rr_m3", { others: false, gest: null });
   }, null, { phase: "HIGHWAY" });
   if (!S3.alive) return;

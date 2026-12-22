@@ -458,7 +458,7 @@ input:focus-visible {
 .toast {
   position: absolute;
   left: 50%;
-  top: max(24vh, 138px);
+  top: max(15vh, 104px);
   transform: translateX(-50%);
   display: grid;
   gap: 8px;
