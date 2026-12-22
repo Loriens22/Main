@@ -20,7 +20,8 @@ export class Physics {
   }
   dropProp(x, hide) { if (!this.props.delete(x)) return; this.onHit.delete(x.c.handle); this.w.removeRigidBody(x.b); if (hide) x.o.removeFromParent(); }
   step(dt) {
-    this.acc = Math.min(this.acc + dt, .1); while (this.acc >= 1 / 60) { this.w.step(this.ev); this.acc -= 1 / 60; this.ev.drainCollisionEvents((a, b, s) => { if (!s) return; for (const h of [a, b]) { const x = this.onHit.get(h); if (x) { x.n++; const L = x.b.linvel(); x.hit(x, Math.hypot(L.x, L.y, L.z)); } } }); }
+    // the step follows the frame, so bodies move evenly at any refresh rate and in slow motion
+    this.acc = Math.min(this.acc + dt, .1); const n = this.acc < 1 / 400 ? 0 : Math.max(1, Math.ceil(this.acc * 60 - .1)); this.w.timestep = n ? this.acc / n : 1 / 60; if (n) this.acc = 0; for (let i = 0; i < n; i++) { this.w.step(this.ev); this.ev.drainCollisionEvents((a, b, s) => { if (!s) return; for (const h of [a, b]) { const x = this.onHit.get(h); if (x) { x.n++; const L = x.b.linvel(); x.hit(x, Math.hypot(L.x, L.y, L.z)); } } }); }
     for (const x of this.props) { const t = x.b.translation(), r = x.b.rotation(); x.o.position.set(t.x, t.y, t.z); x.o.quaternion.set(r.x, r.y, r.z, r.w); if ((x.life -= dt) < 0 || t.y < -30) this.dropProp(x, true); } for (const r of this.rags) r.t += dt;
   }
   ragdoll(actor, imp = [0, 0, 0], spin = 0) { if (this.rags.size > 5) { const o = [...this.rags].sort((a, b) => b.t - a.t)[0]; o.actor.endRag(0); } return new Ragdoll(this, actor, imp, spin); }

@@ -47423,6 +47423,15 @@ var init_road = __esm({
           }
         }
       }
+      // one instance of every piece that has not been used yet, for compiling shaders early
+      spares(g2) {
+        for (const k2 in this.P) for (const a2 of this.P[k2].parts) if (!a2.im) {
+          const m3 = new InstancedMesh(a2.g, a2.m, 1);
+          m3.receiveShadow = true;
+          g2.add(m3);
+        }
+        return g2;
+      }
       dispose() {
         for (const k2 in this.P) for (const a2 of this.P[k2].parts) {
           a2.im?.dispose();
@@ -47453,6 +47462,9 @@ var init_road = __esm({
         this.kit = new Kit(this.G, this.scene);
         this.far();
         return this;
+      }
+      spares(g2) {
+        return this.kit.spares(g2);
       }
       // coordinates: route (s, lat) <-> scene
       at(s2, lat, out = V5()) {
@@ -50348,7 +50360,7 @@ function lob(E4, prop, from, to, T4, o2 = {}) {
   G4.hooks.add(f3);
   return p2;
 }
-var V10, a15, b15, c13, d12, UP8, R3, m4, q13, s1, Strand, Denture, SEG, SP, Swarm, VT, ED, FC2, Tesseract, GM, labels, Ghosts;
+var V10, a15, b15, c13, d12, UP8, R3, m4, q13, s1, Strand, Denture, spells, SEG, SP, Swarm, VT, ED, FC2, Tesseract, GM, labels, Ghosts;
 var init_magic = __esm({
   "src/magic.js"() {
     init_three_module();
@@ -50463,6 +50475,15 @@ var init_magic = __esm({
         this.o.removeFromParent();
       }
     };
+    spells = (G4) => [() => {
+      const s2 = new Strand(G4);
+      s2.m.removeFromParent();
+      return s2.m;
+    }, () => {
+      const s2 = new Strand(G4), m3 = new InstancedMesh(s2.g, s2.m.material, 1);
+      s2.m.removeFromParent();
+      return m3;
+    }];
     SEG = 10;
     SP = 0.04;
     Swarm = class {
@@ -52572,7 +52593,7 @@ async function rage(S3, c2) {
   G4.ui.toast(`\u041E\u0442\u0431\u0438\u0432\u0430\u0442\u0435 \u0432 \u0441\u043B\u0435\u0434\u0432\u0430\u0449\u0430\u0442\u0430 \u043E\u0442\u0431\u0438\u0432\u043A\u0430\u2026`, 3);
   G4.input.clear();
   const paint = "#" + c2.uni.uPaint.value.getHexString(), kind = /hatch|lada/.test(c2.kind) ? c2.kind : "sedan";
-  await Promise.all([G4.vehs(kind, "ambulance"), G4.chars("rival", "medic1", "medic2"), new Promise((r4) => G4.after(1.8, r4))]);
+  await Promise.all([Promise.all([G4.vehs(kind, "ambulance"), G4.chars("rival", "medic1", "medic2")]).then(() => S3.alive && G4.prepMax(["rival", "medic1", "medic2"], [kind, "ambulance"])), new Promise((r4) => G4.after(1.8, r4))]);
   if (!S3.alive) return;
   G4.ui.fade(1, 0.5);
   await new Promise((r4) => G4.after(0.6, r4));
@@ -53340,7 +53361,7 @@ function convoy(S3) {
   const C4 = { q: [], t: 0, mode: "come", gap: 0 };
   S3.conv = C4;
   const U3 = ["plow1", "plow2", "plow3"];
-  const ready = Promise.all([G4.vehs(...U3, "limo"), G4.chars("mayor", "chauffeur")]).then(() => {
+  const ready = Promise.all([G4.vehs(...U3, "limo"), G4.chars("mayor", "chauffeur")]).then(() => S3.alive && G4.prepMax(["mayor", "chauffeur"], [...U3, "limo"])).then(() => {
     if (!S3.alive) return;
     const mk = (k2, lat, back, v15) => {
       const c2 = G4.car(k2, null, { snow: 0.1, dirt: k2 === "limo" ? 0.12 : 0.8 });
@@ -53365,7 +53386,7 @@ function convoy(S3) {
     y3.face("stern");
     C4.mayor = y3;
     for (const q8 of C4.q) pose(q8, 0);
-    G4.engine.r.compileAsync(R11.scene, G4.engine.camera).catch(() => 0);
+    G4.engine.compile(R11.scene);
     S3.others = C4.q;
     C4.on = 1;
     G4.audio.loop("plow", "diesel", 1.2, { pos: C4.q[0].car.pos, rate: 0.72 });
@@ -53511,11 +53532,25 @@ function convoy(S3) {
       c2.shot({ p: () => car.pos.clone().add(V12(-1.4, 2.6, -4.6).applyAxisAngle(UP12, ride.yaw)), t: () => car.pos.clone().add(V12(5.2, 1.6, 9).applyAxisAngle(UP12, ride.yaw)), fov: 52, hand: 1.4, stiff: 999 });
       P3.m.look(V12().copy(car.pos).add(V12(6, 1, 4).applyAxisAngle(UP12, ride.yaw)));
       await c2.when(() => C4.limo.s > ride.s - 22, 9);
-      const y3 = C4.mayor;
+      const y3 = C4.mayor, gw = C4.limo.car.o.getObjectByName("door_RR_1");
       y3.setLod?.(0);
-      c2.shot({ p: lim(-1.55, 0.62, 0.95), t: y3, fov: 34, dof: 0.7, hand: 0.5, stiff: 999, dy: -0.05 });
+      c2.shot({ p: lim(-1.7, 0.6, 0.95), t: y3, fov: 34, dof: 0.7, hand: 0.5, stiff: 999, dy: -0.06 });
+      if (gw) {
+        const y0 = gw.position.y;
+        G4.audio.at(C4.limo.car.pos, "hum", 0.5, { gap: 0 });
+        c2.tween(0.9, (k2) => {
+          gw.position.y = y0 - 0.42 * k2;
+        }).catch(() => 0);
+      }
+      const z0 = y3.o.position.z, x0 = y3.o.position.x;
+      c2.tween(0.8, (k2) => {
+        y3.o.position.z = z0 + 0.36 * k2;
+        y3.o.position.x = x0 - 0.1 * k2;
+      }).catch(() => 0);
+      await c2.wait(0.5);
       y3.play("point", { mask: "upper", fade: 0.3 });
       await c2.say("hw_y1", { others: false, gest: null });
+      await c2.wait(0.25);
       c2.shot({ p: () => car.pos.clone().add(V12(0, 2.2, -6).applyAxisAngle(UP12, ride.yaw)), t: () => car.pos.clone().add(V12(0, 1.3, 10).applyAxisAngle(UP12, ride.yaw)), fov: 54, hand: 0.5, stiff: 999 });
       await c2.wait(1.6);
     }, null, { phase: "HIGHWAY" });
@@ -54001,7 +54036,7 @@ var init_stage_road = __esm({
             this.cl = 0;
           }
           this.cy += wrap(ty - this.cy) * (1 - Math.exp(-dt2 * 4.2));
-          const y3 = this.cy + this.lx, d2 = Math.min(this.back ?? 99, (this.cm === 3 ? 7.8 : 5.7) + this.v * 0.035 + (port ? 0.9 : 0)), h3 = (this.cm === 3 ? 2.9 : 1.95) + this.ly * 3.2;
+          const y3 = this.cy + this.lx, d0 = (this.cm === 3 ? 7.8 : 5.7) + this.v * 0.035 + (port ? 0.9 : 0), d2 = this.bk = Math.min(d0, damp2(this.bk ?? d0, Math.min(this.back ?? 99, d0), 3.5, dt2)), h3 = (this.cm === 3 ? 2.9 : 1.95) + (d0 - d2) * 0.8 + this.ly * 3.2;
           const g2 = -Math.atan(this.grade);
           c2.position.set(car.pos.x - Math.sin(y3) * d2 + j2(), car.pos.y + h3 - Math.sin(-g2) * 0 + this.grade * -d2 * Math.cos(this.lx) + j2(), car.pos.z - Math.cos(y3) * d2 + j2());
           const gy = this.R.groundAt(c2.position.x, c2.position.z) + 0.35;
@@ -55192,7 +55227,14 @@ async function prepare(G4, W2, sky) {
   L3.door("gate_front", 1);
   L3.door("door_back_L", 1);
   L3.door("door_back_R", 1);
-  W2.pack ||= new Pack(G4, W2);
+  if (!W2.pack) {
+    W2.pack = new Pack(G4, W2);
+    G4.prep([], [], BEASTS.map((k2) => () => {
+      const b2 = W2.pack.make(k2, [0, -40, 0]);
+      W2.pack.free(b2);
+      return b2.o;
+    }));
+  }
   W2.pack.clear();
   W2.portal ||= new Portal(G4, DOOR);
   W2.pack.portal = W2.portal;
@@ -55200,6 +55242,7 @@ async function prepare(G4, W2, sky) {
   P3.k = P3.to = 0;
   P3.shut();
   G4.cold = true;
+  G4.engine.compile(G4.level.scene);
   return true;
 }
 async function siege(G4, W2) {
@@ -57323,7 +57366,7 @@ async function play2(G4, st) {
   const L3 = await G4.load("pernik", { chars: CAST2, vehs: ["audi", "lada", "sedan", "hatch"] }, "\u041A\u044A\u043C \u041F\u0435\u0440\u043D\u0438\u043A\u2026");
   const W2 = world(G4, L3, st);
   await G4.warm();
-  G4.after(1.5, () => extras(G4).catch(() => 0));
+  G4.after(1.5, () => extras(G4).then(() => G4.level === L3 && G4.prep(LATE, ["moskvich"], spells(G4))).catch(() => 0));
   const F3 = { ny04: scene("ny04", ny04, "ARRIVAL", "ny05"), ny05: scene("ny05", ny05, "DINNER", "ny06"), ny06: scene("ny06", ny06, "DINNER", "war"), war: (g2, w2) => new War(g2, w2).play(), home, siege, capture, cleanup };
   let s2 = st;
   while (s2 && !W2.dead) {
@@ -58223,6 +58266,7 @@ var init_stage_pernik = __esm({
     init_eat();
     init_materials();
     init_materials();
+    init_magic();
     init_war();
     init_home();
     init_siege();
@@ -69626,6 +69670,43 @@ var Engine = class {
     } else if (this.fps > lo + 16 && this.scale < 1) {
       this.scale = Math.min(1, this.scale + 0.05);
       this.resize();
+    }
+  }
+  // shaders for things that are not on screen yet: same target as the real frame, otherwise three builds a variant nobody uses
+  compile(o2) {
+    const r3 = this.r, t3 = r3.getRenderTarget();
+    let p2;
+    r3.setRenderTarget(this.comp ? this.comp.inputBuffer : t3);
+    try {
+      p2 = r3.compileAsync(o2, this.camera, o2 === this.scene ? null : this.scene);
+    } finally {
+      r3.setRenderTarget(t3);
+    }
+    return Promise.race([p2, new Promise((k2) => setTimeout(k2, 15e3))]);
+  }
+  // texture uploads, a few per frame when the game is already running
+  async upload(o2, paced) {
+    const S3 = /* @__PURE__ */ new Set();
+    o2.traverse((m3) => {
+      for (const x2 of [m3.material].flat()) if (x2) {
+        for (const k2 in x2) if (x2[k2]?.isTexture) S3.add(x2[k2]);
+        for (const k2 in x2.uniforms || {}) {
+          const v15 = x2.uniforms[k2]?.value;
+          if (v15?.isTexture && !v15.isRenderTargetTexture) S3.add(v15);
+        }
+      }
+    });
+    let t0 = performance.now();
+    for (const t3 of S3) {
+      if (!t3.image && !t3.mipmaps?.length || this.r.properties.get(t3).__version === t3.version) continue;
+      try {
+        this.r.initTexture(t3);
+      } catch {
+      }
+      if (paced && performance.now() - t0 > 3) {
+        await new Promise((k2) => setTimeout(k2, 16));
+        t0 = performance.now();
+      }
     }
   }
   render(dt2, t3 = U.uTime.value) {
@@ -81715,9 +81796,11 @@ var Physics = class {
   }
   step(dt2) {
     this.acc = Math.min(this.acc + dt2, 0.1);
-    while (this.acc >= 1 / 60) {
+    const n3 = this.acc < 1 / 400 ? 0 : Math.max(1, Math.ceil(this.acc * 60 - 0.1));
+    this.w.timestep = n3 ? this.acc / n3 : 1 / 60;
+    if (n3) this.acc = 0;
+    for (let i2 = 0; i2 < n3; i2++) {
       this.w.step(this.ev);
-      this.acc -= 1 / 60;
       this.ev.drainCollisionEvents((a2, b2, s2) => {
         if (!s2) return;
         for (const h3 of [a2, b2]) {
@@ -86047,6 +86130,8 @@ var Game = class {
     for (const a2 of [...this.actors]) this.kill(a2);
     for (const c2 of [...this.cars]) this.dropCar(c2);
     this.cars.length = 0;
+    for (const k2 of this.keep || []) k2.dispose();
+    this.keep = [];
     this.level?.dispose();
     this.level = null;
     this.phys?.dispose();
@@ -86104,7 +86189,14 @@ var Game = class {
           o2.visible = true;
         }
       });
-      await Promise.race([e3.r.compileAsync(this.level.scene, e3.camera), new Promise((r3) => setTimeout(r3, 15e3))]);
+      await e3.compile(this.level.scene);
+      await e3.upload(this.level.scene);
+      const sp = this.level.spares?.(new Group());
+      if (sp) {
+        await e3.compile(sp);
+        await e3.upload(sp);
+        for (const m3 of sp.children) m3.dispose();
+      }
       for (const o2 of vis) o2.visible = false;
     } catch (x2) {
       console.warn("compile", x2);
@@ -86112,6 +86204,37 @@ var Game = class {
     this.engine.scene && this.engine.render(0, this.time);
     this.loading = false;
     this.ui.loading(false);
+  }
+  // people, cars and creatures that join later: build one of each out of sight, so nothing stalls when they walk in
+  // a scene that waits for this never waits longer than 2.5 s
+  prepMax(...a2) {
+    return Promise.race([this.prep(...a2), new Promise((r3) => setTimeout(r3, 2500))]);
+  }
+  async prep(chars = [], vehs = [], more = []) {
+    const L3 = this.level, K3 = this.keep ||= [], g2 = new Group(), rest = () => this.loading ? null : new Promise((r3) => setTimeout(r3, 60));
+    const J2 = [...more, ...chars.map((k2) => () => {
+      const a2 = new Actor("prep_" + k2, k2, this.cs[k2], this.lib);
+      K3.push(a2);
+      return a2.o;
+    }), ...vehs.map((k2) => () => {
+      const c2 = new Car(this, k2, this.vs[k2], {});
+      K3.push(c2);
+      return c2.o;
+    })];
+    for (const f3 of J2) {
+      if (L3 !== this.level) return;
+      try {
+        const o2 = f3();
+        if (!o2 || o2.parent) continue;
+        g2.add(o2);
+        await this.engine.compile(g2);
+        if (L3 === this.level) await this.engine.upload(g2, !this.loading);
+        if (o2.parent === g2) o2.removeFromParent();
+      } catch (e3) {
+        console.warn("prep", e3);
+      }
+      await rest();
+    }
   }
   // ---------- flow
   wantHero() {

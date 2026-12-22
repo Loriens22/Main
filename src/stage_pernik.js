@@ -1,11 +1,11 @@
 // Pernik: one loaded street, house and yard shared by the arrival, the dinner, the family war, free time at home and the outhouse siege.
 import * as THREE from 'three'; import { sit, sitDown, standUp, rise, alight, cases, CASE, carry, put, steam, flies, smoke, exhaust, spray, tracks, clamp, smooth, lerp } from './stagekit.js'; import { eat, spoon as tablespoon } from './eat.js'; import { U } from './materials.js'; import { applyProp } from './materials.js';
-import { War, extras } from './war.js'; import { home } from './home.js'; import { siege, capture, cleanup } from './siege.js';
+import { spells } from './magic.js'; import { War, extras, LATE } from './war.js'; import { home } from './home.js'; import { siege, capture, cleanup } from './siege.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random, UP = V(0, 1, 0);
 export const INSIDE = [[-4.15, .55, -18.95, 4.15, 9, -8.1], [1.72, .1, -35, 3.08, 2.45, -33.36]];
 const CAST = ['marga', 'stefan', 'danche', 'lawrence', 'milena'], ID = { m: 'marga', s: 'stefan', d: 'danche', w: 'lawrence', n: 'milena' };
 export async function play(G, st) {
-  const L = await G.load('pernik', { chars: CAST, vehs: ['audi', 'lada', 'sedan', 'hatch'] }, 'Към Перник…'); const W = world(G, L, st); await G.warm(); G.after(1.5, () => extras(G).catch(() => 0)); const F = { ny04: scene('ny04', ny04, 'ARRIVAL', 'ny05'), ny05: scene('ny05', ny05, 'DINNER', 'ny06'), ny06: scene('ny06', ny06, 'DINNER', 'war'), war: (g, w) => new War(g, w).play(), home, siege, capture, cleanup };
+  const L = await G.load('pernik', { chars: CAST, vehs: ['audi', 'lada', 'sedan', 'hatch'] }, 'Към Перник…'); const W = world(G, L, st); await G.warm(); G.after(1.5, () => extras(G).then(() => G.level === L && G.prep(LATE, ['moskvich'], spells(G))).catch(() => 0)); const F = { ny04: scene('ny04', ny04, 'ARRIVAL', 'ny05'), ny05: scene('ny05', ny05, 'DINNER', 'ny06'), ny06: scene('ny06', ny06, 'DINNER', 'war'), war: (g, w) => new War(g, w).play(), home, siege, capture, cleanup };
   let s = st; while (s && !W.dead) { if (G.save.d.stage !== s) G.save.stage(s); W.st = s; s = await F[s](G, W); }
 }
 const scene = (id, f, phase, next) => async (G, W) => { const ok = await G.cine.run(id.toUpperCase(), c => f(G, c, W), () => END[id](G, W), { keep: true, black: true, phase }); return ok && !W.dead ? next : null; };

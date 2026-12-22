@@ -56,12 +56,15 @@ class Kit {
   begin() { for (const k in this.P) this.P[k].list = []; }
   add(n, m) { this.P[n]?.list.push(m); }
   end() { const t = new THREE.Matrix4(); for (const k in this.P) { const p = this.P[k], N = p.list.length; for (const a of p.parts) { if (N > (a.im?.instanceMatrix.count || 0)) { a.im?.removeFromParent(); a.im?.dispose(); a.im = new THREE.InstancedMesh(a.g, a.m, Math.ceil(N * 1.35) + 4); a.im.frustumCulled = false; a.im.castShadow = CAST.test(k) && !a.m.transparent && !/^(FAKE|SIGN)/.test(a.m.name); a.im.receiveShadow = true; a.im.name = k; if (a.m.transparent) a.im.renderOrder = 3; this.scene.add(a.im); } if (!a.im) continue; a.im.count = N; a.im.visible = N > 0; if (N) { for (let i = 0; i < N; i++) { t.multiplyMatrices(p.list[i], a.q); t.toArray(a.im.instanceMatrix.array, i * 16); } a.im.instanceMatrix.clearUpdateRanges?.(); a.im.instanceMatrix.addUpdateRange?.(0, N * 16); a.im.instanceMatrix.needsUpdate = true; } } } }
+  // one instance of every piece that has not been used yet, for compiling shaders early
+  spares(g) { for (const k in this.P) for (const a of this.P[k].parts) if (!a.im) { const m = new THREE.InstancedMesh(a.g, a.m, 1); m.receiveShadow = true; g.add(m); } return g; }
   dispose() { for (const k in this.P) for (const a of this.P[k].parts) { a.im?.dispose(); } }
 }
 // ---- the road as a level
 export class Road {
   constructor(G) { this.G = G; this.name = 'road'; this.scene = new THREE.Scene(); this.doors = {}; this.info = { lights: [], marks: {} }; this.M = {}; this.nav = null; this.lamps = []; this.path0 = new Path(); this.O = { x: 0, z: 0 }; this.chunks = new Map(); this.clr = { value: new THREE.Vector4(-1e6, -1e6, 0, 0) }; this.hint = 0; this.lastB = null; this.root = this.scene; this.night = 0; }
   init() { this.mat = roadMat(this.G.mats, this.clr); this.kit = new Kit(this.G, this.scene); this.far(); return this; }
+  spares(g) { return this.kit.spares(g); }
   // coordinates: route (s, lat) <-> scene
   at(s, lat, out = V()) { this.path0.world(s, lat, out); const y = terr(s, lat); return out.set(out.x - this.O.x, out.y + y, out.z - this.O.z); }
   yawAt(s) { return this.path0.frame(s, this._y ||= {}).h; }
