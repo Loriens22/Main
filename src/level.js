@@ -8,6 +8,8 @@ class Nav {
   layer(k, y) { const a = this.h[k], b = this.h[k + this.n]; if (a === -32768) return -1; if (b === -32768) return 0; return Math.abs(a / 1000 - y) <= Math.abs(b / 1000 - y) ? 0 : 1; }
   height(x, z, y) { // bilinear over cells close to y
     const fx = (x - this.x0) / this.c - .5, fz = (z - this.z0) / this.c - .5, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, w = fz - j; let s = 0, t = 0; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) { const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= this.nx || q >= this.nz) continue; const k = p * this.nz + q, l = this.layer(k, y); if (l < 0) continue; const h = this.h[k + l * this.n] / 1000; if (Math.abs(h - y) > .62) continue; const ww = (a ? u : 1 - u) * (b ? w : 1 - w) + 1e-4; s += h * ww; t += ww; } return t > 0 ? s / t : null; }
+  // the walkable surface somebody at height y would drop onto
+  floor(x, z, y) { const k = this.idx(x, z); let b = null; if (k >= 0) for (let l = 0; l < 2; l++) { const h = this.h[k + l * this.n]; if (h !== -32768 && h / 1000 <= y + .35 && (b === null || h / 1000 > b)) b = h / 1000; } if (b !== null) return b; const s = this.near(x, z, Math.min(y, 1), 24); return s >= 0 ? this.h[s] / 1000 : null; }
   near(x, z, y, R = 14) { let best = -1, bd = 1e9; const i0 = Math.floor((x - this.x0) / this.c), j0 = Math.floor((z - this.z0) / this.c); for (let r = 0; r <= R; r++) { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const i = i0 + a, j = j0 + b; if (i < 0 || j < 0 || i >= this.nx || j >= this.nz) continue; const k = i * this.nz + j, l = this.layer(k, y); if (l < 0 || this.block[k]) continue; const h = this.h[k + l * this.n] / 1000, d = Math.hypot(a, b) * this.c + Math.abs(h - y) * 1.6; if (d < bd) { bd = d; best = k + l * this.n; } } if (best >= 0 && bd < r * this.c) break; } return best; }
   pt(s) { const k = s % this.n, i = (k / this.nz) | 0, j = k % this.nz; return [this.x0 + (i + .5) * this.c, this.h[s] / 1000, this.z0 + (j + .5) * this.c]; }
   path(a, b, max = 60000) {
@@ -35,6 +37,7 @@ export class Level {
   }
   roomAt(x, z, y) { if (y !== undefined && this.name === 'street' && y < 1.9) return null; for (const k in this.rooms) { const r = this.rooms[k]; if (x > r[0] && x < r[2] && z > r[1] && z < r[3]) return k; } return null; }
   groundAt(x, z, y) { return this.nav.height(x, z, y); }
+  floor(x, z, y) { return this.nav.floor(x, z, y); }
   path(a, b) { return this.nav.path(Array.isArray(a) ? a : [a.x, a.y, a.z], Array.isArray(b) ? b : [b.x, b.y, b.z]); }
   mark(n) { const m = this.M[n]; if (!m) throw Error('no mark ' + n); return m; }
   // sky visibility and warm lamp light at a point, with the dominant lamp direction

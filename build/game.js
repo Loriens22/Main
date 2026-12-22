@@ -49186,7 +49186,7 @@ var init_combat = __esm({
         f3.inv = 3;
         b2.face("angry", 0.6);
         if (BASE[b2.kind]) this.G.after(1.8, () => b2.f && !b2.f.wpn && this.arm(b2, BASE[b2.kind]));
-        if (b2 === this.p) this.G.after(0.1, () => this.fixPos(b2));
+        if (b2 === this.p) this.G.after(0.1, () => b2.f && this.settle(b2));
       }
       // small corrections after a fall are walked, not teleported
       settle(b2) {
@@ -49195,8 +49195,36 @@ var init_combat = __esm({
         const d2 = hyp(b2.pos.x - x2, b2.pos.z - z2);
         if (d2 > 0.03 && d2 < 1.6 && b2.f) {
           b2.f.slip = [b2.pos.x, b2.pos.z];
-          b2.pos.set(x2, y3, z2);
+          b2.pos.set(x2, this.G.level.groundAt(x2, z2, y3) ?? b2.pos.y, z2);
         }
+      }
+      // lying across a fence, a wall or a car roof: slide off before getting up
+      perched(a2) {
+        const t3 = a2.rag.B.pel.b.translation(), g2 = this.G.level.floor?.(t3.x, t3.z, t3.y);
+        return g2 !== null && g2 !== void 0 && t3.y - g2 > 0.66;
+      }
+      slideOff(a2) {
+        const f3 = a2.f, B2 = a2.rag.B, t3 = B2.pel.b.translation();
+        let q8 = f3.rq;
+        if (!q8) {
+          const n3 = this.G.level.nav, s2 = n3?.near(t3.x, t3.z, 0, 24);
+          if (s2 >= 0) q8 = n3.pt(s2);
+          if (!q8) return;
+        }
+        let dx = q8[0] - t3.x, dz = q8[2] - t3.z;
+        const d2 = hyp(dx, dz);
+        if (d2 < 0.25) {
+          dx = Math.sin(a2.yaw);
+          dz = Math.cos(a2.yaw);
+        } else {
+          dx /= d2;
+          dz /= d2;
+        }
+        for (const k2 in B2) {
+          const b2 = B2[k2].b, v15 = b2.linvel();
+          b2.setLinvel({ x: lerp2(v15.x, dx * 1.9, 0.3), y: Math.max(v15.y, 0.75), z: lerp2(v15.z, dz * 1.9, 0.3) }, true);
+        }
+        f3.off = 0.35;
       }
       fixPos(b2) {
         const B2 = Array.isArray(this.box) ? this.box : null, P3 = b2.pos;
@@ -49299,7 +49327,9 @@ var init_combat = __esm({
           p2.z += dz;
           return true;
         }
-        if (!this.free(p2.x, p2.z, p2.y) && !this.box) {
+        if (this.box && a2.f && !a2.isCreature) {
+          if (!a2.f.slip && !this.free(p2.x, p2.z, p2.y)) this.settle(a2);
+        } else if (!this.free(p2.x, p2.z, p2.y) && !this.box) {
           const n3 = this.G.level.nav, s2 = n3?.near(p2.x, p2.z, p2.y, 24);
           if (s2 >= 0) {
             const q8 = n3.pt(s2);
@@ -49363,8 +49393,16 @@ var init_combat = __esm({
         return D2;
       }
       ground(a2, dt2) {
-        const g2 = this.G.level.groundAt(a2.pos.x, a2.pos.z, a2.pos.y);
-        if (g2 !== null && g2 !== void 0) a2.pos.y = Math.abs(g2 - a2.pos.y) > 1 ? g2 : damp2(a2.pos.y, g2, 14, dt2);
+        const L3 = this.G.level, p2 = a2.pos, g2 = L3.groundAt(p2.x, p2.z, p2.y);
+        if (g2 !== null && g2 !== void 0) {
+          a2.f.fall = 0;
+          p2.y = Math.abs(g2 - p2.y) > 1 ? g2 : damp2(p2.y, g2, 14, dt2);
+          return;
+        }
+        const h3 = L3.floor?.(p2.x, p2.z, p2.y);
+        if (h3 === null || h3 === void 0) return;
+        a2.f.fall = (a2.f.fall || 0) + 9.8 * dt2;
+        p2.y = Math.max(h3, p2.y - a2.f.fall * dt2);
       }
       // ---------- strikes
       strike(a2, n3, tgt, o2 = {}) {
@@ -50052,7 +50090,9 @@ var init_combat = __esm({
           } else if (f3.st === "rag") {
             f3.t += dt2;
             this.fence(a2);
-            if (a2.rag && f3.t > 1 && (a2.rag.speed < 0.45 || f3.t > 3)) {
+            if (a2.rag && f3.t > 0.7 && f3.t < 6 && this.perched(a2)) {
+              if ((f3.off = (f3.off || 0) - dt2) <= 0 && a2.rag.speed < 1.3) this.slideOff(a2);
+            } else if (a2.rag && f3.t > 1 && (a2.rag.speed < 0.45 || f3.t > 3)) {
               a2.endRag(2.5);
               f3.st = "up";
               f3.t = 1.9;
@@ -50063,7 +50103,9 @@ var init_combat = __esm({
             }
           } else if (f3.st === "ko" && !a2.isCreature) {
             f3.t += dt2;
-            if (a2.rag && f3.t > 1.6 && (a2.rag.speed < 0.3 || f3.t > 3.6)) {
+            if (a2.rag && f3.t > 0.7 && f3.t < 6 && this.perched(a2)) {
+              if ((f3.off = (f3.off || 0) - dt2) <= 0 && a2.rag.speed < 1.3) this.slideOff(a2);
+            } else if (a2.rag && f3.t > 1.6 && (a2.rag.speed < 0.3 || f3.t > 3.6)) {
               a2.endRag(0);
               this.settle(a2);
             }
@@ -81672,6 +81714,18 @@ var Nav = class {
     }
     return t3 > 0 ? s2 / t3 : null;
   }
+  // the walkable surface somebody at height y would drop onto
+  floor(x2, z2, y3) {
+    const k2 = this.idx(x2, z2);
+    let b2 = null;
+    if (k2 >= 0) for (let l4 = 0; l4 < 2; l4++) {
+      const h3 = this.h[k2 + l4 * this.n];
+      if (h3 !== -32768 && h3 / 1e3 <= y3 + 0.35 && (b2 === null || h3 / 1e3 > b2)) b2 = h3 / 1e3;
+    }
+    if (b2 !== null) return b2;
+    const s2 = this.near(x2, z2, Math.min(y3, 1), 24);
+    return s2 >= 0 ? this.h[s2] / 1e3 : null;
+  }
   near(x2, z2, y3, R11 = 14) {
     let best = -1, bd = 1e9;
     const i0 = Math.floor((x2 - this.x0) / this.c), j0 = Math.floor((z2 - this.z0) / this.c);
@@ -81912,6 +81966,9 @@ var Level = class {
   }
   groundAt(x2, z2, y3) {
     return this.nav.height(x2, z2, y3);
+  }
+  floor(x2, z2, y3) {
+    return this.nav.floor(x2, z2, y3);
   }
   path(a2, b2) {
     return this.nav.path(Array.isArray(a2) ? a2 : [a2.x, a2.y, a2.z], Array.isArray(b2) ? b2 : [b2.x, b2.y, b2.z]);
@@ -85704,7 +85761,7 @@ var Game = class {
     if (old) this.kill(old);
     const a2 = new Actor(id, kind, this.cs[kind], this.lib);
     a2.onStep = (s2, sp) => this.step(a2, s2, sp);
-    a2.ragGround = (x2, z2, y3) => this.level?.groundAt(x2, z2, y3 - 0.1) ?? null;
+    a2.ragGround = (x2, z2, y3) => this.level?.groundAt(x2, z2, y3 - 0.1) ?? this.level?.floor?.(x2, z2, y3) ?? null;
     a2.hp = a2.maxHp = o2.hp || CFG.hp[kind] || CFG.hp.crew;
     a2.name = CFG.names[kind] || kind;
     this.level.scene.add(a2.o);
