@@ -19,7 +19,7 @@ export class Denture {
 }
 // ---------------------------------------------------------------- lingering cloud; anyone hostile who breathes it in is affected once
 // materials of the powers, built before anybody uses one
-export const spells = G => [() => { const s = new Strand(G); s.m.removeFromParent(); return s.m; }, () => { const s = new Strand(G), m = new THREE.InstancedMesh(s.g, s.m.material, 1); s.m.removeFromParent(); return m; }];
+export const spells = G => [() => { const s = new Strand(G); s.m.removeFromParent(); return s.m; }, () => { const s = new Strand(G), m = new THREE.InstancedMesh(s.g, s.m.material, 1); s.m.removeFromParent(); return m; }, () => { const t = new Tesseract(G, V()); t.g.removeFromParent(); return t.g; }, () => G.prop('pin')];
 export function cloud(E, at, o) {
   const G = E.G, p = at.clone(), Rr = o.r || 5, T = o.t || 9, S = o.apply ?? 6; let t = 0, n = 0; const f = dt => { t += dt; if (E.over || t > T) { G.hooks.delete(f); return; } const g = smooth(Math.min(1, t / .7)); n += dt * (t < 1 ? 60 : 26) * (t > T - 2 ? .35 : 1); while (n > 1) { n--; const a = R() * 6.283, r = Math.sqrt(R()) * Rr * g * .92; G.fx.emit('stink', { p: [p.x + Math.cos(a) * r, p.y + .15 + R() * 1.5, p.z + Math.sin(a) * r], n: 1, s: .34 + R() * .4, v: [-Math.sin(a) * .5, .12 + R() * .2, Math.cos(a) * .5], sp: .12, gr: .34, l: 2.2 + R() * 1.6, a: .105, d: .25, wind: .22, c: R() < .5 ? [.52, .62, .20] : [.66, .62, .24] }); } if (t < S) for (const b of E.L) if (b.f && E.hostile(o.src, b) && b.f.st !== 'ko' && Math.abs(b.pos.y - p.y) < 2 && Math.hypot(b.pos.x - p.x, b.pos.z - p.z) < Rr * g) o.on(b); }; G.hooks.add(f); return f;
 }

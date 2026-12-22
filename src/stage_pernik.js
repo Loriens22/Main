@@ -1,6 +1,6 @@
 // Pernik: one loaded street, house and yard shared by the arrival, the dinner, the family war, free time at home and the outhouse siege.
 import * as THREE from 'three'; import { sit, sitDown, standUp, rise, alight, cases, CASE, carry, put, steam, flies, smoke, exhaust, spray, tracks, clamp, smooth, lerp } from './stagekit.js'; import { eat, spoon as tablespoon } from './eat.js'; import { U } from './materials.js'; import { applyProp } from './materials.js';
-import { spells } from './magic.js'; import { War, extras, LATE } from './war.js'; import { home } from './home.js'; import { siege, capture, cleanup } from './siege.js';
+import { dishes } from './dishes.js'; import { spells } from './magic.js'; import { War, extras, LATE } from './war.js'; import { home } from './home.js'; import { siege, capture, cleanup } from './siege.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random, UP = V(0, 1, 0);
 export const INSIDE = [[-4.15, .55, -18.95, 4.15, 9, -8.1], [1.72, .1, -35, 3.08, 2.45, -33.36]];
 const CAST = ['marga', 'stefan', 'danche', 'lawrence', 'milena'], ID = { m: 'marga', s: 'stefan', d: 'danche', w: 'lawrence', n: 'milena' };
@@ -11,6 +11,7 @@ export async function play(G, st) {
 const scene = (id, f, phase, next) => async (G, W) => { const ok = await G.cine.run(id.toUpperCase(), c => f(G, c, W), () => END[id](G, W), { keep: true, black: true, phase }); return ok && !W.dead ? next : null; };
 // ------------------------------------------------------------------ the living place
 function world(G, L, st) {
+  dishes(G, L);
   const W = { G, L, A: {}, dead: false, cur: null, col: [], haz: 0 }, early = /^ny0/.test(st); G.mode = 'cine'; G.ui.hudOn(false); G.ui.clearScr(); G.engine.fx.fade = 0; G.ui.fade(1, 0); W.sky = s => { G.engine.setSky(s); W.skyN = s; }; W.sky(st === 'siege' || st === 'capture' || st === 'cleanup' ? 'night' : st === 'ny04' ? 'pern' : 'blue'); U.uSnow.value = 1; U.uWet.value = .45; G.fx.snowOn = 1; G.fx.boxes(INSIDE); smoke(G);
   G.stage = { W, end() { W.dead = true; W.cur?.end?.(); W.cur = null; G.cine.abort(); }, update: dt => { W.tick(dt); W.cur?.update?.(dt); }, late: dt => W.cur?.late?.(dt), get swap() { return W.cur?.swap ? h => W.cur?.swap(h) : undefined; }, pauseItems: () => W.cur?.pauseItems?.() || [], busy: () => !!W.cur?.busy?.() };
   // parked neighbours under snow

@@ -18,7 +18,12 @@ All tests ran in headless Chromium on a Linux machine **without a graphics card*
 | Pernik NY04-NY06 | Arrival, dinner, argument, Audi door | Pass |
 | Kitchen hazard | Warning, 15 s to full exposure, recovery outside, Margarita's immunity | Pass, 15.0 s measured |
 | Family war | Powers, hero swap, Dida's entrance watched and skipped at 12 s and 24 s, second call, crew, 20-minute end | Pass (clock moved forward by the script) |
-| Own MP3 | Load in Settings, survive a page reload, play in the Moskvich scene | Pass |
+| Moskvich music | Supplied clip starts with the first driving shot, drops about 8 dB under speech, fades as the car stops; also skip, pause, missing file, instrumental option, own file kept after a reload | Pass (signal measured, not judged by ear) |
+| Car doors | Every hinged door of every vehicle, plus the scenes where people get in and out | Pass, all open outwards |
+| Eating | Spoon grip and path from bowl to mouth for the dinner scene, residents, the terrace and the player's own hero | Pass |
+| Family battle | 45 s unattended runs with position logging: overlaps, sudden jumps, reach of blows; separate runs for fighters stuck or standing on fences | Pass: no overlaps, no jumps, nobody stuck; 30 blows ended 0-0.23 m from the target. Feet still slip slightly in fast steps |
+| Road fight | Getting out, talk, fight with free and locked camera, win and loss, ambulance, drive on; desktop and phone layout | Pass |
+| Late shader builds | Shader programs first built at the moment something is drawn, 30 s of play per stage on Balanced | Highway 0, family war 1, siege 2; the rest are prepared before they are needed |
 | Milena's house | Radio, pot, cars, bed, conversations, hero swap | Pass |
 | Outhouse siege | Levels 1-3, boss, win, loss, replay from home, quitting | Pass (score raised by the script to finish levels) |
 | Capture and cleanup | Escape, then all 8 stains cleaned with the E key, return home | Pass |
@@ -34,15 +39,17 @@ Measured at 1280x720 after skipping the opening scene of each stage. Triangles i
 | Preset | Scene | Draw calls | Triangles (million) | Download (MB) |
 | --- | --- | --- | --- | --- |
 | Performance | Title / highway | 248 / 238 | 1.19 / 0.85 | 42 / 34 |
-| Performance | Family war / siege | 548 / 342 | 1.71 / 1.55 | 64 / 65 |
+| Performance | Family war / siege | 545 / 342 | 1.71 / 1.55 | 64 / 65 |
 | Balanced | Title / highway | 282 / 274 | 1.26 / 0.88 | 42 / 34 |
-| Balanced | Family war / siege | 588 / 397 | 1.84 / 1.67 | 64 / 65 |
+| Balanced | Family war / siege | 601 / 397 | 1.86 / 1.67 | 64 / 65 |
 | High | Title / highway | 347 / 339 | 2.15 / 1.47 | 52 / 41 |
 | High | Family war / siege | 734 / 506 | 3.73 / 3.19 | 83 / 85 |
 | Ultra | Title / highway | 360 / 338 | 2.21 / 1.47 | 81 / 70 |
 | Ultra | Family war / siege | 761 / 540 | 3.97 / 3.34 | 113 / 114 |
 | Cinematic | Title / highway | 370 / 338 | 2.23 / 1.47 | 81 / 70 |
 | Cinematic | Family war / siege | 775 / 545 | 4.01 / 3.37 | 113 / 114 |
+
+The two Family war rows for Performance and Balanced were measured again after the latest fixes; the other rows are from the first release. Game logic without drawing takes 0.5-1.7 ms per frame on average on the test machine.
 
 Phones start on Performance or Balanced. If the frame rate drops, the game lowers its internal resolution by itself.
 
