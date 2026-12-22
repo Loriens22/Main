@@ -20,7 +20,9 @@ The model itself is not in this repository.
 
 **CMU note.** The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
 
-**Music.** All tracks (`assets/audio/m_*.mp3`) are original. The MP3 clip supplied as a reference for the Moskvich scene is a commercial recording, so it is not included.
+**Music.** All tracks named `assets/audio/m_*.mp3` are original.
+
+**Moskvich clip.** `assets/audio/moskvich_cue.mp3` (31 seconds) was supplied by the project owner for the Moskvich arrival. It is a third-party commercial recording: it was not made for this game, the rights stay with their holders, and the statement about original work above does not cover it. To remove it, delete the file. The game then plays the original instrumental `m_montage.mp3` in the same scene, and players can also choose that in Settings.
 A player can load their own file in the game settings; it is stored only in that browser.
 
 **Photos.** Reference photos guided shapes, colours and clothing. None is included or projected on a model. Faces, licence plates, house numbers and brands are fictional.
