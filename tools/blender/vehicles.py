@@ -15,7 +15,7 @@ def doors(c, D, node_names=('door_FL', 'door_FR', 'door_RL', 'door_RR'), hy=.62,
     """D: [(door polygon, window polygon(s), hinge z, handle (z, y))] front first"""
     for i, (dp, wps, hz, hn) in enumerate(D):
         for sg in (1, -1):
-            n = node_names[i * 2 + (0 if sg > 0 else 1)]; X = lambda p: pX(p, x0, 2) if sg > 0 else pX(p, -2, -x0); p0 = c.hit((sg * 2, hy, hz), (-sg, 0, 0)); c.A.node(n, (p0[0] - sg * .03, hy, hz), 'body', extras={'hinge': 'y', 'open': sg * 1.15}); d = c.panel(lambda e: X(dp.buffer(e, join_style=2))); wins = wps if isinstance(wps, list) else [wps]
+            n = node_names[i * 2 + (0 if sg > 0 else 1)]; X = lambda p: pX(p, x0, 2) if sg > 0 else pX(p, -2, -x0); p0 = c.hit((sg * 2, hy, hz), (-sg, 0, 0)); c.A.node(n, (p0[0] - sg * .03, hy, hz), 'body', extras={'hinge': 'y', 'open': -sg * 1.15}); d = c.panel(lambda e: X(dp.buffer(e, join_style=2))); wins = wps if isinstance(wps, list) else [wps]
             for w in wins: d = d - X(w); c.glass(n, X, w, 'GLASS', seal, frame=frame)
             c.skin(n, 'PAINT', d); lim = dp.buffer(-.022).difference(unary_union([w.buffer(.012) for w in wins])).intersection(sbox(-9, .0, 9, cardy or min(w.bounds[1] for w in wins) - .012)); cd = c.band(-.0205, cardz) ^ X(lim); c.skin(n, card, cd, uv=.5); zc, yc = hn; b = dp.bounds; mid = (b[0] + b[2]) / 2
             ip = c.hit((0, .70, mid), (sg, 0, 0)) if False else None; xi = p0[0] - sg * (-cardz + .012); c.add(n, 'VINYL', bevel(cbox(.055, .045, .30, (xi - sg * .018, .665, mid - .03)), .012, 3), ang=50); c.add(n, 'CHROME', tube([(xi + sg * .01, .735, mid + .20), (xi - sg * .018, .735, mid + .17), (xi - sg * .018, .735, mid + .11)], .006, 8))
