@@ -5,6 +5,7 @@ import { settings, clamp, damp, lerp } from './globals';
 import { audio } from './audio';
 const _g = new THREE.Vector3(), _up = new THREE.Vector3(), _f = new THREE.Vector3(), _r = new THREE.Vector3(), _w = new THREE.Vector3(), _o = new THREE.Vector3(), _q = new THREE.Quaternion(), _p = new THREE.Vector3();
 export class Player {
+  /** in a cabin too small for a camera behind the shoulder */ tight = false;
   space: Space; pos = new THREE.Vector3(); vel = new THREE.Vector3(); up = new THREE.Vector3(0, 1, 0); base = new THREE.Quaternion(); yaw = 0; pitch = 0; fq = new THREE.Quaternion(); zeroG = false; grounded = false; height = 1.78; h = 1.78; r = .27; g = 9.81; third = false; tpDist = 3.2; seated: { get: (p: THREE.Vector3, q: THREE.Quaternion) => void; yawLim?: number } | null = null; frozen = false; bobT = 0; bobA = 0; stepD = 0; suit = false; helmet = false; stamina = 1; speed = 0; eye = new THREE.Vector3(); shake = 0; body: THREE.Object3D | null = null; airTime = 0; depth = 0; onStep: ((s: string) => void) | null = null; fly = false; walkK = 1; look = new THREE.Vector3();
   constructor(public input: Input) { }
   enter(s: Space, p: THREE.Vector3, yaw = 0) { this.space = s; this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; s.gravity(this.pos, _g); if (_g.length() > .6) this.up.copy(_g).normalize().negate(); else this.up.set(0, 1, 0); this.base.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.up); this.zeroG = _g.length() <= .6; this.fq.copy(this.base).multiply(_q.setFromEuler(new THREE.Euler(0, yaw, 0))); this.seated = null; }
@@ -29,7 +30,7 @@ export class Player {
   }
   applyCamera(cam: THREE.PerspectiveCamera, dt: number) {
     const q = new THREE.Quaternion(), p = new THREE.Vector3(), S = this.space; if (this.seated) { this.seated.get(p, q); q.multiply(_q.setFromEuler(new THREE.Euler(this.pitch, this.yaw, 0, 'YXZ'))); }
-    else { this.viewQuat(q); p.copy(this.eye); if (this.third) { const back = new THREE.Vector3(0, .12, 1).normalize().applyQuaternion(q), sh = new THREE.Vector3(.35, 0, 0).applyQuaternion(q); p.add(sh); const h = S.raycast(p, back, this.tpDist + .3); p.addScaledVector(back, h ? Math.max(.4, h.dist - .3) : this.tpDist); } }
+    else { this.viewQuat(q); p.copy(this.eye); if (this.third && !this.tight) { const back = new THREE.Vector3(0, .12, 1).normalize().applyQuaternion(q), sh = new THREE.Vector3(.35, 0, 0).applyQuaternion(q); p.add(sh); const h = S.raycast(p, back, this.tpDist + .3); p.addScaledVector(back, h ? Math.max(.4, h.dist - .3) : this.tpDist); } }
     if (this.shake > .0005) { p.x += (Math.random() - .5) * this.shake; p.y += (Math.random() - .5) * this.shake; p.z += (Math.random() - .5) * this.shake; q.multiply(_q.setFromEuler(new THREE.Euler((Math.random() - .5) * this.shake * .5, (Math.random() - .5) * this.shake * .5, (Math.random() - .5) * this.shake * .4))); }
     S.root.updateWorldMatrix(true, false); const rq = new THREE.Quaternion().setFromRotationMatrix(S.root.matrixWorld); cam.position.copy(p).applyMatrix4(S.root.matrixWorld); cam.quaternion.copy(rq).multiply(q); this.look.set(0, 0, -1).applyQuaternion(q);
   }
