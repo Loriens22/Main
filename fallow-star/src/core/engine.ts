@@ -26,7 +26,17 @@ export class Engine {
   render(dt: number) {
     const r = this.r, c = this.cam; r.info.reset(); const fov = settings.fov * this.fovMul; c.fov = innerHeight > innerWidth ? Math.min(92, fov * 1.22) : fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); r.setRenderTarget(this.post.main); r.setClearColor(0, 1); r.clear(true, true, false);
     if (this.farOn) { const f = this.farCam; f.fov = c.fov; f.quaternion.copy(c.quaternion); f.position.set(0, 0, 0); f.updateProjectionMatrix(); f.updateMatrixWorld(); r.render(this.far, f); r.setRenderTarget(this.post.main); r.clearDepth(); }
-    r.render(this.near, c); this.stats.calls = r.info.render.calls; this.stats.tris = r.info.render.triangles; let ss: THREE.Vector3 | null = null; const v = this.sdir.clone().multiplyScalar(1000).add(c.position).project(c); const fd = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion).dot(this.sdir); if (fd > 0 && Math.abs(v.x) < 1.4 && Math.abs(v.y) < 1.4) ss = new THREE.Vector3(v.x, v.y, clamp((1.4 - Math.max(Math.abs(v.x), Math.abs(v.y))) * 2)); this.post.render(c, dt, ss);
+    this.cull(); r.render(this.near, c); this.stats.calls = r.info.render.calls; this.stats.tris = r.info.render.triangles; let ss: THREE.Vector3 | null = null; const v = this.sdir.clone().multiplyScalar(1000).add(c.position).project(c); const fd = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion).dot(this.sdir); if (fd > 0 && Math.abs(v.x) < 1.4 && Math.abs(v.y) < 1.4) ss = new THREE.Vector3(v.x, v.y, clamp((1.4 - Math.max(Math.abs(v.x), Math.abs(v.y))) * 2)); this.post.render(c, dt, ss);
+  }
+  /** Leaves out whatever would cover less than a couple of pixels, from the picture and the shadow map alike. `userData.cut` on a group makes the test stricter for everything in it (furniture seen from the yard) */
+  private cullN = 0; private cullAt = new THREE.Vector3(1e9, 0, 0); private cc = new THREE.Vector3();
+  private cull() {
+    const c = this.cam, at = c.position; if (this.cullN-- > 0 && at.distanceToSquared(this.cullAt) < 9) return; this.cullN = 14; this.cullAt.copy(at); const cut = .0019 / profile().view * Math.max(.2, this.fovMul), R = profile().shadowRange * this.shadowScale * 2.2, p = this.cc;
+    const walk = (o: THREE.Object3D, k: number) => {
+      if (!o.visible) return; const u = o.userData; if (u.cut) k *= u.cut; const m = o as THREE.Mesh;
+      if (m.isMesh && m.frustumCulled && !(m as any).isInstancedMesh && !u.keep) { const G = m.geometry; if (!G.boundingSphere) G.computeBoundingSphere(); const s = G.boundingSphere!, d = p.copy(s.center).applyMatrix4(m.matrixWorld).distanceTo(at), r = s.radius * m.matrixWorld.getMaxScaleOnAxis(), q = r / Math.max(.05, d); m.layers.mask = q < cut * k ? 0 : 1; if (u.cs === undefined) u.cs = m.castShadow; if (u.cs) m.castShadow = q > cut * k * 2.2 && d < R + r; }
+      const L = o.children; for (let i = 0; i < L.length; i++) walk(L[i], k);
+    }; walk(this.near, 1);
   }
   shot() { return this.canvas.toDataURL('image/jpeg', .8); }
 }
