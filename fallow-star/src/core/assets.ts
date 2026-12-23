@@ -17,7 +17,7 @@ export function tex(path: string, srgb = false, repeat = true): THREE.Texture {
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = texLo() ? 2 : 8; t.flipY = false; texCache.set(k, t); return t;
 }
 const mats = new Map<string, THREE.MeshStandardMaterial>();
-export interface MatOpt { bake?: 'ao' | 'vert' | 'lm' | 'none'; lm?: string; group?: { value: number }; side?: THREE.Side; wind?: number; leaf?: boolean; glass?: number; probe?: Probe; }
+export interface MatOpt { bake?: 'ao' | 'vert' | 'lm' | 'none'; lm?: string; group?: { value: number }; side?: THREE.Side; wind?: number; leaf?: boolean; glass?: number; probe?: Probe; /** radius of a cable or rod: it is never drawn thinner than about a pixel, so it cannot break into dots */ wire?: number; }
 /** room light for things that move: colour of the lamps around them and which way is up. One per person, one per set of doors. */
 export class Probe { static n = 0; key = ++Probe.n; v = { value: new THREE.Vector3() }; up = { value: new THREE.Vector3(0, 1, 0) }; constructor(r = 0, g = r, b = r) { this.v.value.set(r, g, b); } }
 const NOTEX = /^(EMIT|GLASS|PLAIN|SCR|CARD|DECAL)/;
@@ -33,10 +33,11 @@ export const hooks = { screen: null as null | ((n: string) => THREE.Texture | nu
 export const FOG_PARS = /*glsl*/`uniform vec3 uFogCol,uFogSun,uSunDir,uOrg;uniform vec4 uFog;uniform float uMist;varying vec3 vWPos;
 vec3 applyFog(vec3 c,vec3 wp){vec3 d=wp-cameraPosition;float L=length(d);d/=max(L,1e-3);float hf=uFog.y;float y0=cameraPosition.y+uOrg.y-uFog.z;float k=hf*d.y*L;float I=abs(k)>1e-3?(1.-exp(-k))/k:1.;float a=1.-exp(-uFog.x*L*exp(-hf*max(y0,0.))*I);a=min(a,uFog.w);a=1.-(1.-a)*exp(-uMist*L);float s=pow(max(dot(d,uSunDir),0.),6.);return mix(c,mix(uFogCol,uFogSun,s*.75),a);}`;
 export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.Color | null; frag?: string; fragPars?: string; vert?: string; vertPars?: string; uniforms?: any; dust?: boolean } = {}) {
-  m.fog = false; const key = [(o.bake || '') + (o.lm === 'houseext' ? 'x' : ''), o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : '', o.leaf ? 'lf' : '', o.glass || '', (o as any).live || '', o.probe ? 'pb' : ''].join('|');
+  if (o.wire) o = { ...o, vertPars: (o.vertPars || '') + 'uniform float uPx;', vert: (o.vert || '') + `{float wz=-(modelViewMatrix*vec4(transformed,1.)).z*uPx/projectionMatrix[1][1]*.62;transformed+=normalize(objectNormal)*clamp(wz-${o.wire.toFixed(4)},0.,${(o.wire * 3).toFixed(4)});}` };
+  m.fog = false; const key = [(o.bake || '') + (o.lm === 'houseext' ? 'x' : ''), o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : '', o.leaf ? 'lf' : '', o.glass || '', (o as any).live || '', o.probe ? 'pb' : '', o.wire || ''].join('|');
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: G.uTime, uWind: G.uWind, uFogCol: G.uFogCol, uFogSun: G.uFogSun, uFog: G.uFog, uMist: G.uMist, uSunDir: G.uSunDir, uSunCol: G.uSunCol, uDay: G.uDay, uDust: G.uDust, uCurve: G.uCurve, uOrg: G.uOrg, uTint: { value: o.tint || new THREE.Color(1, 1, 1) }, uGrp: o.group || { value: 1 }, ...(o.probe ? { uProbe: o.probe.v, uProbeUp: o.probe.up } : {}), ...(o.uniforms || {}) });
+    Object.assign(s.uniforms, { uTime: G.uTime, uPx: G.uPx, uWind: G.uWind, uFogCol: G.uFogCol, uFogSun: G.uFogSun, uFog: G.uFog, uMist: G.uMist, uSunDir: G.uSunDir, uSunCol: G.uSunCol, uDay: G.uDay, uDust: G.uDust, uCurve: G.uCurve, uOrg: G.uOrg, uTint: { value: o.tint || new THREE.Color(1, 1, 1) }, uGrp: o.group || { value: 1 }, ...(o.probe ? { uProbe: o.probe.v, uProbeUp: o.probe.up } : {}), ...(o.uniforms || {}) });
     const bk = o.bake || 'none'; if (bk === 'lm') { s.uniforms.lmDay = { value: tex(`lm/${o.lm}_day.webp`, false, false) }; s.uniforms.lmLamp = { value: tex(`lm/${o.lm}_lamp.webp`, false, false) }; }
     const def = `#define BK_${bk.toUpperCase()}\n`;
     s.vertexShader = def + s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;uniform float uTime,uCurve;uniform vec4 uWind;varying vec3 vWN;
@@ -132,7 +133,7 @@ export const screens = new Map<string, THREE.Texture>();
 const blackTex = new THREE.DataTexture(new Uint8Array([4, 8, 9, 255]), 1, 1); blackTex.needsUpdate = true;
 export function material(name: string, o: MatOpt = {}): THREE.MeshStandardMaterial {
   if (o.lm) { tex(`lm/${o.lm}_day.webp`, false, false); tex(`lm/${o.lm}_lamp.webp`, false, false); }
-  const key = name + '|' + (o.bake || '') + '|' + (o.lm || '') + '|' + (o.group ? (o.group as any).id ||= Math.random() : '') + '|' + (o.wind || '') + (o.probe ? '|p' + o.probe.key : ''); let m = mats.get(key); if (m) return m;
+  const key = name + '|' + (o.bake || '') + '|' + (o.lm || '') + '|' + (o.group ? (o.group as any).id ||= Math.random() : '') + '|' + (o.wind || '') + (o.probe ? '|p' + o.probe.key : '') + (o.wire ? '|r' + o.wire : ''); let m = mats.get(key); if (m) return m;
   const p = name.split('_'), c = (h: string) => new THREE.Color('#' + h.slice(0, 6));
   if (name.startsWith('EMIT')) { m = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: c(p[1]), emissiveIntensity: +(p[2] || 4), roughness: 1 }); patch(m, { group: o.group, dust: false, frag: '', }); if (o.group) { m.userData.e0 = m.emissiveIntensity; m.userData.grp = o.group; } }
   else if (name.startsWith('GLASS')) { if (p[1] === 'water') { m = new THREE.MeshPhysicalMaterial({ color: 0x223330, roughness: .04, metalness: 0, transparent: true, opacity: .8, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false }); patch(m, { dust: false }); } else { m = new THREE.MeshStandardMaterial({ color: 0x050707, roughness: .05, metalness: 0, transparent: true, premultipliedAlpha: true, envMapIntensity: 1.25, side: THREE.DoubleSide, depthWrite: false }); patch(m, { dust: false, glass: p[1] === 'dark' ? .5 : .02 }); } }
@@ -159,7 +160,7 @@ export function setScreen(name: string, t: THREE.Texture) { screens.set(name, t)
 const models = new Map<string, Promise<THREE.Group>>();
 export interface Model { root: THREE.Group; nodes: Record<string, THREE.Object3D>; cols: THREE.Mesh[]; groups: Record<string, { value: number }>; }
 /** loads GLB, binds materials by name, splits collision meshes out */
-export async function model(name: string, o: { groupOf?: (n: string) => string | null; wind?: (n: string) => number; shadow?: boolean; remap?: (n: string) => string; probe?: (n: string) => Probe | null | undefined } = {}): Promise<Model> {
+export async function model(name: string, o: { groupOf?: (n: string) => string | null; wind?: (n: string) => number; shadow?: boolean; remap?: (n: string) => string; probe?: (n: string) => Probe | null | undefined; wire?: (n: string, mat: string) => number | undefined } = {}): Promise<Model> {
   if (!models.has(name)) models.set(name, track(gl.loadAsync(`${base}models/${name}.glb`).then(g => g.scene as unknown as THREE.Group)));
   const root = (await models.get(name)!).clone(true); const nodes: Record<string, THREE.Object3D> = {}, cols: THREE.Mesh[] = [], groups: Record<string, { value: number }> = {};
   root.updateMatrixWorld(true);
@@ -170,7 +171,7 @@ export async function model(name: string, o: { groupOf?: (n: string) => string |
     if (!g.userData.prep) { g.userData.prep = 1; if (g.attributes.color) { g.setAttribute('aBake', g.attributes.color); g.deleteAttribute('color'); } if (g.attributes.color_1) { g.setAttribute('aBake1', g.attributes.color_1); g.deleteAttribute('color_1'); } if (g.attributes.uv1) { g.setAttribute('aLm', g.attributes.uv1); g.deleteAttribute('uv1'); } }
     if (own.lit && g.attributes.aBake && !g.attributes.aBake1) { g.setAttribute('aBake1', g.attributes.aBake); g.setAttribute('aBake', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count * 4), 4, true)); } // one light pass: it is the lamps
     const host = (n.parent && (n.parent as any).isGroup && n.parent !== root && n.name.startsWith(n.parent.name)) ? n.parent.name : n.name; const gn = o.groupOf?.(host); const grp = gn ? (groups[gn] ||= { value: 1 }) : undefined;
-    const bake = own.lm && g.attributes.aLm ? 'lm' : own.lit && g.attributes.aBake1 ? 'vert' : g.attributes.aBake ? 'ao' : 'none'; const s0 = m.material as THREE.Material, src = { name: o.remap ? o.remap(s0.name) : s0.name }; m.material = material(src.name, { bake: NOTEX.test(src.name) && !src.name.startsWith('PLAIN') && !src.name.startsWith('CARD') ? 'none' : bake as any, lm: own.lm, group: grp, wind: o.wind?.(host), probe: own.lm || own.lit ? undefined : o.probe?.(host) || undefined });
+    const bake = own.lm && g.attributes.aLm ? 'lm' : own.lit && g.attributes.aBake1 ? 'vert' : g.attributes.aBake ? 'ao' : 'none'; const s0 = m.material as THREE.Material, src = { name: o.remap ? o.remap(s0.name) : s0.name }; m.material = material(src.name, { bake: NOTEX.test(src.name) && !src.name.startsWith('PLAIN') && !src.name.startsWith('CARD') ? 'none' : bake as any, lm: own.lm, group: grp, wind: o.wind?.(host), wire: o.wire?.(host, src.name), probe: own.lm || own.lit ? undefined : o.probe?.(host) || undefined });
     m.castShadow = o.shadow !== false && !/^[RF]_/.test(host) && !src.name.startsWith('GLASS') && !src.name.startsWith('DECAL') && !src.name.startsWith('EMIT'); m.receiveShadow = !src.name.startsWith('GLASS'); if (src.name.startsWith('GLASS')) m.renderOrder = 5;
   });
   cols.forEach(c => { c.updateWorldMatrix(true, false); });
