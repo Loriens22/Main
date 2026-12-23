@@ -8,12 +8,16 @@ const tl = new THREE.TextureLoader();
 export const load = { total: 0, done: 0, on: (_: number) => { } };
 const track = <T>(p: Promise<T>) => { load.total++; return p.finally(() => { load.done++; load.on(load.done / load.total); }); };
 const texCache = new Map<string, THREE.Texture>();
+/** a dropped connection or a busy server must not leave a blank wall: try again after .5, 1.5 and 4 s */
+const WAIT = [500, 1500, 4000]; const nap = (ms: number) => new Promise(r => setTimeout(r, ms));
+export async function again<T>(f: () => Promise<T>): Promise<T> { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= WAIT.length) throw e; await nap(WAIT[i]); } }
+/** an image, decoded; asks for the full version when the small one does not exist */
+export const image = (path: string, full = path) => again(() => tl.loadAsync(base + path)).catch(e => { console.warn('texture missing', path); if (full === path) throw e; return again(() => tl.loadAsync(base + full)); }).then(t => t.image as HTMLImageElement);
 export const texLo = () => settings.texture === 'auto' ? profile().texLo : settings.texture === 'low';
 export function tex(path: string, srgb = false, repeat = true): THREE.Texture {
   const k = path + srgb; let t = texCache.get(k); if (t) return t;
   const p = path.startsWith('tex/') && texLo() && !path.includes('card_') ? path.replace('tex/', 'tex/lo/') : path;
-  let res: any; const pr = new Promise<void>(r => res = r); track(pr);
-  t = tl.load(base + p, () => res(), undefined, () => { console.warn('tex missing', p); /* a missing small version falls back to the full one */ if (p === path) return res(); tl.load(base + path, f => { t!.image = f.image; t!.needsUpdate = true; res(); }, undefined, () => res()); });
+  const n = t = new THREE.Texture(); track(image(p, path).then(im => { n.image = im; n.needsUpdate = true; }, () => { }));
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = texLo() ? 2 : 8; t.flipY = false; texCache.set(k, t); return t;
 }
 const mats = new Map<string, THREE.MeshStandardMaterial>();
@@ -161,7 +165,7 @@ const models = new Map<string, Promise<THREE.Group>>();
 export interface Model { root: THREE.Group; nodes: Record<string, THREE.Object3D>; cols: THREE.Mesh[]; groups: Record<string, { value: number }>; }
 /** loads GLB, binds materials by name, splits collision meshes out */
 export async function model(name: string, o: { groupOf?: (n: string) => string | null; wind?: (n: string) => number; shadow?: boolean; remap?: (n: string) => string; probe?: (n: string) => Probe | null | undefined; wire?: (n: string, mat: string) => number | undefined } = {}): Promise<Model> {
-  if (!models.has(name)) models.set(name, track(gl.loadAsync(`${base}models/${name}.glb`).then(g => g.scene as unknown as THREE.Group)));
+  if (!models.has(name)) models.set(name, track(again(() => gl.loadAsync(`${base}models/${name}.glb`)).then(g => g.scene as unknown as THREE.Group).catch(e => { models.delete(name); throw e; })));
   const root = (await models.get(name)!).clone(true); const nodes: Record<string, THREE.Object3D> = {}, cols: THREE.Mesh[] = [], groups: Record<string, { value: number }> = {};
   root.updateMatrixWorld(true);
   root.traverse(n => {

@@ -2,7 +2,7 @@
 
 ```bash
 npm run build
-npm test                 # everything, about 15 minutes on four cores
+npm test                 # everything, about 20 minutes on four cores
 npm test p3 unit         # some of it
 BASE=https://… npm test visit    # against a running copy
 ```
@@ -11,7 +11,7 @@ The runner needs Playwright with Chromium (`npx playwright install chromium`). I
 
 Most playthroughs drive the real game with drawing switched off, so minutes of play take seconds. They press the game's own controls and buttons. `visit`, `phone` and `phone-layout` draw everything and use real clicks, keys and touches.
 
-**Last full run: all 33 passed on the production build.**
+**Last full run: all 34 passed on the production build.**
 
 ## The fourteen acceptance paths
 
@@ -30,9 +30,9 @@ Most playthroughs drive the real game with drawing switched off, so minutes of p
 | 11 | The empty station, its log, the abandoned lander inspected and repaired | Pass | `p4d`, `p9` |
 | 12 | Lander: undock, land, return and dock within the time limits | Pass, 104 s down, 110 s back | `t1`, `p5`, `p9` |
 | 13 | Save, restart, load | Pass | `p6`, `reload` |
-| 14 | Phone-sized screen with touch | Pass, emulated | `phone`, `phone-layout` |
+| 14 | Phone-sized screen with touch, both ways up, nothing overlapping | Pass, emulated | `phone`, `phone-layout` |
 
-Also covered: landing, walking and return on all twelve other Solar System sites (`p5`), docking by hand with thrusters only (`p7a`), recovery after a crash (`p7b`), launching by hand (`p7c`), key rebinding, gamepad input and free camera (`p8`), the abandoned lander flying itself home (`p9`), and the orbit and flight mathematics (`unit`).
+Also covered: landing, walking and return on all twelve other Solar System sites (`p5`), docking by hand with thrusters only (`p7a`), recovery after a crash (`p7b`), launching by hand (`p7c`), key rebinding, gamepad input and free camera (`p8`), the abandoned lander flying itself home (`p9`), recovery when every fourth download fails (`flaky`), and the orbit and flight mathematics (`unit`).
 
 ## Not tested
 

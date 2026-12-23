@@ -4,13 +4,13 @@ Change everything in **Settings, Graphics**. Quality sets the group; each item b
 
 | Preset | Render scale | Anti-aliasing | Shadow map | Occlusion samples | Cloud steps | Foliage | Textures | Terrain grid |
 |---|---|---|---|---|---|---|---|---|
-| Performance | 0.70 | edge filter | 1024 | off | 16 | 25 % | half | 24 |
+| Performance | 0.80 | edge filter | 1024 | off | 16 | 25 % | half | 24 |
 | Medium | 0.85 | 2× | 1536 | 6 | 24 | 50 % | half | 32 |
 | High | 1.00 | 4× | 2048 | 10 | 32 | 80 % | full | 40 |
 | Ultra | 1.00 | 4× | 4096 | 14 | 44 | 100 % | full | 48 |
 | Cinematic | 1.25 | 4× | 4096 | 20 | 64 | 135 % | full | 56 |
 
-High is the default on a computer, Performance on a phone or tablet. **Adaptive resolution** lowers the resolution by itself when frames take too long. **Frame rate limit** saves battery.
+High is the default on a computer, Performance on a phone or tablet. **Adaptive resolution** is on by default. It lowers the resolution by itself, down to half in each direction, when frames take too long, and raises it again when there is room. **Frame rate limit** saves battery.
 
 ## Measured
 

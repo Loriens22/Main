@@ -8,7 +8,9 @@ A first-person space-exploration simulator that runs in the browser. Six blighte
 
 ## Play
 
-Open the published page (see the repository's GitHub Pages site, folder `fallow-star/`), or run it yourself:
+**https://loriens22.github.io/Main/fallow-star/**
+
+Or run it yourself:
 
 ```bash
 cd fallow-star
@@ -25,7 +27,7 @@ npm run preview    # http://localhost:4180
 
 `dist/` is a plain static site with relative paths, so any web server or subfolder works. Opening `index.html` straight from disk does not: browsers block modules and models on `file://`.
 
-**You need** a browser with WebGL2 (current Chrome, Edge, Firefox or Safari). A desktop with a separate graphics card is best. Phones and tablets work with touch controls on the Performance preset. The first visit downloads about 60 to 120 MB, depending on how far you travel. If it runs slowly, choose a lower preset in **Settings, Graphics**, or leave **Adaptive resolution** on.
+**You need** a browser with WebGL2 (current Chrome, Edge, Firefox or Safari; so far it has been tested in Chromium only). A desktop with a separate graphics card is best. Phones and tablets work with touch controls on the Performance preset. The first visit downloads about 35 MB on a phone or 65 MB on a computer, and each new place adds a little. If it runs slowly, choose a lower preset in **Settings, Graphics**, or leave **Adaptive resolution** on.
 
 ## What is in it
 

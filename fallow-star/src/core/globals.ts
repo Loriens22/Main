@@ -16,7 +16,7 @@ export const G = {
 export type Quality = 'performance' | 'medium' | 'high' | 'ultra' | 'cinematic';
 export interface GfxProfile { scale: number; msaa: number; shadow: number; shadowRange: number; ao: number; bloom: boolean; volumetric: number; clouds: number; veg: number; view: number; texLo: boolean; water: number; terrain: number; reflect: number; }
 export const PROFILES: Record<Quality, GfxProfile> = {
-  performance: { scale: 0.7, msaa: 0, shadow: 1024, shadowRange: 38, ao: 0, bloom: true, volumetric: 0, clouds: 16, veg: 0.25, view: 0.45, texLo: true, water: 0, terrain: 24, reflect: 64 },
+  performance: { scale: 0.8, msaa: 0, shadow: 1024, shadowRange: 38, ao: 0, bloom: true, volumetric: 0, clouds: 16, veg: 0.25, view: 0.45, texLo: true, water: 0, terrain: 24, reflect: 64 },
   medium: { scale: 0.85, msaa: 2, shadow: 1536, shadowRange: 48, ao: 6, bloom: true, volumetric: 0, clouds: 24, veg: 0.5, view: 0.7, texLo: true, water: 1, terrain: 32, reflect: 128 },
   high: { scale: 1, msaa: 4, shadow: 2048, shadowRange: 60, ao: 10, bloom: true, volumetric: 1, clouds: 32, veg: 0.8, view: 0.9, texLo: false, water: 1, terrain: 40, reflect: 128 },
   ultra: { scale: 1, msaa: 4, shadow: 4096, shadowRange: 75, ao: 14, bloom: true, volumetric: 1, clouds: 44, veg: 1, view: 1.1, texLo: false, water: 2, terrain: 48, reflect: 256 },
