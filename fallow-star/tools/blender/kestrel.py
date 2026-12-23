@@ -55,8 +55,10 @@ def jamb(y0,y1,a0,a1):
     H.tube([pt(SEC,B0+(B1-B0)*i/6,A0,-.01) for i in range(7)]+[pt(SEC,B1,A0+(A1-A0)*i/6,-.01) for i in range(1,7)]+[pt(SEC,B1-(B1-B0)*i/6,A1,-.01) for i in range(1,7)]+[pt(SEC,B0,A1-(A1-A0)*i/6,-.01) for i in range(1,6)],.028,'darkmetal',6,closed=True)
 for w in WIN: jamb(*w)
 # aft face, main engines
-H.poly([pt(SEC,Y0,i*2*pi/48)[0:3:2] for i in range(48)],'darkmetal',0,'y')
-with H.at(0,Y0,0): pass
+def cap(p,ring,c,m,k=4,out=1,n=60):
+    """closes the end of a tube at y=c[1]; out = +1 faces forward (+Y), -1 aft"""
+    with p.look((c[0],c[1]+out*3,c[2])): at=lambda u,v:tuple(a+(b-a)*v for a,b in zip(c,ring(u%1.0))); ti=TILE.get(m.split('#')[0],1.); p.grid(at,n,k,m,smooth=False,closed_u=True,uvfn=lambda u,v:(at(u,v)[0]/ti,at(u,v)[2]/ti))
+cap(H,lambda u:pt(SEC,Y0,u*2*pi),(0,Y0,.2),'darkmetal',out=-1)
 E_=Part('ENG')
 for x in(-1.25,1.25): bell(E_,(x,Y0+.1,.12),.72,1.35)
 E_.box((0,Y0-.05,.12),(.7,.3,.9),'hull#4a4743',.05,3); [E_.cyl((sx*2.25,Y0-.06,.25),.12,.2,'darkmetal',16,'y') for sx in(-1,1)]
@@ -90,17 +92,26 @@ for s in(-1,1):
 H.tube([(0,1.9,1.78),(0,1.75,2.3)],.012,'steel',6); H.tube([(.5,-7.9,1.05),(.55,-8.4,1.9)],.01,'steel',6); nav(H,(0,-2.2,1.80),'fff6e0',.06); [H.box((s*.5,6.55,-.62),(.16,.1,.12),'EMIT_fff0d0_5',.02,2) for s in(-1,1)]
 for s in(-1,1): c=pt(SEC,2.75,0 if s>0 else pi,-.012); c2=pt(SEC,.15,0 if s>0 else pi,-.012); H.box(((c[0]+c2[0])/2+s*.012,(c[1]+c2[1])/2,-.02),(.008,2.5,.30),'DECAL_name',0,rot=(0,0,-math.atan2(c2[0]-c[0],c2[1]-c[1]) if False else math.atan2(-(c[0]-c2[0]),c[1]-c2[1])),uvr=(0,0,1,1),face='+x' if s>0 else '-x')
 # nose: docking system behind a split cap
-D=Part('DOCK'); dockring(D,(0,8.42,.03),(-pi/2,0,0),.56); D.lathe([(.52,6.4),(.52,8.3),(.62,8.36)],'cabin#bdb7a3',30,'y',cap=False); D.lathe([(.60,8.34),(.80,8.30)],'darkmetal',30,'y',cap=False)
+D=Part('DOCK'); dockring(D,(0,8.42,.03),(-pi/2,0,0),.56,False); SRG=softring('A_sring',(0,8.42,.03),(-pi/2,0,0)); D.lathe([(.52,6.4),(.52,8.3),(.62,8.36)],'cabin#bdb7a3',30,'y',cap=False); D.lathe([(.60,8.34),(.80,8.30)],'darkmetal',30,'y',cap=False)
 CAP=[]
 for s,n in((1,'u'),(-1,'d')):
     q=Part('A_cap_'+n,origin=(0,8.3,s*.74)); CAP.append(q); f=lambda u,v,s=s:(.77*math.cos(u*pi)*math.cos(v*pi/2),.95*math.sin(v*pi/2),s*(.68*math.sin(u*pi)*math.cos(v*pi/2))-s*.74+.03); q.grid(f,22,9,'hull#4a4743' if s<0 else 'hull#d9d4c6',flip=s>0); q.grid(lambda u,v:tuple(np.array(f(u,v))*np.array([.95,.94,1])+np.array([0,0,-s*.02])),22,9,'darkmetal',flip=s<0); q.cyl((0,0,0),.05,.5,'steel',14,'x')
-HA=Part('A_door_nose',origin=(-.50,7.55,.03)); HA.cyl((.5,0,0),.51,.09,'cabin#8c9087',30,'y',.015); HA.torus((.5,-.05,0),.42,.02,'steel',30,8,'y'); HA.torus((.5,-.09,0),.17,.018,'PLAIN_a3180f_.4_0',24,8,'y'); [HA.tube([(.5,-.09,0),(.5+.17*math.cos(a),-.09,.17*math.sin(a))],.011,'PLAIN_a3180f_.4_0',6) for a in(0,2.1,4.2)]; HA.cyl((.5,-.02,.26),.09,.13,'GLASS_dark',16,'y')
+HA=Part('A_door_nose',origin=(-.50,7.55,.03)); HA.cyl((.5,0,0),.51,.09,'cabin#8c9087',30,'y',.015); HA.torus((.5,-.05,0),.42,.02,'steel',30,8,'y'); HG=hatchgear('nose','y',(.5,-.05,0),-1,.16,.44); HA.cyl((.5,-.02,.26),.09,.13,'GLASS_dark',16,'y')
 # ---------------- interior ----------------
-I.poly([(x,z) for x,z in[(ins(i/60,0)[0],ins(i/60,0)[2]) for i in range(60)]],'cabin#8c9087',0,'y'); fr=[(ins(i/60,1)[0],ins(i/60,1)[2]) for i in range(60)]
+cap(I,lambda u:ins(u,0),(0,IY0,.3),'cabin#8c9087',6,1)
+with I.at(0,IY0,0): # aft bulkhead: frame, service hatch with its wheel, two air ducts, pipes
+    I.tube([tuple(V(ins(i/40,0))*.985+V((0,-IY0*.985+.03,0))) for i in range(40)],.045,'cabin#6f746a',8,closed=True)
+    I.box((-1.28,.03,.28),(.98,.05,1.5),'cabin#a7a18d',.03,3); I.box((-1.28,.06,.28),(.84,.03,1.36),'cabin#bdb7a3',.05,4); [I.cyl((-1.28+sx*.36,.085,.28+sz*.6),.022,.03,'steel',10,'y') for sx in(-1,1) for sz in(-1,1)]
+    I.torus((-1.28,.12,.28),.14,.014,'PLAIN_a3180f_.4_0',26,8,'y'); I.cyl((-1.28,.09,.28),.035,.09,'steel',14,'y',.006); [I.tube([(-1.28,.12,.28),(-1.28+.14*math.cos(a),.12,.28+.14*math.sin(a))],.009,'PLAIN_a3180f_.4_0',6) for a in(.5,.5+2*pi/3,.5+4*pi/3)]
+    for x in(1.78,-2.0): I.box((x,.05,1.02),(.34,.1,.34),'cabin#6f746a',.02,2); I.torus((x,.105,1.02),.135,.012,'darkmetal',24,6,'y'); I.cyl((x,.10,1.02),.13,.012,'PLAIN_0b0b0c_.8_0',22,'y')
+    for x,r,m in((.02,.022,'paint#8f9a90'),(.09,.014,'PLAIN_b0713a_.32_1'),(.14,.014,'PLAIN_b0713a_.32_1')): I.tube([(x-.72,.06,-.7),(x-.72,.06,1.0),(x-.60,.06,1.24),(x+.7,.06,1.30)],r,m,8,smoothn=5)
+FN=[]
+for k,x in enumerate((1.78,-2.0)):
+    q=Part(f'A_fan_{k}',origin=(x,IY0+.112,1.02)); FN.append(q); q.cyl((0,0,0),.03,.03,'darkmetal',12,'y'); [q.box((.07*math.cos(a),0,.07*math.sin(a)),(.10,.006,.045),'PLAIN_4a4d48_.5_0',.004,1,rot=(.55,-a,0)) for a in[j*2*pi/7 for j in range(7)]]
 I.grid(lambda u,v:(lambda A,B:(A[0]*(1-v)+B[0]*v,IY1,A[1]*(1-v)+B[1]*v))((lambda q:(q[0],q[2]))(ins(u,1)),(.52*math.cos(u*2*pi),.03+.52*math.sin(u*2*pi))),60,3,'cabin#55534b',closed_u=True,flip=False)
-F=Part('F_k')
+F=Part('F_k'); CT=controls(F,-.92,3.05,-.77)
 for s,sc in((-1,('SCR_k_pfd','SCR_k_nav')),(1,('SCR_k_sys','SCR_k_dock'))):
-    with F.at(s*.92,3.05,-.77): couch(F)
+    with F.at(s*.92,3.05,-.77): couch(F,stick=s>0)
     with F.at(s*.98,4.38,0): # dash
         F.box((0,.32,-.34),(.98,.7,.72),'cabin#55534b',.05,3,col=True); F.box((0,.20,.16),(1.0,.55,.34),'cabin#4b4c47',.06,4); F.box((0,.1,.36),(1.02,.6,.04),'canvas#2d2c29',.02,3)
         scr(F,(-.24,-.09,.15),.42,.30,sc[0],(-.18,0,0)); scr(F,(.24,-.09,.15),.42,.30,sc[1],(-.18,0,0)); atlas(F,(0,-.14,-.11),(.92,.03,.17),1,2,'-y',(-.35,0,0),(.25,.05)); atlas(F,(0,-.02,-.27),(.88,.02,.16),0,1,'-y',(-.1,0,0),(.25,.05))
@@ -138,7 +149,9 @@ for s in(-1,1): I.colbox((s*1.72,4.4,.3),(.3,3.2,2.4),rot=(0,0,s*.17)); I.colbox
 I.colbox((0,6.62,-.75),(1.2,.2,.6)); I.colbox((0,6.62,1.05),(1.2,.2,.8)); I.colbox((0,7.5,-.58),(1.1,1.9,.14)); I.colbox((0,7.5,.64),(1.1,1.9,.14))
 I.colbox((0,5.55,-.45),(1.0,1.8,.12),rot=(.12,0,0))
 for n,l in dict(pilot=(-.92,2.96,.40),copilot=(.92,2.96,.40),pax0=(-.98,1.06,.40),pax1=(.98,1.06,.40),pax2=(-.98,-.64,.40),pax3=(.98,-.64,.40),cabin=(0,-1.4,-.76),door=(-3.0,-2.95,-2.2),side=(-1.4,-2.95,-.76),dock=(0,8.45,.03),dockcam=(0,8.3,.03),main_l=(-1.25,-9.8,.12),main_r=(1.25,-9.8,.12),nose=(0,7.0,.03),lampL=(-.5,6.6,-.62),lampR=(.5,6.6,-.62)).items(): empty('P_'+n,l)
-EXT=[H.build(),W.build(),E_.build(),D.build()]+[q.build() for q in CAP+N+GR]+[DR.build(),ST_.build(),HA.build()]; gl=GL.build(); IN=[I.build(),F.build()]
+EXT=[H.build(),W.build(),E_.build(),D.build()]+[q.build() for q in CAP+N+GR]+[DR.build(),ST_.build(),HA.build()]+[q.build() for q in FN]; gl=GL.build(); IN=[I.build(),F.build()]+[q.build() for q in CT]
+HN=bpy.data.objects['A_door_nose']; EXT.append(SRG.build())
+for q in HG: q.parent=HN; EXT.append(q.build()); EXT[-1]['ax']='y'
 bpy.data.objects['A_door_nose']['door']=-1.9; bpy.data.objects['A_door_side']['door']=1.9
 build_cols()
 for o in bpy.data.objects:

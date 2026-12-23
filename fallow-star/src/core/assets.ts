@@ -162,14 +162,15 @@ export function material(name: string, o: MatOpt = {}): THREE.MeshStandardMateri
 }
 export function setScreen(name: string, t: THREE.Texture) { screens.set(name, t); mats.forEach(m => { if (m.name === name) { m.emissiveMap = t; m.needsUpdate = true; } }); }
 const models = new Map<string, Promise<THREE.Group>>();
-export interface Model { root: THREE.Group; nodes: Record<string, THREE.Object3D>; cols: THREE.Mesh[]; groups: Record<string, { value: number }>; }
+export interface Model { root: THREE.Group; nodes: Record<string, THREE.Object3D>; cols: THREE.Mesh[]; groups: Record<string, { value: number }>; /** collision shape of each moving part, by the part's name */ shapes: Record<string, THREE.Mesh>; /** where the collision meshes hang, if not under `root` */ home?: THREE.Object3D; }
 /** loads GLB, binds materials by name, splits collision meshes out */
 export async function model(name: string, o: { groupOf?: (n: string) => string | null; wind?: (n: string) => number; shadow?: boolean; remap?: (n: string) => string; probe?: (n: string) => Probe | null | undefined; wire?: (n: string, mat: string) => number | undefined } = {}): Promise<Model> {
   if (!models.has(name)) models.set(name, track(again(() => gl.loadAsync(`${base}models/${name}.glb`)).then(g => g.scene as unknown as THREE.Group).catch(e => { models.delete(name); throw e; })));
-  const root = (await models.get(name)!).clone(true); const nodes: Record<string, THREE.Object3D> = {}, cols: THREE.Mesh[] = [], groups: Record<string, { value: number }> = {};
+  const root = (await models.get(name)!).clone(true); const nodes: Record<string, THREE.Object3D> = {}, cols: THREE.Mesh[] = [], groups: Record<string, { value: number }> = {}, shapes: Record<string, THREE.Mesh> = {};
   root.updateMatrixWorld(true);
   root.traverse(n => {
     const nm = n.name.replace(/\.\d+$/, ''); if (!(n.parent && n.parent !== root && n.parent.name && nodes[n.parent.name] && n.name.replace(/_\d+$/, '') === n.parent.name)) nodes[n.name] ||= n; const m = n as THREE.Mesh; if (!m.isMesh) return;
+    if (nm.startsWith('COLM_')) { shapes[nm.slice(5)] = m; m.visible = false; return; }
     if (nm.startsWith('COL') || n.parent?.name.startsWith('COL')) { cols.push(m); m.visible = false; return; }
     const own: any = { ...(n.parent?.userData || {}), ...n.userData }; const g = m.geometry;
     if (!g.userData.prep) { g.userData.prep = 1; if (g.attributes.color) { g.setAttribute('aBake', g.attributes.color); g.deleteAttribute('color'); } if (g.attributes.color_1) { g.setAttribute('aBake1', g.attributes.color_1); g.deleteAttribute('color_1'); } if (g.attributes.uv1) { g.setAttribute('aLm', g.attributes.uv1); g.deleteAttribute('uv1'); } }
@@ -179,5 +180,5 @@ export async function model(name: string, o: { groupOf?: (n: string) => string |
     m.castShadow = o.shadow !== false && !/^[RF]_/.test(host) && !src.name.startsWith('GLASS') && !src.name.startsWith('DECAL') && !src.name.startsWith('EMIT'); m.receiveShadow = !src.name.startsWith('GLASS'); if (src.name.startsWith('GLASS')) m.renderOrder = 5;
   });
   cols.forEach(c => { c.updateWorldMatrix(true, false); });
-  return { root, nodes, cols, groups };
+  return { root, nodes, cols, groups, shapes };
 }

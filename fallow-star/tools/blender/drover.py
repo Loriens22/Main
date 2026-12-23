@@ -1,7 +1,7 @@
 """DROVER lander: four-legged truss hauler. +Y forward, Z up; cabin floor z=0, pads at z=-3.3, dorsal docking ring at the top."""
 from craftlib import *
 reset(); WH='hull#d5cfbe'; DK='hull#45423d'; OC='hull#b9772f'; CU='PLAIN_b0713a_.32_1'; ZP=-3.3
-H=Part('HULL'); I=Part('CABIN'); F=Part('F_d'); GL=Part('GLASS_dark_d')
+H=Part('HULL'); I=Part('CABIN'); F=Part('F_d'); CT=controls(F,-.72,2.72,.02); GL=Part('GLASS_dark_d')
 # ---- chassis truss
 def truss(p,a,b,w,h,n,r=.045,m='paint#8d8a7c'):
     A,B=V(a),V(b); d=(B-A); ax=d.normalized(); sd=ax.cross(V((0,0,1))).normalized(); up=sd.cross(ax)
@@ -69,13 +69,13 @@ RP=Part('A_ramp',origin=(0,Y0-.02,.0)); RP.box((0,-.05,1.18),(2.9,.10,2.36),WH,.
 for s in(-1,1): H.box((s*1.66,Y0,1.0),(.34,.12,2.0),DK,.02,2)
 H.box((0,Y0,2.44),(2.8,.12,.2),DK,.02,2); [H.poly([(s*1.45,2.0),(s*1.45,2.5),(s*1.25,2.5)] ,DK,.1,'y') for s in(-1,1)]; [H.box((s*.9,Y0-.06,2.44),(.3,.06,.1),'EMIT_fff0d0_7',.01) for s in(-1,1)]
 # ---- dorsal docking hatch tower
-H.lathe([(.98,2.45),(.90,2.62),(.74,2.74)],DK,36,c=(0,-.6,0),cap=False); dockring(H,(0,-.6,2.86),(0,0,0),.56); I.lathe([(.5,2.36),(.5,2.84)],'cabin#8c9087',30,c=(0,-.6,0),cap=False)
-HT=Part('A_door_top',origin=(-.52,-.6,2.60)); HT.cyl((.52,0,0),.50,.08,'cabin#8c9087',30,bev=.015); HT.torus((.52,0,-.08),.16,.016,'PLAIN_a3180f_.4_0',24,8); HT.torus((.52,0,-.045),.42,.018,'steel',30,8)
+H.lathe([(.98,2.45),(.90,2.62),(.74,2.74)],DK,36,c=(0,-.6,0),cap=False); dockring(H,(0,-.6,2.86),(0,0,0),.56,False); SRG=softring('A_sring',(0,-.6,2.86),(0,0,0)); I.lathe([(.5,2.36),(.5,2.84)],'cabin#8c9087',30,c=(0,-.6,0),cap=False)
+HT=Part('A_door_top',origin=(-.52,-.6,2.60)); HT.cyl((.52,0,0),.50,.08,'cabin#8c9087',30,bev=.015); HG=hatchgear('top','z',(.52,0,-.045),-1,.16,.44); HT.torus((.52,0,-.045),.42,.018,'steel',30,8)
 with F.at(-.28,-.6,.02): pass
 with F.at(.50,-.6,.02,rz=pi/2): ladder(F,2.55,.44,'paint#c7a02c')
 # ---- cockpit furniture
 for s,sc in((-1,('SCR_d_pfd','SCR_d_nav')),(1,('SCR_d_sys','SCR_d_dock'))):
-    with F.at(s*.72,2.72,.02): couch(F,'ribfab#4a4f49')
+    with F.at(s*.72,2.72,.02): couch(F,'ribfab#4a4f49',stick=s>0)
     with F.at(s*.62,3.78,.86): F.box((0,.28,-.36),(.98,.62,.74),'cabin#55534b',.05,3,col=True); F.box((0,.2,.08),(1.0,.5,.28),'cabin#4b4c47',.05,4); scr(F,(-.23,-.07,.10),.40,.28,sc[0],(-.28,0,0)); scr(F,(.23,-.07,.10),.40,.28,sc[1],(-.28,0,0)); atlas(F,(0,-.10,-.13),(.92,.03,.17),2,1,'-y',(-.4,0,0),(.25,.05))
     with F.at(s*1.38,3.05,.62): F.box((0,0,-.2),(.2,1.2,.36),'cabin#55534b',.03,2); atlas(F,(0,.05,-.01),(.18,1.0,.02),1,0,'+z',(0,0,0),(.05,.25))
 with F.at(0,3.0,2.26): F.box((0,0,.02),(.8,.8,.06),'cabin#4b4c47',.03,2); atlas(F,(0,0,-.015),(.74,.74,.02),0,3,'-z')
@@ -95,7 +95,9 @@ for s in(-1,1): handrail(F,(s*1.2,2.0,2.30),(s*1.2,-3.4,2.30),(0,0,-.10)); F.tub
 I.colbox((0,.5,-.08),(3.8,8.6,.2)); I.colbox((0,-.0,2.5),(3.8,7.5,.2)) if 0 else None
 I.colbox((-1.0,.5,2.48),(1.0,8.6,.2)); I.colbox((1.0,.5,2.48),(1.0,8.6,.2)); I.colbox((0,2.4,2.48),(1.1,4.8,.2)); I.colbox((0,-2.6,2.48),(1.1,2.8,.2)); [I.colbox((s*1.82,-.75,1.2),(.16,5.9,2.6)) for s in(-1,1)]; [I.colbox((s*1.66,3.0,1.2),(.16,1.9,2.6),rot=(0,0,s*.16)) for s in(-1,1)]; [I.colbox((s*1.36,4.2,1.0),(.14,1.3,2.0),rot=(0,0,s*.38)) for s in(-1,1)]; I.colbox((0,4.6,1.0),(2.4,.14,2.2)); [H.colbox((s*2.62,0,.2),(1.3,2.8,1.3)) for s in(-1,1)]; [H.colbox((sx*3.75,sy*2.6,-.3),(1.1,1.1,1.9)) for sx in(-1,1) for sy in(-1,1)]; [H.colbox((sx*3.7,sy*4.1,-2.6),(.4,.4,1.4)) for sx in(-1,1) for sy in(-1,1)]
 for n,l in dict(pilot=(-.72,2.62,1.19),copilot=(.72,2.62,1.19),pax0=(-1.35,-2.1,1.15),pax1=(-1.35,-2.8,1.15),cabin=(0,-.2,.02),dock=(0,-.6,2.90),dockcam=(0,-.6,2.75),side=(0,-2.6,.02),door=(0,-6.4,ZP),nose=(0,4.9,.6),lampL=(-.7,4.9,-.1),lampR=(.7,4.9,-.1),ramp=(0,Y0-.1,.0)).items(): empty('P_'+n,l)
-EXT=[H.build()]+[q.build() for q in PD+LG]+[RP.build(),HT.build()]; gl=GL.build(); IN=[I.build(),F.build()]; bpy.data.objects['A_door_top']['door']=1.7
+EXT=[H.build()]+[q.build() for q in PD+LG]+[RP.build(),HT.build()]; gl=GL.build(); IN=[I.build(),F.build()]+[q.build() for q in CT]; HN=bpy.data.objects['A_door_top']; HN['door']=1.7; EXT.append(SRG.build())
+for q in HG: q.parent=HN; EXT.append(q.build()); EXT[-1]['ax']='z'
+
 build_cols()
 for o in bpy.data.objects:
     if o.name.startswith('COL'): o.hide_render=True

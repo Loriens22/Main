@@ -78,7 +78,7 @@ X=Part('X_apron')
 with X.at(0,CY,0): X.lathe([(11.0,ZT-.1),(11.0,ZT+.02),(12.1,ZT+.05),(16,ZT+1.0),(17.5,ZT+.9)],'concrete',72,cap=False); [X.box((s*12,y,ZT+1.02),(26,.5,.16),'steel',.02,1) for s in(-1,1) for y in(-6,6)]; [X.box((14.6*math.cos(a),14.6*math.sin(a),ZT+1.4),(.3,.3,1.0),'PLAIN_c08a2a_.6_0',.03,2) for a in[i*pi/8 for i in range(16)]]
 sb=[q.build() for q in PARTS]; sf=[q.build() for q in FURN]; mv=[AR.build()]+[q.build() for q in UM+LD]+[X.build()]
 for n,l in dict(rocket=(0,CY,-72.55),hatch=(0,CY-3.1,ZG),armend=(0,CY-4.4,ZG)).items(): empty('P_'+n,l)
-build_cols('COL_silo')
+MOVES.add('A_arm'); build_cols('COL_silo')
 if arg('bake'): bake_ao(rocket,12,1.6); bake_ao(mv,10,1.4); [setattr(o,'hide_render',True) for o in rocket+mv[1:]]; bake_lit(sb,sf,'silo',1536,(('lamp',0.0,True),),samples=32,vsamples=40)
 if arg('shot'):
     bpy.data.objects['COL_silo'].hide_render=True

@@ -30,8 +30,10 @@ export class Engine {
   }
   /** Leaves out whatever would cover less than a couple of pixels, from the picture and the shadow map alike. `userData.cut` on a group makes the test stricter for everything in it (furniture seen from the yard) */
   private cullN = 0; private cullAt = new THREE.Vector3(1e9, 0, 0); private cc = new THREE.Vector3();
+  /** something has just been shown or hidden: sort the scene again before the next picture, not some frames later */
+  recull() { this.cullN = 0; }
   private cull() {
-    const c = this.cam, at = c.position; if (this.cullN-- > 0 && at.distanceToSquared(this.cullAt) < 9) return; this.cullN = 14; this.cullAt.copy(at); const cut = .0019 / profile().view * Math.max(.2, this.fovMul), R = profile().shadowRange * this.shadowScale * 2.2, p = this.cc;
+    const c = this.cam, at = c.position; if (--this.cullN > 0 && at.distanceToSquared(this.cullAt) < 9) return; this.cullN = 14; this.cullAt.copy(at); const cut = .0019 / profile().view * Math.max(.2, this.fovMul), R = profile().shadowRange * this.shadowScale * 2.2, p = this.cc;
     const walk = (o: THREE.Object3D, k: number) => {
       if (!o.visible) return; const u = o.userData; if (u.cut) k *= u.cut; const m = o as THREE.Mesh;
       if (m.isMesh && m.frustumCulled && !(m as any).isInstancedMesh && !u.keep) { const G = m.geometry; if (!G.boundingSphere) G.computeBoundingSphere(); const s = G.boundingSphere!, d = p.copy(s.center).applyMatrix4(m.matrixWorld).distanceTo(at), r = s.radius * m.matrixWorld.getMaxScaleOnAxis(), q = r / Math.max(.05, d); m.layers.mask = q < cut * k ? 0 : 1; if (u.cs === undefined) u.cs = m.castShadow; if (u.cs) m.castShadow = q > cut * k * 2.2 && d < R + r; }

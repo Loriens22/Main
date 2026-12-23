@@ -25,7 +25,7 @@ export const PROFILES: Record<Quality, GfxProfile> = {
 export const isTouch = () => typeof window !== 'undefined' && (matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window);
 export const settings = {
   quality: (isTouch() ? 'performance' : 'high') as Quality, scale: 1, texture: 'auto', shadow: 'auto', ao: true, volumetric: true, clouds: 'auto', water: 'auto', view: 1, aa: true, motionBlur: false, grain: 0.35, fpsCap: 0, reflections: true, fov: 68, cinematicFx: true, adaptive: true,
-  sens: 1, padSens: 1, invertY: false, touchScale: 1, bob: 0.6, subtitles: true,
+  sens: 1, padSens: 1, invertY: false, touchScale: 1, bob: 0.6, shake: 1, hints: true, subtitles: true,
   master: 0.8, music: 0.6, sfx: 0.9, dialogue: 0.9, ambience: 0.8, keys: {} as Record<string, string>,
 };
 export function loadSettings() { try { Object.assign(settings, JSON.parse(localStorage.getItem('fallow.settings') || '{}')); } catch { } }

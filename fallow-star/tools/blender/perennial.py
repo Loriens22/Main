@@ -61,6 +61,10 @@ def shell(k,wall='cabin#d8d2c2',accent='paint#b46f2c',floor='rubberfloor',ceil='
         for q in(-1,1):
             c=bend(s,q*(HW+dw)/2,1.6); p.colbox(c,(.16,HW-dw,3.4),rot=(0,-s/R,0))
         c=bend(s,0,2.95); p.colbox(c,(.16,1.4,1.5),rot=(0,-s/R,0))
+    if hatch: # plate that closes the square ceiling cut-out onto the round spoke
+        def ring(u,v): b=u*2*pi; c,s_=math.cos(b),math.sin(b); q=.80+(min(.98/max(abs(c),1e-6),1.0/max(abs(s_),1e-6))-.80)*v; return bend(q*c,q*s_,CH-.012)
+        with p.look(lambda c:bend(0,0,0)): p.grid(ring,48,2,'cabin#8c9087',closed_u=True,smooth=False)
+        f.torus(bend(0,0,CH-.02),.84,.035,accent,36,8,'z'); [f.cyl(bend(.92*math.cos(b),.92*math.sin(b),CH-.02),.018,.03,'steel',8,'z') for b in[(i+.5)*pi/8 for i in range(16)] if max(abs(.92*math.cos(b)),abs(.92*math.sin(b)))<.95]
     n_=9 # collision strips + ribs + lamps
     for i in range(n_):
         s=-SL+(i+.5)*2*SL/n_; l=2*SL/n_+.12; p.colbox(bend(s,0,-.1),(l,HW*2+.4,.2),rot=(0,-s/R,0)); [p.colbox(bend(s,q*(HW+.1),1.7),(l,.2,3.6),rot=(0,-s/R,0)) for q in(-1,1)]
@@ -68,7 +72,10 @@ def shell(k,wall='cabin#d8d2c2',accent='paint#b46f2c',floor='rubberfloor',ceil='
         else: [p.colbox(bend(s,q*2.2,CH+.1),(l*.96,2.2,.2),rot=(0,-s/R,0)) for q in(-1,1)]
     for i in range(10):
         s=-SL+i*2*SL/9; s=max(-SL+.1,min(SL-.1,s))
-        for a,b in zip(prof,prof[1:]): f.tube([bend(s,a[0]*.985,a[1]*.985),bend(s,b[0]*.985,b[1]*.985)],.05,'cabin#8c9087',6) if not(a[1]==0 and b[1]==0) else None
+        for a,b in zip(prof,prof[1:]):
+            if a[1]==0 and b[1]==0: continue
+            if {a[1],b[1]}=={1.05,2.35} and any(abs(s-c)<.78 and (sd>0)==(a[0]>0) for c,sd in ow): continue # the frame stops at the sill and goes on above the window
+            f.tube([bend(s,a[0]*.985,a[1]*.985),bend(s,b[0]*.985,b[1]*.985)],.05,'cabin#8c9087',6)
     for i in range(4):
         for q in(-1,1):
             s=-SL+(i+.5)*2*SL/4
@@ -197,9 +204,24 @@ def turn(o,k): o.rotation_euler=(0,-k*pi/4,0)
 HB=Part('R_hub'); HF=Part('F_hub'); HR=2.0
 def cyl_in(p,y0,y1,r,m,n=32,k=12,hole=None): p.grid(lambda u,v:(r*math.cos(u*2*pi),y0+(y1-y0)*v,r*math.sin(u*2*pi)),n,k,None,closed_u=True,flip=False,smooth=False,mfn=lambda u,v:None if hole and hole(u*2*pi,y0+(y1-y0)*v) else m(u,v))
 qm=lambda u,v:'quilt#c9c2ae' if int(u*32)%8 in(2,3,4,5) else 'cabin#a7a18d'
-sph=lambda a,y:abs(y)<.72 and min(abs(((a-j*pi/2+pi)%(2*pi))-pi) for j in range(4))<.40
+sph=lambda a,y:abs(y)<.95 and min(abs(((a-j*pi/2+pi)%(2*pi))-pi) for j in range(4))<.53
+def saddle(p,Rc,ri,ro,m,x0=None,off=.02,n=48):
+    """doubler plate around a round opening in a tube: opening along +X, tube along Y with inner radius Rc. Hides the ragged edge of the cut-out"""
+    X=lambda r,b:math.sqrt(max(.01,Rc*Rc-(r*math.sin(b))**2))-off; f=lambda r,b:(X(r,b),r*math.cos(b),r*math.sin(b))
+    with p.look((0,0,0)): p.grid(lambda u,v:f(ri+(ro-ri)*v,u*2*pi),n,3,m,closed_u=True,smooth=False)
+    with p.look(lambda c:(c[0],c[1]*3,c[2]*3)): p.grid(lambda u,v:(lambda q:(q[0]+(off+.03)*v,q[1],q[2]))(f(ro,u*2*pi)),n,1,m,closed_u=True,smooth=True)
+    for i in range(24): b=(i+.5)*pi/12; q=f(ro-.07,b); p.cyl((q[0]-.004,q[1],q[2]),.016,.02,'steel',7,'x')
+    return X
 cyl_in(HB,-5,5.0,HR,qm,32,28,sph)
-HB.lathe([(0,-5.02),(HR,-5.0)],'cabin#8c9087',32,'y',cap=False) if 0 else HB.grid(lambda u,v:(HR*v*math.cos(u*2*pi),-5,HR*v*math.sin(u*2*pi)),32,3,'cabin#8c9087',closed_u=True,flip=True); 
+HB.lathe([(0,-5.02),(HR,-5.0)],'cabin#8c9087',32,'y',cap=False) if 0 else None
+with HB.look((0,0,0)): HB.grid(lambda u,v:(HR*v*math.cos(u*2*pi),-4.98,HR*v*math.sin(u*2*pi)),32,3,'cabin#8c9087',closed_u=True)
+for b in range(8): a=b*pi/4; HB.box((1.22*math.cos(a),-4.94,1.22*math.sin(a)),(1.3,.07,.07),'cabin#6f746a',.012,2,rot=(0,-a,0))
+HB.torus((0,-4.93,0),.58,.045,'cabin#6f746a',36,8,'y'); HB.cyl((0,-4.92,0),.50,.07,'cabin#bdb7a3',36,'y',.015); HB.torus((0,-4.86,0),.17,.016,'PLAIN_a3180f_.4_0',26,8,'y'); [HB.tube([(0,-4.86,0),(.17*math.cos(a),-4.86,.17*math.sin(a))],.01,'PLAIN_a3180f_.4_0',6) for a in(0,2.1,4.2)]; HB.cyl((0,-4.87,0),.035,.08,'steel',12,'y')
+for a in range(4): b=a*pi/2+pi/4; HF.box((1.45*math.cos(b),-4.88,1.45*math.sin(b)),(.34,.08,.46),'cabin#d8d4c4',.02,3,rot=(0,-b,0)); HF.box((1.45*math.cos(b),-4.835,1.45*math.sin(b)),(.26,.01,.38),'PLAIN_b0301c_.5_0' if a==0 else 'cabin#6f746a',.004,rot=(0,-b,0))
+# turning lip that covers the bearing between the hub and the node, striped so that the rotation can be seen
+with HB.look((0,4.6,0)): HB.grid(lambda u,v:((HR-.30*v)*math.cos(u*2*pi),4.985,(HR-.30*v)*math.sin(u*2*pi)),48,1,'cabin#6f746a',closed_u=True,smooth=False)
+with HB.look(lambda c:(0,c[1],0)): HB.grid(lambda u,v:(1.70*math.cos(u*2*pi),4.985+.33*v,1.70*math.sin(u*2*pi)),48,1,None,closed_u=True,smooth=False,mfn=lambda u,v:'PLAIN_c08a2a_.6_0' if int(u*48)%4<2 else 'PLAIN_1c1b19_.6_0')
+
 for y in(-4.6,-2.4,-1.0,1.0,2.4,4.6): HF.torus((0,y,0),HR-.05,.05,'cabin#8c9087',36,8,'y')
 for a in range(4): 
     c,s=math.cos(a*pi/2+pi/4),math.sin(a*pi/2+pi/4); handrail(HF,(c*(HR-.04),-4.4,s*(HR-.04)),(c*(HR-.04),4.4,s*(HR-.04)),(-c*.10,0,-s*.10)); HF.box((c*(HR-.10),-3.4,s*(HR-.10)),(.1,1.2,.22),'cabin#d8d4c4',.02,2,rot=(0,-a*pi/2-pi/4,0)); HF.box((c*(HR-.155),-3.4,s*(HR-.155)),(.012,1.1,.15),'EMIT_fff0d8_6',rot=(0,-a*pi/2-pi/4,0)); HF.box((c*(HR-.10),3.4,s*(HR-.10)),(.1,1.2,.22),'cabin#d8d4c4',.02,2,rot=(0,-a*pi/2-pi/4,0)); HF.box((c*(HR-.155),3.4,s*(HR-.155)),(.012,1.1,.15),'EMIT_fff0d8_6',rot=(0,-a*pi/2-pi/4,0)); [light((c*(HR-.3),y,s*(HR-.3)),14,(1,.93,.82),.3,'POINT') for y in(-3.4,3.4)]
@@ -208,12 +230,24 @@ HB.colbox((0,-5.1,0),(4.2,.2,4.2)); PARTS.append(HB); FURN.append(HF)
 SP=Part('R_spokes'); PARTS.append(SP); SR=.78; r0,r1=HR,R-CH-.02
 for a in range(4):
     with SP.at(0,0,0,0,-a*pi/2,0): # spoke runs along -Z
-        SP.grid(lambda u,v:(SR*math.cos(u*2*pi),SR*math.sin(u*2*pi),-(r0-.06+(r1-r0+.06)*v)),16,26,None,closed_u=True,smooth=False,flip=True,mfn=lambda u,v:'cabin#a7a18d' if int(v*26)%4 else 'cabin#c08a3a')
+        with SP.look(lambda c:(0,0,c[2])): SP.grid(lambda u,v:(lambda z0:(SR*math.cos(u*2*pi),SR*math.sin(u*2*pi),-(z0+(r1-z0)*v)))(math.sqrt(HR*HR-(SR*math.cos(u*2*pi))**2)-.04),32,26,None,closed_u=True,smooth=False,mfn=lambda u,v:'cabin#a7a18d' if int(v*26)%4 else 'cabin#c08a3a')
+        with HB.at(0,0,0,0,-a*pi/2+pi/2,0): saddle(HB,HR,SR,1.60,'cabin#8c9087',off=.022)
         for k in range(8): z=-(r0+1.5+k*3.15); SP.box((0,SR-.05,z),(.5,.05,.14),'cabin#d8d4c4',.01,2); SP.box((0,SR-.08,z),(.44,.012,.09),'EMIT_fff0d8_6'); light(SP.stack[-1]@V((0,SR-.25,z)),6,(1,.93,.82),.2,'POINT')
         for x in(-.2,.2): SP.box((x,-SR+.08,-(r0+r1)/2),(.04,.05,r1-r0),'paint#c7a02c',.005)
         [SP.cyl((0,-SR+.08,-(r0+.3+i*.32)),.013,.4,'paint#c7a02c',6,'x') for i in range(int((r1-r0-.3)/.32))]
         for i in range(8): b=i*pi/4+pi/8; SP.colbox((math.cos(b)*(SR+.1),math.sin(b)*(SR+.1),-(r0+r1)/2),(.2,.72,r1-r0),rot=(0,0,b))
         SP.torus((0,0,-r1),SR+.05,.06,'darkmetal',24,8); SP.torus((0,0,-r0),SR+.03,.05,'darkmetal',24,8)
+SPN=[]
+def spin(n,k,s,y,h,ax,rpm,**kw):
+    """part in the frame of module k (x along the arc, y axial, z up) that the game keeps turning"""
+    c=M.Rotation(-k*pi/4,4,'Y')@V(bend(s,y,h)); q=Part(f'A_spin_{n}_{k}',origin=tuple(c),rot=(0,-s/R-k*pi/4,0)); SPN.append((q,dict(kw,ax=ax,rpm=rpm))); return q
+for k in range(8): # ventilator in the end wall of every module, over the door
+    e=1 if k%2 else -1; s0=e*(SL-.055); F_=FURN[k]
+    with at(F_,s0,1.95,2.62): F_.torus((0,0,0),.235,.02,'darkmetal',30,8,'x'); F_.cyl((e*.03,0,0),.23,.01,'PLAIN_0b0b0c_.8_0',26,'x'); [F_.torus((-e*.045,0,0),r,.0035,'steel',26,5,'x') for r in(.06,.11,.16,.21)]; [F_.box((-e*.045,.115*math.cos(b),.115*math.sin(b)),(.006,.006,.23),'steel',rot=(-b+pi/2,0,0)) for b in(0,pi/2,pi,3*pi/2)]
+    q=spin('fan',k,s0,1.95,2.62,'x',190+17*k); q.cyl((0,0,0),.035,.03,'darkmetal',14,'x'); [q.box((0,.115*math.cos(b),.115*math.sin(b)),(.006,.17,.07),'PLAIN_4a4d48_.5_0',.003,1,rot=(b,0,.5)) for b in[j*2*pi/7 for j in range(7)]]
+for i,x in enumerate((-1.5,0,1.5)): q=spin(f'pump{i}',4,-3.2+x,-2.3,1.36,'z',95+30*i); q.cyl((0,0,0),.05,.10,'steel',14,'z',.006); [q.box((.10*math.cos(b),.10*math.sin(b),.02),(.16,.035,.02),'PLAIN_c08a2a_.5_0',.004,1,rot=(0,0,b)) for b in(0,2*pi/3,4*pi/3)]
+q=spin('mix',5,-5.6+.95,2.30,1.31,'z',240); q.cyl((0,0,0),.11,.05,'cabin#6f746a',22,'z',.006); [q.cyl((.075*math.cos(b),.075*math.sin(b),.05),.016,.09,'GLASS_x',10,'z') for b in[j*pi/3 for j in range(6)]]
+q=spin('globe',0,0,0,0,'z',2) if 0 else None
 LI=[]
 for n,a in((0,0),(2,1)):
     q=Part(f'A_spokelift{n}',origin=(0,0,0)); LI.append((q,a)); q.cyl((0,0,-.04),SR-.05,.08,'rubberfloor',24,bev=.01); q.torus((0,0,1.05),SR-.08,.022,'paint#c7a02c',24,6); [q.cyl(((SR-.08)*math.cos(b),(SR-.08)*math.sin(b),.52),.016,1.05,'paint#c7a02c',6) for b in(.9,2.2,4.1,5.3)]; q.colbox((0,0,-.05),(1.3,1.3,.1)); q.box((.5,.42,1.12),(.16,.05,.2),'cabin#b9b19c',.01,2,rot=(0,0,-.8))
@@ -225,7 +259,13 @@ for a in range(4):
     c,s=math.cos(a*pi/2+pi/4),math.sin(a*pi/2+pi/4); handrail(NF,(c*(NR-.04),6,s*(NR-.04)),(c*(NR-.04),16,s*(NR-.04)),(-c*.1,0,-s*.1)); 
     for y in(7.0,15.0): NF.box((c*(NR-.10),y,s*(NR-.10)),(.1,1.2,.22),'cabin#d8d4c4',.02,2,rot=(0,-a*pi/2-pi/4,0)); NF.box((c*(NR-.155),y,s*(NR-.155)),(.012,1.1,.15),'EMIT_fff0d8_6',rot=(0,-a*pi/2-pi/4,0)); light((c*(NR-.3),y,s*(NR-.3)),12,(1,.93,.82),.3,'POINT')
     with ND.at(0,YP,0,0,-a*pi/2,0): # port trunk along +X
-        ND.lathe([(pr,NR-.25),(pr,3.86)],'cabin#8c9087',30,'x',cap=False); ND.lathe([(.80,NR-.28),(pr,NR-.25)],'darkmetal',30,'x',cap=False); [ND.torus((x,0,0),pr-.02,.03,'cabin#c08a3a',28,6,'x') for x in(2.2,3.2)]
+        Xs=saddle(ND,NR,.72,1.06,'cabin#6f746a')
+        with ND.look(lambda c:(c[0],0,0)): ND.grid(lambda u,v:(1.60+(3.88-1.60)*v,pr*math.cos(u*2*pi),pr*math.sin(u*2*pi)),36,10,None,closed_u=True,smooth=False,mfn=lambda u,v:'quilt#c9c2ae' if .15<v<.85 and int(u*36)%9<6 else 'cabin#8c9087')
+        with ND.look((0,0,0)): ND.grid(lambda u,v:(1.60,(pr+.11*v)*math.cos(u*2*pi),(pr+.11*v)*math.sin(u*2*pi)),36,1,'steel',closed_u=True)
+        with ND.look(lambda c:(c[0],c[1]*3,c[2]*3)): ND.grid(lambda u,v:(1.60+(Xs(.73,u*2*pi)+.03-1.60)*v,.73*math.cos(u*2*pi),.73*math.sin(u*2*pi)),36,1,'darkmetal',closed_u=True)
+        ND.torus((1.596,0,0),pr+.05,.012,'rubber',40,8,'x'); [ND.torus((x,0,0),pr-.015,.02,'cabin#c08a3a',30,6,'x') for x in(2.15,3.25)]; handrail(NF,(NR-.03,1.12,-.35),(NR-.03,1.12,.35),(-.09,0,0)) if a%2 else None
+        for i in range(8): b=(i+.5)*pi/4; ND.box((1.592,(pr+.075)*math.cos(b),(pr+.075)*math.sin(b)),(.05,.07,.05),'darkmetal',.008,2,rot=(b,0,0))
+        [ND.box((1.575,-.78,z),(.09,.12,.05),'steel',.01,2) for z in(-.12,.12)]
         for i in range(8): b=i*pi/4; ND.colbox((2.9,math.cos(b)*(pr+.1),math.sin(b)*(pr+.1)),(2.1,.2,.56) if False else (2.1,.56,.2),rot=(b+pi/2,0,0))
     c,s=math.cos(a*pi/2),math.sin(a*pi/2); q=(c*(NR-.1),13.35,s*(NR-.1)); NF.box(q,(.05,.5,.34),'darkmetal',.01,2,rot=(0,-a*pi/2,0)); NF.box((c*(NR-.128),13.35,s*(NR-.128)),(.006,.44,.28),f'SCR_port{a}',0,rot=(0,-a*pi/2,0),uvr=(0,0,1,1),face='-x')
 for i in range(16):
@@ -236,9 +276,16 @@ CPG=Part('GLASS_dark_cup');
 for i in range(6):
     a0,a1=i*pi/3,(i+1)*pi/3; P=lambda a,r,y:(r*math.cos(a),y,r*math.sin(a)); q=[P(a0,1.6,16.9),P(a1,1.6,16.9),P(a1,.8,18.0),P(a0,.8,18.0)]; CPG.grid(lambda u,v:tuple((V(q[0])*(1-u)+V(q[1])*u)*(1-v)+(V(q[3])*(1-u)+V(q[2])*u)*v),2,2,'GLASS_dark'); [NF.tube([q[i_],q[j]],.07,'cabin#55534b',8) for i_,j in((1,2),(2,3),(0,1))]
 CPG.poly([(.8*math.cos(i*pi/3),.8*math.sin(i*pi/3)) for i in range(6)],'GLASS_dark',0,'y') if 0 else CPG.grid(lambda u,v:(.8*v*math.cos(u*2*pi),18.0,.8*v*math.sin(u*2*pi)),6,1,'GLASS_dark',closed_u=True); ND.grid(lambda u,v:((NR+(1.6-NR)*v)*math.cos(u*2*pi),16.6+.3*v,(NR+(1.6-NR)*v)*math.sin(u*2*pi)),24,1,'cabin#8c9087',closed_u=True); ND.colbox((0,18.1,0),(3,.2,3)); [ND.colbox((math.cos(a)*1.5,17.4,math.sin(a)*1.5),(.2,1.8,1.7),rot=(0,-a,0)) for a in[k*pi/3+pi/6 for k in range(6)]]; PIN.append(CPG)
-PD=[]
+PD=[]; CAMP=[]
 for a in range(4):
-    q=Part(f'A_door_port{a}',origin=(0,YP,0),rot=(0,-a*pi/2,0)); q.cyl((NR+.35,0,0),pr-.02,.08,'cabin#c3beac',30,'x',.015); q.torus((NR+.30,0,0),.40,.02,'steel',28,8,'x'); q.torus((NR+.26,0,0),.16,.016,'PLAIN_a3180f_.4_0',24,8,'x'); q.cyl((NR+.35,0,.3),.09,.12,'GLASS_dark',16,'x'); PD.append(q)
+    # hinged hatch: opens into the node and lies back against the wall. Handwheel and dog ring turn on their own
+    h=M.Rotation(-a*pi/2,4,'Y')@V((1.545,0,0)); q=Part(f'A_door_port{a}',origin=(h.x,YP-.78,h.z),rot=(0,-a*pi/2,0)); PD.append(q); C=(0,.78,0)
+    q.lathe([(.001,-.075),(.30,-.070),(.52,-.045),(.60,-.028),(.695,-.022),(.70,.022),(.62,.028),(.60,.05),(.001,.055)],'cabin#c3beac',44,'x',c=C,cap=False); q.torus((-.03,.78,0),.655,.014,'steel',44,8,'x')
+    for i in range(8): b=(i+.5)*pi/4; q.box((-.055,.78+.43*math.cos(b),.43*math.sin(b)),(.035,.34,.03),'cabin#8c9087',.008,2,rot=(b,0,0))
+    q.cyl((-.02,1.20,0),.105,.12,'steel',26,'x',.012); q.cyl((-.02,1.20,0),.078,.128,'GLASS_dark',24,'x'); [q.box((-.02,.03,z),(.07,.16,.05),'steel',.012,2) for z in(-.12,.12)]; q.cyl((0,0,0),.022,.40,'darkmetal',14,'z'); q.box((-.10,.44,0),(.05,.05,.30),'paint#c7a02c',.012,3); [q.box((-.07,.44,z),(.06,.04,.03),'darkmetal',.006) for z in(-.13,.13)]
+    q.box((-.066,.80,.30),(.006,.10,.26),'PLAIN_efe9da_.6_0'); q.box((-.070,.80,.30),(.004,.06,.20),f'SCR_port{a}',0,uvr=(0,0,1,1),face='-x')
+    c_=Part(f'A_hcam_port{a}',origin=(-.075,.78,0)); c_.torus((0,0,0),.235,.014,'steel',36,8,'x'); CAMP.append((c_,a)); [c_.tube([(0,.235*math.cos(b),.235*math.sin(b)),(.012,.43*math.cos(b+.10),.43*math.sin(b+.10)),(.03,.655*math.cos(b+.10),.655*math.sin(b+.10))],.012,'steel',8) for b in[(i+.5)*pi/4 for i in range(8)]]; [c_.box((.034,.665*math.cos(b+.10),.665*math.sin(b+.10)),(.03,.05,.05),'PLAIN_c08a2a_.5_0',.008,2,rot=(b,0,0)) for b in[(i+.5)*pi/4 for i in range(8)]]
+    w=Part(f'A_hwheel_port{a}',origin=(-.135,.78,0)); CAMP.append((w,a)); w.torus((0,0,0),.165,.015,'PLAIN_a3180f_.4_0',34,10,'x'); [w.tube([(0,0,0),(0,.165*math.cos(b),.165*math.sin(b))],.010,'PLAIN_a3180f_.4_0',8) for b in(0,2*pi/3,4*pi/3)]; w.cyl((.035,0,0),.032,.10,'steel',16,'x',.006); w.cyl((-.02,.165,0),.012,.06,'PLAIN_1c1b19_.6_0',10,'x')
 # ---------------- exterior: wheel ----------------
 XM=[]
 for k in range(8):
@@ -311,7 +358,10 @@ empty('P_node',(0,8,0)); empty('P_hub',(0,3,0)); empty('P_cupola',(0,16.9,0)); [
 # ---------------- build ----------------
 KI={n:i for i,n in enumerate(NAMES)}
 def bld(L): return [q.build() for q in L]
-A=bld(PARTS); U=bld(FURN); GG=bld(PIN); XO=bld(XM); X2=bld([XH,XN,XS]); PO=bld(PD); LO=[]
+A=bld(PARTS); U=bld(FURN); GG=bld(PIN); XO=bld(XM); X2=bld([XH,XN,XS]); PO=bld(PD); LO=[]; SO=[]
+for q,u in SPN:
+    o=q.build(); SO.append(o)
+    for k_,v_ in u.items(): o[k_]=v_
 for o in A+U+GG:
     n=o.name.split('_')[-1]
     if n in KI: turn(o,KI[n])
@@ -319,6 +369,7 @@ for o in A+U+GG:
 for k,o in enumerate(XO): turn(o,k)
 for q,a in LI: o=q.build(); LO.append(o); o.rotation_euler=(0,-a*pi/2,0); o['spoke']=a; o.location=M.Rotation(-a*pi/2,4,'Y')@V((0,0,-R+.0))
 for i,o in enumerate(PO): o['door']=0
+for q,a in CAMP: q.parent=PO[a]; q.build()['ax']='x'
 bpy.context.view_layer.update()
 WC=[(o,t,d) for o,t,d in ALLCOLS if o.name not in('R_node',)]; NC=[(o,t,d) for o,t,d in ALLCOLS if o.name=='R_node']
 import kit
@@ -327,7 +378,7 @@ for o in bpy.data.objects:
     if o.name.startswith('COL'): o.hide_render=True
 for o in GG: o.hide_render=True
 if arg('ao'): 
-    [setattr(o,'hide_render',True) for o in A+U]; bake_ao(XO+X2+PO+LO,10,2.2); [setattr(o,'hide_render',False) for o in A+U]
+    [setattr(o,'hide_render',True) for o in A+U]; bake_ao(XO+X2+PO+LO+SO+[o for o in bpy.data.objects if o.name[:7] in('A_hcam_','A_hwhee')],10,2.2); [setattr(o,'hide_render',False) for o in A+U]
 if arg('bake'):
     [setattr(o,'hide_render',True) for o in XO+X2]; bake_lit(A,U,'peren',2048,(('lamp',0.0,True),),samples=int(os.environ.get('SPP',32)),vsamples=40)
 if arg('shot'):

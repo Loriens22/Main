@@ -42,6 +42,17 @@ class Part:
             def __enter__(c): s.stack.append(s.stack[-1]@M.Translation((x,y,z))@Euler((rx,ry,rz)).to_matrix().to_4x4()@M.Scale(sc,4))
             def __exit__(c,*a): s.stack.pop()
         return C()
+    def look(s,to):
+        """everything made inside this block shows its front to `to` (a point, or a function centre -> point) and is left alone by orient_all"""
+        class C:
+            def __enter__(c): c.n=len(s.bm.faces); c.T=s.stack[-1].copy()
+            def __exit__(c,*a):
+                s.bm.faces.ensure_lookup_table(); L=s.bm.faces.layers.int.get('fix') or s.bm.faces.layers.int.new('fix'); s.bm.faces.ensure_lookup_table(); s.bm.normal_update(); I=c.T.inverted(); bad=[]
+                for f in s.bm.faces[c.n:]:
+                    f[L]=1; o=f.calc_center_median(); t=c.T@V(to(I@o) if callable(to) else to)
+                    if f.normal.dot(t-o)<0: bad.append(f)
+                if bad: bmesh.ops.reverse_faces(s.bm,faces=bad)
+        return C()
     def mi(s,m):
         if m not in s.mats: s.mats.append(m); mat(m)
         return s.mats.index(m)
@@ -229,10 +240,12 @@ def empty(name,loc,rot=(0,0,0),parent=None,**k):
     if parent: o.parent=parent
     for a,b in k.items(): o[a]=b
     return o
+MOVES=set()
 def build_cols(name='COL'):
     """merge collision proxies into one mesh in world space of the root"""
     bpy.context.view_layer.update(); bm=bmesh.new()
     for o,t,d in ALLCOLS:
+        if o.name in MOVES: continue # a part that travels brings its own shape along (tools/solid.mjs)
         r=bmesh.ops.create_cube(bm,size=1,matrix=o.matrix_world@t@M.Diagonal((d[0],d[1],d[2],1)))
     if not bm.verts: return None
     me=bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(o); ALLCOLS.clear(); o.hide_render=True; return o
@@ -254,10 +267,10 @@ def orient_all(skip=()):
         ed=np.empty(len(me.edges)*2,np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2); nv=len(me.vertices); _,lab=connected_components(coo_matrix((np.ones(len(ed)),(ed[:,0],ed[:,1])),shape=(nv,nv)),directed=False)
         ls=np.empty(nf,np.int64); me.polygons.foreach_get('loop_start',ls); lt=np.empty(nf,np.int64); me.polygons.foreach_get('loop_total',lt); lv=np.empty(len(me.loops),np.int64); me.loops.foreach_get('vertex_index',lv); le=np.empty(len(me.loops),np.int64); me.loops.foreach_get('edge_index',le); fl=lab[lv[ls]]; ec=np.bincount(le,minlength=len(ed)); el=lab[ed[:,0]]; opn=np.zeros(lab.max()+1,bool); opn[el[ec!=2]]=True
         ar=np.empty(nf); me.polygons.foreach_get('area',ar); ce=np.empty(nf*3); me.polygons.foreach_get('center',ce); ce=ce.reshape(-1,3); no=np.empty(nf*3); me.polygons.foreach_get('normal',no); no=no.reshape(-1,3); mi=np.empty(nf,np.int64); me.polygons.foreach_get('material_index',mi)
-        cnt=np.maximum(np.bincount(fl,minlength=len(opn)),1); cen=np.stack([np.bincount(fl,ce[:,i],minlength=len(opn))/cnt for i in range(3)],1); vol=np.bincount(fl,ar*((ce-cen[fl])*no).sum(1)/3,minlength=len(opn)); flip=np.zeros(len(opn),bool); od=np.argsort(fl,kind='stable'); st=np.searchsorted(fl[od],np.arange(len(opn)+1))
+        cnt=np.maximum(np.bincount(fl,minlength=len(opn)),1); cen=np.stack([np.bincount(fl,ce[:,i],minlength=len(opn))/cnt for i in range(3)],1); fx=np.zeros(nf,np.int32); at=me.attributes.get('fix'); at and at.data.foreach_get('value',fx); keep=np.bincount(fl,fx,minlength=len(opn))>0; vol=np.bincount(fl,ar*((ce-cen[fl])*no).sum(1)/3,minlength=len(opn)); flip=np.zeros(len(opn),bool); od=np.argsort(fl,kind='stable'); st=np.searchsorted(fl[od],np.arange(len(opn)+1))
         for i in range(len(opn)):
             F=od[st[i]:st[i+1]]
-            if not len(F): continue
+            if not len(F) or keep[i]: continue
             if not opn[i]: flip[i]=vol[i]<-1e-9; continue
             A=ar[F]; n=min(len(F),14 if A.sum()>.2 else 5); pick=F if len(F)<=n else rn.choices(list(F),weights=list(A+1e-12),k=n); sc=[0.,0.]
             for f in pick:
@@ -341,6 +354,7 @@ def light(loc,energy,color=(1,.9,.75),size=.5,kind='AREA',rot=(0,0,0),sy=None):
     if kind=='POINT': l.shadow_soft_size=size
     o=bpy.data.objects.new('L',l); bpy.context.scene.collection.objects.link(o); o.location=loc; o.rotation_euler=rot; return o
 def export(name,objs=None,ao=True):
+    orient_all()
     os.makedirs(MOD,exist_ok=True)
     for o in list(bpy.data.objects):
         if o.type=='LIGHT': bpy.data.objects.remove(o)

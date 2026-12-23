@@ -27,6 +27,22 @@ def dockring(p,c,rot=(0,0,0),r=.62,act=True,m='steel'):
                 with p.at(math.cos(a)*(r-.03),math.sin(a)*(r-.03),.03,rz=a+pi/2): p.poly([(-.2,0),(.2,0),(.12,.2),(-.12,.2)],'paint#c7a02c',.025,'y',.006)
             p.torus((0,0,.07),r-.06,.016,m,36,6)
             for i in range(6): a=i*pi/3; p.tube([(math.cos(a)*(r-.06),math.sin(a)*(r-.06),-.1),(math.cos(a+.25)*(r-.06),math.sin(a+.25)*(r-.06),.07)],.012,'steel',6)
+def hatchgear(n,ax,c,so,r=.17,rd=.45,nd=8):
+    """handwheel and dog ring of a hatch, two parts that turn about axis ax. so = side the user stands on"""
+    P={'x':lambda q,b,o:(o,q*math.cos(b),q*math.sin(b)),'y':lambda q,b,o:(q*math.cos(b),o,q*math.sin(b)),'z':lambda q,b,o:(q*math.cos(b),q*math.sin(b),o)}[ax]; O=lambda d:tuple(V(c)+V(P(0,0,so*d)))
+    k=Part('A_hcam_'+n,origin=O(.012)); k.torus((0,0,0),r+.075,.013,'steel',34,8,ax); B=[(i+.5)*2*pi/nd for i in range(nd)]
+    for b in B: k.tube([P(r+.075,b,0),P(rd*.72,b+.10,-so*.008),P(rd+.01,b+.10,-so*.03)],.011,'steel',8); k.cyl(P(rd+.02,b+.10,-so*.03),.026,.03,'PLAIN_c08a2a_.5_0',10,ax,.005)
+    w=Part('A_hwheel_'+n,origin=O(.075)); w.torus((0,0,0),r,.015,'PLAIN_a3180f_.4_0',34,10,ax); [w.tube([(0,0,0),P(r,b,0)],.010,'PLAIN_a3180f_.4_0',8) for b in(0,2*pi/3,4*pi/3)]; w.cyl(P(0,0,-so*.035),.032,.10,'steel',16,ax,.006); w.cyl(P(r,0,so*.025),.012,.06,'PLAIN_1c1b19_.6_0',10,ax)
+    return [k,w]
+def softring(n,c,rot,r=.56):
+    """soft-capture ring: petals, guide ring and six actuator rods, slides out along its own +Z"""
+    q=Part(n,origin=c,rot=rot); q.torus((0,0,.07),r-.06,.018,'steel',44,8); q.torus((0,0,.035),r-.06,.012,'darkmetal',44,8)
+    for i in range(3):
+        a=i*2*pi/3+.5+pi/3
+        with q.at(math.cos(a)*(r-.05),math.sin(a)*(r-.05),.06,rz=a+pi/2): q.poly([(-.19,0),(.19,0),(.11,.19),(-.11,.19)],'paint#c7a02c',.022,'y',.006); q.box((0,.011,.07),(.14,.03,.02),'steel',.004)
+    for i in range(6):
+        a=i*pi/3+.15; b=a+(.16 if i%2 else -.16); q.tube([(math.cos(a)*(r-.075),math.sin(a)*(r-.075),.05),(math.cos(b)*(r-.085),math.sin(b)*(r-.085),-.36)],.011,'steel',8); q.cyl((math.cos(a)*(r-.075),math.sin(a)*(r-.075),.045),.02,.03,'darkmetal',10)
+    return q
 def couch(p,c='ribfab#5a4a3c',shell='cabin#8c9087',stick=True,harness=True):
     """acceleration couch facing +Y"""
     p.box((0,.02,.36),(.56,.62,.10),shell,.03,3); p.box((0,.02,.43),(.48,.56,.10),c,.04,4); 
@@ -37,6 +53,16 @@ def couch(p,c='ribfab#5a4a3c',shell='cabin#8c9087',stick=True,harness=True):
     for s in(-1,1): p.box((s*.34,.12,.60),(.09,.42,.05),shell,.018,3); p.box((s*.34,.05,.44),(.05,.12,.3),shell,.015,2)
     if stick: p.lathe([(.03,0),(.022,.03),(.018,.05),(.024,.09),(.022,.15),(.012,.17)],'rubber',12,c=(.34,.27,.62)); p.box((-.34,.26,.655),(.05,.10,.05),'darkmetal',.012,2); p.box((-.34,.28,.70),(.07,.04,.05),'rubber',.012,3)
     p.box((0,.0,.16),(.36,.5,.3),'darkmetal',.02,2); [p.box((s*.2,.0,.03),(.06,.7,.05),'steel',.01,2) for s in(-1,1)]; p.box((0,.42,.24),(.44,.26,.04),shell,.015,2,rot=(-.7,0,0)); p.colbox((0,-.05,.4),(.62,.7,.75))
+def controls(p,x,y,z):
+    """side stick and throttle lever of the pilot's couch at x,y,z: the bases go into p, the moving parts are returned"""
+    a=(x+.34,y+.27,z+.625); b=(x-.34,y+.25,z+.60)
+    with p.at(*a): p.lathe([(.040,-.004),(.040,.004),(.034,.010),(.036,.016),(.029,.022),(.031,.028),(.022,.034)],'rubber',20)
+    with p.at(*b): p.box((0,0,.012),(.075,.20,.035),'darkmetal',.008,2); p.box((0,0,.032),(.020,.165,.006),'PLAIN_0c0d0e_.6_0',.001); [p.box((.029,-.07+.035*i,.0305),(.010,.003,.002),'PLAIN_d8cfb8_.5_0') for i in range(5)]
+    s=Part('A_stick',origin=a); s.tube([(0,0,.02),(0,0,.05)],.011,'steel',10); s.lathe([(.001,.036),(.017,.036),(.0205,.044),(.0190,.058),(.0225,.075),(.0205,.092),(.0225,.110),(.0205,.128),(.0245,.142),(.0245,.158),(.019,.170),(.001,.174)],'rubber',20)
+    with s.at(0,0,.158,rx=-.35): s.box((0,-.004,.006),(.040,.036,.020),'rubber',.007,3); s.cyl((0,-.010,.019),.0060,.010,'steel',10); s.cyl((.012,.006,.017),.0048,.006,'PLAIN_a3180f_.4_0',10); s.cyl((-.012,.006,.017),.0048,.006,'PLAIN_c08a2a_.4_0',10)
+    s.box((0,.0235,.128),(.011,.010,.026),'PLAIN_a3180f_.45_0',.003,2); s.box((.0235,.002,.120),(.005,.014,.010),'steel',.001)
+    t=Part('A_throt',origin=b); t.box((0,0,.055),(.013,.026,.10),'steel',.003,2); t.box((0,.002,.112),(.082,.034,.030),'rubber',.012,4); t.box((0,-.0155,.112),(.060,.004,.014),'PLAIN_2c2b28_.6_0',.001); t.cyl((.030,-.018,.112),.0050,.006,'PLAIN_3f7a4c_.4_0',10,'y'); t.box((-.043,.004,.112),(.006,.018,.014),'steel',.002)
+    return [s,t]
 def atlas(p,c,d,u,v,face='+z',rot=(0,0,0),k=(.25,.25)): p.box(c,d,'console',.004,1,rot=rot,uvr=(u*.25,v*.25,u*.25+k[0],v*.25+k[1]),face=face)
 def scr(p,c,w,h,name,rot=(0,0,0),bez=.02,m='darkmetal'):
     """screen facing -Y before rot"""

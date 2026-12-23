@@ -1,0 +1,4 @@
+// getting on to things: the control room tiers, kerbs and steps
+const E=g.earth, L=g.la, P=g.p, V=(x,y,z)=>new T.Vector3(x,y,z); await g.jump('base'); await run(3); const loc=()=>L.l(P.pos.clone());
+const go=async(x0,y0,x,y,lim=4,h=-31.95)=>{ P.enter(E.space,L.w(V(x0,h,-y0)),0); await run(.4); let t=0; while(t<lim){ const c=loc(); if(Math.hypot(x-c.x,-y-c.z)<.25)break; const w=L.w(V(x,0,-y)); P.yaw=Math.atan2(-(w.x-P.pos.x),-(w.z-P.pos.z)); g.input.tMove={x:0,y:1}; g.frame(1/60); t+=1/60; } g.input.tMove={x:0,y:0}; const c=loc(); return [+c.x.toFixed(2),+(-c.z).toFixed(2),+(c.y+32).toFixed(3),+t.toFixed(1)]; };
+say('from the back up to row three',await go(-7.6,171.5,-9.6,171.5)); say('from the front up to row two',await go(-17.4,161.9+.4,-15.6,162.3)); say('along the side up to row two', await go(-14.5,179.2,-14.5,177.9)); say('along the side to row three', await go(-10.6,179.2,-10.6,177.9));

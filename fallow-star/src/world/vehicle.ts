@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Model } from '../core/assets';
-import { Space } from '../core/physics';
+import { Space, Mover } from '../core/physics';
 import { clamp, damp } from '../core/globals';
 import { audio } from '../core/audio';
 export interface VehSpec { mass: number; k: number; c: number; travel: number; maxSteer: number; force: number; brake: number; top: number; mu: number; steerRear?: boolean; kind: string; cg: number; pitchI?: number; idle?: number; /** share of the weight on the front axle */ front?: number; }
@@ -9,17 +9,22 @@ const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 /** Rigid body on four raycast spring-damper struts with a friction-circle tyre model. Forward is -Z. */
 export class Vehicle {
   pos = new THREE.Vector3(); q = new THREE.Quaternion(); vel = new THREE.Vector3(); w = new THREE.Vector3(); wheels: Wheel[] = []; throttle = 0; steer = 0; brake = 0; hand = 0; st = 0; speed = 0; on = false; I = new THREE.Vector3(); seat = new THREE.Vector3(); exit = new THREE.Vector3(); lights = false; fuel = 1; odo = 0; steerObj?: THREE.Object3D; box = new THREE.Box3(); acc = 0; sleep = 0; contact = 0; damage = 0; ground: (x: number, z: number) => number; gear = 1; rpm = 0; surf = 'dirt'; cz = 0; block = 0;
+  /** what is drawn: the physics state carried forward to the exact moment of the frame, so that 150 fixed steps a second look even at any frame rate */ rp = new THREE.Vector3(); rq = new THREE.Quaternion(); private p0 = new THREE.Vector3(); private q0 = new THREE.Quaternion(); cab: CabHead;
   constructor(public m: Model, public s: VehSpec, public space: Space, ground: (x: number, z: number) => number) {
-    this.ground = ground; const n = m.nodes; for (const k of ['fl', 'fr', 'rl', 'rr']) { const o = n['A_wheel_' + k]; const b = new THREE.Box3(); o.traverse(c => { const g = (c as THREE.Mesh).geometry; if (g) { g.computeBoundingBox(); b.union(g.boundingBox!); } }); const f = k[0] === 'f'; this.wheels.push({ o, p: o.position.clone(), r: b.max.y, steer: s.steerRear ? (f ? 0 : -1) : (f ? 1 : 0), drive: 1, comp: 0, on: false, spin: 0, vlat: 0, slip: 0 }); }
+    this.cab = new CabHead(this); this.ground = ground; const n = m.nodes; for (const k of ['fl', 'fr', 'rl', 'rr']) { const o = n['A_wheel_' + k]; const b = new THREE.Box3(); o.traverse(c => { const g = (c as THREE.Mesh).geometry; if (g) { g.computeBoundingBox(); b.union(g.boundingBox!); } }); const f = k[0] === 'f'; this.wheels.push({ o, p: o.position.clone(), r: b.max.y, steer: s.steerRear ? (f ? 0 : -1) : (f ? 1 : 0), drive: 1, comp: 0, on: false, spin: 0, vlat: 0, slip: 0 }); }
     { const [a, , c] = this.wheels.map(w => w.p.z); this.cz = c + (a - c) * (s.front ?? .52); }
-    this.steerObj = n.A_steer; if (n.P_seat) this.seat.copy(n.P_seat.position); if (n.P_exit) this.exit.copy(n.P_exit.position); m.cols.forEach(c => { c.geometry.computeBoundingBox(); this.box.union(c.geometry.boundingBox!); }); const d = this.box.getSize(new THREE.Vector3()); this.I.set((d.y * d.y + d.z * d.z), (d.x * d.x + d.z * d.z), (d.x * d.x + d.y * d.y)).multiplyScalar(s.mass / 12);
+    this.steerObj = n.A_steer; if (n.P_seat) this.seat.copy(n.P_seat.position); if (n.P_exit) this.exit.copy(n.P_exit.position); m.cols.filter(c => !/_x_|_x$/.test(c.name)).forEach(c => { c.geometry.computeBoundingBox(); this.box.union(c.geometry.boundingBox!); });
+    { /* the bodywork is solid for people and for other machines */ const L = m.cols.filter(c => /_x_/.test(c.name)); if (L.length) this.solid.push(space.addMoverMesh(m.root, L, m.home || m.root)); for (const [k, q] of Object.entries(m.shapes)) if (!/wheel|steer/.test(k) && n[k]) this.solid.push(space.addMoverMesh(n[k], q, q.parent!)); } const d = this.box.getSize(new THREE.Vector3()); this.I.set((d.y * d.y + d.z * d.z), (d.x * d.x + d.z * d.z), (d.x * d.x + d.y * d.y)).multiplyScalar(s.mass / 12);
   }
-  place(x: number, z: number, yaw: number) { this.pos.set(x, this.ground(x, z) + .02, z); const e = 1.2, h = this.ground; const f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); const n = new THREE.Vector3(h(x - e, z) - h(x + e, z), 2 * e, h(x, z - e) - h(x, z + e)).normalize(); this.q.setFromUnitVectors(Y, n).multiply(new THREE.Quaternion().setFromAxisAngle(Y, yaw)); void f; this.vel.set(0, 0, 0); this.w.set(0, 0, 0); this.sleep = 0; this.sync(); }
+  /** seconds the driver's door still stands open, and how far it is */ private dT = 0; private dK = 0; doorOpen(s: number) { this.dT = s; }
+  private doorTick(dt: number) { const o = this.m.nodes.A_door_l; if (!o) return; const to = this.dT > 0 ? 1 : 0; if (this.dT > 0) this.dT -= dt; else if (this.dK <= 0) return; const was = this.dK; this.dK = clamp(this.dK + clamp((to - this.dK) * 7, -2.6, 2.6) * dt); if (!to && this.dK < .02) { this.dK = 0; if (was) audio.play('cardoor', .55); } o.rotation.y = -this.dK * 1.15 * (o.userData.open ?? 1); }
+  /** own shapes, switched off while the machine itself is feeling for walls */ solid: Mover[] = [];
+  place(x: number, z: number, yaw: number) { this.pos.set(x, this.ground(x, z) + .02, z); const e = 1.2, h = this.ground; const f = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); const n = new THREE.Vector3(h(x - e, z) - h(x + e, z), 2 * e, h(x, z - e) - h(x, z + e)).normalize(); this.q.setFromUnitVectors(Y, n).multiply(new THREE.Quaternion().setFromAxisAngle(Y, yaw)); void f; this.vel.set(0, 0, 0); this.w.set(0, 0, 0); this.sleep = 0; this.acc = 0; this.p0.copy(this.pos); this.q0.copy(this.q); this.sync(1); this.cab.reset(); }
   get yaw() { const f = new THREE.Vector3(0, 0, -1).applyQuaternion(this.q); return Math.atan2(-f.x, -f.z); }
-  sync() { this.m.root.position.copy(this.pos); this.m.root.quaternion.copy(this.q); }
+  sync(k = clamp(this.acc * 150)) { this.rp.lerpVectors(this.p0, this.pos, k); this.rq.slerpQuaternions(this.q0, this.q, k); this.m.root.position.copy(this.rp); this.m.root.quaternion.copy(this.rq); }
   update(dt: number) {
     const s = this.s; if (!this.on && Math.abs(this.speed) < .05 && this.vel.lengthSq() < .004 && this.w.lengthSq() < .004) { this.sleep += dt; if (this.sleep > 1) { this.anim(dt); return; } } else this.sleep = 0;
-    this.st = damp(this.st, this.steer * s.maxSteer * (1 / (1 + Math.max(0, Math.abs(this.speed) - 5) * .075)), 5, dt); this.acc = Math.min(.1, this.acc + dt); const h = 1 / 150; while (this.acc >= h) { this.step(h); this.acc -= h; } this.anim(dt); this.sync();
+    this.st = damp(this.st, this.steer * s.maxSteer * (1 / (1 + Math.max(0, Math.abs(this.speed) - 5) * .075)), 5, dt); this.acc = Math.min(.1, this.acc + dt); const h = 1 / 150; for (const m of this.solid) m.on = false; while (this.acc >= h) { this.p0.copy(this.pos); this.q0.copy(this.q); this.step(h); this.acc -= h; } for (const m of this.solid) m.on = true; this.anim(dt); this.sync(); this.cab.update(dt);
   }
   private step(h: number) {
     const s = this.s, R = new THREE.Matrix4().makeRotationFromQuaternion(this.q), up = new THREE.Vector3(0, 1, 0).applyMatrix4(R), F = new THREE.Vector3(0, -9.81 * s.mass, 0), T = new THREE.Vector3(), cg = new THREE.Vector3(0, s.cg, this.cz).applyMatrix4(R).add(this.pos); const fw = new THREE.Vector3(0, 0, -1).applyMatrix4(R), vf = this.vel.dot(fw); this.speed = vf; this.contact = 0; const on = this.on;
@@ -40,6 +45,7 @@ export class Vehicle {
     const gy = this.ground(this.pos.x, this.pos.z); if (this.pos.y < gy - .6) { this.pos.y = gy; if (this.vel.y < 0) this.vel.y *= -.1; this.vel.x *= .97; this.vel.z *= .97; this.w.multiplyScalar(.96); } const up = u; if (up.y < .25 && this.vel.length() < .6) { const y = this.yaw; this.place(this.pos.x, this.pos.z, y); }
   }
   anim(dt: number) {
+    this.doorTick(dt);
     for (const w of this.wheels) { w.o.position.set(w.p.x, w.p.y + clamp(w.comp - this.s.travel * .75, -this.s.travel, this.s.travel), w.p.z); w.o.rotation.set(0, 0, 0); w.o.rotateY(this.st * w.steer); w.o.rotateX(w.spin); } if (this.steerObj) this.steerObj.rotation.set(0, 0, 0), this.steerObj.rotateOnAxis(this.steerAxis, -this.st * 7);
     const top = this.s.top, v = Math.abs(this.speed), ng = 5, g = clamp(Math.floor(v / top * ng) + 1, 1, ng); this.gear = g; const lo = (g - 1) / ng * top, r = (v - lo * .55) / (top / ng * 1.2); this.rpm = damp(this.rpm, this.on ? clamp(.16 + r * .55 + Math.abs(this.throttle) * .22) : 0, 6, dt);
   }
@@ -47,6 +53,20 @@ export class Vehicle {
   wheelSurface() { return this.wheels.reduce((a, w) => a + (w.on ? 1 : 0), 0) / 4; }
 }
 void X;
+/** The driver's head. It rides with the cab, leans a few centimetres against braking and cornering, and lets the neck soak up the quick pitching and rolling, as a person's does */
+export class CabHead {
+  off = new THREE.Vector3(); private ov = new THREE.Vector3(); private v0 = new THREE.Vector3(); private a = new THREE.Vector3(); private tilt = new THREE.Vector2(); private look = 0; private fresh = true; q = new THREE.Quaternion();
+  constructor(private v: Vehicle) { }
+  reset() { this.fresh = true; this.off.set(0, 0, 0); this.ov.set(0, 0, 0); this.a.set(0, 0, 0); this.look = 0; }
+  update(dt: number) {
+    if (dt <= 0) return; const v = this.v, e = new THREE.Euler().setFromQuaternion(v.rq, 'YXZ'); if (this.fresh) { this.fresh = false; this.v0.copy(v.vel); this.tilt.set(e.x, e.z); }
+    const now = v.vel.clone().sub(this.v0).multiplyScalar(1 / dt).applyQuaternion(v.rq.clone().invert()); this.v0.copy(v.vel); if (now.length() > 60) now.setLength(60); this.a.lerp(now, 1 - Math.exp(-dt * 7));
+    const to = new THREE.Vector3(clamp(-this.a.x * .0075, -.06, .06), clamp(-this.a.y * .003, -.02, .02), clamp(-this.a.z * .008, -.05, .07)); const w = 9; this.ov.addScaledVector(to.sub(this.off), w * w * dt).multiplyScalar(1 / (1 + 2 * w * dt)); this.off.addScaledVector(this.ov, dt);
+    const k = 1 - Math.exp(-dt * 5); this.tilt.x += (e.x - this.tilt.x) * k; this.tilt.y += (e.z - this.tilt.y) * k; const s = Math.abs(v.speed); this.look = damp(this.look, clamp(v.st * 1.1, -.3, .3) * clamp(s / 6) * (v.speed < -.5 ? 0 : 1), 2.6, dt);
+    /* slow slopes come through whole, quick rocking by a third */ const px = this.tilt.x + (e.x - this.tilt.x) * .35, rz = (this.tilt.y + (e.z - this.tilt.y) * .35) * .55; this.q.setFromEuler(new THREE.Euler(px, e.y + this.look, rz, 'YXZ'));
+  }
+  eye(seat: THREE.Vector3, o: THREE.Vector3) { return o.copy(seat).add(this.off).applyQuaternion(this.v.rq).add(this.v.rp); }
+}
 /** pure-pursuit controller used by every autonomous machine */
 export class Pilot {
   path: THREE.Vector2[] = []; i = 0; done = true; speed = 3; look = 5; loop = false; rev = false; tol = 2.4; /** stuck timer, reversing timer, reversing lock */ jam = 0; back = 0; side = 1; tries = 0; replan: (() => void) | null = null;

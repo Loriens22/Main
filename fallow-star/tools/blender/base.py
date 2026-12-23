@@ -36,6 +36,16 @@ for x,z,r,m in((-3.55,3.3,.09,'paint#8f9a90'),(-3.75,3.0,.06,'paint#a55a35'),(3.
 # ---------------- blast door + bay ----------------
 bd=Part('A_blast',origin=(0,120.6,Z1)); bd.box((0,0,2.5),(7.4,.7,5.0),'paint#6b7568',.05,2); [bd.box((x,-.38,2.5),(.35,.12,4.8),'paint#59635a',.03,2) for x in(-3,-1,1,3)]; [bd.box((0,-.4,z),(7.2,.14,.3),'paint#59635a',.03,2) for z in(.35,2.5,4.65)]; bd.cyl((0,-.5,2.5),.75,.2,'darkmetal',28,'y',.03); [bd.box((math.cos(k*pi/3)*.45,-.62,2.5+math.sin(k*pi/3)*.45),(.12,.08,.12),'steel',.02,2) for k in range(6)]; bd.torus((0,-.66,2.5),.52,.04,'PLAIN_c08a2a_.4_0',28,8,'y'); [bd.box((0,s*.36 if s>0 else -.355,y),(7.3,.01,.18),'PLAIN_c08a2a_.6_0') for s in(-1,1) for y in(.12,)]
 p,f=room('bay',-12,12,121.2,143,Z1,7.4,[('y-',0,7.2,4.9),('y+',0,3.0,3.0)],bay=3.6,grid=(3,3),e=210,ll=2.4,tray=True)
+# blast portal: face plate at the tunnel mouth, lined pocket for the open door, steel sill with its guide channel
+wallrect(p,'y',119.70,-5.4,12.6,Z1-.4,Z1+6.4,[(0,7.2,Z1-.4,Z1+4.9)],CR,.24,.3)
+with p.at(0,119.58,Z1): [p.poly([(s*3.62,4.16),(s*3.62,4.95),(s*2.5,4.95)],CR,.24,'y') for s in(-1,1)]
+p.box((4.1,120.44,Z1-.094),(16.6,1.72,.2),'rustmetal',.01,1,col=True); p.box((4.1,120.44,Z1+5.16),(16.6,1.5,.24),'darkmetal',.01,1); p.box((-3.97,120.44,Z1+2.5),(.5,1.5,5.1),'darkmetal',.02,2,col=True); p.box((12.3,120.44,Z1+2.5),(.24,1.5,5.1),CR)
+for y in(119.62,121.24): p.box((0,y,Z1+.009),(7.2,.07,.006),'PLAIN_c08a2a_.6_0')
+for y in(120.22,120.98): p.box((4.1,y,Z1+.011),(16.2,.05,.012),'steel',.004)
+p.box((4.1,120.6,Z1+.0075),(16.2,.3,.003),'PLAIN_0b0b0c_.8_0')
+for s in(-1,1): [p.box((s*3.66,119.555,Z1+.35+i*.62),(.12,.05,.3),'PLAIN_c08a2a_.6_0' if i%2 else 'PLAIN_1c1b19_.6_0',.004) for i in range(8)]; p.box((s*3.66,119.57,Z1+2.45),(.16,.03,4.9),'darkmetal',.01,2)
+for s in(-1,1): # warning beacons over the opening
+    p.box((s*3.1,119.5,Z1+5.25),(.3,.16,.12),'darkmetal',.02,2); p.lathe([(.001,0),(.085,0),(.085,.10),(.06,.15),(.001,.165)],'EMIT_ff9a2a_3',18,c=(s*3.1,119.47,Z1+5.31))
 for s in(-1,1):
     for k in range(7): f.box((s*5.2,123.5+k*2.9,Z1+.006),(.14,1.7,.006),'PLAIN_c9b57a_.7_0')
     p.box((s*11.4,132,Z1+4.6),(1.1,20,.12),'grate',.01,1,col=True); railing(f,[(s*10.85,122.2,Z1+4.66),(s*10.85,142,Z1+4.66)],1.0)
@@ -57,16 +67,26 @@ for x,y,a,c in((8.4,130.2,.0,'8a6a2e'),(8.4,133.4,.05,'59635a')):
         f.box((0,0,.42),(1.35,2.5,.16),'darkmetal',.03,2); f.box((0,-.75,.72),(1.3,.85,.5),f'paint#{c}',.06,3); f.box((0,.7,.62),(1.32,1.1,.28),f'paint#{c}',.03,2); f.box((0,.0,.8),(1.15,.5,.14),'ribfab#3a3833',.05,3); f.box((0,.26,1.1),(1.15,.1,.5),'ribfab#3a3833',.04,3); f.torus((-.3,-.42,1.15),.16,.014,'rubber',18,6,'y',rot=(.6,0,0)); [f.cyl((sx*.62,sy,.27),.27,.2,'rubber',18,'x',.03) for sx in(-1,1) for sy in(-.8,.8)]; [f.tube([(sx*.6,-.35,.9),(sx*.6,-.2,1.85),(sx*.6,.55,1.85),(sx*.6,.6,.7)],.02,'darkmetal',6) for sx in(-1,1)]; f.box((0,.17,1.87),(1.3,.95,.04),f'paint#{c}',.015,2); f.colbox((0,0,.7),(1.4,2.6,1.4))
 # ---------------- lift ----------------
 S=rm('shaft'); 
-# steel thresholds under the blast door and both lift doors
-for w,y0,y1,z in((7.2,120.4,121.3,Z1),(3.0,142.9,144.09,Z1),(3.0,148.61,149.5,Z0)): S.box((0,(y0+y1)/2,z-.1),(w,y1-y0,.2),'rustmetal',.01,1,col=True); [S.box((0,y,z+.004),(w,.05,.008),'PLAIN_c08a2a_.6_0') for y in(y0+.06,y1-.06)]
+# steel thresholds, reveals, heads and door guides at both lift openings
+for y0,y1,g0,g1,z in((143.13,143.62,143.62,143.80,Z1),(149.08,149.27,148.90,149.08,Z0)):
+    for s in(-1,1): S.box((s*1.63,(y0+y1)/2,z+1.55),(.26,y1-y0,3.1),'paint#4a5350',.01,1,col=True); S.box((s*1.66,(g0+g1)/2,z+3.0),(.18,g1-g0,6.0),'darkmetal'); S.box((s*1.56,(g0+g1)/2,z+1.5),(.02,.03,3.0),'steel')
+    S.box((0,(y0+y1)/2,z+3.09),(3.5,y1-y0,.18),'paint#4a5350',.01,1,col=True)
+for w,y0,y1,z in((3.4,142.9,144.09,Z1),(3.4,148.61,149.5,Z0)): S.box((0,(y0+y1)/2,z-.1),(w,y1-y0,.2),'rustmetal',.01,1,col=True); [S.box((0,y,z+.004),(w,.05,.008),'PLAIN_c08a2a_.6_0') for y in(y0+.06,y1-.06)]
 for ax,pos,a0,a1 in(('x',-2.35,143.8,148.9),('x',2.35,143.8,148.9)): wallrect(S,ax,pos,a0,a1,Z0-.2,Z1+4.2,[],CR,.2,.2)
 wallrect(S,'y',143.9,-2.3,2.3,Z0-.2,Z1+4.2,[(0,3.0,Z1,Z1+3.0)],CR,.2,.2); wallrect(S,'y',148.8,-2.3,2.3,Z0-.2,Z1+4.2,[(0,3.0,Z0,Z0+3.0)],CR,.2,.2); S.box((0,146.3,Z0-.35),(4.7,5,.2),CR); S.box((0,146.3,Z1+4.25),(4.7,5,.2),CR)
 [S.box((s*2.18,146.3,(Z0+Z1)/2+2),(.12,.24,24),'steel',.01) for s in(-1,1)]; [S.box((s*2.2,146.3,Z0+k*2.4),(.08,1.2,.12),'rustmetal') for s in(-1,1) for k in range(11)]
 [light((0,146.3,Z0+k*6),30,(1,.85,.62),.4,'POINT') for k in range(1,4)]
 lf=Part('A_lift',origin=(0,146.35,Z1)); lf.box((0,0,-.08),(4.2,4.5,.16),'rubberfloor',.01); lf.box((0,0,-.2),(4.1,4.4,.1),'paint#59635a',.01)
 for s in(-1,1): lf.box((s*2.02,0,1.05),(.05,4.4,.06),'paint#c7a02c',.01,2); lf.box((s*2.02,0,.55),(.05,4.4,.05),'paint#c7a02c',.01,2); [lf.box((s*2.02,-2.15+i*.86,.55),(.05,.05,1.1),'paint#c7a02c',.008) for i in range(6)]; S.colbox((s*2.08,146.35,(Z0+Z1)/2+1.5),(.1,4.6,Z1-Z0+6)); [lf.box((s*2.05,y,1.55),(.1,.1,3.1),'paint#59635a',.01) for y in(-2.1,2.1)]
-lf.box((0,0,3.1),(4.2,4.4,.06),'grate'); lf.box((0,0,3.04),(1.4,.3,.05),'EMIT_fff0d8_9',.01); lf.box((1.94,1.3,1.35),(.06,.28,.5),'cabin#b9b19c',.015,2); lf.box((1.905,1.3,1.45),(.01,.2,.18),'SCR_lift',0,uvr=(0,0,1,1),face='-x')
-for n,y,z in(('liftU',143.55,Z1),('liftD',149.15,Z0)):
+lf.box((0,0,3.1),(4.2,4.26,.06),'grate',col=True); [lf.box((s*2.05,t*2.235,2.1),(.07,.07,4.2),'steel',.006) for s in(-1,1) for t in(-1,1)]; lf.box((0,0,3.04),(1.4,.3,.05),'EMIT_fff0d8_9',.01); lf.box((1.94,1.3,1.35),(.06,.28,.5),'cabin#b9b19c',.015,2); lf.box((1.905,1.3,1.45),(.01,.2,.18),'SCR_lift',0,uvr=(0,0,1,1),face='-x')
+# lattice safety gates that ride with the car
+LG=[]
+for n,y in(('f',-2.235),('b',2.235)):
+    q=Part('A_liftgate_'+n,origin=(0,y,0)); LG.append(q)
+    for z in(.07,1.0,1.98): q.box((0,0,z),(4.0,.035,.05),'paint#c7a02c',.008,2)
+    for s in(-1,1): q.box((s*1.98,0,1.02),(.05,.045,1.96),'paint#c7a02c',.008,2)
+    [q.cyl((-1.98+.132*i,0,1.02),.007,1.9,'steel',6) for i in range(1,30)]; q.box((0,-.024 if n=='f' else .024,1.0),(.9,.006,.16),'PLAIN_c08a2a_.6_0')
+for n,y,z in(('liftU',143.72,Z1),('liftD',149.0,Z0)):
     d=Part('A_door_'+n,origin=(0,y,z)); [d.box((0,0,.15+i*.29),(3.1,.05,.27),'paint#5d6b63',.02,2) for i in range(10)]; d.box((0,-.04,.2),(3.1,.02,.12),'PLAIN_c08a2a_.6_0'); d.box((0,.04,.2),(3.1,.02,.12),'PLAIN_c08a2a_.6_0'); DOORS.append(d)
 # ---------------- main level ----------------
 p,f=room('lobby',-6,6,149.4,158,Z0,4.4,[('y-',0,3.0,3.0),('y+',0,2.4,2.5)],grid=(2,2),e=70)
@@ -80,6 +100,14 @@ with f.at(-5.2,155.6,Z0): f.lathe([(.16,0),(.2,.3),(.22,.34),(.19,.34),(.17,.3)]
 with f.at(-5.2,155.6,Z0+.3): plant(f,1.0,18,4)
 C=[('x-',170,1.5,2.3),('x+',166,1.5,2.3),('x+',180.5,1.5,2.3),('x-',190,1.5,2.3),('x+',194.5,1.5,2.3),('x+',206.5,1.5,2.3),('x-',205.5,1.5,2.3),('y-',0,2.4,2.5),('y+',0,2.4,2.5)]
 p,f=room('corridor',-2,2,158.2,214,Z0,3.5,C,grid=(1,11),e=34,lax='y',ll=1.6)
+def sill(p,ax,pos,c,w,d,z=Z0):
+    """steel threshold through the full thickness of a wall: plate, guide channel for the leaf, yellow nosing"""
+    B=(lambda a,b,h:(a,b,h)) if ax=='x' else (lambda a,b,h:(b,a,h)); D=(lambda a,b,h:(a,b,h)) if ax=='x' else (lambda a,b,h:(b,a,h)); q=lambda o,y,h,a,b,t,m,bv=0,col=False: p.box(B(pos+o,c+y,h),D(a,b,t),m,bv,1,col=col)
+    q(0,0,z-.045,d,w+.16,.1,'steel',.006,True); q(0,0,z+.0055,.09,w,.002,'PLAIN_0b0b0c_.8_0')
+    for s in(-1,1): q(s*.055,0,z+.007,.016,w,.006,'steel'); q(s*(d/2-.03),0,z+.0065,.036,w,.003,'PLAIN_c08a2a_.6_0'); [q(s*(d/2-.075),y,z+.006,.018,.018,.004,'darkmetal') for y in(-w/2+.12,0,w/2-.12)]
+for s_,c_,w_,_ in C:
+    if s_[0]=='x': sill(p,'x',2.15*(1 if s_=='x+' else -1),c_,w_,.42)
+sill(p,'y',158.1,0,2.4,.32); sill(p,'y',214.1,0,2.4,.32)
 for y,t in((170,'mc'),(166,'lab'),(180.5,'green'),(190,'work'),(194.5,'mess'),(206.5,'suit'),(205.5,'dir')): x=-1.86 if t in('mc','work','dir') else 1.86; sign(f,(x,y-1.35,Z0+1.72),.62,.32,'SCR_s_'+t,'x',1 if x<0 else -1)
 for y in(162.5,185,200): 
     with f.at(1.75,y,Z0+.1,rz=-pi/2): extinguisher(f)
@@ -90,6 +118,7 @@ light((-23.9,170,Z0+3.4),70,(.62,.85,1),4,'AREA',(0,-pi/2,0),13)
 for r,(x,n) in enumerate(((-19.2,4),(-15.4,5),(-11.6,5))):
     zz=Z0+.22*r; 
     if r: p.box((x+1.05,170,Z0+.11*r),(3.7,16.4,.22*r),'rubberfloor',.02,1,col=True); p.box((x-.78,170,Z0+.22*r-.03),(.04,16.4,.05),'PLAIN_c9b57a_.6_0')
+    if r==2: p.box((-8.5,170,Z0+.11),(.42,16.4,.22),'rubberfloor',.02,1,col=True); p.box((-8.31,170,Z0+.2),(.04,16.4,.05),'PLAIN_c9b57a_.6_0')
     for i in range(n):
         y=170+(i-(n-1)/2)*(3.05 if n==5 else 3.3)
         with f.at(x,y,zz,rz=pi/2+(i-(n-1)/2)*-.05): 
@@ -181,12 +210,20 @@ with f.at(-4.2,200.4,Z0,rz=pi): f.lathe([(.5,0),(.5,.03),(.06,.06),(.05,.8),(.1,
 # --- gallery to the silo
 p,f=room('gallery',-2.6,2.6,214.2,225.05,Z0,3.3,[('y-',0,2.4,2.5),('y+',0,2.4,2.5)],grid=(1,3),e=46,lax='y')
 with f.at(-2.2,219,Z0,rz=pi/2): locker(f,3)
-sign(f,(0,224.91,Z0+2.8),1.6,.3,'SCR_s_silo')
+sign(f,(0,224.91,Z0+3.06),1.6,.3,'SCR_s_silo')
+# frame through the silo lining: threshold, deep jambs that hide the open leaf, head, warning stripes on the silo side
+p.box((0,225.30,Z0-.046),(2.72,.60,.1),'steel',.006,1,col=True); p.box((0,225.18,Z0+.005),(2.4,.1,.002),'PLAIN_0b0b0c_.8_0'); [p.box((0,y,Z0+.0065),(2.4,.036,.003),'PLAIN_c08a2a_.6_0') for y in(225.03,225.56)]
+for s in(-1,1): p.box((s*1.66,225.235,Z0+1.55),(.92,.43,3.12),'paint#4a5350',.02,2,col=True); [p.box((s*1.27,225.455,Z0+.2+i*.42),(.12,.01,.21),'PLAIN_c08a2a_.6_0' if i%2 else 'PLAIN_1c1b19_.6_0') for i in range(6)]
+p.box((0,225.235,Z0+2.81),(2.44,.43,.6),'paint#4a5350',.02,2,col=True); p.box((0,225.46,Z0+2.8),(1.6,.03,.3),'darkmetal',.006,2); p.box((0,225.477,Z0+2.8),(1.54,.004,.25),'SCR_s_silo',0,uvr=(0,0,1,1),face='+y')
+# rail that comes up out of the gallery deck while the access arm is swung away
+SR=Part('A_silorail',origin=(0,226.86,Z0-1.75)); [SR.tube([(-1.72,0,z),(1.72,0,z)],.022,'paint#c7a02c',8) for z in(.12,.58,1.05)]; [SR.cyl((x,0,.55),.022,1.1,'paint#c7a02c',8) for x in(-1.7,-.57,.57,1.7)]; SR.box((0,-.03,.82),(1.1,.012,.2),'PLAIN_b0301c_.6_0',.004)
 for n,ax,pos,c,w in(('mc','x',-2.15,170,1.5),('lab','x',2.15,166,1.5),('green','x',2.15,180.5,1.5),('work','x',-2.15,190,1.5),('mess','x',2.15,194.5,1.5),('suit','x',2.15,206.5,1.5),('dir','x',-2.15,205.5,1.5)): sdoor(n,ax,pos,c,Z0,w-.02,2.28)
 sdoor('hallA','y',158.1,0,Z0,2.38,2.48,win=False); sdoor('hallB','y',214.1,0,Z0,2.38,2.48,win=False); sdoor('silo','y',225.18,0,Z0,2.38,2.48,'paint#7a3a28',win=False)
 for n,l in dict(gate=(0,-9,0),bay=(0,126,Z1),lift=(0,146.3,Z1),liftd=(0,146.3,Z0),lobby=(0,154,Z0),mc=(-8.6,170,Z0+.44),mcstand=(-22.4,170,Z0),lab=(6,166,Z0),green=(6,180.5,Z0),work=(-6,190,Z0),mess=(8.3,192.2,Z0),suit=(7.6,207.4,Z0),dir=(-6.4,205.6,Z0),gallery=(0,220,Z0),corridor=(0,186,Z0)).items(): empty('P_'+n,l)
 # ---------------- build ----------------
-X=[P.build()]+[g.build() for g in G]; bdo=bd.build(); lo=lf.build(); A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]
+X=[P.build()]+[g.build() for g in G]; bdo=bd.build(); lo=lf.build(); lg=[]
+for q in LG: q.parent=lo; lg.append(q.build())
+sr=SR.build(); A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]
 for g,s in zip(X[1:],(-1,1)): g['slide']=4.2*s; g['sx']=1; g['speed']=.14; g['snd']='gear'
 bdo['slide']=8.0; bdo['sx']=1; bdo['speed']=.12; bdo['snd']='blast'
 for o in D:
@@ -196,7 +233,7 @@ for o in D:
     else: tag_door(o,'x',1.48)
 build_cols()
 if arg('bake'):
-    bake_ao(X+[bdo,lo],12,1.5); gls=[o for o in A+U+D if 0]
+    bake_ao(X+[bdo,lo,sr]+lg,12,1.5); gls=[o for o in A+U+D if 0]
     bake_lit(A,U+D,'base',2048,(('lamp',0.0,True),),samples=int(os.environ.get('SPP',40)),vsamples=48)
 if arg('shot'):
     bpy.data.objects['COL'].hide_render=True
