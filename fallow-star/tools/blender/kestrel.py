@@ -82,8 +82,8 @@ for s,n in((-1,'l'),(1,'r')):
     q.lathe([(r,y) for r,y in L][::-1],'hull#d9d4c6',36,'y',cap=False); q.lathe([(.69,-.25),(.69,.1)],'hull#b9772f',36,'y',cap=False); q.lathe([(.60,1.02),(.58,1.18)],'darkmetal',36,'y',cap=False); [q.box((.45*math.cos(a),.98,.45*math.sin(a)),(.3,.5,.05),'darkmetal',.01,1,rot=(0,-a,0)) for a in[k*pi/4 for k in range(8)]]
     bell(q,(0,-1.2,0),.5,.85,ribs=4); q.lathe([(.5,-1.35),(.42,-1.33),(.2,-1.2)],'darkmetal',30,'y',cap=False); q.cyl((-s*.62,0,0),.3,.5,'darkmetal',24,'x',.03); q.box((s*.68,.1,0),(.05,1.4,.24),'hull#4a4743',.02,2); nav(q,(s*.71,.6,0),'ff2a1a' if s<0 else '1aff5a',.05); rcs(q,(0,.9,.52),(0,0,0),.8); rcs(q,(0,.9,-.52),(pi,0,0),.8)
 # RCS, antennae, vents, greeblies on the hull
-for x,a in((-1.0,2.15),(1.0,1.0)): c=pt(SEC,6.7,a); rcs(H,(c[0],c[1],c[2]-.03),(0,(1 if x>0 else -1)*.75,0),.85)
-for s in(-1,1): c=pt(SEC,-7.3,pi/2-s*.5); rcs(H,(c[0],c[1],c[2]-.02),(0,s*.35,0),1.0)
+for x,a in((-1.0,2.15),(1.0,1.0)): c=pt(SEC,6.7,a); empty('P_rcs%d'%(x>0),(c[0],c[1],c[2]+.09)); rcs(H,(c[0],c[1],c[2]-.03),(0,(1 if x>0 else -1)*.75,0),.85)
+for s in(-1,1): c=pt(SEC,-7.3,pi/2-s*.5); empty('P_rcs%d'%(2+(s>0)),(c[0],c[1],c[2]+.09)); rcs(H,(c[0],c[1],c[2]-.02),(0,s*.35,0),1.0)
 with H.at(0,-1.0,1.78): H.lathe([(.05,0),(.05,.18),(.42,.24),(.44,.27)],'hull#cfcabb',28); H.lathe([(.43,.27),(.2,.34),(0,.36)],'hull#d9d4c6',28); 
 for y in(-3.6,-4.5): H.box((0,y,1.62-.03*(y+3.6)*-1),(1.3,.62,.05),'grate',.01,2)
 for s in(-1,1):
@@ -92,12 +92,14 @@ for s in(-1,1):
 H.tube([(0,1.9,1.78),(0,1.75,2.3)],.012,'steel',6); H.tube([(.5,-7.9,1.05),(.55,-8.4,1.9)],.01,'steel',6); nav(H,(0,-2.2,1.80),'fff6e0',.06); [H.box((s*.5,6.55,-.62),(.16,.1,.12),'EMIT_fff0d0_5',.02,2) for s in(-1,1)]
 for s in(-1,1): c=pt(SEC,2.75,0 if s>0 else pi,-.012); c2=pt(SEC,.15,0 if s>0 else pi,-.012); H.box(((c[0]+c2[0])/2+s*.012,(c[1]+c2[1])/2,-.02),(.008,2.5,.30),'DECAL_name',0,rot=(0,0,-math.atan2(c2[0]-c[0],c2[1]-c[1]) if False else math.atan2(-(c[0]-c2[0]),c[1]-c2[1])),uvr=(0,0,1,1),face='+x' if s>0 else '-x')
 # nose: docking system behind a split cap
-D=Part('DOCK'); dockring(D,(0,8.42,.03),(-pi/2,0,0),.56,False); SRG=softring('A_sring',(0,8.42,.03),(-pi/2,0,0)); D.lathe([(.52,6.4),(.52,8.3),(.62,8.36)],'cabin#bdb7a3',30,'y',cap=False); D.lathe([(.60,8.34),(.80,8.30)],'darkmetal',30,'y',cap=False)
+D=Part('DOCK'); dockring(D,(0,8.42,.03),(-pi/2,0,0),.56,False); SRG=softring('A_sring',(0,8.42,.03),(-pi/2,0,0)); D.lathe([(.525,8.28),(.62,8.36)],'darkmetal',36,'y',cap=False); D.lathe([(.60,8.34),(.80,8.30)],'darkmetal',30,'y',cap=False)
 CAP=[]
 for s,n in((1,'u'),(-1,'d')):
     q=Part('A_cap_'+n,origin=(0,8.3,s*.74)); CAP.append(q); f=lambda u,v,s=s:(.77*math.cos(u*pi)*math.cos(v*pi/2),.95*math.sin(v*pi/2),s*(.68*math.sin(u*pi)*math.cos(v*pi/2))-s*.74+.03); q.grid(f,22,9,'hull#4a4743' if s<0 else 'hull#d9d4c6',flip=s>0); q.grid(lambda u,v:tuple(np.array(f(u,v))*np.array([.95,.94,1])+np.array([0,0,-s*.02])),22,9,'darkmetal',flip=s<0); q.cyl((0,0,0),.05,.5,'steel',14,'x')
 HA=Part('A_door_nose',origin=(-.50,7.55,.03)); HA.cyl((.5,0,0),.51,.09,'cabin#8c9087',30,'y',.015); HA.torus((.5,-.05,0),.42,.02,'steel',30,8,'y'); HG=hatchgear('nose','y',(.5,-.05,0),-1,.16,.44); HA.cyl((.5,-.02,.26),.09,.13,'GLASS_dark',16,'y')
 # ---------------- interior ----------------
+bore(I,'y',(0,.03),.52,6.42,8.30,lambda u,v:'cabin#c08a3a' if .55<v<.59 else 'cabin#bdb7a3',40,16)
+for a in(pi/4,3*pi/4,5*pi/4,7*pi/4): [I.box((.508*math.cos(a),y,.03+.508*math.sin(a)),(.02,.05,.15),'EMIT_fff0d8_5',.004,2,rot=(0,-a,0)) for y in(6.95,8.05)]
 cap(I,lambda u:ins(u,0),(0,IY0,.3),'cabin#8c9087',6,1)
 with I.at(0,IY0,0): # aft bulkhead: frame, service hatch with its wheel, two air ducts, pipes
     I.tube([tuple(V(ins(i/40,0))*.985+V((0,-IY0*.985+.03,0))) for i in range(40)],.045,'cabin#6f746a',8,closed=True)
@@ -159,8 +161,10 @@ for o in bpy.data.objects:
 gl.hide_render=True
 if arg('ao'): bake_ao(EXT,14,1.3)
 if arg('bake'):
-    for s in(-1,1): light((s*.9,3.2,1.3),6,(1,.93,.82),.4,'AREA'); 
-    for y in(2.4,.3,-1.9): light((0,y,1.33),16,(1,.93,.80),.2,'AREA',(0,0,0),1.2)
+    for y in(6.95,8.05): light((0,y,.03),2.5,(1,.93,.82),.2,'POINT')
+    for s in(-1,1): light((s*.9,3.2,1.3),15,(1,.93,.82),.4,'AREA'); 
+    for y in(2.4,.3,-1.9): light((0,y,1.33),34,(1,.93,.80),.2,'AREA',(0,0,0),1.2)
+    light((0,5.3,1.0),7,(1,.93,.82),.3,'POINT'); [light((s*.75,4.3,-.45),2.5,(1,.90,.76),.15,'POINT') for s in(-1,1)]
     bake_lit([],IN,'k',64,(('day',1.0,False),('lamp',0.0,True)),vsamples=64,world=(1,1,1))
 if arg('shot'):
     for i,(c,l,le) in enumerate([((11,14,4.2),(0,-.6,.1),34),((-12,-13,4.0),(0,-1.2,.2),34),((0,.4,.75),(0,5.2,.25),17)]):

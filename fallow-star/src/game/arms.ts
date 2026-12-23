@@ -27,7 +27,7 @@ export function handQ(n: V3, f: V3, o = new THREE.Quaternion()) { _y.copy(f).nor
 export class Hand {
   root = new THREE.Group(); bones: THREE.Bone[] = []; sk: THREE.Skeleton; bare: THREE.Object3D[] = []; suit: THREE.Object3D[] = []; glove: THREE.SkinnedMesh[] = []; watch: THREE.Object3D[] = [];
   /** wrist in this arm's own mirrored camera space */ p = V(.30, -.70, -.10); q = new THREE.Quaternion(); f = [...FP.rest]; private sh = V(.19, -.27, .04); private p0 = V(); private q0 = new THREE.Quaternion(); private f0: number[] = []; private keys: Key[] = []; private t = 0; private fresh = true; end: (() => void) | null = null;
-  /** posture when nothing is being done; null puts the arm away */ base: (() => { a: Aim; pose: string | Fingers; k?: number }) | null = null; private away = 1;
+  /** posture when nothing is being done; null puts the arm away */ base: ((h: Hand) => { a: Aim; pose: string | Fingers; k?: number }) | null = null; private away = 1;
   /** a glove or sleeve slid along the arm, metres towards the fingertips, and the turn of its lock */ gloveOff = 0; gloveOn = false; twist = 0;
   constructor(public side: 1 | -1) { J.forEach(([p, r]) => { const b = new THREE.Bone(); if (p >= 0) { b.position.copy(r).sub(J[p][1]); this.bones[p].add(b); } else b.position.copy(r); this.bones.push(b); }); this.root.add(this.bones[0]); this.root.updateMatrixWorld(true); this.sk = new THREE.Skeleton(this.bones); this.root.scale.x = side; }
   get busy() { return this.keys.length > 0; }
@@ -45,7 +45,7 @@ export class Hand {
         if (u < 1 || k.while?.()) break; this.keys.shift(); this.t -= Math.min(this.t, k.T); this.t = Math.min(this.t, .05); this.fresh = true; k.on?.(); if (!this.keys.length) { const c = this.end; this.end = null; c?.(); }
       }
     } else {
-      const b = this.base?.() || null; if (b) { this.away = 0; this.aim(b.a, q, w); want = typeof b.pose === 'string' ? FP[b.pose] : b.pose; } else { this.away = Math.min(3, this.away + dt); w.set(.30, -.72, -.02); q.setFromEuler(_e.set(-.9, .2, .1)); }
+      const b = this.base?.(this) || null; if (b) { this.away = 0; this.aim(b.a, q, w); want = typeof b.pose === 'string' ? FP[b.pose] : b.pose; } else { this.away = Math.min(3, this.away + dt); w.set(.30, -.72, -.02); q.setFromEuler(_e.set(-.9, .2, .1)); }
       const k = b?.k ?? 7; this.p.lerp(w, 1 - Math.exp(-dt * k)); this.q.slerp(q, 1 - Math.exp(-dt * k)); for (let i = 0; i < 7; i++) this.f[i] = damp(this.f[i], want[i], 9, dt);
     }
     const show = this.away < 1.2 && this.p.y > -.70; this.root.visible = show; if (show) this.solve(sway);

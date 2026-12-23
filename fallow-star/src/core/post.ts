@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { G, settings, profile } from './globals';
 const VS = `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 export const DEPTH = { rev: false };
-const mk = (fs: string, u: any) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: (DEPTH.rev ? '#define NZ(z) (z)\n#define SKY(z) (z<=1e-7)\n' : '#define NZ(z) (z*2.-1.)\n#define SKY(z) (z>=.9999999)\n') + fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
+const mk = (fs: string, u: any) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: (DEPTH.rev ? '#define NZ(z) (z)\n#define SKY(z) (z<=1e-9)\n' : '#define NZ(z) (z*2.-1.)\n#define SKY(z) (z>=.9999999)\n') + fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
 const rt = (w: number, h: number, o: any = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
 export class Post {
   scene = new THREE.Scene(); cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); main: THREE.WebGLRenderTarget; downs: THREE.WebGLRenderTarget[] = []; ups: THREE.WebGLRenderTarget[] = []; aoA: THREE.WebGLRenderTarget; aoB: THREE.WebGLRenderTarget; lum: THREE.WebGLRenderTarget; adapt: THREE.WebGLRenderTarget[] = []; ldr: THREE.WebGLRenderTarget; ray: THREE.WebGLRenderTarget;

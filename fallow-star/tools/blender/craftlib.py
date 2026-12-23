@@ -27,6 +27,20 @@ def dockring(p,c,rot=(0,0,0),r=.62,act=True,m='steel'):
                 with p.at(math.cos(a)*(r-.03),math.sin(a)*(r-.03),.03,rz=a+pi/2): p.poly([(-.2,0),(.2,0),(.12,.2),(-.12,.2)],'paint#c7a02c',.025,'y',.006)
             p.torus((0,0,.07),r-.06,.016,m,36,6)
             for i in range(6): a=i*pi/3; p.tube([(math.cos(a)*(r-.06),math.sin(a)*(r-.06),-.1),(math.cos(a+.25)*(r-.06),math.sin(a+.25)*(r-.06),.07)],.012,'steel',6)
+def holed(p,z,x,y0,y1,c,r,m,up,b=1.0):
+    """flat panel at height z, |x| wide, from y0 to y1, with a round opening of radius r at (0,c). Texture runs on across the pieces"""
+    t=TILE.get(m.split('#')[0],1.0); to=lambda q:(q[0],q[1],q[2]+(5 if up else -5))
+    def put(f,nu,nv):
+        with p.look(to): p.grid(f,nu,nv,m,smooth=False,uvfn=lambda u,v:(f(u,v)[0]/t,f(u,v)[1]/t))
+    P=[(x,-b),(x,b),(-x,b),(-x,-b)]
+    def edge(u):
+        k=min(3.9999,u*4); i=int(k); k-=i; a,d=P[i],P[(i+1)%4]; return (a[0]+(d[0]-a[0])*k,a[1]+(d[1]-a[1])*k)
+    def f(u,v): e=edge(u%1.0); L=math.hypot(*e); k=(r/L)*(1-v)+v; return (e[0]*k,c+e[1]*k,z)
+    put(f,64,4); put(lambda u,v:(-x+2*x*u,y0+(c-b-y0)*v,z),6,max(1,round((c-b-y0)/.5))); put(lambda u,v:(-x+2*x*u,c+b+(y1-c-b)*v,z),6,max(1,round((y1-c-b)/.5)))
+def bore(p,ax,c,r,a,b,m,n=36,k=8):
+    """lining of a round passage from a to b along an axis, seen from within"""
+    f={'y':lambda q,s:(c[0]+r*math.cos(q),s,c[1]+r*math.sin(q)),'z':lambda q,s:(c[0]+r*math.cos(q),c[1]+r*math.sin(q),s)}[ax]
+    with p.look((lambda q:(c[0],q[1],c[1])) if ax=='y' else (lambda q:(c[0],c[1],q[2]))): p.grid(lambda u,v:f(u*2*pi,a+(b-a)*v),n,k,m if isinstance(m,str) else None,closed_u=True,mfn=None if isinstance(m,str) else m)
 def hatchgear(n,ax,c,so,r=.17,rd=.45,nd=8):
     """handwheel and dog ring of a hatch, two parts that turn about axis ax. so = side the user stands on"""
     P={'x':lambda q,b,o:(o,q*math.cos(b),q*math.sin(b)),'y':lambda q,b,o:(q*math.cos(b),o,q*math.sin(b)),'z':lambda q,b,o:(q*math.cos(b),q*math.sin(b),o)}[ax]; O=lambda d:tuple(V(c)+V(P(0,0,so*d)))
@@ -36,12 +50,12 @@ def hatchgear(n,ax,c,so,r=.17,rd=.45,nd=8):
     return [k,w]
 def softring(n,c,rot,r=.56):
     """soft-capture ring: petals, guide ring and six actuator rods, slides out along its own +Z"""
-    q=Part(n,origin=c,rot=rot); q.torus((0,0,.07),r-.06,.018,'steel',44,8); q.torus((0,0,.035),r-.06,.012,'darkmetal',44,8)
+    q=Part(n,origin=c,rot=rot); R=r+.025; q.torus((0,0,.07),R,.018,'steel',44,8); q.torus((0,0,.035),R,.012,'darkmetal',44,8) # wider than the passage: drawn in, it lies inside the housing
     for i in range(3):
         a=i*2*pi/3+.5+pi/3
-        with q.at(math.cos(a)*(r-.05),math.sin(a)*(r-.05),.06,rz=a+pi/2): q.poly([(-.19,0),(.19,0),(.11,.19),(-.11,.19)],'paint#c7a02c',.022,'y',.006); q.box((0,.011,.07),(.14,.03,.02),'steel',.004)
+        with q.at(math.cos(a)*(R+.004),math.sin(a)*(R+.004),.06,rz=a+pi/2): q.poly([(-.19,0),(.19,0),(.11,.19),(-.11,.19)],'paint#c7a02c',.022,'y',.006); q.box((0,.011,.07),(.14,.03,.02),'steel',.004)
     for i in range(6):
-        a=i*pi/3+.15; b=a+(.16 if i%2 else -.16); q.tube([(math.cos(a)*(r-.075),math.sin(a)*(r-.075),.05),(math.cos(b)*(r-.085),math.sin(b)*(r-.085),-.36)],.011,'steel',8); q.cyl((math.cos(a)*(r-.075),math.sin(a)*(r-.075),.045),.02,.03,'darkmetal',10)
+        a=i*pi/3+.15; b=a+(.16 if i%2 else -.16); q.tube([(math.cos(a)*R,math.sin(a)*R,.05),(math.cos(b)*(R+.01),math.sin(b)*(R+.01),-.14)],.011,'steel',8); q.cyl((math.cos(a)*R,math.sin(a)*R,.045),.02,.03,'darkmetal',10)
     return q
 def couch(p,c='ribfab#5a4a3c',shell='cabin#8c9087',stick=True,harness=True):
     """acceleration couch facing +Y"""
@@ -63,7 +77,7 @@ def controls(p,x,y,z):
     s.box((0,.0235,.128),(.011,.010,.026),'PLAIN_a3180f_.45_0',.003,2); s.box((.0235,.002,.120),(.005,.014,.010),'steel',.001)
     t=Part('A_throt',origin=b); t.box((0,0,.055),(.013,.026,.10),'steel',.003,2); t.box((0,.002,.112),(.082,.034,.030),'rubber',.012,4); t.box((0,-.0155,.112),(.060,.004,.014),'PLAIN_2c2b28_.6_0',.001); t.cyl((.030,-.018,.112),.0050,.006,'PLAIN_3f7a4c_.4_0',10,'y'); t.box((-.043,.004,.112),(.006,.018,.014),'steel',.002)
     return [s,t]
-def atlas(p,c,d,u,v,face='+z',rot=(0,0,0),k=(.25,.25)): p.box(c,d,'console',.004,1,rot=rot,uvr=(u*.25,v*.25,u*.25+k[0],v*.25+k[1]),face=face)
+def atlas(p,c,d,u,v,face='+z',rot=(0,0,0),k=(.25,.25)): p.box(c,d,'console',.004,1,rot=rot,uvr=(u*.25+k[0],v*.25+k[1],u*.25,v*.25) if face=='-z' else (u*.25,v*.25,u*.25+k[0],v*.25+k[1]),face=face) # overhead panels read upright for somebody looking up and forward
 def scr(p,c,w,h,name,rot=(0,0,0),bez=.02,m='darkmetal'):
     """screen facing -Y before rot"""
     with p.at(*c,*rot): p.box((0,.02,0),(w+bez*2,.04,h+bez*2),m,.01,2); p.box((0,-.003,0),(w,.006,h),name,0,uvr=(0,0,1,1),face='-y'); [p.box((-w/2+(i+.5)*w/6,-.004,-h/2-bez*.55),(w/9,.01,bez*.55),'cabin#6c6a60',.002,1) for i in range(6)]

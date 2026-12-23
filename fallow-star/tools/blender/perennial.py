@@ -263,11 +263,12 @@ for a in range(4):
         with ND.look(lambda c:(c[0],0,0)): ND.grid(lambda u,v:(1.60+(3.88-1.60)*v,pr*math.cos(u*2*pi),pr*math.sin(u*2*pi)),36,10,None,closed_u=True,smooth=False,mfn=lambda u,v:'quilt#c9c2ae' if .15<v<.85 and int(u*36)%9<6 else 'cabin#8c9087')
         with ND.look((0,0,0)): ND.grid(lambda u,v:(1.60,(pr+.11*v)*math.cos(u*2*pi),(pr+.11*v)*math.sin(u*2*pi)),36,1,'steel',closed_u=True)
         with ND.look(lambda c:(c[0],c[1]*3,c[2]*3)): ND.grid(lambda u,v:(1.60+(Xs(.73,u*2*pi)+.03-1.60)*v,.73*math.cos(u*2*pi),.73*math.sin(u*2*pi)),36,1,'darkmetal',closed_u=True)
+        [ND.box((x,(pr-.012)*math.cos(b),(pr-.012)*math.sin(b)),(.18,.02,.05),'EMIT_fff0d8_5',.004,2,rot=(b,0,0)) for x in(1.88,3.55) for b in(pi/4,3*pi/4,5*pi/4,7*pi/4)]
         ND.torus((1.596,0,0),pr+.05,.012,'rubber',40,8,'x'); [ND.torus((x,0,0),pr-.015,.02,'cabin#c08a3a',30,6,'x') for x in(2.15,3.25)]; handrail(NF,(NR-.03,1.12,-.35),(NR-.03,1.12,.35),(-.09,0,0)) if a%2 else None
         for i in range(8): b=(i+.5)*pi/4; ND.box((1.592,(pr+.075)*math.cos(b),(pr+.075)*math.sin(b)),(.05,.07,.05),'darkmetal',.008,2,rot=(b,0,0))
         [ND.box((1.575,-.78,z),(.09,.12,.05),'steel',.01,2) for z in(-.12,.12)]
         for i in range(8): b=i*pi/4; ND.colbox((2.9,math.cos(b)*(pr+.1),math.sin(b)*(pr+.1)),(2.1,.2,.56) if False else (2.1,.56,.2),rot=(b+pi/2,0,0))
-    c,s=math.cos(a*pi/2),math.sin(a*pi/2); q=(c*(NR-.1),13.35,s*(NR-.1)); NF.box(q,(.05,.5,.34),'darkmetal',.01,2,rot=(0,-a*pi/2,0)); NF.box((c*(NR-.128),13.35,s*(NR-.128)),(.006,.44,.28),f'SCR_port{a}',0,rot=(0,-a*pi/2,0),uvr=(0,0,1,1),face='-x')
+    c,s=math.cos(a*pi/2),math.sin(a*pi/2); [light((c*x,YP,s*x),3.5,(1,.93,.82),.25,'POINT') for x in(1.95,3.2)]; q=(c*(NR-.1),13.35,s*(NR-.1)); NF.box(q,(.05,.5,.34),'darkmetal',.01,2,rot=(0,-a*pi/2,0)); NF.box((c*(NR-.128),13.35,s*(NR-.128)),(.006,.44,.28),f'SCR_port{a}',0,rot=(0,-a*pi/2,0),uvr=(0,0,1,1),face='-x')
 for i in range(16):
     a=i*pi/8; [ND.colbox((math.cos(a)*(NR+.1),y,math.sin(a)*(NR+.1)),(.2,l,.74),rot=(0,-a,0)) for y,l in((8.2,6.0),(14.75,3.9))]
     if i%4: ND.colbox((math.cos(a)*(NR+.1),12,math.sin(a)*(NR+.1)),(.2,1.8,.74),rot=(0,-a,0))
@@ -320,7 +321,10 @@ for k in range(8):
 XH=Part('XH'); XH.lathe([(2.4,-5.4),(3.3,-4.8),(3.5,-3.2),(3.5,3.2),(3.2,4.6),(2.5,5.0)],WH,48,'y',cap=False); [XH.torus((0,y,0),3.52,.09,DK,48,8,'y') for y in(-3.2,-1.6,1.6,3.2)]; XH.lathe([(3.53,-.5),(3.53,.5)],OC,48,'y',cap=False); [XH.box((3.56*math.cos(a),0,3.56*math.sin(a)),(.2,2.6,.9),'hull#cfcabb',.05,3,rot=(0,-a,0)) for a in[k*pi/4+pi/8 for k in range(8)]]
 for j in range(8): a=j*pi/4+pi/8; [XH.tube([(3.4*math.cos(a),y*1.0,3.4*math.sin(a)),((R-CH-.4)*math.cos(a+.0),y*.9,(R-CH-.4)*math.sin(a))],.035,'steel',6) for y in(-3,3)]
 # ---------------- exterior: node, spine, tanks, radiators, engines ----------------
-XN=Part('XN'); XN.lathe([(2.45,5.15),(2.6,5.6),(2.3,6.4),(2.2,8.6),(2.55,9.6),(2.75,10.6),(2.75,13.4),(2.5,14.4),(2.1,15.0),(2.05,16.6),(1.75,16.95)],WH,48,'y',cap=False); [XN.torus((0,y,0),r,.07,DK,48,8,'y') for y,r in((6.4,2.32),(8.6,2.24),(10.6,2.78),(13.4,2.78),(16.6,2.08))]; XN.lathe([(2.24,7.2),(2.24,7.9)],OC,48,'y',cap=False)
+XN=Part('XN'); XN.lathe([(2.45,5.15),(2.6,5.6),(2.3,6.4),(2.2,8.6),(2.55,9.6),(2.75,10.6)],WH,48,'y',cap=False); XN.lathe([(2.75,13.4),(2.5,14.4),(2.1,15.0),(2.05,16.6),(1.75,16.95)],WH,48,'y',cap=False)
+with XN.look(lambda c:(c[0]*3,c[1],c[2]*3)): # the shell is open behind each port
+    XN.grid(lambda u,v:(2.75*math.cos(u*2*pi),10.6+2.8*v,2.75*math.sin(u*2*pi)),112,22,None,closed_u=True,mfn=lambda u,v:None if min(math.hypot(10.6+2.8*v-YP,2.75*(((u*2*pi-j*pi/2+pi)%(2*pi))-pi)) for j in range(4))<.87 else WH)
+if 1: [XN.torus((0,y,0),r,.07,DK,48,8,'y') for y,r in((6.4,2.32),(8.6,2.24),(10.6,2.78),(13.4,2.78),(16.6,2.08))]; XN.lathe([(2.24,7.2),(2.24,7.9)],OC,48,'y',cap=False)
 for a in range(4):
     with XN.at(0,YP,0,0,-a*pi/2,0):
         XN.lathe([(1.15,2.6),(.95,3.0),(.85,3.55),(.85,3.8)],WH,32,'x',cap=False); dockring(XN,(3.9,0,0),(0,pi/2,0),.56); [XN.box((3.3,math.cos(b)*1.02,math.sin(b)*1.02),(.3,.12,.12),'EMIT_7fff9a_7' if i%2 else 'EMIT_ff5a3a_7',.02,2,rot=(b,0,0)) for i,b in enumerate([k*pi/2+pi/4 for k in range(4)])]; XN.poly([(-.05,-.32),(.05,-.32),(.05,-.05),(.32,-.05),(.32,.05),(.05,.05),(.05,.32),(-.05,.32),(-.05,.05),(-.32,.05),(-.32,-.05),(-.05,-.05)],'PLAIN_efe9da_.6_0',.02,'x') if 0 else None; XN.box((2.95,1.35,0),(.1,.5,.5),'PLAIN_1c1b19_.7_0',.01); XN.box((3.02,1.35,0),(.02,.42,.05),'PLAIN_efe9da_.6_0'); XN.box((3.02,1.35,0),(.02,.05,.42),'PLAIN_efe9da_.6_0')

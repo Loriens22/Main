@@ -23,9 +23,9 @@ HX,HZ,HC=1.85,2.52,.55; Y0,Y1=-3.7,2.15
 def skin(p,off,m,flip,ym0=Y0,ym1=Y1,nb=None):
     S=sect(HX-off,HZ-off,HC); 
     for k,(a,b) in enumerate(zip(S,S[1:])):
-        L=math.dist(a,b); p.grid(lambda u,v,a=a,b=b:(a[0]+(b[0]-a[0])*u,ym0+(ym1-ym0)*v,max(a[1]+(b[1]-a[1])*u,.02)),max(2,int(L/.5)),12,None,smooth=False,flip=flip,mfn=(lambda u,v,k=k:m(k,u,v)))
-hatch=lambda x,y:math.hypot(x,y+.6)<.60
-def top_hole(k,u,off): return False
+        L=math.dist(a,b)
+        if k==2: holed(p,HZ-off,HX-HC,ym0,ym1,-.6,.93 if off==0 else .50,m(k,.5,.5),off==0); continue
+        p.grid(lambda u,v,a=a,b=b:(a[0]+(b[0]-a[0])*u,ym0+(ym1-ym0)*v,max(a[1]+(b[1]-a[1])*u,.02)),max(2,int(L/.5)),12,None,smooth=False,flip=flip,mfn=(lambda u,v,k=k:m(k,u,v)))
 skin(H,0,lambda k,u,v:OC if (k in(0,4) and .30<v<.38) else (DK if k in(1,3) else WH),True)
 skin(I,.13,lambda k,u,v:('quilt#c9c2ae' if int(v*12)%3 else 'cabin#bdb7a3') if k in(0,4) else 'ribfab#a39c86' if k in(1,3) else 'cabin#d2ccba',False,Y0+.05,Y1+.6)
 for y in(-3.62,-2.4,-1.2,.0,1.2,2.1): S=sect(HX+.03,HZ+.03,HC); H.tube([(x,y,z) for x,z in S],.055,DK,8)
@@ -69,10 +69,13 @@ RP=Part('A_ramp',origin=(0,Y0-.02,.0)); RP.box((0,-.05,1.18),(2.9,.10,2.36),WH,.
 for s in(-1,1): H.box((s*1.66,Y0,1.0),(.34,.12,2.0),DK,.02,2)
 H.box((0,Y0,2.44),(2.8,.12,.2),DK,.02,2); [H.poly([(s*1.45,2.0),(s*1.45,2.5),(s*1.25,2.5)] ,DK,.1,'y') for s in(-1,1)]; [H.box((s*.9,Y0-.06,2.44),(.3,.06,.1),'EMIT_fff0d0_7',.01) for s in(-1,1)]
 # ---- dorsal docking hatch tower
-H.lathe([(.98,2.45),(.90,2.62),(.74,2.74)],DK,36,c=(0,-.6,0),cap=False); dockring(H,(0,-.6,2.86),(0,0,0),.56,False); SRG=softring('A_sring',(0,-.6,2.86),(0,0,0)); I.lathe([(.5,2.36),(.5,2.84)],'cabin#8c9087',30,c=(0,-.6,0),cap=False)
+H.lathe([(.98,2.45),(.90,2.62),(.74,2.74)],DK,36,c=(0,-.6,0),cap=False); dockring(H,(0,-.6,2.86),(0,0,0),.56,False); SRG=softring('A_sring',(0,-.6,2.86),(0,0,0)); bore(I,'z',(0,-.6),.50,2.385,2.86,lambda u,v:'cabin#c08a3a' if v<.14 else 'cabin#8c9087')
+for i in range(8): a=(i+.5)*pi/4; I.colbox((math.cos(a)*.62,-.6+math.sin(a)*.62,2.70),(.2,.52,.44),rot=(0,0,a))
+for a in(pi/4,3*pi/4,5*pi/4,7*pi/4): I.box((.488*math.cos(a),-.6+.488*math.sin(a),2.76),(.02,.16,.05),'EMIT_fff0d8_5',.004,2,rot=(0,0,a))
+I.torus((0,-.6,2.383),.525,.022,'rubber',40,8)
 HT=Part('A_door_top',origin=(-.52,-.6,2.60)); HT.cyl((.52,0,0),.50,.08,'cabin#8c9087',30,bev=.015); HG=hatchgear('top','z',(.52,0,-.045),-1,.16,.44); HT.torus((.52,0,-.045),.42,.018,'steel',30,8)
 with F.at(-.28,-.6,.02): pass
-with F.at(.50,-.6,.02,rz=pi/2): ladder(F,2.55,.44,'paint#c7a02c')
+with F.at(.41,-.6,.02,rz=pi/2): ladder(F,2.34,.44,'paint#c7a02c')
 # ---- cockpit furniture
 for s,sc in((-1,('SCR_d_pfd','SCR_d_nav')),(1,('SCR_d_sys','SCR_d_dock'))):
     with F.at(s*.72,2.72,.02): couch(F,'ribfab#4a4f49',stick=s>0)
@@ -89,7 +92,7 @@ with F.at(1.35,-1.35,.05): pcase(F,.62,.5,.42)
 with F.at(1.35,-1.35,.48): pcase(F,.55,.45,.3,'cabin#b9772f')
 with F.at(1.3,-2.5,.05,rz=.1): crate(F,.8,.6,.55,'cabin#8c9087')
 with F.at(1.5,-.45,.55): extinguisher(F)
-for y in(1.1,-.0,-1.9,-3.0): F.box((0,y,2.36),(.5,.5,.05),'cabin#d8d4c4',.015,2); F.box((0,y,2.33),(.4,.4,.012),'EMIT_fff0d8_6')
+for y in(1.35,.45,-1.9,-3.0): F.box((0,y,2.36),(.5,.5,.05),'cabin#d8d4c4',.015,2); F.box((0,y,2.33),(.4,.4,.012),'EMIT_fff0d8_6')
 for s in(-1,1): handrail(F,(s*1.2,2.0,2.30),(s*1.2,-3.4,2.30),(0,0,-.10)); F.tube([(s*1.62,2.0,1.95),(s*1.66,-1,1.96),(s*1.62,-3.5,1.95)],.035,'paint#8f9a90',8)
 # ---- collisions
 I.colbox((0,.5,-.08),(3.8,8.6,.2)); I.colbox((0,-.0,2.5),(3.8,7.5,.2)) if 0 else None
@@ -104,7 +107,8 @@ for o in bpy.data.objects:
 gl.hide_render=True
 if arg('ao'): bake_ao(EXT,14,1.2)
 if arg('bake'):
-    for y in(1.1,-.0,-1.9,-3.0): light((0,y,2.28),14,(1,.93,.80),.4,'AREA')
+    light((0,-.6,2.74),3,(1,.93,.82),.2,'POINT')
+    for y in(1.35,.45,-1.9,-3.0): light((0,y,2.28),14,(1,.93,.80),.4,'AREA')
     light((0,3.0,2.1),7,(1,.93,.8),.4,'AREA'); bake_lit([],IN,'d',64,(('day',1.0,False),('lamp',0.0,True)),vsamples=64,world=(1,1,1))
 if arg('shot'):
     for i,(c,l,le) in enumerate([((10,11,2.2),(0,-.2,-.5),32),((-9.5,-11,3.0),(0,0,-.4),32),((.1,-1.4,1.5),(0,4,1.0),16)]): 
