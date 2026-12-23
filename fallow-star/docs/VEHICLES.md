@@ -20,12 +20,14 @@ Press **B** in the pilot seat.
 
 Docking and landing are played out in full, because that is where the tension is. If you would rather be quick, turn on **Settings, Controls, Short sequences**.
 
+Measured on the Moon and Mars; a surprise on the way in can add some seconds.
+
 | Sequence | Full | Short |
 |---|---|---|
-| Automatic docking, from the hold point | about 3 min, with holds, slips and checks | 60 s or less |
-| Landing, from the descent staging point to touchdown | about 2 min | 104 s |
-| Lift-off to contact with the ring ship | 183 s | 110 s |
-| Contact to hard mate | 34 s | 18 s |
+| Automatic docking, from beside the ring ship to contact | 109 s, with holds and checks | 39 s |
+| Contact to hard mate | 34 to 37 s | 19 s |
+| Landing, from beside the ring ship to touchdown | 111 s | 111 s |
+| Lift-off to contact with the ring ship | 186 s | 116 s |
 | Refuelling a craft | 10 s with a countdown | the same |
 
 **The docking instrument.** On approach a panel folds out beside the pilot with a live 3D diagram: the port, your craft, the corridor and the drift. It goes through ten steps, from the first hold to equal pressure. At contact the petals ride in, the capture latches snap, the ring draws the craft on to its seals, twelve hooks close in opposite pairs, and the tunnel is filled and listened to for leaks. The same instrument shows terrain, slope and legs during a landing.
