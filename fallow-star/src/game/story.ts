@@ -36,11 +36,13 @@ export class Story {
   note(s: string) { const d = this.g.clock.earthDate().toISOString().slice(0, 10); this.log.push(`${d}  ${s}`); if (this.log.length > 120) this.log.shift(); live.log = this.log; this.g.ui?.toast(s, 'log'); }
   say(id: string, s: string, delay = 0) { this.pend.push({ t: delay, id, s }); }
   private speak(id: string, s: string) { const n = this.npc(id); const far = n.space !== this.g.p.space || n.pos.distanceTo(this.g.p.pos) > 14; this.g.ui.sub(n.name, s); audio.say(s, n.voice, far); if (!far) n.p.talking = Math.min(9, s.length * .055); }
-  go(st: string) { if (this.f.stage === st) return; this.f.stage = st; const o = this.objective(); this.g.ui?.goal(o.t, o.d); }
+  /** set by a Creative jump: the story thread is parked until it next moves on */ mute = false;
+  go(st: string) { if (this.f.stage === st) return; this.f.stage = st; this.mute = false; const o = this.objective(); this.g.ui?.goal(o.t, o.d); }
   crisis() { return Object.values(this.f.sys as Record<string, number>).some(k => k < .7); } sysBad() { const k = Object.keys(this.f.sys).find(k => this.f.sys[k] < .7); return k ? SYS[k].n : ''; } sysK(k: string) { return this.f.sys[k] ?? 1; } systems() { return Object.entries(SYS).map(([k, s]) => ({ n: s.n, k: k === 'coolant' ? this.coolant / .8 : this.f.sys[k], s: this.f.sys[k] < .7 ? s.bad : 'OK' })); }
   samplesNew() { return this.f.samples.some((s: any) => !s.done); }
   /* ---- objective text ---- */
   objective(): { t: string; d: string; at?: { s: Space; p: THREE.Vector3 } } {
+    if (this.mute) return { t: 'Free flight', d: 'The story waits where you left it. Open the Creative panel to go anywhere.' };
     const g = this.g, E = g.earth.space, A = g.la.anchors, w = (n: string, y = 1.3) => A[n] ? { s: E, p: g.la.w(A[n].clone().add(V(0, y, 0))) } : undefined, near = (id: string) => { const n = this.npc(id); return n.space && n.mode !== 'gone' ? { s: n.space, p: n.pos.clone().addScaledVector(n.up, 2.1) } : undefined; }; const W = (n: string) => g.per.anchors[n] ? { s: g.per.wspace, p: g.per.anchors[n].clone().multiplyScalar(.95) } : undefined; const D = this.f.done;
     switch (this.f.stage) {
       case 'morning': return { t: 'Morning at Harrow End', d: 'Ada is in the yard. See what she wants.', at: near('ada') };
