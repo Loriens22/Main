@@ -1,0 +1,11 @@
+import * as THREE from 'three';
+import { Engine } from './core/engine';
+import { Input } from './core/input';
+import { Player } from './core/player';
+import { Things } from './game/things';
+import { Earth } from './world/earth';
+import { loadSettings, settings } from './core/globals';
+loadSettings(); const q = new URLSearchParams(location.search); if (q.get('q')) settings.quality = q.get('q') as any;
+const c = document.getElementById('view') as HTMLCanvasElement; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'; const e = new Engine(c), input = new Input(c), player = new Player(input), things = new Things(); const earth = new Earth(e, things); e.world.add(earth.root);
+(window as any).g = { e, input, player, things, earth, THREE };
+earth.load().then(() => { player.enter(earth.space, new THREE.Vector3(0, 0, 14), 0); earth.setHour(9); earth.terrain.update(player.pos, true); (window as any).ready = true; e.onFrame = dt => { player.update(dt); player.applyCamera(e.cam, dt); const w = new THREE.Vector3(); e.cam.getWorldPosition(w); const cw = w.add(e.shift); e.rebase(cw); player.applyCamera(e.cam, dt); e.camW.copy(cw); earth.update(dt, cw, player.yaw, player); input.end(); e.render(dt); }; e.start(); });

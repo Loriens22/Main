@@ -1,0 +1,143 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'meshoptimizer';
+import { G, profile, settings } from './globals';
+const base = import.meta.env.BASE_URL;
+const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder as any);
+const tl = new THREE.TextureLoader();
+export const load = { total: 0, done: 0, on: (_: number) => { } };
+const track = <T>(p: Promise<T>) => { load.total++; return p.finally(() => { load.done++; load.on(load.done / load.total); }); };
+const texCache = new Map<string, THREE.Texture>();
+export const texLo = () => settings.texture === 'auto' ? profile().texLo : settings.texture === 'low';
+export function tex(path: string, srgb = false, repeat = true): THREE.Texture {
+  const k = path + srgb; let t = texCache.get(k); if (t) return t;
+  const p = path.startsWith('tex/') && texLo() && !path.includes('card_') ? path.replace('tex/', 'tex/lo/') : path;
+  let res: any; const pr = new Promise<void>(r => res = r); track(pr);
+  t = tl.load(base + p, () => res(), undefined, () => { console.warn('tex missing', p); res(); });
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = texLo() ? 2 : 8; t.flipY = false; texCache.set(k, t); return t;
+}
+const mats = new Map<string, THREE.MeshStandardMaterial>();
+export interface MatOpt { bake?: 'ao' | 'vert' | 'lm' | 'none'; lm?: string; group?: { value: number }; side?: THREE.Side; wind?: number; }
+const NOTEX = /^(EMIT|GLASS|PLAIN|SCR|CARD)/;
+/* ---- shader patch: tint mask, baked light, height fog, dust ---- */
+export const FOG_PARS = /*glsl*/`uniform vec3 uFogCol,uFogSun,uSunDir,uOrg;uniform vec4 uFog;varying vec3 vWPos;
+vec3 applyFog(vec3 c,vec3 wp){vec3 d=wp-cameraPosition;float L=length(d);d/=max(L,1e-3);float hf=uFog.y;float y0=cameraPosition.y+uOrg.y-uFog.z;float k=hf*d.y*L;float I=abs(k)>1e-3?(1.-exp(-k))/k:1.;float a=1.-exp(-uFog.x*L*exp(-hf*max(y0,0.))*I);a=min(a,uFog.w);float s=pow(max(dot(d,uSunDir),0.),6.);return mix(c,mix(uFogCol,uFogSun,s*.75),a);}`;
+export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.Color | null; frag?: string; fragPars?: string; vert?: string; vertPars?: string; uniforms?: any; dust?: boolean } = {}) {
+  m.fog = false; const key = [o.bake || '', o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : ''].join('|');
+  m.customProgramCacheKey = () => key;
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { uTime: G.uTime, uWind: G.uWind, uFogCol: G.uFogCol, uFogSun: G.uFogSun, uFog: G.uFog, uSunDir: G.uSunDir, uDay: G.uDay, uDust: G.uDust, uCurve: G.uCurve, uOrg: G.uOrg, uTint: { value: o.tint || new THREE.Color(1, 1, 1) }, uGrp: o.group || { value: 1 }, ...(o.uniforms || {}) });
+    const bk = o.bake || 'none'; if (bk === 'lm') { s.uniforms.lmDay = { value: tex(`lm/${o.lm}_day.webp`, false, false) }; s.uniforms.lmLamp = { value: tex(`lm/${o.lm}_lamp.webp`, false, false) }; }
+    const def = `#define BK_${bk.toUpperCase()}\n`;
+    s.vertexShader = def + s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;uniform float uTime,uCurve;uniform vec4 uWind;varying vec3 vWN;
+      #if defined(BK_AO)||defined(BK_VERT)
+      attribute vec4 aBake;varying vec3 vBk;
+      #endif
+      #ifdef BK_VERT
+      attribute vec4 aBake1;varying vec3 vBk1;
+      #endif
+      #ifdef BK_LM
+      attribute vec2 aLm;varying vec2 vLm;
+      #endif
+      ${o.vertPars || ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      #if defined(BK_AO)||defined(BK_VERT)
+      vBk=aBake.rgb;
+      #endif
+      #ifdef BK_VERT
+      vBk1=aBake1.rgb;
+      #endif
+      #ifdef BK_LM
+      vLm=aLm;
+      #endif
+      ${o.wind ? `{vec4 wp0=vec4(0.,0.,0.,1.);
+        #ifdef USE_INSTANCING
+        wp0=instanceMatrix*wp0;
+        #endif
+        wp0=modelMatrix*wp0; float hh=transformed.y;float ph=wp0.x*.21+wp0.z*.17;float g=sin(uTime*1.1+ph)*.5+sin(uTime*2.7+ph*2.3)*.25+.35;float w=uWind.z*(.4+uWind.w*g)*${o.wind.toFixed(2)};vec3 wd=vec3(uWind.x,0.,uWind.y);
+        #ifdef USE_INSTANCING
+        wd=normalize((vec4(wd,0.)*instanceMatrix).xyz+1e-5);
+        #endif
+        transformed+=wd*w*hh*hh*.12;transformed.xz+=vec2(sin(uTime*7.+position.x*9.+ph),cos(uTime*6.3+position.z*9.+ph))*w*.03*min(hh,1.5);}` : ''}
+      ${o.vert || ''}`)
+      .replace('#include <project_vertex>', `vec4 mvPosition=vec4(transformed,1.);
+      #ifdef USE_BATCHING
+      mvPosition=batchingMatrix*mvPosition;
+      #endif
+      #ifdef USE_INSTANCING
+      mvPosition=instanceMatrix*mvPosition;
+      #endif
+      vec4 wpp=modelMatrix*mvPosition; vWPos=wpp.xyz; vWN=normalize(mat3(modelMatrix)*objectNormal);
+      if(uCurve>0.){vec2 dd=wpp.xz-cameraPosition.xz;wpp.y-=dot(dd,dd)*uCurve;}
+      mvPosition=viewMatrix*wpp; gl_Position=projectionMatrix*mvPosition;`);
+    s.fragmentShader = def + s.fragmentShader.replace('#include <common>', `#include <common>\n${FOG_PARS}\nvarying vec3 vWN;uniform vec3 uTint,uDay;uniform float uGrp,uDust,uTime;
+      #if defined(BK_AO)||defined(BK_VERT)
+      varying vec3 vBk;
+      #endif
+      #ifdef BK_VERT
+      varying vec3 vBk1;
+      #endif
+      #ifdef BK_LM
+      varying vec2 vLm;uniform sampler2D lmDay,lmLamp;
+      #endif
+      ${o.fragPars || ''}`)
+      .replace('#include <map_fragment>', o.tint ? `#ifdef USE_MAP
+        vec4 tx=texture2D(map,vMapUv); diffuseColor.rgb*=tx.rgb*mix(vec3(1.),uTint,tx.a);
+      #endif` : `#include <map_fragment>`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${o.frag || ''}
+      ${o.dust === false ? '' : `{float dn=smoothstep(.35,.95,vWN.y)*uDust;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.42,.32,.20),dn*.75);}`}`)
+      .replace('#include <aomap_fragment>', `#include <aomap_fragment>
+      #ifdef BK_AO
+        float bkao=vBk.r; reflectedLight.indirectDiffuse*=bkao; reflectedLight.indirectSpecular*=mix(bkao,1.,.25); reflectedLight.directDiffuse*=mix(1.,bkao,.35);
+      #endif
+      #if defined(BK_VERT)||defined(BK_LM)
+        #ifdef BK_VERT
+        vec3 b0=vBk*vBk*4.,b1=vBk1*vBk1*4.;
+        #else
+        vec3 b0=texture2D(lmDay,vLm).rgb,b1=texture2D(lmLamp,vLm).rgb;b0*=b0*4.;b1*=b1*4.;
+        #endif
+        vec3 bk=b0*uDay+b1*uGrp; reflectedLight.indirectDiffuse=bk*material.diffuseColor; float so=clamp(dot(b0,vec3(.4))+dot(b1,vec3(.25))*uGrp,0.,1.); reflectedLight.indirectSpecular*=so;
+      #endif`)
+      .replace('#include <opaque_fragment>', `outgoingLight=applyFog(outgoingLight,vWPos);\n#include <opaque_fragment>`);
+    m.userData.shader = s;
+  };
+  return m;
+}
+export const screens = new Map<string, THREE.Texture>();
+const blackTex = new THREE.DataTexture(new Uint8Array([4, 8, 9, 255]), 1, 1); blackTex.needsUpdate = true;
+export function material(name: string, o: MatOpt = {}): THREE.MeshStandardMaterial {
+  const key = name + '|' + (o.bake || '') + '|' + (o.lm || '') + '|' + (o.group ? (o.group as any).id ||= Math.random() : '') + '|' + (o.wind || ''); let m = mats.get(key); if (m) return m;
+  const p = name.split('_'), c = (h: string) => new THREE.Color('#' + h.slice(0, 6));
+  if (name.startsWith('EMIT')) { m = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: c(p[1]), emissiveIntensity: +(p[2] || 4), roughness: 1 }); patch(m, { group: o.group, dust: false, frag: '', }); if (o.group) { m.userData.e0 = m.emissiveIntensity; m.userData.grp = o.group; } }
+  else if (name.startsWith('GLASS')) { m = new THREE.MeshPhysicalMaterial({ color: p[1] === 'water' ? 0x223330 : 0x8fa3a3, roughness: 0.04, metalness: 0, transparent: true, opacity: p[1] === 'dark' ? 0.55 : p[1] === 'water' ? .8 : 0.16, envMapIntensity: 1.4, specularIntensity: 1, side: THREE.DoubleSide, depthWrite: false }); patch(m, { dust: false }); }
+  else if (name.startsWith('PLAIN')) { m = new THREE.MeshStandardMaterial({ color: c(p[1]), roughness: +(p[2] ?? .5), metalness: +(p[3] ?? 0) }); patch(m, o); }
+  else if (name.startsWith('SCR')) { m = new THREE.MeshStandardMaterial({ color: 0x050709, roughness: .22, emissive: 0xffffff, emissiveIntensity: 1.5, emissiveMap: screens.get(name) || blackTex }); m.name = name; patch(m, { dust: false }); }
+  else if (name.startsWith('CARD')) { m = new THREE.MeshStandardMaterial({ map: tex(`tex/card_${p[1]}.webp`, true, false), alphaTest: .42, side: THREE.DoubleSide, roughness: .8 }); patch(m, { ...o, dust: false, wind: o.wind || .25 }); }
+  else {
+    const [b, t] = name.split('#'); m = new THREE.MeshStandardMaterial({ map: tex(`tex/${b}_a.webp`, true), normalMap: tex(`tex/${b}_n.webp`), roughnessMap: tex(`tex/${b}_o.webp`), roughness: 1, metalness: 1 }); m.metalnessMap = m.roughnessMap; m.normalScale.set(1, 1);
+    if (b === 'console') { m.emissiveMap = tex('tex/console_e.webp', true); m.emissive.set(0xffffff); m.emissiveIntensity = 1.6; }
+    if (['corn', 'drygrass'].includes(b)) m.side = THREE.DoubleSide;
+    patch(m, { ...o, tint: t ? c(t) : null });
+  }
+  m.name = name; mats.set(key, m); return m;
+}
+export function setScreen(name: string, t: THREE.Texture) { screens.set(name, t); mats.forEach(m => { if (m.name === name) { m.emissiveMap = t; m.needsUpdate = true; } }); }
+const models = new Map<string, Promise<THREE.Group>>();
+export interface Model { root: THREE.Group; nodes: Record<string, THREE.Object3D>; cols: THREE.Mesh[]; groups: Record<string, { value: number }>; }
+/** loads GLB, binds materials by name, splits collision meshes out */
+export async function model(name: string, o: { groupOf?: (n: string) => string | null; wind?: (n: string) => number; shadow?: boolean } = {}): Promise<Model> {
+  if (!models.has(name)) models.set(name, track(gl.loadAsync(`${base}models/${name}.glb`).then(g => g.scene as unknown as THREE.Group)));
+  const root = (await models.get(name)!).clone(true); const nodes: Record<string, THREE.Object3D> = {}, cols: THREE.Mesh[] = [], groups: Record<string, { value: number }> = {};
+  root.updateMatrixWorld(true);
+  root.traverse(n => {
+    const nm = n.name.replace(/\.\d+$/, ''); if (!n.name.match(/_\d+$/) || !(n.parent as any)?.isGroup || !nodes[n.parent!.name]) nodes[n.name] ||= n; const m = n as THREE.Mesh; if (!m.isMesh) return;
+    if (nm.startsWith('COL') || n.parent?.name.startsWith('COL')) { cols.push(m); m.visible = false; return; }
+    const own: any = { ...(n.parent?.userData || {}), ...n.userData }; const g = m.geometry;
+    if (!g.userData.prep) { g.userData.prep = 1; if (g.attributes.color) { g.setAttribute('aBake', g.attributes.color); g.deleteAttribute('color'); } if (g.attributes.color_1) { g.setAttribute('aBake1', g.attributes.color_1); g.deleteAttribute('color_1'); } if (g.attributes.uv1) { g.setAttribute('aLm', g.attributes.uv1); g.deleteAttribute('uv1'); } }
+    const host = (n.parent && (n.parent as any).isGroup && n.parent !== root && n.name.startsWith(n.parent.name)) ? n.parent.name : n.name; const gn = o.groupOf?.(host); const grp = gn ? (groups[gn] ||= { value: 1 }) : undefined;
+    const bake = own.lm && g.attributes.aLm ? 'lm' : own.lit && g.attributes.aBake1 ? 'vert' : g.attributes.aBake ? 'ao' : 'none'; const src = m.material as THREE.Material; m.material = material(src.name, { bake: NOTEX.test(src.name) && !src.name.startsWith('PLAIN') && !src.name.startsWith('CARD') ? 'none' : bake as any, lm: own.lm, group: grp, wind: o.wind?.(host) });
+    m.castShadow = o.shadow !== false && !src.name.startsWith('GLASS') && !src.name.startsWith('EMIT'); m.receiveShadow = !src.name.startsWith('GLASS'); if (src.name.startsWith('GLASS')) m.renderOrder = 5;
+  });
+  cols.forEach(c => { c.updateWorldMatrix(true, false); });
+  return { root, nodes, cols, groups };
+}
