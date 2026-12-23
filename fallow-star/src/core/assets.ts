@@ -13,7 +13,7 @@ export function tex(path: string, srgb = false, repeat = true): THREE.Texture {
   const k = path + srgb; let t = texCache.get(k); if (t) return t;
   const p = path.startsWith('tex/') && texLo() && !path.includes('card_') ? path.replace('tex/', 'tex/lo/') : path;
   let res: any; const pr = new Promise<void>(r => res = r); track(pr);
-  t = tl.load(base + p, () => res(), undefined, () => { console.warn('tex missing', p); res(); });
+  t = tl.load(base + p, () => res(), undefined, () => { console.warn('tex missing', p); /* a missing small version falls back to the full one */ if (p === path) return res(); tl.load(base + path, f => { t!.image = f.image; t!.needsUpdate = true; res(); }, undefined, () => res()); });
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = texLo() ? 2 : 8; t.flipY = false; texCache.set(k, t); return t;
 }
 const mats = new Map<string, THREE.MeshStandardMaterial>();

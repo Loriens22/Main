@@ -9,6 +9,8 @@ import { intro, endIntro } from './game/intro';
 import { audio } from './core/audio';
 import { loadSettings, settings } from './core/globals';
 import * as M from './world/earthmap';
+import * as sim from './space/sim';
+import { body } from './space/bodies';
 loadSettings(); const q = new URLSearchParams(location.search); if (q.get('q')) settings.quality = q.get('q') as any;
 const ui = new UI(document.getElementById('ui')!), W = window as any;
 const boot = async () => {
@@ -21,7 +23,7 @@ const boot = async () => {
   ui.onPlay = k => { begin(k); }; ui.onLoad = async o => { ui.loadAgain('Restoring'); try { endIntro(g); await g.restore(o); ui.menu(false); g.input.mode = 'walk'; audio.mood = 'space'; } catch (x: any) { console.error(x); ui.fail('That save could not be restored: ' + x.message); return; } ui.black(0); ui.loaded(); const w = g.story.objective(); ui.goal(w.t, w.d); };
   await new Promise(r => setTimeout(r, 200)); ui.loaded(); W.ready = true;
   const rs = sessionStorage.getItem('fallow.resume'); if (rs) { sessionStorage.removeItem('fallow.resume'); await intro(g, true); ui.loadSlot(rs); setTimeout(() => W.playing = true, 1500); return; }
-  if (q.has('play')) { ui.el.menu.classList.remove('hide'); await intro(g, true); await begin(q.get('play') === 'creative' ? 'creative' : 'story'); if (q.get('play') === 'test') { ui.panel && ui.close(); } W.playing = true; return; }
+  if (q.has('play')) { ui.el.menu.classList.remove('hide'); await intro(g, true); await begin(q.get('play') === 'creative' ? 'creative' : 'story'); if (q.get('play') === 'test') { ui.panel && ui.close(); W.dev = { ...sim, body }; } W.playing = true; return; }
   await intro(g, q.has('nointro')); ui.el.menu.classList.remove('hide');
 };
 boot().catch(e => { console.error(e); ui.fail('Something failed while loading: ' + e.message); });
