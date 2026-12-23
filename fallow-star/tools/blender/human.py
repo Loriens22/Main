@@ -122,7 +122,7 @@ class Body:
     def torso(s,x,y,z):
         q=np.clip(z,.78,1.52); cy,rx,ry=[g(q).astype(F) for g in(s.fy,s.rx,s.ry)]; u,v=np.abs(x)/rx,np.abs(y-cy)/ry; e=2.35; n=(u**e+v**e)**(1/e); d=(n-1)*np.minimum(rx,ry)*(.55+.45*np.minimum(rx/ry,1)); a=np.abs(x)
         d=smin(d,ell(a,y,z,(.074,-.070,.905),(.080,.072,.082)),.05) # seat
-        d=smin(d,ell(a,y,z,(.074,.062 if s.f else .052,1.295 if s.f else 1.315),(.066,.062,.060) if s.f else (.085,.056,.062)),.045) # chest
+        d=smin(d,ell(a,y,z,(.074,.062 if s.f else .040,1.295 if s.f else 1.325),(.066,.062,.060) if s.f else (.095,.056,.075)),.045 if s.f else .06) # chest
         d=smin(d,ell(a,y,z,(.085,-.085,1.33),(.070,.040,.090)),.05); d=smax(d,-ell(a,y,z,(0,-.142,1.18),(.020,.030,.18)),.03)
         d=smin(d,rc(a,y,z,(.036,-.036,1.492),(.160,-.026,1.408),.031*s.ar,.036*s.ar),.040)
         return d
