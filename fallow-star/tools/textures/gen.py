@@ -210,6 +210,12 @@ def skin():
 @tex
 def solar():
     n=N;X,Y=grid(n); k=6; u,v=X*k%1,Y*k%1; d=np.minimum(np.minimum(u,1-u),np.minimum(v,1-v)); g=ss(.02,.035,d); bus=1-ss(.008,.014,np.minimum(np.abs(u-.33),np.abs(u-.66))); fi=(np.sin(Y*np.pi*2*k*24)*.5+.5)**6*.25; b=noise(n,2,411,2); a=mix(col('0d1630'),col('1c2c55'),b*.6+rng(1).random(36)[(np.floor(X*k)+np.floor(Y*k)*k).astype(int)]*.4); a=mix(a,col('9aa0a8'),np.clip(bus+fi,0,1)*.7); a=mix(col('b9bbb8'),a,g); save('solar',a,g*.2,.22+.2*(1-g),.3,ns=4)
+@tex
+def hair():
+    n=512; a_=noise(n,1.6,471,2,ax=26,ay=.55); b_=noise(n,1.4,472,4,ax=60,ay=.8); h=a_*.6+b_*.4; a=flat(n,'e8e4de')*(.42+.75*h[...,None]); save('hair',a,h,.46+.2*b_,0,tint=np.ones((n,n)),ns=14)
+@tex
+def plaid():
+    n=512;X,Y=grid(n); k=5; u,v=X*k%1,Y*k%1; f=lambda t:np.clip((np.abs(t-.5)<.22)*1.+(np.abs(t-.1)<.03)*.6,0,1); A,B=f(u),f(v); wv=(np.sin((X+Y)*np.pi*2*110)*.5+.5); w=noise(n,2.7,481,2); fo=1-np.abs(noise(n,2.7,482,2)-.5)*6; a=flat(n,'e6e0d4')*(1-.36*A[...,None])*(1-.36*B[...,None]); a=a*(.82+.22*w[...,None])*(.92+.1*wv[...,None]); save('plaid',a,np.clip(fo,0,1)*.45+w*.4+wv*.02,.92,0,tint=np.ones((n,n)),ns=12)
 # ---------- console atlas ----------
 @tex
 def console():
