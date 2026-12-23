@@ -1,4 +1,4 @@
-"""Equirectangular maps for every body, evaluated as 3D noise on the sphere (no pole pinching). Earth uses Natural Earth land polygons (public domain)."""
+"""Equirectangular maps for every body, evaluated as 3D noise on the sphere (no pole pinching). Earth and the Milky Way are made at higher resolution by hires.py."""
 import numpy as np, sys, json, os, time
 from scipy import ndimage as ndi
 from PIL import Image, ImageDraw
@@ -7,7 +7,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); OUT=HERE+'/../../public/tex/pla
 lon=(np.arange(W)+.5)/W*2*np.pi-np.pi; lat=np.pi/2-(np.arange(H)+.5)/H*np.pi; LO,LA=np.meshgrid(lon,lat); X=np.cos(LA)*np.cos(LO); Y=np.sin(LA); Z=np.cos(LA)*np.sin(LO); P=np.stack([X,Y,Z]).astype(np.float32)
 _v={}
 def vol(seed):
-    if seed not in _v: r=np.random.default_rng(seed).random((24,24,24)).astype(np.float32); _v[seed]=ndi.zoom(np.pad(r,4,mode='wrap'),4,order=3)[16:-16,16:-16,16:-16]; 
+    if seed not in _v: r=np.random.default_rng(seed).random((24,24,24)).astype(np.float32); _v[seed]=ndi.zoom(r,4,order=3,mode='grid-wrap',grid_mode=True) # exactly periodic, so the lattice never shows a seam
     return _v[seed]
 def n3(p,f,seed): v=vol(seed%5); q=(p*f+seed*1.37+7.3)*4; s=v.shape[0]; return ndi.map_coordinates(v,np.mod(q,s),order=1,mode='grid-wrap')
 def fbm(f,o=6,seed=0,g=.5,p=None,ridge=False):
@@ -92,23 +92,6 @@ def tarn():
 R['tarn']=tarn
 @body
 def rime(): b=fbm(1.8,7,321,.55,warp(2,.4,325)); r=fbm(4,6,327,.55,ridge=True); a=ramp(ss(.28,.72,b),[(0,'2f5a63'),(.35,'6f9ea6'),(.7,'b9d5da'),(1,'eef6f7')]); a=mix(a,col('1f4a58'),ss(.62,.8,r)*.7); save('rime',shade(a,b*3+r*2,1.2))
-@body
-def earth():
-    j=json.load(open(HERE+'/../../node_modules/world-atlas/land-110m.json' if not os.path.exists(HERE+'/../../node_modules/world-atlas/land-50m.json') else HERE+'/../../node_modules/world-atlas/land-50m.json')); tr=j['transform']; arcs=[]
-    for a in j['arcs']: q=np.cumsum(np.array(a,float),0); arcs.append(q*tr['scale']+tr['translate'])
-    S=2; im=Image.new('L',(W*S,H*S),0); d=ImageDraw.Draw(im); pj=lambda p:[((x+180)/360*W*S,(90-y)/180*H*S) for x,y in p]
-    def ring(r): return np.concatenate([arcs[i] if i>=0 else arcs[~i][::-1] for i in r])
-    for g in j['objects']['land'].get('geometries',[j['objects']['land']]):
-        for poly in (g['arcs'] if g['type']=='MultiPolygon' else [g['arcs']]):
-            d.polygon(pj(ring(poly[0])),fill=255); [d.polygon(pj(ring(h)),fill=0) for h in poly[1:]]
-    land=np.asarray(im.resize((W,H),Image.LANCZOS),np.float32)/255; al=np.abs(LA)/(np.pi/2); n=fbm(3,7,341,.55); hu=fbm(2,6,345,.5); r=fbm(5,6,348,.55,ridge=True); dry=np.exp(-((np.abs(LA)-.42)/.16)**2)*.9+(hu-.5)*1.5; dry=dry+.55*np.exp(-(((LO-.35)/.55)**2+((LA-.40)/.17)**2))-.5*np.exp(-(((LO+1.05)/.3)**2+((LA+.07)/.2)**2))-.4*np.exp(-(((LO-.4)/.25)**2+(LA/.12)**2))
-    veg=ramp(ss(.15,.85,1-dry),[(0,'b89c6a'),(.35,'94804c'),(.6,'5f6636'),(1,'2f4524')]); cold=ss(.62,.80,al+.08*(n-.5)); veg=mix(veg,col('6e6f55'),cold*.8); veg=mix(veg,col('eef2f4'),np.clip(ss(.74,.84,al+.12*(n-.5))+ss(-1.05,-1.12,LA)+.7*ss(.72,.85,r)*ss(.3,.55,al),0,1)); veg=shade(veg,r*2+n,1.1)
-    sh=ndi.gaussian_filter(land,5,mode='wrap'); sea=mix(col('0a1e38')*np.ones((H,W,3),np.float32),col('1f5a6e'),ss(.02,.6,sh)*.8)*(.9+.2*n[...,None]); a=mix(sea,veg,ss(.35,.65,land)); a=mix(a,col('eaf1f5'),ss(1.32,1.38,LA+.1*(n-.5))*(1-land)*.95); save('earth',a)
-    q=P*np.array([1,1.8,1])[:,None,None]; w=q+.75*np.stack([fbm(2.1,5,361+i*7,p=q)-.5 for i in range(3)]); c=fbm(2.6,8,370,.6,w); b=.10*np.exp(-(LA/.10)**2)+.13*np.exp(-((np.abs(LA)-.85)/.25)**2)-.10*np.exp(-((np.abs(LA)-.42)/.16)**2); k=ss(.50,.74,c+b); Image.fromarray((k*255).astype(np.uint8)).save(OUT+'/earth_c.webp',quality=82)
-@body
-def sky():
-    # galactic glow; band along the equator of the map, rotated at runtime
-    r=np.abs(LA); core=np.exp(-((LO)/.75)**2); dust=fbm(3,7,381,.58,warp(2,.5,390)); b=np.exp(-(r/(.13+.10*core))**1.35)*(.35+.95*core)*(.55+.9*fbm(2.5,6,395,.55)); lane=ss(.50,.62,dust+.22*np.exp(-(LA/.055)**2)-.03); b=b*(1-.82*lane*np.exp(-(LA/.16)**2)); a=np.stack([b*.98,b*.86,b*.74],-1)*.75; neb=np.exp(-(r/.12)**2)*ss(.62,.8,fbm(5,5,400)); a=a+neb[...,None]*np.array([.20,.05,.08]); rg=np.random.default_rng(3); N=52000; u=rg.random(N); la=rg.normal(0,.16,N)*(1+.5*(u<.3)); lo=rg.uniform(-np.pi,np.pi,N); m=rg.random(N)**7; a[((np.pi/2-la)/np.pi*H).astype(int)%H,((lo+np.pi)/(2*np.pi)*W).astype(int)%W]+=(m*.55+.03)[:,None]*np.stack([rg.uniform(.85,1,N),rg.uniform(.85,1,N),rg.uniform(.8,1,N)],-1); save('sky',np.sqrt(np.clip(a,0,1)),q=88)
 def go(k):
     t=time.time(); 
     try: R[k](); return k+' ok %.0f'%(time.time()-t)

@@ -30,13 +30,13 @@ function decal(text: string) { const c = document.createElement('canvas'); c.wid
 /** installed by game/screens: creates a live canvas for a display the first time a model uses it */
 export const hooks = { screen: null as null | ((n: string) => THREE.Texture | null) };
 /* ---- shader patch: tint mask, baked light, height fog, dust ---- */
-export const FOG_PARS = /*glsl*/`uniform vec3 uFogCol,uFogSun,uSunDir,uOrg;uniform vec4 uFog;varying vec3 vWPos;
-vec3 applyFog(vec3 c,vec3 wp){vec3 d=wp-cameraPosition;float L=length(d);d/=max(L,1e-3);float hf=uFog.y;float y0=cameraPosition.y+uOrg.y-uFog.z;float k=hf*d.y*L;float I=abs(k)>1e-3?(1.-exp(-k))/k:1.;float a=1.-exp(-uFog.x*L*exp(-hf*max(y0,0.))*I);a=min(a,uFog.w);float s=pow(max(dot(d,uSunDir),0.),6.);return mix(c,mix(uFogCol,uFogSun,s*.75),a);}`;
+export const FOG_PARS = /*glsl*/`uniform vec3 uFogCol,uFogSun,uSunDir,uOrg;uniform vec4 uFog;uniform float uMist;varying vec3 vWPos;
+vec3 applyFog(vec3 c,vec3 wp){vec3 d=wp-cameraPosition;float L=length(d);d/=max(L,1e-3);float hf=uFog.y;float y0=cameraPosition.y+uOrg.y-uFog.z;float k=hf*d.y*L;float I=abs(k)>1e-3?(1.-exp(-k))/k:1.;float a=1.-exp(-uFog.x*L*exp(-hf*max(y0,0.))*I);a=min(a,uFog.w);a=1.-(1.-a)*exp(-uMist*L);float s=pow(max(dot(d,uSunDir),0.),6.);return mix(c,mix(uFogCol,uFogSun,s*.75),a);}`;
 export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.Color | null; frag?: string; fragPars?: string; vert?: string; vertPars?: string; uniforms?: any; dust?: boolean } = {}) {
   m.fog = false; const key = [(o.bake || '') + (o.lm === 'houseext' ? 'x' : ''), o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : '', o.leaf ? 'lf' : '', o.glass || '', (o as any).live || '', o.probe ? 'pb' : ''].join('|');
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: G.uTime, uWind: G.uWind, uFogCol: G.uFogCol, uFogSun: G.uFogSun, uFog: G.uFog, uSunDir: G.uSunDir, uSunCol: G.uSunCol, uDay: G.uDay, uDust: G.uDust, uCurve: G.uCurve, uOrg: G.uOrg, uTint: { value: o.tint || new THREE.Color(1, 1, 1) }, uGrp: o.group || { value: 1 }, ...(o.probe ? { uProbe: o.probe.v, uProbeUp: o.probe.up } : {}), ...(o.uniforms || {}) });
+    Object.assign(s.uniforms, { uTime: G.uTime, uWind: G.uWind, uFogCol: G.uFogCol, uFogSun: G.uFogSun, uFog: G.uFog, uMist: G.uMist, uSunDir: G.uSunDir, uSunCol: G.uSunCol, uDay: G.uDay, uDust: G.uDust, uCurve: G.uCurve, uOrg: G.uOrg, uTint: { value: o.tint || new THREE.Color(1, 1, 1) }, uGrp: o.group || { value: 1 }, ...(o.probe ? { uProbe: o.probe.v, uProbeUp: o.probe.up } : {}), ...(o.uniforms || {}) });
     const bk = o.bake || 'none'; if (bk === 'lm') { s.uniforms.lmDay = { value: tex(`lm/${o.lm}_day.webp`, false, false) }; s.uniforms.lmLamp = { value: tex(`lm/${o.lm}_lamp.webp`, false, false) }; }
     const def = `#define BK_${bk.toUpperCase()}\n`;
     s.vertexShader = def + s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;uniform float uTime,uCurve;uniform vec4 uWind;varying vec3 vWN;
