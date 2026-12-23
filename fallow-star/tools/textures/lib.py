@@ -5,9 +5,9 @@ from PIL import Image
 OUT=os.path.join(os.path.dirname(__file__),'../../public/tex')
 def rng(s): return np.random.default_rng(s)
 def noise(n,beta=2.0,seed=0,lo=1,hi=None,ax=1.0,ay=1.0):
-    """tileable spectral noise 0..1 ; ax/ay stretch (bigger = smoother along that axis)"""
+    """tileable spectral noise 0..1 ; ax/ay below 1 draws features out along that axis"""
     r=rng(seed); f=np.fft.fft2(r.standard_normal((n,n)))
-    ky=np.fft.fftfreq(n)[:,None]*n*ay; kx=np.fft.fftfreq(n)[None,:]*n*ax
+    ky=np.fft.fftfreq(n)[:,None]*n*ax; kx=np.fft.fftfreq(n)[None,:]*n*ay
     k=np.sqrt(kx*kx+ky*ky); k[0,0]=1e9
     a=k**(-beta/2*1.0); a[k<lo]=0
     if hi: a*=np.exp(-(k/hi)**2)

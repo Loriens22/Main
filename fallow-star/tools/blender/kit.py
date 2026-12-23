@@ -5,7 +5,7 @@ from mathutils import Vector as V, Matrix as M, Euler
 ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'../..')); TEX=ROOT+'/public/tex'; MOD=ROOT+'/raw'; LM=ROOT+'/public/lm'
 pi=math.pi; rad=math.radians
 # tile size in metres for box projection
-TILE=dict(siding=2,barnwood=2,shingle=2,planks=1.8,wood=1.1,deck=1.8,plaster=2.5,wallpaper=1.2,corrugated=1.4,paint=2.2,rubber=.6,dirt=3,gravel=2,asphalt=5,drygrass=2.5,rock=6,basalt=5,concrete=4,confloor=5,walltile=1.5,rustmetal=2,steel=1.2,darkmetal=1.4,grate=.6,rubberfloor=.6,hull=6,tps=3,quilt=1.0,ribfab=.7,cabin=1.8,foil=1.6,radiator=2,canvas=.9,suitfab=.55,cloth=.28,skin=.16,hair=.22,plaid=.55,solar=1.5,console=2.0,corn=1,bark=1.2,ice=6,sand=5)
+TILE=dict(siding=2,barnwood=2,shingle=2,planks=1.8,wood=1.1,deck=1.8,plaster=2.5,wallpaper=1.2,corrugated=1.4,paint=2.2,rubber=.6,dirt=3,gravel=2,asphalt=5,drygrass=2.5,rock=6,basalt=5,concrete=4,confloor=5,walltile=1.5,rustmetal=2,steel=1.2,darkmetal=1.4,grate=.6,rubberfloor=.6,hull=6,tps=3,quilt=1.0,ribfab=.7,cabin=1.8,foil=1.6,radiator=2,canvas=.9,suitfab=.55,cloth=.28,denim=.24,boot=.35,skin=.16,hair=.22,plaid=.55,solar=1.5,console=2.0,corn=1,bark=1.2,ice=6,sand=5)
 MATS={}; _ORI=[False]
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); _ORI[0]=False; ALLCOLS.clear() if "ALLCOLS" in globals() else None; random.seed(1)
@@ -17,7 +17,7 @@ def mat(name,tint=None,rough=None,metal=None,emit=None,es=1.0,alpha=None,col=Non
     def rgb(h): return tuple((int(h[i:i+2],16)/255)**2.2 for i in(0,2,4))+(1,)
     if name.startswith('EMIT_'):
         h=name.split('_')[1]; s=float(name.split('_')[2]) if name.count('_')>1 else 4.; b.inputs['Base Color'].default_value=(0,0,0,1); b.inputs['Emission Color'].default_value=rgb(h); b.inputs['Emission Strength'].default_value=s
-    elif name.startswith('CARD') or name.startswith('DECAL'): b.inputs['Base Color'].default_value=(.2,.25,.08,1)
+    elif name.startswith(('CARD','DECAL','HAIR','EYE','FACE')): b.inputs['Base Color'].default_value=(.2,.25,.08,1)
     elif name.startswith('GLASS'): b.inputs['Base Color'].default_value=(.02,.03,.035,1); b.inputs['Roughness'].default_value=.05; b.inputs['Alpha'].default_value=.25
     elif base.startswith('SCR'): b.inputs['Base Color'].default_value=(.01,.015,.02,1); b.inputs['Roughness'].default_value=.2; b.inputs['Emission Color'].default_value=(.25,.5,.55,1); b.inputs['Emission Strength'].default_value=.35
     elif os.path.exists(f'{TEX}/{base}_a.webp'):
@@ -317,12 +317,12 @@ def lightmap(objs,name,size=1024,samples=64,margin=6,bounces=5,emit_scale=1.0,wo
     from PIL import Image
     e=np.sqrt(np.clip(a/scale,0,1))[::-1]; os.makedirs(LM,exist_ok=True); Image.fromarray((e*255+.5).astype(np.uint8)).save(f'{LM}/{name}.webp',quality=95,method=6)
     print('LM',name,size,round(time.time()-t,1),'mean',a.mean(0).mean(0).round(3),'max',a.max().round(2),flush=True)
-def denoise(a):
+def denoise(a,m=None):
     """Open Image Denoise lightmap filter on the raw float bake, chart edges extended first so black gaps never bleed in"""
     try: import pyoidn as oi
-    except ImportError: return denoise_basic(a)
+    except ImportError: return denoise_basic(np.maximum(a,0))
     from scipy import ndimage as nd
-    a=np.ascontiguousarray(a.astype(np.float32)); m=a.max(-1)>0; d,i=nd.distance_transform_edt(~m,return_indices=True); f=np.ascontiguousarray(a[i[0],i[1]]); out=np.zeros_like(f); h,w,_=f.shape
+    a=np.ascontiguousarray(a.astype(np.float32)); m=(a.max(-1)>0) if m is None else m; a=np.maximum(a,0); d,i=nd.distance_transform_edt(~m,return_indices=True); f=np.ascontiguousarray(a[i[0],i[1]]); out=np.zeros_like(f); h,w,_=f.shape
     med=np.stack([nd.median_filter(f[...,c],5) for c in range(3)],-1); f=np.ascontiguousarray(np.minimum(f,med*4+.02))
     D=oi.Device(); D.commit(); F=oi.Filter(D,oi.OIDN_FILTER_TYPE_RT_LIGHTMAP); F.set_image(oi.OIDN_IMAGE_COLOR,f,oi.OIDN_FORMAT_FLOAT3,w,h); F.set_image(oi.OIDN_IMAGE_OUTPUT,out,oi.OIDN_FORMAT_FLOAT3,w,h); F.commit(); F.execute()
     return np.where((d<=8)[...,None],np.maximum(out,0),0)
@@ -387,15 +387,15 @@ def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vs
         bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True,scale=True,margin=margin,margin_method='FRACTION',shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT'); print('  unwrap',round(time.time()-t0,1),flush=True)
         im=bpy.data.images.new('LMB_'+name,size,size,float_buffer=True,alpha=False); im.colorspace_settings.name='Non-Color'; ms={m for o in arch for m in o.data.materials if m}
         for m in ms: n=m.node_tree.nodes.new('ShaderNodeTexImage'); n.image=im; n.name='LMB'; m.node_tree.nodes.active=n
-    bk=sc.render.bake; bk.use_pass_direct=True; bk.use_pass_indirect=True; bk.use_pass_color=False; bk.margin=4; bk.use_clear=True
+    bk=sc.render.bake; bk.use_pass_direct=True; bk.use_pass_indirect=True; bk.use_pass_color=False; bk.margin=0; bk.use_clear=False # texels start at -1, so unlit surface is never mistaken for empty map
     from PIL import Image
     for pi_,(suf,ws,lamps) in enumerate(passes):
         t=time.time(); bg.inputs[1].default_value=ws; _emis(lamps)
         for l in L: l.hide_render=not lamps
         if arch:
             for o in arch: o.data.uv_layers.active=o.data.uv_layers['LM']
-            bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in arch]; bpy.context.view_layer.objects.active=arch[0]; sc.cycles.samples=scount[pi_] if scount else samples; bk.target='IMAGE_TEXTURES'; bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'})
-            a=np.empty(size*size*im.channels,np.float32); im.pixels.foreach_get(a); a=denoise(a.reshape(size,size,-1)[...,:3]); e=np.sqrt(np.clip(a/scale,0,1))[::-1]; os.makedirs(LM,exist_ok=True); Image.fromarray((e*255+.5).astype(np.uint8)).save(f'{LM}/{name}_{suf}.webp',quality=95,method=6)
+            bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in arch]; bpy.context.view_layer.objects.active=arch[0]; sc.cycles.samples=scount[pi_] if scount else samples; bk.target='IMAGE_TEXTURES'; im.pixels.foreach_set(np.full(size*size*im.channels,-1,np.float32)); im.update(); bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'})
+            a=np.empty(size*size*im.channels,np.float32); im.pixels.foreach_get(a); a=a.reshape(size,size,-1)[...,:3]; cov=a.max(-1)>-.5; a=denoise(a,cov); print('  coverage',round(float(cov.mean()),3)); e=np.sqrt(np.clip(a/scale,0,1))[::-1]; os.makedirs(LM,exist_ok=True); Image.fromarray((e*255+.5).astype(np.uint8)).save(f'{LM}/{name}_{suf}.webp',quality=95,method=6)
             print('  LM',name,suf,round(time.time()-t,1),'mean',a.mean().round(3),'max',a.max().round(1),flush=True)
         t=time.time(); sc.cycles.samples=vsamples; bk.target='VERTEX_COLORS'
         for o in props:

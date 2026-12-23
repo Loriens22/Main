@@ -19,6 +19,11 @@ export function tex(path: string, srgb = false, repeat = true): THREE.Texture {
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 export interface MatOpt { bake?: 'ao' | 'vert' | 'lm' | 'none'; lm?: string; group?: { value: number }; side?: THREE.Side; wind?: number; leaf?: boolean; glass?: number; }
 const NOTEX = /^(EMIT|GLASS|PLAIN|SCR|CARD|DECAL)/;
+/* ---- living faces: aFw is painted in Blender (upper lids above the nose, jaw and lower lip below). uFace = blink, jaw, gaze x, gaze y ---- */
+const FACE_VP = `attribute float aFw;uniform vec4 uFace;uniform vec3 uEye;varying vec2 vEy;`;
+const FACE_V = `vEy=vec2(uv.x,1.-uv.y);if(aFw>.004){bool up=position.y>1.603;vec3 hc=up?vec3(sign(position.x)*uEye.x,uEye.y,uEye.z):vec3(0.,1.612,-.004);float an=aFw*(up?uFace.x*.80-uFace.w*.35:uFace.y*.115);vec3 q=transformed-hc;float f=-q.z,sa=sin(an),ca=cos(an);transformed=hc+vec3(q.x,q.y*ca-f*sa,-(f*ca+q.y*sa));}`;
+const FACE_F = `{float rd=vBk.g,hs=vBk.b;vec3 sk=diffuseColor.rgb;vec3 c1=sk*mix(vec3(1.),vec3(1.05,.80,.76),clamp(rd*2.,0.,1.));c1=mix(c1,uLip*(.62+.5*dot(sk,vec3(.6))/max(dot(uTint,vec3(.6)),.05)),smoothstep(.52,.95,rd)*.82);{vec2 hq=vMapUv*vec2(330.,120.);hq.x+=sin(hq.y*.35)*.8;hq.y+=fract(sin(floor(hq.x)*91.7)*437.5);float hn=fract(sin(dot(floor(hq),vec2(12.9898,78.233)))*43758.5453),hw=max(fwidth(hq.x),fwidth(hq.y));hn=mix(hn,.5,clamp(hw*1.1-.25,0.,1.));float hd=smoothstep(hn-.42,hn+.42,hs*1.32);c1=mix(c1,uHair*(.55+.5*hn)+sk*.05,hd*.94);}if(vBk.r<.012)c1*=.06;diffuseColor.rgb=c1;}`;
+const EYE_F = `{vec2 q=vEy-uFace.zw*vec2(1.,1.);float r=length(q),a=atan(q.y,q.x);float ir=.475,fb=sin(a*23.+sin(a*7.)*2.)*.5+.5,f2=sin(a*61.+r*18.)*.5+.5;vec3 w=vec3(.80,.755,.70)*(1.-.32*smoothstep(.55,1.,length(vEy)))*mix(vec3(1.),vec3(.98,.80,.74),smoothstep(.62,1.,abs(vEy.x))*.8);float vn=smoothstep(.965,1.,sin(a*9.+r*9.+sin(r*21.+a*4.)*1.7))*smoothstep(.55,.9,r);w=mix(w,vec3(.62,.25,.20),vn*.32);vec3 ic=mix(uTint*.55,uTint*1.9+.03,fb*.45+f2*.25+.3*smoothstep(.42,.2,r));ic=mix(ic,uTint*1.6+vec3(.08,.045,.01),smoothstep(.27,.19,r)*.55);ic*=1.-.80*smoothstep(ir-.09,ir,r);vec3 c=mix(ic,w,smoothstep(ir-.018,ir+.030,r));c*=smoothstep(.165,.195,r);c*=.55+.45*smoothstep(.62,.10,vEy.y);diffuseColor.rgb=c;}`;
 function decal(text: string) { const c = document.createElement('canvas'); c.width = 1024; c.height = 200; const x = c.getContext('2d')!; x.fillStyle = '#2c2925'; x.font = '600 150px "Saira Condensed",sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center'; const w = x.measureText(text).width; x.save(); x.translate(512, 106); x.scale(Math.min(1, 980 / w), 1); x.fillText(text, 0, 0); x.restore(); const d = x.getImageData(0, 0, 1024, 200); for (let i = 3; i < d.data.length; i += 4) { const q = Math.sin(i * 12.9898) * 43758.5453; if (q - Math.floor(q) < .06) d.data[i] *= .35; } x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 /** installed by game/screens: creates a live canvas for a display the first time a model uses it */
 export const hooks = { screen: null as null | ((n: string) => THREE.Texture | null) };
@@ -26,7 +31,7 @@ export const hooks = { screen: null as null | ((n: string) => THREE.Texture | nu
 export const FOG_PARS = /*glsl*/`uniform vec3 uFogCol,uFogSun,uSunDir,uOrg;uniform vec4 uFog;varying vec3 vWPos;
 vec3 applyFog(vec3 c,vec3 wp){vec3 d=wp-cameraPosition;float L=length(d);d/=max(L,1e-3);float hf=uFog.y;float y0=cameraPosition.y+uOrg.y-uFog.z;float k=hf*d.y*L;float I=abs(k)>1e-3?(1.-exp(-k))/k:1.;float a=1.-exp(-uFog.x*L*exp(-hf*max(y0,0.))*I);a=min(a,uFog.w);float s=pow(max(dot(d,uSunDir),0.),6.);return mix(c,mix(uFogCol,uFogSun,s*.75),a);}`;
 export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.Color | null; frag?: string; fragPars?: string; vert?: string; vertPars?: string; uniforms?: any; dust?: boolean } = {}) {
-  m.fog = false; const key = [o.bake || '', o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : '', o.leaf ? 'lf' : '', o.glass || ''].join('|');
+  m.fog = false; const key = [(o.bake || '') + (o.lm === 'houseext' ? 'x' : ''), o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : '', o.leaf ? 'lf' : '', o.glass || '', (o as any).live || ''].join('|');
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: G.uTime, uWind: G.uWind, uFogCol: G.uFogCol, uFogSun: G.uFogSun, uFog: G.uFog, uSunDir: G.uSunDir, uSunCol: G.uSunCol, uDay: G.uDay, uDust: G.uDust, uCurve: G.uCurve, uOrg: G.uOrg, uTint: { value: o.tint || new THREE.Color(1, 1, 1) }, uGrp: o.group || { value: 1 }, ...(o.uniforms || {}) });
@@ -97,6 +102,7 @@ export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
       #ifdef BK_AO
         float bkao=vBk.r; reflectedLight.indirectDiffuse*=bkao; reflectedLight.indirectSpecular*=mix(bkao,1.,.25); reflectedLight.directDiffuse*=mix(1.,bkao,.35);
+        ${(o as any).live === 'face' ? 'reflectedLight.indirectDiffuse*=pow(vec3(max(bkao,.02)),vec3(-.32,.02,.14));' : ''}
       #endif
       #if defined(BK_VERT)||defined(BK_LM)
         #ifdef BK_VERT
@@ -104,6 +110,7 @@ export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.
         #else
         vec3 b0=texture2D(lmDay,vLm).rgb,b1=texture2D(lmLamp,vLm).rgb;b0*=b0*4.;b1*=b1*4.;
         #endif
+        ${o.lm === 'houseext' ? '' : 'b0=mix(vec3(dot(b0,vec3(.3333))),b0,.5)*2.1;'}
         vec3 bk=b0*uDay+b1*uGrp; reflectedLight.indirectDiffuse=bk*material.diffuseColor; float so=clamp(dot(b0,vec3(.4))+dot(b1,vec3(.25))*uGrp,0.,1.); reflectedLight.indirectSpecular*=so;
       #endif`)
       .replace('#include <opaque_fragment>', `${o.leaf ? `{vec3 vd=normalize(vWPos-cameraPosition);float tl=.10+.50*pow(clamp(dot(vd,uSunDir)*.5+.5,0.,1.),3.);
@@ -112,6 +119,7 @@ tl*=.35+.65*vBk.r;
 #endif
 outgoingLight+=diffuseColor.rgb*vec3(1.3,1.18,.66)*uSunCol*tl+diffuseColor.rgb*uDay*.5;}` : ''}${o.glass ? `{vec3 gv=normalize(cameraPosition-vWPos);float gc=clamp(abs(dot(gv,normalize(vWN))),0.,1.);diffuseColor.a=clamp(${o.glass.toFixed(3)}+.06+.94*pow(1.-gc,5.),0.,1.);outgoingLight=max(applyFog(outgoingLight,vWPos)-applyFog(vec3(0.),vWPos),vec3(0.));}` : 'outgoingLight=applyFog(outgoingLight,vWPos);'}if(!(dot(outgoingLight,vec3(1.))<4e3))outgoingLight=vec3(0.);\n#include <opaque_fragment>`);
     if (o.glass) s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '');
+    if ((o as any).live === 'hair') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/gl_FrontFacing \? 1\.0 : - 1\.0/, '1.0'));
     m.userData.shader = s;
   };
   return m;
@@ -127,6 +135,13 @@ export function material(name: string, o: MatOpt = {}): THREE.MeshStandardMateri
   else if (name.startsWith('PLAIN')) { m = new THREE.MeshStandardMaterial({ color: c(p[1]), roughness: +(p[2] ?? .5), metalness: +(p[3] ?? 0) }); patch(m, o); }
   else if (name.startsWith('DECAL')) { m = new THREE.MeshStandardMaterial({ map: decal(name.slice(6)), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: .7 }); patch(m, { dust: false }); }
   else if (name.startsWith('SCR')) { if (!screens.has(name)) { const t = hooks.screen?.(name); if (t) screens.set(name, t); } m = new THREE.MeshStandardMaterial({ color: 0x050709, roughness: .22, emissive: 0xffffff, emissiveIntensity: 1.5, emissiveMap: screens.get(name) || blackTex }); m.name = name; patch(m, { dust: false }); }
+  else if (/^(FACE|EYE|HAIR)_/.test(name)) {
+    const face = { value: new THREE.Vector4() }, eye = { value: new THREE.Vector3(.0315, 1.6345, -.0765) }, u: any = { uFace: face, uEye: eye }, L: any = { ...o, bake: 'ao', dust: false, vertPars: FACE_VP, vert: FACE_V, uniforms: u };
+    if (p[0] === 'FACE') { u.uLip = { value: c(p[2]) }; u.uHair = { value: c(p[3]) }; m = new THREE.MeshStandardMaterial({ map: tex('tex/skin_a.webp', true), normalMap: tex('tex/skin_n.webp'), roughnessMap: tex('tex/skin_o.webp'), roughness: .92, metalness: 0 }); m.normalScale.set(.55, .55); patch(m, { ...L, live: 'face', tint: c(p[1]), fragPars: 'uniform vec3 uLip,uHair;varying vec2 vEy;', frag: FACE_F } as any); }
+    else if (p[0] === 'EYE') { m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .045, metalness: 0, envMapIntensity: .8 }); patch(m, { ...L, live: 'eye', tint: c(p[1]), fragPars: 'uniform vec4 uFace;varying vec2 vEy;', frag: EYE_F } as any); }
+    else { m = new THREE.MeshStandardMaterial({ map: tex('tex/card_hair.webp', true, false), color: c(p[1]), alphaTest: .5, side: THREE.DoubleSide, roughness: .52, metalness: 0 }); patch(m, { ...L, live: 'hair' } as any); }
+    m.userData.face = face; m.userData.eye = eye;
+  }
   else if (name.startsWith('CARD')) { m = new THREE.MeshStandardMaterial({ map: tex(`tex/card_${p[1]}.webp`, true, false), alphaTest: .42, side: THREE.DoubleSide, roughness: .8 }); patch(m, { ...o, dust: false, wind: o.wind || .25, leaf: true }); }
   else {
     const [b, t] = name.split('#'); m = new THREE.MeshStandardMaterial({ map: tex(`tex/${b}_a.webp`, true), normalMap: tex(`tex/${b}_n.webp`), roughnessMap: tex(`tex/${b}_o.webp`), roughness: 1, metalness: 1 }); m.metalnessMap = m.roughnessMap; m.normalScale.set(1, 1);

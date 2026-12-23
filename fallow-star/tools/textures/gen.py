@@ -1,4 +1,4 @@
-import sys; from lib import *
+import sys,math; from lib import *
 N=1024
 REG={}
 def tex(f): REG[f.__name__]=f; return f
@@ -16,11 +16,11 @@ def grain(n,seed,axis=0):
     a=noise(n,1.6,seed,2,ax=.06 if axis==0 else 1,ay=1 if axis==0 else .06); b=noise(n,.9,seed+1,8,ax=.03 if axis==0 else 1,ay=1 if axis==0 else .03); return a*.6+b*.4
 @tex
 def siding():
-    n=N;U,f,e,i,o=boards(n,14,3); g=grain(n,5); big=noise(n,2.4,6,1); fl=noise(n,1.5,7,6,ax=.35)
-    peel=ss(.60,.63,fl*.55+big*.42+g*.10+(1-ss(0,.12,f))*.05); wood=mix(col('6f675c'),col('a89c8a'),g)*(.8+.4*fine(n,8)[...,None])
-    paint=mix(col('d9d3c3'),col('c2b9a4'),big)*(.93+.12*fine(n,9)[...,None]); a=mix(paint,wood,peel)
+    n=N;U,f,e,i,o=boards(n,14,3); g=grain(n,5); big=noise(n,2.4,6,1); fl=noise(n,1.25,7,12,ax=.3)
+    q=fl*.62+big*.16+g*.14+(1-ss(0,.10,f))*.10+ss(.93,1,f)*.08; th=np.quantile(q,.945); peel=ss(th-.008,th+.012,q); wood=mix(col('6f675c'),col('a89c8a'),g)*(.8+.4*fine(n,8)[...,None])
+    paint=mix(col('dcd7ca'),col('d0c9b8'),big)*(.95+.08*fine(n,9)[...,None]); a=mix(paint,wood,peel)
     lap=f*.55; h=lap+(1-peel)*.05+g*.05*peel; dirt=ss(.0,.25,1-f)*0+ss(.80,1,f)*.35; a=a*(1-dirt[...,None]*.6)
-    st=ss(.55,.8,noise(n,1.8,11,2,ay=.12))*.25; a=mix(a,col('8a7a5e'),st)
+    chalk=noise(n,2.0,12,3,ay=.4); a*=(.96+.06*chalk)[...,None]; st=ss(.60,.9,noise(n,1.6,11,6,ay=.10))*.13; a=mix(a,col('93866c'),st)
     save('siding',a,h,.62+.25*peel+.1*fine(n,3),0,ao=1-ss(.86,1,f)*.6,ns=26)
 @tex
 def barnwood():
@@ -39,7 +39,7 @@ def shingle():
 @tex
 def planks():
     n=N;U,f,e,i,o=boards(n,12,31,stagger=True); g=grain(n,33); t=rng(5).random(200)[i]
-    a=mix(col('5a3f29'),col('8d6a48'),g*.6+t*.4)*(.85+.25*fine(n,3)[...,None]); w=ss(.5,.75,noise(n,2.4,35,1)); a=mix(a,col('9a8266'),w*.45)
+    a=mix(col('5a3d27'),col('8a6543'),g*.55+t*.45)*(.90+.16*fine(n,3)[...,None]); w=ss(.35,.85,noise(n,2.6,35,1)*.75+noise(n,1.2,36,20,ax=.12)*.25); a=mix(a,col('947658'),w*.24); sp=ss(.72,.80,noise(n,1.0,37,40)*.55+w*.45); a=mix(a,col('4a3221'),sp*.18)
     gp=ss(0,.05,e); a*=(gp*.75+.25)[...,None]; save('planks',a,gp*.4+g*.05+t*.03,.42+.28*w+.12*g,0,ao=gp*.7+.3,ns=16)
 @tex
 def wood():
@@ -51,14 +51,14 @@ def deck():
     gp=ss(0,.09,e); a*=(gp*.8+.2)[...,None]; save('deck',a,gp*.6+g*.12,.85,0,ao=gp*.8+.2,ns=22)
 @tex
 def plaster():
-    n=N;b=noise(n,2.4,51,1); f=noise(n,1.6,52,8); cr=worley(n,14,53)[0]; c=ss(0,.012,cr[1]-cr[0]+noise(n,1.8,54,4)*.0); a=mix(col('c9c0a8'),col('b3a88c'),b)*(.96+.07*fine(n,5)[...,None])
+    n=N;b=noise(n,2.4,51,1); f=noise(n,1.6,52,8); cr=worley(n,14,53)[0]; tr=noise(n,1.7,55,5,ax=.5); a=mix(col('d8d1c0'),col('cbc3b0'),b*.6+tr*.4)*(.97+.05*fine(n,5)[...,None]); hl=1-ss(.0006,.0018,np.abs(cr[1]-cr[0])+ss(.42,.5,noise(n,2.2,56,1))*.02); a*=(1-.16*hl)[...,None]
     save('plaster',a,f*.25+b*.1,.88,0,ns=7)
 @tex
 def wallpaper():
     n=N;X,Y=grid(n); a=flat(n,'b9b59c'); s=np.cos(X*np.pi*2*8); a=mix(a,col('a3a48b'),ss(.3,.5,s)*.55)
     u=(X*8%1-.5);v=((Y*8+np.floor(X*8)*.5)%1-.5); rr=np.hypot(u,v); th=np.arctan2(v,u); fl=ss(.0,.03,.17+.06*np.cos(5*th)-rr); a=mix(a,col('8d5b4a'),fl*.55); a=mix(a,col('d2c593'),ss(0,.02,.05-rr)*.7)
     lf=ss(0,.02,.07-np.abs(rr-.27)*2-np.abs(np.sin(th*2+.6))*.09); a=mix(a,col('6d7a57'),lf*.5)
-    b=noise(n,2.4,61,1); a=mix(a,col('8c7a57'),ss(.5,.85,b)*.35)*(.95+.08*fine(n,5)[...,None]); save('wallpaper',a,fine(n,6)*.1,.84,0,ns=4)
+    b=noise(n,2.4,61,1); a=mix(a,col('a2926e'),ss(.62,1.,b)*.22)*(.96+.06*fine(n,5)[...,None]); a=mix(a,flat(n,'cbc7b3'),.18); save('wallpaper',a,fine(n,6)*.1,.84,0,ns=4)
 @tex
 def corrugated():
     n=N;X,Y=grid(n); h=np.sin(X*np.pi*2*14)*.5+.5; b=noise(n,2.0,71,1,ay=.3); r=ss(.57,.72,b*.7+noise(n,1.3,72,8)*.35); sp=noise(n,.6,73,30)
@@ -135,11 +135,11 @@ def sulfur():
 @tex
 def concrete():
     n=N;X,Y=grid(n); b=noise(n,2.3,221,1); f=noise(n,1.4,222,8); u=np.minimum(X*2%1,1-X*2%1)/2; v=np.minimum(Y*1%1,1-Y%1); g=ss(.0015,.004,np.minimum(u,v)); tie=dots(n,[(.125+.25*i,.2+.6*j) for i in range(4) for j in range(2)],.011); t=ss(.8,1.05,tie)
-    pits=ss(.0,.10,worley(n,1500,223,1)[0][0]-.13*rng(3).random(1500)[worley(n,1500,223,1)[1]]*1.6); st=ss(.5,.85,noise(n,1.9,224,2,ay=.1)); a=mix(col('77746d'),col('a19d94'),b*.6+f*.4); a=mix(a,col('57534b'),st*.45); a*=(.6+.4*g)[...,None]*(.5+.5*t)[...,None]*(.75+.25*pits)[...,None]
-    save('concrete',a,g*.3+t*.4+pits*.12+f*.1,.86,0,ao=(.6+.4*g)*(.4+.6*t),ns=12)
+    wd,wi=worley(n,2600,223,1)[:2]; rr=rng(3).random(2600)**5*.0052+.0004; pits=ss(-.0004,.0008,wd[0]-rr[wi]); st=ss(.5,.85,noise(n,1.9,224,2,ay=.1)); a=mix(col('858179'),col('a29e95'),b*.6+f*.4); a=mix(a,col('67635b'),st*.30); a*=(.965+.07*noise(n,1.9,225,1,ax=.3))[...,None]; a*=(.6+.4*g)[...,None]*(.5+.5*t)[...,None]*(.62+.38*pits)[...,None]
+    save('concrete',a,g*.3+t*.4+pits*.10+f*.06,.86,0,ao=(.6+.4*g)*(.4+.6*t),ns=12)
 @tex
 def confloor():
-    n=N;b=noise(n,2.4,231,1); f=noise(n,1.4,232,6); X,Y=grid(n); g=ss(.001,.003,np.minimum(np.minimum(X,1-X),np.minimum(Y,1-Y))); st=ss(.55,.75,noise(n,1.9,233,2)); sc=scratches(n,140,234,1,.05,.4); a=mix(col('6b6a66'),col('8f8d87'),b*.6+f*.4); a=mix(a,col('45423d'),st*.5); a=a*(.5+.5*g)[...,None]+sc[...,None]*.05
+    n=N;b=noise(n,2.4,231,1); f=noise(n,1.4,232,6); X,Y=grid(n); g=ss(.001,.003,np.minimum(np.minimum(X,1-X),np.minimum(Y,1-Y))); st=ss(.5,.95,noise(n,2.1,233,2)); sc=scratches(n,140,234,1,.05,.4); a=mix(col('6b6a66'),col('8f8d87'),b*.6+f*.4); a=mix(a,col('55524c'),st*.42); a=a*(.5+.5*g)[...,None]+sc[...,None]*.05
     save('confloor',a,g*.4+f*.05,.42+.35*f+.12*st,0,ao=.5+.5*g,ns=7)
 @tex
 def walltile():
@@ -220,19 +220,36 @@ def suitfab():
     n=N;X,Y=grid(n); wv=(np.sin((X+Y)*np.pi*2*90)*.5+.5)*.5+(np.sin((X-Y)*np.pi*2*90)*.5+.5)*.5; w=noise(n,2.7,381,2); fo=1-np.abs(noise(n,2.7,382,2,ay=1.8)-.5)*6; a=flat(n,'d9d6cd')*(.86+.18*w[...,None])*(.94+.08*wv[...,None]); a=mix(a,col('9b8f7b'),ss(.6,.85,noise(n,2,383,1))*.3); save('suitfab',a,np.clip(fo,0,1)*.5+w*.5+wv*.015,.86,0,tint=np.ones((n,n)),ns=14)
 @tex
 def cloth():
-    n=512;X,Y=grid(n); wv=(np.sin((X*1+Y)*np.pi*2*100)*.5+.5); w=noise(n,2.7,391,2); fo=1-np.abs(noise(n,2.7,392,2)-.5)*6; a=flat(n,'d8d8d8')*(.8+.25*w[...,None])*(.9+.13*wv[...,None]); save('cloth',a,np.clip(fo,0,1)*.45+w*.4+wv*.02,.92,0,tint=np.ones((n,n)),ns=12)
+    n=1024;X,Y=grid(n); d=np.sin((X+Y)*np.pi*2*150)*.5+.5; th=np.sin(Y*np.pi*2*300)*.5+.5; fz=noise(n,.7,393,60); w=noise(n,2.4,391,2); sl=noise(n,1.2,394,40,ax=.08); a=flat(n,'dcdcdc')*(.86+.16*w[...,None])*(.95+.035*d[...,None]+.03*th[...,None])*(.93+.14*sl[...,None]); h=d*.10+th*.05+fz*.18+sl*.20+w*.10; save('cloth',a,h,.90+.06*fz,0,tint=np.ones((n,n)),ns=3.2)
 @tex
 def skin():
-    n=512;p=worley(n,5000,401,1)[0][0]; b=noise(n,2,402,2); a=flat(n,'e2b89c')*(.93+.1*b[...,None]); a=mix(a,col('c98570'),ss(.55,.85,b)*.35); save('skin',a,p*.25+b*.2,.52+.1*b,0,tint=np.ones((n,n))*.99,ns=3)
+    n=512;p=worley(n,5000,401,1)[0][0]; b=noise(n,2,402,2); a=flat(n,'e6d2c4')*(.92+.12*b[...,None]); a=mix(a,col('dcae9a'),ss(.55,.85,b)*.35); save('skin',a,p*.25+b*.2,.52+.1*b,0,tint=np.ones((n,n))*.99,ns=3)
 @tex
 def solar():
     n=N;X,Y=grid(n); k=6; u,v=X*k%1,Y*k%1; d=np.minimum(np.minimum(u,1-u),np.minimum(v,1-v)); g=ss(.02,.035,d); bus=1-ss(.008,.014,np.minimum(np.abs(u-.33),np.abs(u-.66))); fi=(np.sin(Y*np.pi*2*k*24)*.5+.5)**6*.25; b=noise(n,2,411,2); a=mix(col('0d1630'),col('1c2c55'),b*.6+rng(1).random(36)[(np.floor(X*k)+np.floor(Y*k)*k).astype(int)]*.4); a=mix(a,col('9aa0a8'),np.clip(bus+fi,0,1)*.7); a=mix(col('b9bbb8'),a,g); save('solar',a,g*.2,.22+.2*(1-g),.3,ns=4)
 @tex
 def hair():
-    n=512; a_=noise(n,1.6,471,2,ax=26,ay=.55); b_=noise(n,1.4,472,4,ax=60,ay=.8); h=a_*.6+b_*.4; a=flat(n,'e8e4de')*(.42+.75*h[...,None]); save('hair',a,h,.46+.2*b_,0,tint=np.ones((n,n)),ns=14)
+    n=1024; a_=noise(n,1.2,471,6,ay=.010); b_=noise(n,.8,472,30,ay=.006); c_=noise(n,2.2,473,2,ay=.25); h=np.clip(a_*.45+b_*.55,0,1); a=flat(n,'ece8e2')*(.50+.58*h[...,None])*(.84+.32*c_[...,None]); save('hair',a,h,.50+.22*b_,0,tint=np.ones((n,n)),ns=5)
 @tex
 def plaid():
-    n=512;X,Y=grid(n); k=5; u,v=X*k%1,Y*k%1; f=lambda t:np.clip((np.abs(t-.5)<.22)*1.+(np.abs(t-.1)<.03)*.6,0,1); A,B=f(u),f(v); wv=(np.sin((X+Y)*np.pi*2*110)*.5+.5); w=noise(n,2.7,481,2); fo=1-np.abs(noise(n,2.7,482,2)-.5)*6; a=flat(n,'e6e0d4')*(1-.36*A[...,None])*(1-.36*B[...,None]); a=a*(.82+.22*w[...,None])*(.92+.1*wv[...,None]); save('plaid',a,np.clip(fo,0,1)*.45+w*.4+wv*.02,.92,0,tint=np.ones((n,n)),ns=12)
+    n=1024;X,Y=grid(n); k=5; wb=noise(n,2.4,483,2)*.012-.006; u,v=(X+wb)*k%1,(Y+wb[::-1])*k%1; f=lambda t:np.clip(ss(.23,.21,np.abs(t-.5))*1.+ss(.035,.025,np.abs(t-.1))*.6,0,1); A,B=f(u),f(v); d=np.sin((X+Y)*np.pi*2*96)*.5+.5; fz=noise(n,.7,484,60); w=noise(n,2.4,481,2); a=flat(n,'e8e2d6')*(1-.38*A[...,None])*(1-.38*B[...,None]); st=ss(.012,.006,np.abs(u-.30))*.5+ss(.012,.006,np.abs(v-.30))*.5; a=mix(a,col('f2e6c8'),st*.55); a=a*(.86+.18*w[...,None])*(.97+.03*d[...,None])*(.94+.1*fz[...,None]); save('plaid',a,d*.08+fz*.40+w*.12,.94,0,tint=np.ones((n,n)),ns=3)
+@tex
+def denim():
+    n=1024;X,Y=grid(n); d=np.sin((X*1.+Y*2.)*np.pi*2*64)*.5+.5; sl=noise(n,1.,502,30,ay=.06); sw=noise(n,1.,503,30,ax=.06); w=noise(n,2.5,501,2); fd=ss(.35,.85,w); a=mix(flat(n,'b4bccb'),col('f2f4f6'),np.clip(d*.30+sl*.42+fd*.26-.24,0,1)); a=a*(.80+.30*sl[...,None])*(.92+.14*sw[...,None]); save('denim',a,d*.42+sl*.28+sw*.18,.93,0,tint=np.ones((n,n)),ns=6)
+@tex
+def boot():
+    n=512; (d0,d1),_=worley(n,2600,511,2); c=d1-d0; b=noise(n,2.2,512,2); sc=noise(n,1.5,513,6,ax=.25); cr=ss(.0,.35,c/(np.percentile(c,90)+1e-6)); s_=ss(.60,.78,sc); a=flat(n,'d4ccc4')*(.62+.30*b[...,None])*(.90+.10*cr[...,None]); a=mix(a,col('c9b79c'),s_*.34); save('boot',a,cr*.5+b*.3,np.clip(.50+.30*s_+.10*b,0,1),0,tint=np.ones((n,n)),ns=5)
+@tex
+def card_hair():
+    """four lock variants side by side: root at v=0, tapering tips at v=1"""
+    from PIL import Image
+    n=512; ss_=3; H=n*ss_; W=n//4*ss_; r=rng(531); out=np.zeros((n,n,4),np.float32); v=np.linspace(0,1,H)[:,None]; xs=(np.arange(W)+.5)[None]/W
+    for k in range(4):
+        al=np.zeros((H,W),np.float32); lu=np.full((H,W),.55,np.float32); m=(34,28,40,24)[k]
+        for i in range(m):
+            x0=r.uniform(.10,.90); x1=.5+(x0-.5)*r.uniform(.45,1.05)+r.normal(0,.04); a_=r.uniform(-.05,.05); ph=r.uniform(0,6.28); L=r.uniform(.62,1.) if i%3 else r.uniform(.40,.8); c=x0+(x1-x0)*v**1.4+a_*np.sin(v*r.uniform(3,6)+ph)-a_*math.sin(ph); w=r.uniform(.010,.026)*(1-np.clip(v/L,0,1)**2.2)*ss(-.02,.05,v)+1e-5; q=np.clip((w-np.abs(xs-c))/(1.2/W)+.5,0,1)*(v<L); t=r.uniform(.55,1.)*(.86+.14*np.clip(1-((xs-c)/w)**2,0,1)); al=np.maximum(al,q); lu=np.where(q>.45,t,lu)
+        A=al.reshape(n,ss_,W//ss_,ss_).mean((1,3)); L_=(lu*al).reshape(n,ss_,W//ss_,ss_).mean((1,3))/np.maximum(A,1e-3); L_=np.where(A>.02,L_,.72); out[:,k*n//4:(k+1)*n//4,:3]=(L_*np.linspace(.80,1.,n)[:,None])[...,None]; out[:,k*n//4:(k+1)*n//4,3]=np.clip(A,0,1)
+    Image.fromarray((np.clip(out,0,1)*255+.5).astype(np.uint8),'RGBA').save(f'{OUT}/card_hair.webp',quality=90,method=4,exact=True,alpha_quality=92)
 # ---------- console atlas ----------
 @tex
 def console():
