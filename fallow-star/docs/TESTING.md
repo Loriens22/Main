@@ -11,7 +11,7 @@ The runner needs Playwright with Chromium (`npx playwright install chromium`). I
 
 Most playthroughs drive the real game with drawing switched off, so minutes of play take seconds. They press the game's own controls and buttons. `visit`, `phone` and `phone-layout` draw everything and use real clicks, keys and touches.
 
-**Last full run: all 34 passed on the production build.**
+**Last full run: all 46 passed on the production build.**
 
 ## The fourteen acceptance paths
 
