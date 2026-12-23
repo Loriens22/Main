@@ -68,6 +68,8 @@ export class Globe {
       #endif
       #ifdef EARTH
       vec3 earthS(vec3 q,float fp){return smp(hm,q,fp).rgb;}
+      /* night lights: the 10 km satellite map only says how much light there is; towns, streets and lone farms are points down to a few hundred metres, strung along highways */
+      vec3 city(vec3 q,float L,float fp){L=max(0.,L-.012);float cl=vn(q*210.)*.5+vn(q*560.)*.3+vn(q*1500.)*.2;float D=L*(.12+1.9*smoothstep(.30,.74,cl+L*.26));float hw=smoothstep(.030,.0,abs(vn(q*300.+7.)-.5))*smoothstep(.004,.05,L);D+=hw*.16*(1.-L);vec3 o=vec3(1.,.60,.27)*(L*.006+D*D*.05);float f=1300.;for(int k=0;k<4;k++){float fd=smoothstep(1.15,.40,fp*f);vec3 x=q*f+float(k)*5.3,i=floor(x);float r=h13(i+.5),r2=h13(i+17.31);vec3 c=i+.5+(vec3(r2,fract(r2*7.31),fract(r2*41.7))-.5)*.40;vec3 e=x-c;float pt=exp(-dot(e,e)*mix(30.,12.,smoothstep(.2,1.,fp*f)));float on=step(1.-clamp(D*(k==0?.7:1.6),0.,.95),r);vec3 tint=mix(vec3(1.,.58,.24),vec3(.92,.94,1.),step(.82,fract(r2*13.7)));o+=mix(vec3(1.,.62,.29)*D*.10,tint*on*pt*(.25+2.4*r2*r2)*(.6+D*1.5),fd);f*=2.05;}return o*.62;}
       /* sharpen the 10 km coast mask with fractal detail, down to the pixel */
       float landM(float m,float s,float fp){float w=clamp(fp*170.,.02,.42);return smoothstep(.5-w,.5+w,m+s*.55*(1.-abs(m*2.-1.))+0.);}
       vec3 earthA(vec3 q,vec3 A,vec3 hs,float s,float land,float fp){float veg=clamp((A.g-max(A.r,A.b)*.80)*9.,0.,1.);vec3 L=A*(1.+s*mix(.9,.55,hs.x));float n=vn(q*140.)*.6+vn(q*620.)*.4;L*=mix(vec3(1.),mix(vec3(.80,.90,.78),vec3(1.16,1.08,.94),n),.75);
@@ -135,7 +137,7 @@ export class Globe {
           float c=cloudD(qc,fp,cg,6);vec3 qs=normalize(qc+(Sb-qc*dot(Sb,qc))/max(ndl,.18)*.0011);vec3 dg;float cs=cloudD(qs,max(fp,.0012),dg,2);col*=1.-.62*cs*smoothstep(.0,.2,ndl);
           vec3 cn=normalize(qc-(cg-dot(cg,qc)*qc)*.0030);float cl_=clamp(dot(cn,Sb)*.85+ndl*.15,0.,1.)*smoothstep(-.08,.10,ndl)*clamp(1.-(cs-c*.55)*.55,.45,1.15);vec3 cT=exp(-AC.rgb*AC.w*.05*(1./(max(ndl,0.)+.10*exp(-max(ndl,0.)*8.)+.03)-.9));
           #ifdef EARTH
-          float night=smoothstep(.06,-.10,ndl);col+=vec3(1.,.62,.28)*pow(hs.y,1.4)*(.35+1.3*vd(q*2600.).x*smoothstep(.5,.1,fp*2600.)+.65*(1.-smoothstep(.5,.1,fp*2600.)))*night*1.1;
+          float night=smoothstep(.06,-.10,ndl);if(night>.001&&hs.y>.004)col+=city(q,pow(hs.y,1.25),fp)*night;
           #endif
           col=mix(col,vec3(.86,.88,.90)*(cl_*cT*I*.92+ndl*0.)+vec3(.10,.13,.18)*I*max(ndl+.08,0.)*.55,c*.96);}
          #endif
@@ -150,7 +152,7 @@ export class Globe {
          col=col*Tt+sc;al=al+(1.-al)*(1.-dot(Tt,vec3(.333)));}}}
        #endif
        #ifdef EARTH
-       if(b>0.||nr>.5){float r0=(b>0.?length(per):L)-1.;vec3 pn=normalize(b>0.?-per:-C);float nt=smoothstep(.12,-.12,dot(pn,S));float gl=hit>.5?0.:exp(-pow((r0-.0142)/.0016,2.))+.35*smoothstep(-.002,.013,r0)*smoothstep(.0142,.013,r0);col+=vec3(.42,.80,.30)*gl*nt*.010;}
+       if(b>0.||nr>.5){float r0=(b>0.?length(per):L)-1.;vec3 pn=normalize(b>0.?-per:-C);float nt=smoothstep(.12,-.12,dot(pn,S));float gl=hit>.5?0.:exp(-pow((r0-.0142)/.0016,2.))+.35*smoothstep(-.002,.013,r0)*smoothstep(.0142,.013,r0);col+=vec3(.50,.66,.38)*gl*nt*.0065;}
        #endif
        #ifdef RING
        {vec3 N=transpose(M)*vec3(0.,1.,0.);float dn=dot(d,N);float tr=dot(C,N)/dn;if(tr>0.&&(hit<.5||tr<t)){vec3 p=d*tr-C;vec4 r=ring(p);if(r.a>0.){vec2 sd=ss2(p,S,1.);float lit=(sd.x<1e8&&sd.x>0.)?.02:1.;float side=dot(S,N)*dot(-d,N)>0.?1.:.42;vec3 c=r.rgb*I*.62*lit*side*(.35+.65*abs(dot(S,N))+.2);col=mix(col,c,r.a);al=al+(1.-al)*r.a;}}}
