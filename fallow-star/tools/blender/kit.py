@@ -315,9 +315,18 @@ def lightmap(objs,name,size=1024,samples=64,margin=6,bounces=5,emit_scale=1.0,wo
     for m in ms: m.node_tree.nodes.remove(m.node_tree.nodes['LMB'])
     for o in objs: o.data.uv_layers.active=o.data.uv_layers[0]; o.data.uv_layers[0].active_render=True
     from PIL import Image
-    e=np.sqrt(np.clip(a/scale,0,1))[::-1]; os.makedirs(LM,exist_ok=True); Image.fromarray((e*255+.5).astype(np.uint8)).save(f'{LM}/{name}.webp',quality=90,method=4)
+    e=np.sqrt(np.clip(a/scale,0,1))[::-1]; os.makedirs(LM,exist_ok=True); Image.fromarray((e*255+.5).astype(np.uint8)).save(f'{LM}/{name}.webp',quality=95,method=6)
     print('LM',name,size,round(time.time()-t,1),'mean',a.mean(0).mean(0).round(3),'max',a.max().round(2),flush=True)
 def denoise(a):
+    """Open Image Denoise lightmap filter on the raw float bake, chart edges extended first so black gaps never bleed in"""
+    try: import pyoidn as oi
+    except ImportError: return denoise_basic(a)
+    from scipy import ndimage as nd
+    a=np.ascontiguousarray(a.astype(np.float32)); m=a.max(-1)>0; d,i=nd.distance_transform_edt(~m,return_indices=True); f=np.ascontiguousarray(a[i[0],i[1]]); out=np.zeros_like(f); h,w,_=f.shape
+    med=np.stack([nd.median_filter(f[...,c],5) for c in range(3)],-1); f=np.ascontiguousarray(np.minimum(f,med*4+.02))
+    D=oi.Device(); D.commit(); F=oi.Filter(D,oi.OIDN_FILTER_TYPE_RT_LIGHTMAP); F.set_image(oi.OIDN_IMAGE_COLOR,f,oi.OIDN_FORMAT_FLOAT3,w,h); F.set_image(oi.OIDN_IMAGE_OUTPUT,out,oi.OIDN_FORMAT_FLOAT3,w,h); F.commit(); F.execute()
+    return np.where((d<=8)[...,None],np.maximum(out,0),0)
+def denoise_basic(a):
     """edge-preserving: 3x3 median on fireflies then small bilateral in log space"""
     from scipy import ndimage as ndi
     l=np.log1p(a*8); med=np.stack([ndi.median_filter(l[...,c],3) for c in range(3)],-1); l=np.where(np.abs(l-med)>.25,med,l); g=l.mean(-1); acc=np.zeros_like(l); wt=np.zeros(g.shape)
@@ -386,7 +395,7 @@ def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vs
         if arch:
             for o in arch: o.data.uv_layers.active=o.data.uv_layers['LM']
             bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in arch]; bpy.context.view_layer.objects.active=arch[0]; sc.cycles.samples=scount[pi_] if scount else samples; bk.target='IMAGE_TEXTURES'; bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'})
-            a=np.empty(size*size*im.channels,np.float32); im.pixels.foreach_get(a); a=denoise(a.reshape(size,size,-1)[...,:3]); e=np.sqrt(np.clip(a/scale,0,1))[::-1]; os.makedirs(LM,exist_ok=True); Image.fromarray((e*255+.5).astype(np.uint8)).save(f'{LM}/{name}_{suf}.webp',quality=90,method=4)
+            a=np.empty(size*size*im.channels,np.float32); im.pixels.foreach_get(a); a=denoise(a.reshape(size,size,-1)[...,:3]); e=np.sqrt(np.clip(a/scale,0,1))[::-1]; os.makedirs(LM,exist_ok=True); Image.fromarray((e*255+.5).astype(np.uint8)).save(f'{LM}/{name}_{suf}.webp',quality=95,method=6)
             print('  LM',name,suf,round(time.time()-t,1),'mean',a.mean().round(3),'max',a.max().round(1),flush=True)
         t=time.time(); sc.cycles.samples=vsamples; bk.target='VERTEX_COLORS'
         for o in props:

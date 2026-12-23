@@ -185,10 +185,27 @@ def ribfab():
     n=N;X,Y=grid(n); k=16; r=np.abs(np.sin(Y*np.pi*k))**.5; w=noise(n,2.6,331,2,ax=.4); wv=fine(n,332,.2,140); a=flat(n,'d6d2cb')*(.45+.6*r[...,None])*(.88+.2*w[...,None])*(.92+.12*wv[...,None]); wear=ss(.55,.8,noise(n,2,333,2)); a=mix(a,a*1.35,wear*.4); save('ribfab',a,r+w*.2+wv*.008,.6+.15*wear,0,ao=.3+.7*r,tint=np.ones((n,n)),ns=22)
 @tex
 def cabin():
-    """powder-coated interior panel, tintable; seams, quarter-turn fasteners, scuffs"""
-    n=N;D,I,R=panels(n,341,4,.2); g=ss(.0012,.0035,D); pts=[(x+a,y+b) for (x,y,w,h) in R for a in(.022,w-.022) for b in(.022,h-.022)]; q=dots(n,pts,.0085); s=1-ss(.85,1.05,q); sl=(1-ss(.1,.2,np.abs(q-0)*1))*0; orange=noise(n,.5,342,60); t=rng(343).random(len(R))[I]; sc=scratches(n,130,344,1,.01,.09); w=ss(.62,.74,noise(n,1.6,345,4)*.6+noise(n,2.2,346,1)*.45)
-    a=flat(n,'e4e2da')*(.92+.09*t[...,None])*(.4+.6*g[...,None]); a=mix(a,col('8c8a84'),s*.8); a=mix(a,col('77736a'),np.clip(sc*.5+w*.35,0,1)); ring=ss(.95,1.05,q)*(1-ss(1.15,1.35,q)); a*=(1-.45*ring)[...,None]
-    save('cabin',a,g*.4+s*.12+orange*.035-ring*.1,.5+.15*orange+.12*w,.0+.6*s,ao=.5+.5*g,tint=1-np.clip(s+sc*.4,0,1),ns=10)
+    """powder-coated interior closeout panels, tintable: rounded recessed seams, small flush quarter-turn fasteners, a wiring raceway, vents and printed labels"""
+    n=N;X,Y=grid(n); R=[(0,0,.5,.42),(.5,0,.25,.42),(.75,0,.25,.42),(0,.42,1,.075),(0,.495,.25,.505),(.25,.495,.5,.505),(.75,.495,.25,.505)]; g=np.zeros((n,n)); t=np.zeros((n,n)); ed=np.ones((n,n)); rd=.016; tn=rng(343).random(len(R))
+    for k,(x,y,w,h) in enumerate(R):
+        px=np.abs((X-x-w/2+.5)%1-.5)-(w/2-.0022-rd) if w<1 else np.full((n,n),-1.); py=np.abs((Y-y-h/2+.5)%1-.5)-(h/2-.0022-rd); d=-(np.hypot(np.maximum(px,0),np.maximum(py,0))+np.minimum(np.maximum(px,py),0)-rd); m=d>0; g=np.maximum(g,ss(0,.0022,d)); t[m]=tn[k]; ed[m]=np.minimum(d[m],1)
+    pts=[]
+    for x,y,w,h in R:
+        if w>=1: pts+=[(q,y+h/2) for q in np.arange(.0625,1,.125)]; continue
+        a=.02; xs=np.linspace(x+a,x+w-a,2 if w<.3 else 4); ys=np.linspace(y+a,y+h-a,3); pts+=[(u,v) for u in(x+a,x+w-a) for v in ys]+[(u,v) for v in(y+a,y+h-a) for u in xs[1:-1]]
+    q=dots(n,pts,.0042); s=1-ss(.8,1.05,q); ring=ss(.95,1.1,q)*(1-ss(1.2,1.6,q))
+    slot=np.zeros((n,n))
+    for v in np.linspace(.62,.72,7): slot=np.maximum(slot,(1-ss(.0030,.0046,np.abs(Y-v)))*(1-ss(.066,.070,np.abs(X-.875))))
+    ink=np.zeros((n,n)); r=rng(347)
+    for lx,ly,lw in((.045,.045,.10),(.30,.54,.13),(.79,.05,.08),(.545,.36,.09)):
+        for ln in range(3):
+            x0=lx
+            while x0<lx+lw*(1-.22*ln): 
+                wd=r.uniform(.004,.016); ink=np.maximum(ink,((X>x0)&(X<x0+wd)&(np.abs(Y-ly-ln*.0105)<(.0030 if ln else .0042))).astype(float)); x0+=wd+.0045
+    ink=blur(ink,.6)*(.75+.25*noise(n,.6,348,30)); orange=noise(n,.5,342,60); soft=noise(n,2.4,345,1); sc=blur(scratches(n,46,344,1,.008,.05),.5); hand=ss(.60,.80,noise(n,2.0,346,2))*ss(.0,.05,ed)
+    chip=ss(.66,.72,noise(n,1.1,349,16))*(1-ss(.0015,.006,ed))*g
+    a=flat(n,'e6e4dd')*(.955+.045*t[...,None])*(.975+.03*soft[...,None])*(.34+.66*g[...,None]); a=mix(a,col('9a988f'),s*.75); a=mix(a,col('a9a69c'),np.clip(sc*.35+hand*.10,0,1)); a*=(1-.34*ring)[...,None]; a=mix(a,col('1c1d1c'),slot*.9); a=mix(a,col('3a3c3b'),ink*.72); a=mix(a,col('8b8a86'),chip*.6)
+    save('cabin',a,g*.34+s*.05+orange*.012-ring*.06-slot*.35,.50+.10*orange+.06*soft-.10*hand+.25*slot,.0+.55*s+.4*chip,ao=(.55+.45*g)*(1-.6*slot),tint=1-np.clip(s+slot+ink+chip*.7,0,1),ns=12)
 @tex
 def foil():
     n=N;d,i=worley(n,240,351,2); r=rng(352); th=r.random(240)[i]*6.28; m=r.random(240)[i]; X,Y=grid(n); p=(np.cos(th)*X+np.sin(th)*Y); w=noise(n,1.5,353,5); h=np.abs(np.sin(p*70+w*7))*.25*m+w*.6+d[0]*.3; a=mix(col('b7793f'),col('e8b06f'),w*.7+m*.3); save('foil',a,h,.24+.14*m,.95,ns=26)

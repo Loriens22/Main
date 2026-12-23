@@ -25,7 +25,7 @@ export class Perennial {
   }
   portDir(i: number) { const p = this.anchors['port' + i]; return V(p.x, p.y, 0).normalize(); }
   /** axis along the orbit normal: a spinning wheel keeps its axis fixed in inertial space */
-  align() { if (this.nav.k === 'orbit') { const n = orbitNormal(this.nav as Orbit); basisQ(n, V(1, .2, .1), this.q); } }
+  align() { if (this.nav.k === 'orbit') { const n = orbitNormal(this.nav as Orbit); basisQ(n, V(1, .2, .1), this.q); } else if (this.nav.k === 'hold') { const o = this.nav.o; basisQ(V(-o[0], -o[1], -o[2]), V(.25, 1, .1), this.q); } }
   state(t: number) { const s = navState(this.nav, t, this.st); return s; }
   modAt(p: THREE.Vector3) { const r = Math.hypot(p.x, p.y); if (r < 6) return p.z < -5.1 ? 'node' : 'hub'; const a = Math.atan2(p.x, -p.y); const k = ((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8; return MODULES[k]; }
   /** interior rooms are only submitted near the viewer; the hull only when it can be seen */

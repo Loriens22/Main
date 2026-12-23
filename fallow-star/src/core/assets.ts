@@ -17,7 +17,7 @@ export function tex(path: string, srgb = false, repeat = true): THREE.Texture {
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = texLo() ? 2 : 8; t.flipY = false; texCache.set(k, t); return t;
 }
 const mats = new Map<string, THREE.MeshStandardMaterial>();
-export interface MatOpt { bake?: 'ao' | 'vert' | 'lm' | 'none'; lm?: string; group?: { value: number }; side?: THREE.Side; wind?: number; leaf?: boolean; }
+export interface MatOpt { bake?: 'ao' | 'vert' | 'lm' | 'none'; lm?: string; group?: { value: number }; side?: THREE.Side; wind?: number; leaf?: boolean; glass?: number; }
 const NOTEX = /^(EMIT|GLASS|PLAIN|SCR|CARD|DECAL)/;
 function decal(text: string) { const c = document.createElement('canvas'); c.width = 1024; c.height = 200; const x = c.getContext('2d')!; x.fillStyle = '#2c2925'; x.font = '600 150px "Saira Condensed",sans-serif'; x.textBaseline = 'middle'; x.textAlign = 'center'; const w = x.measureText(text).width; x.save(); x.translate(512, 106); x.scale(Math.min(1, 980 / w), 1); x.fillText(text, 0, 0); x.restore(); const d = x.getImageData(0, 0, 1024, 200); for (let i = 3; i < d.data.length; i += 4) { const q = Math.sin(i * 12.9898) * 43758.5453; if (q - Math.floor(q) < .06) d.data[i] *= .35; } x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
 /** installed by game/screens: creates a live canvas for a display the first time a model uses it */
@@ -26,7 +26,7 @@ export const hooks = { screen: null as null | ((n: string) => THREE.Texture | nu
 export const FOG_PARS = /*glsl*/`uniform vec3 uFogCol,uFogSun,uSunDir,uOrg;uniform vec4 uFog;varying vec3 vWPos;
 vec3 applyFog(vec3 c,vec3 wp){vec3 d=wp-cameraPosition;float L=length(d);d/=max(L,1e-3);float hf=uFog.y;float y0=cameraPosition.y+uOrg.y-uFog.z;float k=hf*d.y*L;float I=abs(k)>1e-3?(1.-exp(-k))/k:1.;float a=1.-exp(-uFog.x*L*exp(-hf*max(y0,0.))*I);a=min(a,uFog.w);float s=pow(max(dot(d,uSunDir),0.),6.);return mix(c,mix(uFogCol,uFogSun,s*.75),a);}`;
 export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.Color | null; frag?: string; fragPars?: string; vert?: string; vertPars?: string; uniforms?: any; dust?: boolean } = {}) {
-  m.fog = false; const key = [o.bake || '', o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : '', o.leaf ? 'lf' : ''].join('|');
+  m.fog = false; const key = [o.bake || '', o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : '', o.leaf ? 'lf' : '', o.glass || ''].join('|');
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: G.uTime, uWind: G.uWind, uFogCol: G.uFogCol, uFogSun: G.uFogSun, uFog: G.uFog, uSunDir: G.uSunDir, uSunCol: G.uSunCol, uDay: G.uDay, uDust: G.uDust, uCurve: G.uCurve, uOrg: G.uOrg, uTint: { value: o.tint || new THREE.Color(1, 1, 1) }, uGrp: o.group || { value: 1 }, ...(o.uniforms || {}) });
@@ -110,7 +110,8 @@ export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.
 #ifdef BK_AO
 tl*=.35+.65*vBk.r;
 #endif
-outgoingLight+=diffuseColor.rgb*vec3(1.3,1.18,.66)*uSunCol*tl+diffuseColor.rgb*uDay*.5;}` : ''}outgoingLight=applyFog(outgoingLight,vWPos);if(!(dot(outgoingLight,vec3(1.))<4e3))outgoingLight=vec3(0.);\n#include <opaque_fragment>`);
+outgoingLight+=diffuseColor.rgb*vec3(1.3,1.18,.66)*uSunCol*tl+diffuseColor.rgb*uDay*.5;}` : ''}${o.glass ? `{vec3 gv=normalize(cameraPosition-vWPos);float gc=clamp(abs(dot(gv,normalize(vWN))),0.,1.);diffuseColor.a=clamp(${o.glass.toFixed(3)}+.06+.94*pow(1.-gc,5.),0.,1.);outgoingLight=max(applyFog(outgoingLight,vWPos)-applyFog(vec3(0.),vWPos),vec3(0.));}` : 'outgoingLight=applyFog(outgoingLight,vWPos);'}if(!(dot(outgoingLight,vec3(1.))<4e3))outgoingLight=vec3(0.);\n#include <opaque_fragment>`);
+    if (o.glass) s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '');
     m.userData.shader = s;
   };
   return m;
@@ -122,7 +123,7 @@ export function material(name: string, o: MatOpt = {}): THREE.MeshStandardMateri
   const key = name + '|' + (o.bake || '') + '|' + (o.lm || '') + '|' + (o.group ? (o.group as any).id ||= Math.random() : '') + '|' + (o.wind || ''); let m = mats.get(key); if (m) return m;
   const p = name.split('_'), c = (h: string) => new THREE.Color('#' + h.slice(0, 6));
   if (name.startsWith('EMIT')) { m = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: c(p[1]), emissiveIntensity: +(p[2] || 4), roughness: 1 }); patch(m, { group: o.group, dust: false, frag: '', }); if (o.group) { m.userData.e0 = m.emissiveIntensity; m.userData.grp = o.group; } }
-  else if (name.startsWith('GLASS')) { m = new THREE.MeshPhysicalMaterial({ color: p[1] === 'water' ? 0x223330 : 0x8fa3a3, roughness: 0.04, metalness: 0, transparent: true, opacity: p[1] === 'dark' ? 0.55 : p[1] === 'water' ? .8 : 0.16, envMapIntensity: 1.4, specularIntensity: 1, side: THREE.DoubleSide, depthWrite: false }); patch(m, { dust: false }); }
+  else if (name.startsWith('GLASS')) { if (p[1] === 'water') { m = new THREE.MeshPhysicalMaterial({ color: 0x223330, roughness: .04, metalness: 0, transparent: true, opacity: .8, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false }); patch(m, { dust: false }); } else { m = new THREE.MeshStandardMaterial({ color: 0x050707, roughness: .05, metalness: 0, transparent: true, premultipliedAlpha: true, envMapIntensity: 1.25, side: THREE.DoubleSide, depthWrite: false }); patch(m, { dust: false, glass: p[1] === 'dark' ? .5 : .02 }); } }
   else if (name.startsWith('PLAIN')) { m = new THREE.MeshStandardMaterial({ color: c(p[1]), roughness: +(p[2] ?? .5), metalness: +(p[3] ?? 0) }); patch(m, o); }
   else if (name.startsWith('DECAL')) { m = new THREE.MeshStandardMaterial({ map: decal(name.slice(6)), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: .7 }); patch(m, { dust: false }); }
   else if (name.startsWith('SCR')) { if (!screens.has(name)) { const t = hooks.screen?.(name); if (t) screens.set(name, t); } m = new THREE.MeshStandardMaterial({ color: 0x050709, roughness: .22, emissive: 0xffffff, emissiveIntensity: 1.5, emissiveMap: screens.get(name) || blackTex }); m.name = name; patch(m, { dust: false }); }

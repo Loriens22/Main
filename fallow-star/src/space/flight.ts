@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Body } from './bodies';
-import { V, St, Q3, Path, gravAt, Frame } from './sim';
+import { V, St, Q3, Path, gravAt, Frame, pace } from './sim';
 import { Craft, Plume } from './craft';
 import type { Perennial } from './perennial';
 import { clamp, smooth } from '../core/globals';
@@ -19,13 +19,13 @@ export function undockPath(per: Perennial, ps: PerSt, c: Craft, port: number, t0
 /** closes on PERENNIAL from the current orbit */
 export function rendezvous(per: Perennial, ps: PerSt, c: Craft, port: number, t0: number, b: Body, T = 40): Path { const qi = per.q.clone().invert(), s0 = ps(t0), r0 = c.r.clone().sub(s0.r).applyQuaternion(qi), v0 = c.v.clone().sub(s0.v).applyQuaternion(qi); const S = standoff(per, port, c); const D = r0.length(); const TT = clamp(12 + Math.sqrt(D) * .5, 16, T); return rel(b, ps, per.q, t0, [{ q: new Q3(TT, r0, v0, Z, S, Z, Z), T: TT }], 'hop', s => s < TT * .5 ? 'Closing burn' : 'Braking'); }
 /** climbs from wherever the craft is to a circular orbit at radius R along its current heading */
-export function insertion(b: Body, t0: number, c: Craft, F: Frame, R: number, T = 64): Path {
+export function insertion(b: Body, t0: number, c: Craft, F: Frame, R: number, T = Math.max(64, Math.sqrt(b.GM * 1e9 / R) / 20)): Path {
   const r0 = c.r.clone(), v0 = c.v.clone(), u = r0.clone().normalize(); const axis = V(0, 1, 0).applyQuaternion(F.qi); void axis; let n = V().crossVectors(u, V().crossVectors(F.w.lengthSq() > 0 ? F.w : V(0, 1, 0), u)).normalize(); if (n.lengthSq() < .5) n = V(0, 0, 1).cross(u).normalize(); const e = V().crossVectors(n, u).normalize(); const vc = Math.sqrt(b.GM * 1e9 / R), th = vc * T * .46 / R, wz = vc / R; const g0 = gravAt(b, r0); void g0; const rad = new Q3(T, V(r0.length(), 0, 0), V(v0.dot(u), v0.dot(e) / r0.length(), 0), Z, V(R, th, 0), V(0, wz, 0), Z); const nn = v0.dot(n); const lat = new Q3(T, Z, V(nn, 0, 0), Z, Z, Z, Z); const p = V(), v = V(), a = V(), f = V();
-  return { T, b, kind: 'hop', phase: s => s < T * .3 ? 'Climb out' : 'Orbital insertion burn', st: (s, o) => { rad.p(s, p); rad.v(s, v); lat.p(s, a); lat.v(s, f); const cs = Math.cos(p.y), sn = Math.sin(p.y); const er = u.clone().multiplyScalar(cs).addScaledVector(e, sn), et = e.clone().multiplyScalar(cs).addScaledVector(u, -sn); o.r.copy(er).multiplyScalar(p.x).addScaledVector(n, a.x); o.v.copy(er).multiplyScalar(v.x).addScaledVector(et, p.x * v.y).addScaledVector(n, f.x); return o; } };
+  return { T, b, kind: 'hop', rate: pace(T, 8, 8, 64), phase: s => s < T * .3 ? 'Climb out' : 'Orbital insertion burn', st: (s, o) => { rad.p(s, p); rad.v(s, v); lat.p(s, a); lat.v(s, f); const cs = Math.cos(p.y), sn = Math.sin(p.y); const er = u.clone().multiplyScalar(cs).addScaledVector(e, sn), et = e.clone().multiplyScalar(cs).addScaledVector(u, -sn); o.r.copy(er).multiplyScalar(p.x).addScaledVector(n, a.x); o.v.copy(er).multiplyScalar(v.x).addScaledVector(et, p.x * v.y).addScaledVector(n, f.x); return o; } };
 }
 /* ---- PLOUGHMAN: two chemical stages under KESTREL 1 ---- */
 export interface Stage { name: string; dry: number; fuel: number; cap: number; thrust: number; ve: number; }
-export const STAGES = (): Stage[] => [{ name: 'Stage one', dry: 24e3, fuel: 300e3, cap: 300e3, thrust: 1.15e7, ve: 3300 }, { name: 'Stage two', dry: 8e3, fuel: 60e3, cap: 60e3, thrust: 3.1e6, ve: 4400 }];
+export const STAGES = (): Stage[] => [{ name: 'Stage one', dry: 24e3, fuel: 300e3, cap: 300e3, thrust: 7.2e6, ve: 3300 }, { name: 'Stage two', dry: 8e3, fuel: 60e3, cap: 60e3, thrust: 1.35e6, ve: 4400 }];
 export class Rocket {
   g = new THREE.Group(); p1: Plume; p2: Plume; debris: { o: THREE.Object3D; r: THREE.Vector3; v: THREE.Vector3; q: THREE.Quaternion; w: THREE.Vector3; t: number }[] = []; onSep: ((n: number) => void) | null = null; big: Plume;
   constructor(public c: Craft, public s1: THREE.Object3D, public s2: THREE.Object3D, public adp: THREE.Object3D, mount: THREE.Quaternion, off: number) { this.g.position.set(0, 0, off); this.g.quaternion.copy(mount).invert(); this.g.add(s1, s2, adp); c.root.add(this.g); this.p1 = new Plume(s1, V(0, -1.6, 0), V(0, -1, 0), 2.3, 0xffb879); this.big = new Plume(s1, V(0, -1.6, 0), V(0, -1, 0), 1.2, 0xffe6c0); this.p2 = new Plume(s2, V(0, 21.2, 0), V(0, -1, 0), 1.0, 0xbcd0ff); c.stages = STAGES(); c.stacked = true; }

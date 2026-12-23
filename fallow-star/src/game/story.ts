@@ -68,7 +68,7 @@ export class Story {
   private show(id: string) { const n = this.who!, N = TALK[n.id].n[id]; if (!N) { this.endTalk(); return; } const s = typeof N.s === 'function' ? N.s(this) : N.s; n.p.talking = Math.min(9, s.length * .055); audio.say(s, n.voice); N.e?.(this); const c = (N.c || [['Goodbye.', null]]).filter(c => !c[3] || c[3](this)); this.g.ui.dialog(n.name, n.role, s, c.map(c => ({ t: c[0], f: () => { audio.play('ui'); c[2]?.(this); if (c[1]) this.show(c[1]); else this.endTalk(); } }))); }
   endTalk() { this.who = null; this.g.ui.endDialog(); try { speechSynthesis?.cancel(); } catch { } }
   /* ---- people: scripts ---- */
-  script(n: Npc, k: string, g: Gen | null) { if (g) this.sc.set(n.id, { k, g }); else this.sc.delete(n.id); }
+  script(n: Npc, k: string, g: Gen | null) { if (g) { if (n.mode === 'follow') n.mode = 'idle'; this.sc.set(n.id, { k, g }); } else this.sc.delete(n.id); }
   *walk(n: Npc, to: THREE.Vector3, G?: NavGraph | null, sp = 1.35): Gen { const g = G === undefined ? this.g.graphs.get(n.space!) || null : G; n.goto(g, to, undefined, sp); let t = 0; while (n.mode === 'goto' && t < 400) t += yield; }
   *hold(s: number): Gen { let t = 0; while (t < s) t += yield; }
   private hour() { return (this.g.clock.ship / 3600 + 8) % 24; }
@@ -79,8 +79,12 @@ export class Story {
   /** Voss: goes about the ship like anyone else, and acts only when nobody can see it */
   *agent(n: Npc): Gen {
     while (true) {
-      yield* this.act(n); if (Math.random() < .5) yield* this.act(n); if (this.sabT > 0 || ['ally', 'restricted', 'removed'].includes(this.f.leland) || this.g.per.nav.k === 'gate') continue; const open = Object.keys(SYS).filter(k => ['power', 'coolant', 'feed', 'nav', 'vault'].includes(k) && this.f.sys[k] > .9); if (!open.length) continue; const wt: Record<string, number> = { nav: this.g.per.nav.k === 'orbit' ? 3 : 1, power: 2, coolant: 2, feed: 1.4, vault: this.f.assay ? .5 : 1.6 }; let r = Math.random() * open.reduce((a, k) => a + wt[k], 0), tgt = open[0]; for (const k of open) { r -= wt[k]; if (r <= 0) { tgt = k; break; } } const at = this.g.per.anchors[SYS[tgt].a]; if (!at) continue;
-      n.task = 'Walking the wheel'; yield* this.walk(n, at); let clear = 0, w = 0; while (clear < 3.5 && w < 45) { const d = yield; w += d; clear = this.observed(n) ? 0 : clear + d; } if (clear < 3.5) { this.sabT = 25; continue; } n.face = V(0, 0, tgt === 'vault' ? -1 : 1); n.work(1e9, 'work'); let k = 0, seen = false; while (k < 7) { k += yield; if (n.seen(this.g.p)) { seen = true; break; } } n.mode = 'idle'; n.pose = 'stand'; n.face = null; if (seen) { this.caught(n, tgt); yield* this.walk(n, this.g.per.anchors.table || at); } else this.fault(tgt, 'L. VOSS'); this.sabT = 150 + Math.random() * 170;
+      yield* this.act(n); if (Math.random() < .5) yield* this.act(n); if (this.sabT > 0 || ['ally', 'restricted', 'removed'].includes(this.f.leland) || this.g.per.nav.k === 'gate') continue; const open = Object.keys(SYS).filter(k => ['power', 'coolant', 'feed', 'nav', 'vault'].includes(k) && this.f.sys[k] > .9); if (!open.length) continue; const wt: Record<string, number> = { nav: this.g.per.nav.k === 'orbit' ? 3 : 1, power: 2, coolant: 2, feed: 1.4, vault: this.f.assay ? .5 : 1.6 }; const near = (k: string) => { const q = this.g.per.anchors[SYS[k].a]; return !q || [this.g.p, ...this.g.npcs.filter(o => o !== n && CREW.includes(o.id) && o.mode !== 'gone' && !o.lying)].some(o => (o as any).space === n.space && o.pos.distanceTo(q) < 11); };
+      let tgt = '', clear = 0; const left = new Set(open); for (let go = 0; go < 4 && clear < 3.5 && left.size; go++) {
+        const F = [...left].filter(k => !near(k)); if (!F.length) break; let r = Math.random() * F.reduce((a, k) => a + wt[k], 0); tgt = F[0]; for (const k of F) { r -= wt[k]; if (r <= 0) { tgt = k; break; } } left.delete(tgt);
+        n.task = 'Walking the wheel'; yield* this.walk(n, this.g.per.anchors[SYS[tgt].a]); let w = 0; clear = 0; while (clear < 3.5 && w < 24) { const d = yield; w += d; clear = this.observed(n) ? 0 : clear + d; }
+      }
+      if (clear < 3.5) { this.sabT = 12; continue; } n.face = V(0, 0, tgt === 'vault' ? -1 : 1); n.work(1e9, 'work'); let k = 0, seen = false; while (k < 7) { k += yield; if (n.seen(this.g.p)) { seen = true; break; } } n.mode = 'idle'; n.pose = 'stand'; n.face = null; if (seen) { this.caught(n, tgt); yield* this.walk(n, this.g.per.anchors.table); } else this.fault(tgt, 'L. VOSS'); this.sabT = 150 + Math.random() * 170;
     }
   }
   observed(n: Npc) { return n.seen(this.g.p) || this.g.npcs.some(o => o !== n && o.space === n.space && o.mode !== 'gone' && !o.lying && CREW.includes(o.id) && o.pos.distanceTo(n.pos) < 8); }
@@ -96,7 +100,7 @@ export class Story {
   }
   /** crew orders: every one of these changes what the person actually does */
   order(id: string, k: string): void {
-    const n = this.npc(id), g = this.g; if (n.mode === 'gone') return; if (n.trust < .12 && k !== 'wait') { this.say(id, 'No. Not after what happened.'); return; } if (this.f.leland === 'restricted' && id === 'leland') { this.say(id, 'I am confined, Commander. Your order.'); return; } const wheel = n.space === g.per.wspace; const ok = (s: string) => this.say(id, s); audio.play('uiok', .6); this.script(n, '', null); n.mem.order = k; if (n.mode === 'seat' && !n.seatCraft) { n.unseat(); n.lying = false; }
+    const n = this.npc(id), g = this.g; if (n.mode === 'gone') return; if (n.trust < .12 && k !== 'wait') { this.say(id, 'No. Not after what happened.'); return; } if (this.f.leland === 'restricted' && id === 'leland') { this.say(id, 'I am confined, Commander. Your order.'); return; } const wheel = n.space === g.per.wspace, was = n.mode === 'follow'; const ok = (s: string) => this.say(id, s); audio.play('uiok', .6); this.script(n, '', null); n.mem.order = k; if (n.mode === 'seat' && !n.seatCraft) { n.unseat(); n.lying = false; }
     const craft = g.inCraft() || g.all.filter(c => (c.mode === 'landed' && !c.stacked && c.b === g.b) || c.mode === 'docked').sort((a, b) => a.root.position.distanceTo(g.cw) - b.root.position.distanceTo(g.cw))[0];
     switch (k) {
       case 'follow': n.unseat(); n.mode = 'follow'; n.crumb = Math.max(0, g.trail.length - 1); n.task = 'With you'; ok('Right behind you.'); break; case 'wait': n.mode = 'idle'; n.path = []; n.pose = 'stand'; n.task = 'Waiting'; ok('Waiting here.'); break;
@@ -107,6 +111,7 @@ export class Story {
       case 'console': if (wheel) { ok('Taking the console.'); this.script(n, 'console', this.console(n)); } else ok('No console out here.'); break;
       case 'rest': if (wheel) { ok('Thank you. I will.'); this.script(n, 'rest', this.rest(n)); } else ok('I will rest when we are aboard.'); break; case 'depart': ok('Closing up.'); this.script(n, 'depart', this.departPrep(n)); break;
     }
+    if (was && k !== 'wait' && k !== 'follow' && !this.sc.has(id)) { n.mode = 'follow'; n.mem.order = 'follow'; n.task = 'With you'; }
   }
   *fixCraft(n: Npc, c: Craft): Gen { n.task = 'Repairing ' + c.name; if (n.space !== c.space) { const w = c.root.localToWorld(V(-3.4, -2.2, 0)).add(this.g.e.shift); yield* this.walk(n, w); } n.work(1e9, 'work'); let t = 0; const h0 = c.health; while (t < 25) { t += yield; c.health = h0 + (1 - h0) * t / 25; } c.health = 1; n.mode = 'idle'; n.pose = 'stand'; n.task = 'Waiting'; this.say(n.id, 'She will hold. I would not lean on that panel.'); }
   *analyse(n: Npc): Gen { const A = this.g.per.anchors; n.task = 'Running an assay'; yield* this.walk(n, A.labc); n.face = V(0, 0, -1); n.work(1e9, 'work'); live.assay = 'RUNNING'; yield* this.hold(24); n.mode = 'idle'; n.pose = 'stand'; n.face = null; const s = this.f.samples.find((s: any) => !s.done); if (this.aboard('leland') && !this.f.assay) this.assayed(); else if (s) { this.readSample(s); this.say(n.id, `${s.n}. ${s.r}`); } else this.say(n.id, 'Nothing new to run. Bring me something.'); live.assay = 'DONE'; this.free(n); }

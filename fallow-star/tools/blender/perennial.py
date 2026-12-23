@@ -10,11 +10,17 @@ class _At:
     def __init__(c,p,s,y,h,rz): c.a=p.at(*bend(s,y,h),0,-s/R,0); c.b=p.at(0,0,0,0,0,rz)
     def __enter__(c): c.a.__enter__(); c.b.__enter__()
     def __exit__(c,*a): c.b.__exit__(); c.a.__exit__()
+_KA=[0.]; _light0=light
+def light(loc,energy,*a,**k):
+    """module lamps are placed in the module's own frame, then carried round the wheel with it"""
+    o=_light0(loc,energy*(1.7 if _KA[0] is not None else 1),*a,**k)
+    if _KA[0]: bpy.context.view_layer.update(); o.matrix_world=M.Rotation(-_KA[0],4,'Y')@o.matrix_basis
+    return o
 SL=R*ARC/2 # half length of a module along the floor
 ST2=dict(light='EMIT_fff0d8_6',lcol=(1,.93,.82))
 def shell(k,wall='cabin#d8d2c2',accent='paint#b46f2c',floor='rubberfloor',ceil='ribfab#cfc8b6',ow=(),lampe=70,hatch=False,pad='quilt#c9c2ae'):
     """pressure module: floor, lower wall, canted upper wall, vaulted ceiling. ow = window centres (s, side)"""
-    n='R_'+NAMES[k]; p=Part(n); f=Part('F_'+NAMES[k]); g=Part('GLASS_dark_'+NAMES[k]); PARTS.append(p); FURN.append(f)
+    _KA[0]=k*pi/4; n='R_'+NAMES[k]; p=Part(n); f=Part('F_'+NAMES[k]); g=Part('GLASS_dark_'+NAMES[k]); PARTS.append(p); FURN.append(f)
     prof=[(-HW,0),(-HW,1.05),(-HW,2.35),(-HW+.75,3.2),(-1.1,CH),(1.1,CH),(HW-.75,3.2),(HW,2.35),(HW,1.05),(HW,0)]; ns=22
     def win(u,side,h0): 
         s=-SL+2*SL*u; return any(abs(s-c)<.62 and sd==side for c,sd in ow)
@@ -35,7 +41,10 @@ def shell(k,wall='cabin#d8d2c2',accent='paint#b46f2c',floor='rubberfloor',ceil='
     for c,sd in ow:
         us=[j for j in range(44) if abs(-SL+2*SL*(j+.5)/44-c)<.62]; s0,s1=-SL+2*SL*us[0]/44,-SL+2*SL*(us[-1]+1)/44; Y=sd*HW
         for a,b in(((s0,1.05),(s1,1.05)),((s1,1.05),(s1,2.35)),((s1,2.35),(s0,2.35)),((s0,2.35),(s0,1.05))): 
-            for fl in(0,1): p.grid(lambda u,v,a=a,b=b:bend(a[0]+(b[0]-a[0])*u,Y+sd*.34*v,a[1]+(b[1]-a[1])*u),2,1,'cabin#55534b',flip=bool(fl),smooth=False)
+            ms,mh=(s0+s1)/2,1.7
+            for fl in(0,1): # reveal, with its hidden back skin set 3 cm out into the wall
+                def P_(u,v,a=a,b=b,o=.03 if fl==(0 if sd>0 else 1) else 0.): x,y_=a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u; return bend(x+(o*(1 if x>ms else -1) if a[0]==b[0] else 0),Y+sd*.34*v,y_+(o*(1 if y_>mh else -1) if a[1]==b[1] else 0))
+                p.grid(P_,2,1,'cabin#55534b',flip=bool(fl),smooth=False)
             f.tube([bend(a[0],Y-sd*.02,a[1]),bend(b[0],Y-sd*.02,b[1])],.045,'darkmetal',8)
         g.grid(lambda u,v:bend(s0+(s1-s0)*u,Y+sd*.26,1.05+1.3*v),2,2,'GLASS_dark')
     for e in(-1,1): # bulkheads with doorway
@@ -43,7 +52,8 @@ def shell(k,wall='cabin#d8d2c2',accent='paint#b46f2c',floor='rubberfloor',ceil='
         def B(y,h): return bend(s,y,h)
         poly=[(-HW,0),(-dw,0),(-dw,dh),(dw,dh),(dw,0),(HW,0)]+prof[1:-1][::-1]
         def quad_(a,b,c,d,m='cabin#a7a18d'): 
-            for fl in(0,1): p.grid(lambda u,v:tuple((V(B(*a))*(1-u)+V(B(*b))*u)*(1-v)+(V(B(*d))*(1-u)+V(B(*c))*u)*v),2,3,m,smooth=False,flip=bool(fl))
+            for fl in(0,1): # inner and outer skins 4 cm apart, so neither shadows the other in the bake
+                q=s+(e*.04 if (fl==1)==(e>0) else 0); C=lambda t: V(bend(q,*t)); p.grid(lambda u,v:tuple((C(a)*(1-u)+C(b)*u)*(1-v)+(C(d)*(1-u)+C(c)*u)*v),2,3,m,smooth=False,flip=bool(fl))
         quad_((-HW,0),(-dw,0),(-dw,dh),(-HW,dh+.2)); quad_((dw,0),(HW,0),(HW,dh+.2),(dw,dh)); quad_((-HW,dh+.2),(HW,dh+.2),(HW-.75,3.2),(-HW+.75,3.2),'cabin#8c9087'); quad_((-HW+.75,3.2),(HW-.75,3.2),(1.1,CH),(-1.1,CH),'cabin#8c9087'); quad_((-dw,dh),(dw,dh),(HW,dh+.2),(-HW,dh+.2),'cabin#8c9087')
         with at(f,s-e*.05,0): 
             for q in(-1,1): f.box((0,q*(dw+.05),dh/2),(.16,.1,dh+.1),DK,.02,2)
@@ -69,7 +79,7 @@ def shell(k,wall='cabin#d8d2c2',accent='paint#b46f2c',floor='rubberfloor',ceil='
     PIN.append(g); return p,f
 PIN=[]
 def tunnel(k):
-    p=Part(f'R_tun{k}'); PARTS.append(p); L=R*(rad(45)-ARC)/2; w,h=.95,2.3
+    _KA[0]=(k+.5)*pi/4; p=Part(f'R_tun{k}'); PARTS.append(p); L=R*(rad(45)-ARC)/2; w,h=.95,2.3
     pr=[(-w,0),(-w,1.8),(-w+.4,h),(w-.4,h),(w,1.8),(w,0)]
     for i,(a,b) in enumerate(zip(pr,pr[1:])): p.grid(lambda u,v:bend(-L+2*L*u,a[0]+(b[0]-a[0])*v,a[1]+(b[1]-a[1])*v),12,2,None,smooth=False,mfn=lambda u,v,i=i:'quilt#c9c2ae' if i in(0,4) and int(u*12)%4 else 'cabin#a7a18d')
     p.grid(lambda u,v:bend(-L+2*L*u,-w+2*w*v,0),12,2,'rubberfloor',smooth=False,flip=True)
@@ -180,7 +190,7 @@ for i,(s,q) in enumerate(((1.2,1),(2.2,1),(1.6,1.0),(-4.5,-1),(-3.4,-1),(-2.4,-1
 with at(f,1.8,-2.9,0,pi): shelf(f,3.0,2.2,.5,4,'boxes',seed=38)
 with at(f,5.6,2.6,0): f.box((0,.1,1.15),(2.4,1.2,2.3),'cabin#8c9087',.04,3,col=True); f.cyl((0,-.52,1.15),.80,.1,'darkmetal',36,'y',.02); f.cyl((0,-.58,1.15),.70,.08,'cabin#c3beac',36,'y',.02); f.cyl((0,-.62,1.45),.16,.05,'GLASS_dark',20,'y'); f.torus((0,-.66,1.0),.2,.02,'PLAIN_a3180f_.4_0',24,8,'y'); f.box((1.0,-.52,1.35),(.26,.02,.4),'SCR_airlock',0,uvr=(0,0,1,1))
 with at(f,5.4,-2.5,0,pi): consoledesk(f,1.8,('SCR_suit','SCR_p_fuel'),95)
-TU=[tunnel(k) for k in range(8)]
+TU=[tunnel(k) for k in range(8)]; _KA[0]=None
 for i,q in enumerate(PARTS+FURN+PIN): pass
 def turn(o,k): o.rotation_euler=(0,-k*pi/4,0)
 # ---------------- hub, spokes, node interiors ----------------

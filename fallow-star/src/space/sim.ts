@@ -54,7 +54,7 @@ const arr = (v: THREE.Vector3) => [v.x, v.y, v.z], vec = (a: number[]) => V(a[0]
 export function navState(n: Nav, t: number, o: St = { r: V(), v: V() }): St & { b: Body } {
   if (n.k === 'orbit') { const b = body(n.b), w = Math.sqrt(mu(b) / n.R ** 3), a = w * (t - n.t0), u = vec(n.u), q = vec(n.w); o.r.copy(u).multiplyScalar(Math.cos(a) * n.R).addScaledVector(q, Math.sin(a) * n.R); o.v.copy(u).multiplyScalar(-Math.sin(a) * n.R * w).addScaledVector(q, Math.cos(a) * n.R * w); return { ...o, b }; }
   if (n.k === 'hold') { o.r.copy(vec(n.o)); o.v.set(0, 0, 0); return { ...o, b: body(n.b) }; }
-  if (n.k === 'gate') { const s = clamp((t - n.t0) / n.T), l = lerp(60, -60, smoothT(s)); const b = body(l >= 0 !== n.back ? 'furrow' : 'gate2'); o.r.set(0, 0, 0).addScaledVector(V(.6, .1, .79).normalize(), Math.max(3, Math.abs(l)) * 1000); o.v.set(0, 0, 0); return { ...o, b }; }
+  if (n.k === 'gate') { const s = clamp((t - n.t0) / n.T), l = lerp(18, -18, smoothT(s)); const b = body(l >= 0 !== n.back ? 'furrow' : 'gate2'); o.r.set(0, 0, 0).addScaledVector(V(.6, .1, .79).normalize(), Math.max(3, Math.abs(l)) * 1000); o.v.set(0, 0, 0); return { ...o, b }; }
   if (n.k === 'burn') { const q = new Q3(n.T, ...(n.a.map(vec) as [any, any, any, any, any, any])), s = clamp(t - n.t0, 0, n.T); if (t > n.t0 + n.T) return navState(n.next, t, o); o.r.copy(q.p(s)); o.v.copy(q.v(s)); return { ...o, b: body(n.b) }; }
   const b = body(n.c), s = clamp((t - n.t0) / (n.t1 - n.t0)), off = vec(n.o0).lerp(vec(n.o1), smoothT(s)); if (n.ex) { const [p0, v0, p1, v1] = n.ex.map(vec), T = n.t1 - n.t0, d = t - n.t0; const q = new Q3(T, p0, v0, V(), p1, v1, V()); q.p(d, o.r); q.v(d, o.v); } else { const k = kepler(vec(n.r), vec(n.v), t - n.t0, b.GM); o.r.copy(k.r).multiplyScalar(1000); o.v.copy(k.v).multiplyScalar(1000); } o.r.add(off); return { ...o, b };
 }
@@ -78,6 +78,10 @@ export function offers(from: Body, to: Body, t: number, mass: number, fuel: numb
 export function parking(b: Body, tPass: number, hint: THREE.Vector3): Orbit {
   const R = (b.R + b.orbit) * 1000; const s = new Frame(b, true).at(tPass).o.clone().normalize(); if (!b.land) s.copy(hint).normalize(); let n = hint.clone().addScaledVector(s, -hint.dot(s)); if (n.lengthSq() < 1e-6) n = V(0, 1, 0).addScaledVector(s, -s.y); n.normalize(); const w = V().crossVectors(n, s).normalize(); return { k: 'orbit', b: b.id, R, u: arr(s), w: arr(w), t0: tPass };
 }
+/** same orbit, phased so the ship is over the lit side at time t, half an hour before the terminator */
+export function dayside(o: Orbit, t: number, lead = .75): Orbit { const b = body(o.b), d = V(); sunAt(b.sys, posOf(b, t), d); const w = Math.sqrt(b.GM * 1e9 / o.R ** 3), th = Math.atan2(d.dot(vec(o.w)), d.dot(vec(o.u))) - lead; return { ...o, t0: t - th / w }; }
+/** station-keeping offset from either mouth of the Furrow, metres */
+export const HOLD: [number, number, number] = [10.8e3, 1.8e3, 14.22e3];
 export const orbitNormal = (o: Orbit) => V().crossVectors(vec(o.u), vec(o.w)).normalize();
 export const period = (o: Orbit) => 2 * Math.PI * Math.sqrt(o.R ** 3 / mu(body(o.b)));
 export const vecArr = arr; export const arrVec = vec;
@@ -87,23 +91,31 @@ export const rho = (b: Body, h: number) => { const a = RHO[b.id]; return a ? a[0
 export const sound = (b: Body) => ({ venus: 410, titan: 194, jupiter: 900, saturn: 780, uranus: 700, neptune: 680, mars: 240 } as any)[b.id] || 340;
 export function gravAt(b: Body, r: THREE.Vector3, o = V()) { const d = r.length(); return o.copy(r).multiplyScalar(-mu(b) / (d * d * d)); }
 /* ---- powered guidance ---- */
-export interface Path { T: number; b: Body; st: (s: number, o: St) => St; phase: (s: number) => string; kind: 'land' | 'ascend' | 'dock' | 'undock' | 'launch' | 'hop'; }
+export interface Path { T: number; b: Body; st: (s: number, o: St) => St; phase: (s: number) => string; kind: 'land' | 'ascend' | 'dock' | 'undock' | 'launch' | 'hop'; /** clock factor at s: long burns run faster than real time, both ends run at real time */ rate?: (s: number) => number; /** end of each booster burn, seconds */ stage?: number[]; }
+/** seconds a burn needs to change speed by v and height by h at about four g */
+export const burnT = (v: number, h: number, min: number) => clamp(Math.max(v / 20, Math.sqrt(h * .2)), min, 1100);
+/** speed of a circular orbit over the turning ground */
+export const relV = (o: Orbit) => { const b = body(o.b), w = Math.sqrt(mu(b) / o.R ** 3); return Math.abs(o.R * w - spinRate(b) * o.R * Math.sign(orbitNormal(o).dot(V(0, 1, 0).applyQuaternion(tiltQ(b, new THREE.Quaternion()))))); };
+/** fits T seconds of flight into `real` seconds of play, with the first `head` and last `tail` seconds in real time */
+export function pace(T: number, head: number, tail: number, real: number): (s: number) => number {
+  if (T <= real) return () => 1; const rm = Math.min(70, .2 * (T - head - tail)), w = (s: number) => smooth(head, head + rm, s) * (1 - smooth(T - tail - rm, T - tail, s)); const f = (N: number, s: number) => Math.exp(Math.log(N) * w(s)); const dur = (N: number) => { let a = 0; for (let i = 0; i < 400; i++) a += T / 400 / f(N, (i + .5) * T / 400); return a; }; let lo = 1, hi = 400; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (dur(m) > real) lo = m; else hi = m; } return s => f(hi, s);
+}
 /** descent: arrive over the pad at t0+T1, then a vertical leg. s = seconds since t0 */
 export function descent(b: Body, t0: number, r0: THREE.Vector3, v0: THREE.Vector3, pad: THREE.Vector3, T1 = 96, T2 = 14, hover = 70): Path {
   const f = new Frame(b, true), R = b.R * 1000, chart = (s: number, r: THREE.Vector3) => toChart(f.at(t0 + s).pos(r), R); const h = .05, g = gravAt(b, r0); const P = (s: number) => r0.clone().addScaledVector(v0, s).addScaledVector(g, s * s / 2); const c0 = chart(0, r0), cp = chart(h, P(h)), cm = chart(-h, P(-h)); const cv = cp.clone().sub(cm).multiplyScalar(1 / (2 * h)), ca = cp.add(cm).addScaledVector(c0, -2).multiplyScalar(1 / (h * h)); const pc = toChart(pad, R); const A = new Q3(T1, c0, cv, ca, pc.clone().setY(pc.y + hover), V(0, -hover * .55 / T2, 0), V()), B = new Q3(T2, pc.clone().setY(pc.y + hover), V(0, -hover * .55 / T2, 0), V(), pc, V(0, -.35, 0), V());
-  return mk(b, t0, T1 + T2, s => s < T1 ? A.p(s) : B.p(Math.min(T2, s - T1)), s => s < T1 * .1 ? 'Deorbit attitude' : s < T1 * .74 ? 'Braking burn' : s < T1 ? 'Approach' : 'Vertical descent', 'land');
+  return mk(b, t0, T1 + T2, s => s < T1 ? A.p(s) : B.p(Math.min(T2, s - T1)), s => s < 9 ? 'Deorbit attitude' : s < T1 - 25 ? 'Braking burn' : s < T1 ? 'Approach' : 'Vertical descent', 'land', T1 > 96 ? pace(T1 + T2, 8, T2 + 24, 107) : undefined);
 }
 /** ascent from a pad to a moving inertial target state */
-export function ascent(b: Body, t0: number, pad: THREE.Vector3, target: (s: number) => THREE.Vector3, T = 82, T0 = 8, rise = 60): Path {
+export function ascent(b: Body, t0: number, pad: THREE.Vector3, target: (s: number) => THREE.Vector3, T = 72, T0 = 8, rise = 60): Path {
   const f = new Frame(b, true), R = b.R * 1000, chart = (s: number) => toChart(f.at(t0 + s).pos(target(s)), R); const h = .05, c1 = chart(T), cp = chart(T + h), cm = chart(T - h), cv = cp.clone().sub(cm).multiplyScalar(1 / (2 * h)), ca = cp.add(cm).addScaledVector(c1, -2).multiplyScalar(1 / (h * h)); const pc = toChart(pad, R); const v1 = rise * 1.9 / T0; const A = new Q3(T0, pc, V(), V(), pc.clone().setY(pc.y + rise), V(0, v1, 0), V(0, 6, 0)), B = new Q3(T - T0, pc.clone().setY(pc.y + rise), V(0, v1, 0), V(0, 6, 0), c1, cv, ca);
-  return mk(b, t0, T, s => s < T0 ? A.p(Math.max(0, s)) : B.p(Math.min(T - T0, s - T0)), s => s < T0 ? 'Lift-off' : s < T * .3 ? 'Climb out' : s < T * .8 ? 'Orbital insertion burn' : 'Rendezvous trim', 'ascend');
+  return mk(b, t0, T, s => s < T0 ? A.p(Math.max(0, s)) : B.p(Math.min(T - T0, s - T0)), s => s < T0 ? 'Lift-off' : s < Math.min(T * .3, 40) ? 'Climb out' : s < T - 15 ? 'Orbital insertion burn' : 'Rendezvous trim', 'ascend', T > 72 ? pace(T, 12, 12, 72) : undefined);
 }
-function mk(b: Body, t0: number, T: number, c: (s: number) => THREE.Vector3, phase: (s: number) => string, kind: Path['kind']): Path { const f = new Frame(b, true), R = b.R * 1000; const at = (s: number, o: THREE.Vector3) => { fromChart(c(s), R, o); return f.at(t0 + s).back(o, o); }; const a = V(), d = V(); return { T, b, kind, phase, st: (s, o) => { const h = .02; at(s, o.r); if (s < h) { at(s + h, a); o.v.copy(a).sub(o.r).multiplyScalar(1 / h); } else if (s > T - h) { at(s - h, d); o.v.copy(o.r).sub(d).multiplyScalar(1 / h); } else { at(s + h, a); at(s - h, d); o.v.copy(a).sub(d).multiplyScalar(1 / (2 * h)); } return o; } }; }
+function mk(b: Body, t0: number, T: number, c: (s: number) => THREE.Vector3, phase: (s: number) => string, kind: Path['kind'], rate?: Path['rate']): Path { const f = new Frame(b, true), R = b.R * 1000; const at = (s: number, o: THREE.Vector3) => { fromChart(c(s), R, o); return f.at(t0 + s).back(o, o); }; const a = V(), d = V(); return { T, b, kind, phase, rate, st: (s, o) => { const h = .02; at(s, o.r); if (s < h) { at(s + h, a); o.v.copy(a).sub(o.r).multiplyScalar(1 / h); } else if (s > T - h) { at(s - h, d); o.v.copy(o.r).sub(d).multiplyScalar(1 / h); } else { at(s + h, a); at(s - h, d); o.v.copy(a).sub(d).multiplyScalar(1 / (2 * h)); } return o; } }; }
 /** how far uprange the braking burn starts for a given closing speed */
 export const lead = (v: number, T1 = 96) => .43 * v * T1;
 /** seconds until PERENNIAL's orbit next passes `ahead` metres before (land) or after (return) the site; also the plane trim that needs */
 export function window_(o: Orbit, t: number, mode: 'land' | 'return', T: number): { wait: number; orbit: Orbit; dv: number } {
-  const b = body(o.b), P = period(o), w = 2 * Math.PI / P, vrel = Math.abs(o.R * w - spinRate(b) * o.R * Math.sign(orbitNormal(o).dot(V(0, 1, 0).applyQuaternion(tiltQ(b, new THREE.Quaternion()))))), T1 = mode === 'land' ? 96 : T, ahead = lead(vrel, T1) / o.R, f = new Frame(b, true), n0 = orbitNormal(o), now = navState(o, t).r.clone().normalize();
+  const b = body(o.b), P = period(o), w = 2 * Math.PI / P, vrel = relV(o), T1 = T, ahead = lead(vrel, T1) / o.R, f = new Frame(b, true), n0 = orbitNormal(o), now = navState(o, t).r.clone().normalize();
   const at = (W: number) => { const s = f.at(t + W + T1).o.clone().normalize(), n = n0.clone().addScaledVector(s, -n0.dot(s)); if (n.lengthSq() < 1e-8) n.copy(n0); n.normalize(); const u = now.clone().addScaledVector(n, -now.dot(n)).normalize(), q = V().crossVectors(n, u); const site = Math.atan2(s.dot(q), s.dot(u)); /* where PERENNIAL is at t+W+T1, minus where it should be */ const d = mode === 'land' ? w * W - (site - ahead) : w * (W + T1) - (site + ahead); return { d: Math.atan2(Math.sin(d), Math.cos(d)), u, q, n }; };
   const N = 96, span = P * 2.2; let W = 0, p = at(0); for (let i = 1; i <= N; i++) { const W2 = span * i / N, q = at(W2); if (p.d <= 0 && q.d > 0 && q.d - p.d < 2) { let lo = W2 - span / N, hi = W2; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2; if (at(m).d > 0) hi = m; else lo = m; } W = hi; break; } p = q; }
   const e = at(W); const orbit: Orbit = { k: 'orbit', b: o.b, R: o.R, u: arr(e.u), w: arr(e.q), t0: t }; return { wait: W, orbit, dv: 2 * o.R * w * Math.sin(Math.acos(clamp(n0.dot(e.n), -1, 1)) / 2) };
