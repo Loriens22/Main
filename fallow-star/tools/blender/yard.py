@@ -6,13 +6,16 @@ B=Part('barn'); W,L,H=6.5,9.5,4.2; k=[(W,H),(W*.72,H+2.9),(0,H+4.5)]; WD_='barnw
 gpts=[(-W,0),(W,0),(W,H),(k[1][0],k[1][1]),(0,k[2][1]),(-k[1][0],k[1][1]),(-W,H)]
 for s in(-1,1):
     for z0,z1 in((0,H),): B.box((s*W,0,H/2),(.08,2*L,H),WD_,w=True,col=True)
-    [B.box((s*(W-.12),-L+2*L*i/6,H/2),(.16,.16,H),'deck',.01) for i in range(7)]; B.box((s*(W-.12),0,H-.1),(.18,2*L,.2),'deck',.01); B.box((s*(W-.10),0,H*.5),(.1,2*L,.16),'deck',.008)
+    [B.box((s*(W-.12),-L+.18+(2*L-.36)*i/6,H/2),(.16,.16,H),'deck',.01) for i in range(7)]; B.box((s*(W-.12),0,H-.1),(.18,2*L,.2),'deck',.01); B.box((s*(W-.10),0,H*.5),(.1,2*L,.16),'deck',.008)
 def gend(y,door):
     with B.at(0,y,0):
         if not door: B.poly(gpts,WD_,.08,'y'); B.colbox((0,0,2.1),(2*W,.12,H))
         else:
             B.poly([(-W,0),(-2.4,0),(-2.4,3.9),(2.4,3.9),(2.4,0),(W,0),(W,H),(k[1][0],k[1][1]),(0,k[2][1]),(-k[1][0],k[1][1]),(-W,H)],WD_,.08,'y'); [B.colbox((s*(W+2.4)/2,0,2.1),(W-2.4,.12,H)) for s in(-1,1)]
 gend(-L,True); gend(L-.08,False)
+for sx in(-1,1): # corner boards, front and back: they cover the joint of side and gable
+    for sy in(-1,1): B.box((sx*(W+.052),sy*(L-.085),H/2),(.030,.21,H),TR,.004); B.box((sx*(W-.03),sy*(L-.09),H/2),(.10,.13,H),'barnwood')
+    B.box((sx*(W-.037),L+.016,H/2),(.208,.030,H),TR,.004)
 for y,s in((-L-.03,-1),):
     [B.box((sx*2.5,y,1.95),(.2,.06,3.9),TR,.006) for sx in(-1,1)]; B.box((0,y,4.0),(5.2,.06,.2),TR,.006); B.box((0,y-.05,4.18),(10.4,.08,.08),'rustmetal',.01); B.box((0,y,6.6),(1.5,.06,1.7),TR,.01); B.box((0,y-.02,6.6),(1.3,.06,1.5),WD_); [B.box((0,y-.05,6.6),(.12,.03,1.95),TR,rot=(0,a,0)) for a in(.71,-.71)]; B.box((0,y+.5-1.0,8.2),(.16,1.6,.2),'deck'); [B.box((sx*(W-.08),y,H/2),(.2,.05,H),TR) for sx in(-1,1)]
 def rs(a,b):
@@ -44,7 +47,8 @@ C=build_cols('COL_barn')
 B=Part('bin'); r=3.3; h=6.2; B.lathe([(r+(.03 if i%2 else 0),h*i/60) for i in range(61)],'steel#b9bcb8' if 0 else 'corrugated',48,cap=False,tile=1.1); [B.box((math.cos(a)*(r+.06),math.sin(a)*(r+.06),h/2),(.09,.05,h),'steel',.008,rot=(0,0,a)) for a in[2*pi*i/16 for i in range(16)]]; B.lathe([(r+.22,h-.1),(r+.1,h+.03),(.55,h+1.75),(.5,h+1.95),(.62,h+1.98),(.4,h+2.2),(0,h+2.25)],'corrugated',48,cap=False,smooth=True); [B.box((math.cos(a)*(r/2+.3),math.sin(a)*(r/2+.3),h+.93),(3.15,.05,.06),'steel',rot=(0,.585,a)) for a in[2*pi*i/24 for i in range(24)]]
 B.lathe([(r+.35,-.4),(r+.35,.12),(r,.14)],'concrete',40,cap=False)
 with B.at(0,-r-.18,0): ladder(B,h+.3,.42,'steel'); B.colbox((0,0,h/2+.15),(.47,.06,h+.3)); [B.torus((0,-.32,2.4+.7*i),.38,.012,'steel',20,6) for i in range(6)]; [B.cyl((.38*math.cos(a),-.32+.38*math.sin(a),4.3),.01,4.0,'steel',6) for a in(-2.6,-1.57,-.5)]
-B.box((1.9,-2.72,1.1),(.9,.1,1.7),'steel',.02,2,rot=(0,0,.61)); B.tube([(-2.2,-2.6,.4),(-4.2,-4.4,.5)],.16,'steel',14); B.box((-4.3,-4.5,.55),(.7,.7,.6),'paint#7a2c22',.04,2,rot=(0,0,.7)); B.colbox((0,0,3),(2*r*.75,2*r*.98,6)); B.colbox((0,0,3),(2*r*.98,2*r*.75,6)); B.colbox((0,0,3),(2*r*.92,2*r*.92,6),rot=(0,0,pi/4)); objs.append(B.build()); build_cols('COL_bin')
+B.box((1.9,-2.72,1.1),(.9,.1,1.7),'steel',.02,2,rot=(0,0,.61)); B.tube([(-2.2,-2.6,.4),(-4.2,-4.4,.5)],.16,'steel',14); B.box((-4.3,-4.5,.55),(.7,.7,.6),'paint#7a2c22',.04,2,rot=(0,0,.7)); [B.colbox((0,0,3),(2*(r+.03),2*r*.2,6),rot=(0,0,pi*k/8)) for k in range(8)]; # sixteen faces, no corner stands out of the round wall
+objs.append(B.build()); build_cols('COL_bin')
 # ---------- wind pump ----------
 B=Part('windpump'); T=10.5
 for i in range(4):
@@ -69,7 +73,26 @@ def fence(p): # 6 m span along X
     [p.box((x,0,.62),(.1,.1,1.45),'bark',.012,1,rot=(.03*i,0.02*i,0)) for i,x in enumerate((-3,-1,1))]; [p.tube([(-3+.5*i,.06+.0,z-.015*math.sin(pi*((i*.25)%1))) for i in range(13)],.0035,'rustmetal',4,cap=False) for z in(.35,.65,.95,1.22)]; p.colbox((0,0,.65),(6,.08,1.3))
 def bale(p): p.lathe([(0,-.62),(.70,-.62),(.76,-.55),(.77,0),(.76,.55),(.70,.62),(0,.62)],'drygrass#e8d08a',30,'x',c=(0,0,.75),tile=.9); [p.torus((x,0,.75),.772,.006,'canvas#b7a681',30,4,'x') for x in(-.4,-.13,.13,.4)]; p.colbox((0,0,.7),(1.2,1.2,1.4))
 def mailbox(p): p.box((0,0,.55),(.09,.09,1.1),'deck',.006); p.grid(lambda u,v:(.11*math.cos(pi*u)*1,-.24+.48*v,1.18+.13*math.sin(pi*u)),10,2,'steel'); p.box((0,0,1.14),(.22,.48,.09),'steel',.004); p.cyl((0,-.24,1.19),.105,.01,'steel',16,'y'); p.box((.125,.1,1.26),(.008,.03,.16),'PLAIN_a3180f_.4_0')
-def plough(p): [p.box((-1.2+.6*i,-.5*i+.6,.75),(.09,.09,.9),'rustmetal',.01,rot=(.35,0,0)) for i in range(5)]; p.box((0,.1,1.15),(3.0,.12,.12),'paint#7a2c22',.01,1,rot=(0,0,-.68)); [p.grid(lambda u,v,i=i:(-1.2+.6*i-.05+.34*u,-.5*i+.95-.35*u-.22*math.sin(v*1.6),.05+.5*v),6,6,'steel') for i in range(5)]; p.cyl((-1.5,1.5,.35),.35,.08,'rustmetal',22,'x'); p.colbox((0,0,.6),(2.6,2.6,1.2))
+def wheel_(p,c,R,w,tilt=0,n=8): # steel wheel with flat spokes and a lipped rim, axle along X
+    with p.at(*c,ry=tilt):
+        p.lathe([(R,-w/2),(R+.012,-w/2+.012),(R+.012,w/2-.012),(R,w/2),(R-.014,w/2-.012),(R-.014,-w/2+.012),(R,-w/2)],'rustmetal',36,'x',cap=False); p.cyl((0,0,0),.055,w+.07,'rustmetal',18,'x',bev=.008); p.cyl((0,0,0),.022,w+.13,'steel',12,'x')
+        for i in range(n): a=2*pi*i/n; p.box((((-1)**i)*.018,math.cos(a)*R*.52,math.sin(a)*R*.52),(.008,.030,R*.92),'rustmetal',.002,1,rot=(a-pi/2,0,0))
+def plough(p): # four-furrow trailed plough, left where it was unhitched
+    PT='paint#7a2c22'; A,B_=V((-.95,1.25,.74)),V((1.05,-1.45,.74)); d=(B_-A); ang=math.atan2(d.y,d.x); C=(A+B_)/2
+    p.box((C.x,C.y,.74),(d.length+.5,.10,.13),PT,.012,2,rot=(0,0,ang)); p.box((C.x-.42,C.y-.30,.74),(d.length*.62,.075,.10),PT,.010,2,rot=(0,0,ang))
+    for k in(.18,.5,.82): q=A+d*k; p.box((q.x-.21,q.y-.15,.74),(.09,.56,.08),PT,.008,2,rot=(0,0,ang))
+    for i in range(4):
+        q=A+d*(.06+.29*i); x,y=q.x,q.y; p.tube([(x,y,.80),(x,y-.01,.62),(x,y+.02,.44),(x+.01,y+.10,.27),(x+.01,y+.14,.16)],.034,'rustmetal',10,smoothn=4); p.box((x,y,.70),(.13,.15,.05),'steel',.006,2,rot=(0,0,ang)); [p.cyl((x+sx*.045,y+sy*.05,.815),.011,.03,'steel',6) for sx in(-1,1) for sy in(-1,1)]
+        def mb(u,v,o=0,x=x,y=y): # the board starts upright behind the share and rolls over to the right
+            t=u**1.35; return (x-.02+.46*t+(.10*u+.20*t*t)*(v-.15)+.05*math.sin(v*pi)*(1-u)*-1+o,y+.36-.86*u-.10*v,.035+.40*v*(1-.10*u)+.05*t)
+        p.grid(lambda u,v:mb(u,v),14,8,'steel#c4c2bc'); p.grid(lambda u,v:mb(u,v,-.008),14,8,'rustmetal',flip=True)
+        p.poly([(x-.05,y+.46),(x+.30,y-.02),(x+.24,y-.10),(x-.05,y+.27)],'steel#c4c2bc',.014,'z') if 0 else p.box((x+.10,y+.20,.036),(.46,.11,.014),'steel#c4c2bc',.004,1,rot=(.25,0,-.93)); p.box((x-.045,y+.02,.10),(.014,.74,.13),'rustmetal',.004,1)
+        p.tube([(x+.02,y+.10,.24),(x+.16,y-.14,.24)],.012,'rustmetal',8)
+    # land wheel on its crank, with the lever that sets the depth
+    wheel_(p,(-1.62,.55,.36),.35,.10); p.tube([(-1.55,.55,.36),(-1.30,.55,.36),(-1.24,.62,.42),(-1.10,.86,.74),(-.86,.92,.78)],.026,'rustmetal',10,smoothn=4); p.tube([(-1.02,.80,.80),(-1.05,.62,1.25),(-1.08,.52,1.52)],.014,'steel',8,smoothn=3); p.cyl((-1.085,.505,1.55),.020,.13,'rubber',12,'z'); p.torus((-1.02,.80,.86),.15,.010,'rustmetal',18,6,'x')
+    wheel_(p,(1.28,-1.95,.27),.26,.06,.28,6); p.tube([(1.26,-1.93,.27),(1.18,-1.80,.40),(1.10,-1.62,.70),(1.06,-1.50,.78)],.024,'rustmetal',10,smoothn=4)
+    # drawbar, clevis and the block of wood it was let down on
+    p.tube([(-.92,1.20,.74),(-.72,1.75,.62),(-.55,2.45,.36)],.032,PT,10,smoothn=4); p.tube([(-.20,.22,.76),(-.38,1.30,.62),(-.52,2.40,.38)],.026,PT,10,smoothn=4); p.box((-.54,2.52,.36),(.10,.18,.05),'steel',.008,2); p.torus((-.54,2.64,.36),.045,.013,'steel',20,8); p.box((-.54,2.42,.155),(.30,.20,.31),'bark',.015,2); p.tube([(-.60,2.35,.42),(-.9,1.5,.95),(-.98,1.0,.84)],.009,'rubber',7,smoothn=5)
 def lamp_(p): p.lathe([(.12,0),(.1,.1),(.06,.3),(.045,6.2)],'paint#4b5a55',12); p.tube([(0,0,6.0),(0,-.3,6.5),(0,-1.1,6.6)],.03,'paint#4b5a55',8,smoothn=4); p.box((0,-1.35,6.6),(.26,.6,.1),'paint#4b5a55',.03,3); p.box((0,-1.35,6.545),(.2,.48,.02),'EMIT_ffcf90_8'); p.colbox((0,0,2),(.2,.2,4))
 def wood_(p):
     r=random.Random(4); [p.cyl((r.uniform(-.05,.05),-1.1+.24*i+.12*(j%2),.12+.2*j),.115,r.uniform(.8,1.0),'bark',9,'x') for j in range(5) for i in range(10-j%2)]; p.colbox((0,0,.5),(1,2.4,1))

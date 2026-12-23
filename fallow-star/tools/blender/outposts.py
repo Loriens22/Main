@@ -31,23 +31,23 @@ def truss_(x,y,h):
     for i in range(n): z=i*h/n; [X.tube([(*C[k],z),(*C[(k+1)%3],z+h/n)],.02,'paint#c9c3b1',5) for k in range(3)]; [X.tube([(*C[k],z),(*C[(k+1)%3],z)],.02,'paint#c9c3b1',5) for k in range(3)]
     X.colbox((x,y,h/2),(.8,.8,h))
 def solar_(x,y,a=0,n=3):
-    with X.at(x,y,0,a): X.tube([(-n*1.1,0,1.5),(n*1.1,0,1.5)],.06,'steel',8); [X.tube([(q*n*.8,0,-.4),(q*n*.8,0,1.5)],.06,'steel',8) for q in(-1,1)]; [X.box((-n*1.1+1.1+i*2.2,0,1.55),(2.1,2.6,.05),'solar',.01,1,rot=(.55,0,0)) for i in range(n)]
+    with X.at(x,y,0,rz=a): X.tube([(-n*1.1,0,1.5),(n*1.1,0,1.5)],.06,'steel',8); [X.tube([(q*n*.8,0,-.4),(q*n*.8,0,1.5)],.06,'steel',8) for q in(-1,1)]; [X.box((-n*1.1+1.1+i*2.2,0,1.55),(2.1,2.6,.05),'solar',.01,1,rot=(.55,0,0)) for i in range(n)]
 def tank_(x,y,a=0,m='foil'):
-    with X.at(x,y,0,a): X.lathe([(0,-1.5),(.5,-1.42),(.78,-1.1),(.8,0),(.78,1.1),(.5,1.42),(0,1.5)],m,30,'x',c=(0,0,1.15)); [X.torus((q,0,1.15),.82,.04,DK,30,6,'x') for q in(-.8,.8)]; [X.box((q,0,.2),(.2,1.3,.7),'steel',.02,2) for q in(-.8,.8)]; X.colbox((0,0,1),(3,1.6,2))
+    with X.at(x,y,0,rz=a): X.lathe([(0,-1.5),(.5,-1.42),(.78,-1.1),(.8,0),(.78,1.1),(.5,1.42),(0,1.5)],m,30,'x',c=(0,0,1.15)); [X.torus((q,0,1.15),.82,.04,DK,30,6,'x') for q in(-.8,.8)]; [X.box((q,0,.2),(.2,1.3,.7),'steel',.02,2) for q in(-.8,.8)]; X.colbox((0,0,1),(3,1.6,2))
 def slab(x,y,r,m):
     with X.look((x,y,60)): X.lathe([(0,.03),(r*.5,.03),(r,.03),(r+.25,-.02),(r+.3,-1.6)],m,56,c=(x,y,0),cap=False)
 def band(x,y,r,w,m):
     with X.look((x,y,60)): X.lathe([(r,.036),(r+w,.036)],m,56,c=(x,y,0),cap=False)
 def pad(x,y,r=11): slab(x,y,r,'grate' if K=='aero' else 'concrete#9a958a'); band(x,y,r-1.0,.25,'paint#c7a02c'); band(x,y,r*.35,.22,'paint#d8d2c2'); [X.box((x+(r-.35)*math.cos(a),y+(r-.35)*math.sin(a),.08),(.18,.18,.12),'EMIT_ffc65a_9',.03,2) for a in[i*pi/6 for i in range(12)]]; empty('P_pad',(x,y,.03))
 def lab_bench(f,x,y,z,rz,seed=0,w=2.6):
-    with f.at(x,y,z,rz):
+    with f.at(x,y,z,rz=rz):
         f.box((0,0,.88),(w,.75,.05),'PLAIN_2b2f2e_.25_0',.012,2,col=True); f.box((0,.08,.43),(w-.1,.55,.84),'cabin#a7a18d',.01,2)
         with f.at(-w*.3,0,.905): f.box((0,.1,.18),(.5,.42,.36),'cabin#c3beac',.025,3); f.box((-.06,-.115,.2),(.26,.006,.18),'SCR_lab',0,uvr=(0,0,1,1))
         with f.at(w*.28,.02,.905): f.cyl((0,.08,.14),.15,.28,'cabin#c3beac',24,'z',.03); f.cyl((0,.08,.29),.12,.03,'darkmetal',20)
         for i in range(7): f.lathe([(.028,0),(.045,.01),(.045,.10),(.018,.14),(.018,.19)],'GLASS_x',12,c=(-.12+i*.09,-.2+.07*(i%2),.905))
         with f.at(0,.1,.905): papers(f,seed)
 def bunkbed(f,x,y,z,rz,c='canvas#7d8b91'):
-    with f.at(x,y,z,rz):
+    with f.at(x,y,z,rz=rz):
         for h in(.42,1.45): f.box((0,0,h),(2.05,.9,.08),'cabin#a7a18d',.02,2,col=h<1); f.box((0,0,h+.11),(1.95,.82,.16),'canvas#d8d2c2',.05,3); f.box((.2,0,h+.17),(1.45,.86,.09),c,.04,3); f.box((-.75,0,h+.24),(.36,.6,.12),'canvas#efeade',.05,4)
         [f.box((q*1.02,w*.42,1.0),(.05,.05,2.0),'steel',.01,2) for q in(-1,1) for w in(-1,1)]
 def common_lock(z=0):
@@ -63,20 +63,20 @@ if K!='rocks' and K!='aero': common_lock()
 if K=='tarn':
     p,f=hall(-5,5,3.05,10.2,3.0,[('x-',7,1.2,2.15),('x+',7,1.2,2.15)]); empty('P_main',(0,5.0,0)); empty('P_npc',(-3.4,8.8,0)); empty('P_console',(0,8.7,0))
     with f.at(0,9.7,0): consoledesk(f,2.6,('SCR_o_a','SCR_o_b','SCR_o_c'),5)
-    with f.at(.2,8.5,0,2.6): officechair(f)
+    with f.at(.2,8.5,0,rz=2.6): officechair(f)
     with f.at(-3.2,4.6,0): table(f,1.8,.95,.75); [chairat(f,x,y,r) for x,y,r in()] if 0 else None
-    with f.at(-3.9,5.4,0,.4): chair(f)
-    with f.at(-2.1,5.6,0,2.2): f.box((0,0,.1),(.45,.45,.06),'wood',.02,2); f.box((0,.2,.02),(.5,.05,.4),'wood',.02,2) # toppled chair
+    with f.at(-3.9,5.4,0,rz=.4): chair(f)
+    with f.at(-2.1,5.6,0,rz=2.2),f.at(0,0,.30,rx=-pi/2): chair(f) # on its back since they left
     for x,y in((3.9,3.5),(4.5,3.6),(4.3,4.4)): 
-        with f.at(x,y,0,x): crate(f,.7,.55,.5,'cabin#b9772f')
-    with f.at(4.6,9.7,0,pi/2*0): rack(f,.6,2,.75,4)
+        with f.at(x,y,0,rz=x): crate(f,.7,.55,.5,'cabin#b9772f')
+    with f.at(4.6,9.7,0,rz=pi/2*0): rack(f,.6,2,.75,4)
     with f.at(3.9,9.7,0): rack(f,.6,2,.75,8)
     r=R_; [f.poly([(0,0),(.21,0),(.21,.29),(0,.29)],'PLAIN_e6e0ce_.8_0',.001,'z') if 0 else f.box((r.uniform(-4,3),r.uniform(3.6,9),.004),(.21,.29,.002),'PLAIN_e6e0ce_.8_0',rot=(0,0,r.random()*6)) for _ in range(16)]
     p,f=room('lab',-10,-5.15,4.4,9.8,0,2.8,[('x+',7,1.2,2.15)],ST3,2.4,(2,2),42); lab_bench(f,-8,9.35,0,0,1); lab_bench(f,-9.55,6.6,0,pi/2,2); empty('P_lab',(-7.4,7.2,0))
-    with f.at(-6.6,4.8,0,pi): locker(f,4)
-    with f.at(-8.9,4.8,0,pi): shelf(f,1.4,2,.35,5,'jars',seed=5)
+    with f.at(-6.6,4.8,0,rz=pi): locker(f,4)
+    with f.at(-8.9,4.8,0,rz=pi): shelf(f,1.4,2,.35,5,'jars',seed=5)
     p,f=room('quarters',5.15,10,4.4,9.8,0,2.8,[('x-',7,1.2,2.15)],ST3,2.4,(2,2),36); bunkbed(f,8.7,9.2,0,0); bunkbed(f,9.5,6.4,0,pi/2,'canvas#8a4a30'); empty('P_quarters',(7.2,7,0)); empty('P_hide',(6.0,9.3,0))
-    with f.at(6.6,4.75,0,pi): counter(f,1.8,True,True,'paint#7f8f7e')
+    with f.at(6.6,4.75,0,rz=pi): counter(f,1.8,True,True,'paint#7f8f7e')
     skin(-1.35,1.35,.05,3.2,2.7,[('y-',0,1.2,2.15)],seed=1); skin(-5,5,3.05,10.2,3.0,[('y-',0,1.6,2.2)],[('y+',-3.2,1.0,1.4,.9),('y+',3.2,1.0,1.2,.9)] if 0 else [],seed=2); skin(-10,-5.15,4.4,9.8,2.8,[('x+',7,1.6,2.2)],seed=3); skin(5.15,10,4.4,9.8,2.8,[('x-',7,1.6,2.2)],seed=4)
     for a in range(9): b=pi*.15+a*pi*.2; X.tube([(11.6*math.cos(b),6.8+8.6*math.sin(b),-2),(9*math.cos(b),6.8+6.4*math.sin(b),3.1)],.07,'steel',8) if math.sin(b)>-.4 else None # storm guys
     for i in range(7): X.box((-10+i*3.33,11.3,1.0),(3.1,.18,2.6),'hull#8c8574',.04,2,rot=(-.18,0,0)) # wave wall
@@ -84,53 +84,53 @@ if K=='tarn':
 if K=='rime':
     p,f=hall(-6,4.6,3.05,9.4,3.0,[('x-',6.4,1.2,2.15),('x+',6.4,1.2,2.15),('y+',-3.0,1.2,2.15)]); empty('P_main',(-.5,5.2,0)); empty('P_npc',(2.4,7.6,0)); empty('P_console',(1.4,8.0,0))
     with f.at(1.4,8.95,0): consoledesk(f,2.6,('SCR_o_a','SCR_o_b','SCR_o_c'),15)
-    with f.at(1.4,7.8,0,pi): officechair(f)
+    with f.at(1.4,7.8,0,rz=pi): officechair(f)
     with f.at(-4.2,4.2,0): table(f,1.8,.9,.75)
     for x in(-4.7,-3.7):
-        with f.at(x,5.0,0,0): chair(f)
+        with f.at(x,5.0,0,rz=0): chair(f)
     with f.at(-4.4,4.2,.76): mug(f)
     with f.at(-3.9,4.3,.76): papers(f,5)
-    with f.at(3.9,3.5,0,pi): rack(f,.6,2,.75,24)
-    with f.at(3.2,3.5,0,pi): rack(f,.6,2,.75,28)
+    with f.at(3.9,3.5,0,rz=pi): rack(f,.6,2,.75,24)
+    with f.at(3.2,3.5,0,rz=pi): rack(f,.6,2,.75,28)
     p,f=room('power',4.75,9.6,3.8,9.0,0,2.8,[('x-',6.4,1.2,2.15)],ST3,2.4,(2,2),30); empty('P_power',(6.6,6.2,0)); empty('P_cell',(7.6,7.9,0))
     for i in range(3): f.cyl((6.0+i*1.3,8.4,.75),.42,1.3,'paint#6b4a34',26,'z',.05,col=True); f.torus((6.0+i*1.3,8.4,1.1),.44,.03,'steel',26,6); f.box((6.0+i*1.3,7.97,.9),(.24,.03,.18),'SCR_gauge',0,uvr=(0,0,1,1),face='-y')
-    with f.at(8.6,4.3,0,pi): locker(f,3,2,'paint#8a3f2a')
+    with f.at(8.6,4.3,0,rz=pi): locker(f,3,2,'paint#8a3f2a')
     f.box((9.3,6.4,1.1),(.5,1.8,2.1),'cabin#6f736a',.03,3,col=True); f.box((9.03,6.4,1.4),(.02,1.0,.6),'SCR_breaker',0,uvr=(0,0,1,1),face='-x')
     p,f=room('quarters',-11,-6.15,3.8,9.0,0,2.8,[('x+',6.4,1.2,2.15)],ST3,2.4,(2,2),34); bunkbed(f,-9.6,8.4,0,0,'canvas#8a4a30'); empty('P_quarters',(-8,6.2,0))
-    with f.at(-10.4,5.2,0,pi/2): desk(f)
-    with f.at(-10.4,5.2,.76,pi/2): crt(f,'SCR_log')
-    with f.at(-7.6,4.2,0,pi): counter(f,1.8,True,True,'paint#8c9087')
+    with f.at(-10.4,5.2,0,rz=pi/2): desk(f)
+    with f.at(-10.4,5.2,.76,rz=pi/2): crt(f,'SCR_log')
+    with f.at(-7.6,4.2,0,rz=pi): counter(f,1.8,True,True,'paint#8c9087')
     p,f=room('annex',-5.6,-.4,9.6,14.2,0,2.8,[('y-',-3.0,1.2,2.15)],dict(ST3,lcol=(.75,.9,1),light='EMIT_d6eaff_5'),2.4,(2,1),26); empty('P_annex',(-3,11.4,0)); lab_bench(f,-4.2,13.7,0,0,9); lab_bench(f,-1.6,13.7,0,0,11); odoor('annex',-3.0,9.52,0)
-    with f.at(-.85,11.4,0,-pi/2): consoledesk(f,1.8,('SCR_annex','SCR_annex2'),44)
-    with f.at(-5.2,11.6,0,pi/2): shelf(f,2.2,2,.35,5,'jars',seed=15)
+    with f.at(-.85,11.4,0,rz=-pi/2): consoledesk(f,1.8,('SCR_annex','SCR_annex2'),44)
+    with f.at(-5.2,11.6,0,rz=pi/2): shelf(f,2.2,2,.35,5,'jars',seed=15)
     skin(-1.35,1.35,.05,3.2,2.7,[('y-',0,1.2,2.15)],seed=11); skin(-6,4.6,3.05,9.4,3.0,[('y-',0,1.6,2.2)],seed=12); skin(4.75,9.6,3.8,9.0,2.8,[('x-',6.4,1.6,2.2)],seed=13); skin(-11,-6.15,3.8,9.0,2.8,[('x+',6.4,1.6,2.2)],seed=14); skin(-5.6,-.4,9.75,14.2,2.8,[('y-',-3,1.6,2.2)],seed=15)
     for i in range(5): X.lathe([(1.7*math.sin(t),.62*math.cos(t)) for t in[k*pi/14 for k in range(8)]],'snow' if 0 else 'ice#eef4f7',20,c=(-9+i*4.1,R_.uniform(4.5,8),3.15 if i not in(2,) else 3.35),cap=False)
     mast(-9,-1,12); tank_(8.2,.8,0,'hull#cfd6d8'); tank_(11.6,4,pi/2,'hull#cfd6d8'); [flood(x,y,4.2,(0,-10)) for x,y in((-5,1.2),(5,1.2))]; pad(0,-17,12); solar_(-15,6,.3,3); solar_(-15,11,.3,3)
 if K=='loam':
     p,f=hall(-5,5,3.05,10.0,3.2,[('x-',6.6,1.2,2.15),('x+',6.6,1.2,2.15),('y+',0,1.2,2.15)],(3,2),54); empty('P_main',(0,5.2,0)); empty('P_npc',(3.4,5.4,0)); empty('P_console',(-3.2,8.7,0)); empty('P_log',(2.9,8.7,0))
     with f.at(-3.1,9.55,0): consoledesk(f,2.6,('SCR_o_a','SCR_o_b','SCR_o_c'),35)
-    with f.at(-3.1,8.4,0,pi): officechair(f)
+    with f.at(-3.1,8.4,0,rz=pi): officechair(f)
     with f.at(3.0,9.55,0): desk(f)
     with f.at(3.0,9.55,.76): crt(f,'SCR_log2')
-    with f.at(3.0,8.75,0,pi+.5): chair(f)
+    with f.at(3.0,8.75,0,rz=pi+.5): chair(f)
     with f.at(-3.6,4.1,0): sofa(f,2.2,'ribfab#5f7460')
     with f.at(3.6,4.2,0): table(f,1.6,1,.75)
     with f.at(3.4,4.2,.76): mug(f,'5f7460')
     for x,y in((4.55,3.45),(-4.55,9.5)):
         with f.at(x,y,0): f.lathe([(.17,0),(.23,.34),(.25,.37),(.21,.37),(.18,.32)],'PLAIN_a5542f_.7_0',20); plant(f,1.3,20,int(x*9)%50)
     p,f=room('lab',-10.2,-5.15,3.9,9.6,0,2.9,[('x+',6.6,1.2,2.15)],ST3,2.4,(2,2),46); lab_bench(f,-8,9.15,0,0,21); lab_bench(f,-9.75,6.4,0,pi/2,22); empty('P_lab',(-7.4,6.8,0))
-    with f.at(-7.4,4.3,0,pi): shelf(f,2.4,2,.35,5,'boxes',seed=35)
+    with f.at(-7.4,4.3,0,rz=pi): shelf(f,2.4,2,.35,5,'boxes',seed=35)
     p,f=room('quarters',5.15,10.2,3.9,9.6,0,2.9,[('x-',6.6,1.2,2.15)],ST3,2.4,(2,2),40); bunkbed(f,8.9,9.0,0,0,'canvas#5f7460'); empty('P_quarters',(7.4,6.6,0))
-    with f.at(7.2,4.35,0,pi): counter(f,2.4,True,True,'paint#5f7460')
-    with f.at(9.8,6.2,0,-pi/2): desk(f)
-    with f.at(9.8,6.2,.76,-pi/2): papers(f,55)
+    with f.at(7.2,4.35,0,rz=pi): counter(f,2.4,True,True,'paint#5f7460')
+    with f.at(9.8,6.2,0,rz=-pi/2): desk(f)
+    with f.at(9.8,6.2,.76,rz=-pi/2): papers(f,55)
     p,f=room('garden',-3.6,3.6,10.2,16.4,0,3.0,[('y-',0,1.2,2.15)],dict(ST3,floor='concrete',lcol=(1,.86,.94)),2.4,(2,2),38); empty('P_garden',(0,13,0))
     for x in(-2.7,2.7):
         for y in(11.6,13.4,15.2):
-            with f.at(x,y,.55,pi/2): 
+            with f.at(x,y,.55,rz=pi/2): 
                 f.box((0,0,0),(1.6,1.1,.34),'cabin#a7a18d',.03,2,col=True); f.box((0,0,.16),(1.45,.95,.04),'soil'); [f.cyl((sx*.6,sy*.4,-.35),.03,.5,'steel',8) for sx in(-1,1) for sy in(-1,1)]
                 for i in range(6): 
-                    with f.at(-.55+i*.22,R_.uniform(-.2,.2),.16,R_.random()*6): plant(f,.7,10,i*7+int(y),'corn')
+                    with f.at(-.55+i*.22,R_.uniform(-.2,.2),.16,rz=R_.random()*6): plant(f,.7,10,i*7+int(y),'corn')
     skin(-1.35,1.35,.05,3.2,2.7,[('y-',0,1.2,2.15)],seed=21); skin(-5,5,3.05,10.0,3.2,[('y-',0,1.6,2.2)],seed=22); skin(-10.2,-5.15,3.9,9.6,2.9,[('x+',6.6,1.6,2.2)],seed=23); skin(5.15,10.2,3.9,9.6,2.9,[('x-',6.6,1.6,2.2)],seed=24); skin(-3.6,3.6,10.3,16.4,3.0,[('y-',0,1.6,2.2)],seed=25)
     mast(10.5,-.5,14); tank_(-11,.6,0); tank_(-14.5,.6,0); [flood(x,y,4.2,(0,-10)) for x,y in((-5,1.2),(5,1.2))]; pad(0,-18,12); pad2=(27,-14,0); slab(27,-14,9,'concrete#9a958a'); empty('P_wreck',(27,-14,.03)); solar_(-14,8,.2,3); solar_(-14,12.5,.2,3); solar_(14,9,-.2,3); solar_(14,13.5,-.2,3)
 if K=='aero':
@@ -149,7 +149,7 @@ if K=='aero':
     p,f=room('main',-3.4,3.4,13.0,17.6,.0,2.7,[('y-',0,1.2,2.15)],ST3,2.3,(2,1),44); empty('P_main',(0,14.4,0)); empty('P_console',(0,16.1,0)); odoor('outer',0,12.8,0)
     with f.at(0,17.05,0): consoledesk(f,2.6,('SCR_o_a','SCR_o_b','SCR_o_c'),55)
     with f.at(-2.7,16.9,0): rack(f,.6,2,.75,54)
-    with f.at(2.6,14.2,0,-pi/2): locker(f,3)
+    with f.at(2.6,14.2,0,rz=-pi/2): locker(f,3)
     skin(-3.4,3.4,13.0,17.6,2.7,[('y-',0,1.2,2.15)],z0=-.4,seed=31); truss_(6.6,14.4,9); X.box((6.6,14.4,9.1),(.12,.12,.12),'EMIT_ff3a1a_9'); [X.tube([(6.6,14.4,8+k*.4),(6.6+math.cos(k*1.7)*.9,14.4+math.sin(k*1.7)*.9,8+k*.4)],.02,'steel',6) for k in range(3)]; tank_(-7.5,14.0,.5); tank_(-10.3,12.0,.8); flood(-4.6,12.6,4,(0,0)); flood(4.6,12.6,4,(0,0)); X.cyl((0,0,-6.8),.5,3,'steel',18); X.lathe([(0,-1.1),(.9,-.8),(1.2,0),(.9,.8),(0,1.1)],'hull#cfcabb',24,c=(0,0,-8.6))
 if K=='rocks':
     from mathutils import noise as N

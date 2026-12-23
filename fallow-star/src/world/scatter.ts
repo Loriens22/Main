@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { G, profile, settings, clamp } from '../core/globals';
+import type { Space, Mover } from '../core/physics';
 /** Camera-centred instancing: plants on a deterministic lattice, rebuilt when the camera moves or turns, culled to the view cone. */
 export interface Layer { meshes: THREE.Mesh[]; step: number; stepZ?: number; r0: number; r1: number; cap: number; keep: (x: number, z: number) => boolean; scale?: [number, number]; jitter?: number; yawFree?: boolean; sink?: number; tilt?: number; align?: (x: number, z: number) => number; shadow?: boolean; dens?: number; cross?: 'x' | 'z'; }
 const VAR = 48, tab: { m: Float32Array }[] = [];
@@ -16,6 +17,22 @@ export class Scatter {
       nM.g.forEach((g, k) => g.forEach(mi => { const i = M[mi]; i.count = per[k]; i.instanceMatrix.clearUpdateRanges(); i.instanceMatrix.addUpdateRange(0, per[k] * 16); i.instanceMatrix.needsUpdate = true; })); });
   }
 }
+/** Boulders are drawn as copies by the thousand; the ones within reach also get their exact shape as something to bump into, climb, or set a landing leg on */
+export class Boulders {
+  private pool = new Map<THREE.BufferGeometry, { o: THREE.Object3D; m: Mover; c: THREE.Vector3; r: number }[]>(); private last = new THREE.Vector3(1e9, 0, 0); private live: { o: THREE.Object3D; m: Mover; c: THREE.Vector3; r: number }[] = [];
+  constructor(private space: Space, private scat: Scatter, /** smallest that counts, metres */ private min = .26) { }
+  update(p: THREE.Vector3, r = 11, step = 2.5) {
+    if (Math.hypot(p.x - this.last.x, p.z - this.last.z) < step) return; this.last.copy(p); const S = this.scat, used = new Map<THREE.BufferGeometry, number>(); this.live = []; const v = profile().veg, thin = v < .5 ? .55 : v < .9 ? .8 : 1;
+    for (const l of S.layers) { const s0 = l.scale?.[0] ?? 1, s1 = l.scale?.[1] ?? 1; if (s1 < this.min) continue; const nM = groupsOf(l.meshes), st = l.step, j = l.jitter ?? .4, R = r + s1; for (let a = Math.floor((p.z - R) / st) - 1; a <= Math.ceil((p.z + R) / st) + 1; a++) for (let b = Math.floor((p.x - R) / st) - 1; b <= Math.ceil((p.x + R) / st) + 1; b++) {
+      const h = hash2(b, a); if (thin < 1 && h > thin) continue; const h2 = hash2(a + 91, b - 57), s = s0 + (s1 - s0) * h2; if (s < this.min) continue; const x = (b + (h - .5) * j) * st, z = (a + (h2 - .5) * j) * st; if (Math.hypot(x - p.x, z - p.z) > r + s || !l.keep(x, z)) continue; const y = S.height(x, z) - (l.sink || 0), t = tab[Math.floor(h2 * 7919) % VAR].m;
+      for (const mi of nM.g[Math.floor(h * 977) % nM.n]) { const g = l.meshes[mi].geometry, L = this.pool.get(g) || this.pool.set(g, []).get(g)!, n = used.get(g) || 0; used.set(g, n + 1); let e = L[n]; if (!e) { const o = new THREE.Object3D(), q = new THREE.Mesh(g); o.matrixAutoUpdate = false; o.name = 'boulder'; const m = this.space.addMoverMesh(o, q, q); this.space.root.add(o); e = { o, m, c: new THREE.Vector3(), r: 1 }; L.push(e); }
+        const M = e.o.matrix.elements; for (let q = 0; q < 12; q++) M[q] = t[q] * s; M[12] = x; M[13] = y; M[14] = z; M[15] = 1; e.o.matrixWorldNeedsUpdate = true; e.m.on = true; e.c.set(x, y, z); e.r = e.m.half.length() * s + e.m.off.length() * s; this.live.push(e); } } }
+    this.pool.forEach((L, g) => { for (let i = used.get(g) || 0; i < L.length; i++) L[i].m.on = false; });
+  }
+  /** height of the ground or of the stone lying on it */
+  top(x: number, z: number, h: number) { for (const e of this.live) if (Math.hypot(x - e.c.x, z - e.c.z) < e.r) { const y = e.c.y + e.r + .5; _im.copy(e.o.matrix).invert(); _ray.origin.set(x, y, z).applyMatrix4(_im); _ray.direction.set(0, -1, 0).transformDirection(_im); const q = e.m.mesh!.raycastFirst(_ray, THREE.DoubleSide); if (q) h = Math.max(h, q.point.applyMatrix4(e.o.matrix).y); } return h; }
+}
+const _im = new THREE.Matrix4(), _ray = new THREE.Ray();
 /** meshes of one plant share userData.v (variant index) */
 const gc = new WeakMap<THREE.Mesh[], { n: number; g: number[][] }>();
 function groupsOf(ms: THREE.Mesh[]) { let r = gc.get(ms); if (r) return r; const g: number[][] = []; ms.forEach((m, i) => { const v = m.userData.v || 0; (g[v] ||= []).push(i); }); r = { n: g.length, g }; gc.set(ms, r); return r; }
