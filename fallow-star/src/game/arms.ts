@@ -30,6 +30,12 @@ export class Hand {
   /** posture when nothing is being done; null puts the arm away */ base: ((h: Hand) => { a: Aim; pose: string | Fingers; k?: number }) | null = null; private away = 1;
   /** a glove or sleeve slid along the arm, metres towards the fingertips, and the turn of its lock */ gloveOff = 0; gloveOn = false; twist = 0;
   constructor(public side: 1 | -1) { J.forEach(([p, r]) => { const b = new THREE.Bone(); if (p >= 0) { b.position.copy(r).sub(J[p][1]); this.bones[p].add(b); } else b.position.copy(r); this.bones.push(b); }); this.root.add(this.bones[0]); this.root.updateMatrixWorld(true); this.sk = new THREE.Skeleton(this.bones); this.root.scale.x = side; }
+  /** the glove has bones of its own: a loose glove keeps its shape and only takes the bend of the wrist and fingers once it is on */ gsk: THREE.Skeleton | null = null; private gb: THREE.Bone[] = [];
+  gloveSk() { if (!this.gsk) { this.gb = this.bones.map(b => { const c = new THREE.Bone(); c.matrixAutoUpdate = c.matrixWorldAutoUpdate = false; c.matrixWorld.copy(b.matrixWorld); return c; }); this.gsk = new THREE.Skeleton(this.gb, this.sk.boneInverses); } return this.gsk; }
+  gloveFit() {
+    if (!this.gsk || !this.gloveOn) return; const k = smooth(.15, .015, this.gloveOff), R = this.root.matrixWorld, inv = _gi.copy(R).invert(), H = _gh.copy(this.bones[2].matrixWorld).premultiply(inv); /* the hand, in the mirrored space of the arm */ H.decompose(_a, _q, _gs); const hp = _a.clone(), hq = _q.clone(), h0 = J[2][1];
+    this.gb.forEach((c, i) => { if (k >= 1) { c.matrixWorld.copy(this.bones[i].matrixWorld); return; } const r = J[i][1], p = _b.copy(r).sub(h0).applyQuaternion(hq).add(hp); if (k > 0) { _gm.copy(this.bones[i].matrixWorld).premultiply(inv).decompose(_a, _q2, _gs); p.lerp(_a, k); _q.copy(hq).slerp(_q2, k); } else _q.copy(hq); c.matrixWorld.compose(p, _q, _gs.set(1, 1, 1)).premultiply(R); });
+  }
   get busy() { return this.keys.length > 0; }
   /** queue of moves; whatever was going on is dropped */
   play(keys: Key[], end: (() => void) | null = null) { const e = this.end; this.end = null; this.keys = keys; this.t = 0; this.fresh = true; this.end = end; e?.(); }
@@ -61,12 +67,12 @@ export class Hand {
     for (const g of this.glove) { g.visible = this.gloveOn; if (this.gloveOn) g.bindMatrix.makeRotationY(this.twist).setPosition(0, -this.gloveOff, 0); }
   }
 }
-const _e = new THREE.Euler();
+const _e = new THREE.Euler(), _gi = new THREE.Matrix4(), _gh = new THREE.Matrix4(), _gm = new THREE.Matrix4(), _gs = V();
 export class Arms {
   root = new THREE.Group(); R = new Hand(1); L = new Hand(-1); probe = new Probe(); ok = false; private loading = false; suited = false; private yaw0 = 0; private pit0 = 0; sway = V(); private vy = 0; t = 0; on = true;
   constructor() { this.root.name = 'arms'; this.root.matrixAutoUpdate = false; this.root.add(this.R.root, this.L.root); this.root.visible = false; }
   async load() { if (this.loading) return; this.loading = true; const m = await model('p_arms', { probe: () => this.probe });
-    for (const h of [this.R, this.L]) { m.root.traverse(o => { const q = o as THREE.Mesh; if (!q.isMesh) return; const host = (q.parent && q.parent !== m.root && (q.parent as any).isGroup) ? q.parent.name : q.name; prep(q.geometry); const s = new THREE.SkinnedMesh(q.geometry, q.material); s.bind(h.sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = false; s.receiveShadow = true; const L = /^BARE/.test(host) ? h.bare : /^WATCH/.test(host) ? h.watch : /^SUIT/.test(host) ? h.suit : h.glove; if (L === h.watch && h.side > 0) return; h.root.add(s); (L as THREE.Object3D[]).push(s); }); }
+    for (const h of [this.R, this.L]) { m.root.traverse(o => { const q = o as THREE.Mesh; if (!q.isMesh) return; const host = (q.parent && q.parent !== m.root && (q.parent as any).isGroup) ? q.parent.name : q.name; prep(q.geometry); const s = new THREE.SkinnedMesh(q.geometry, q.material); s.bind(h.sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = false; s.receiveShadow = true; const L = /^BARE/.test(host) ? h.bare : /^WATCH/.test(host) ? h.watch : /^SUIT/.test(host) ? h.suit : h.glove; if (L === h.glove) s.bind(h.gloveSk(), new THREE.Matrix4()); if (L === h.watch && h.side > 0) return; h.root.add(s); (L as THREE.Object3D[]).push(s); }); }
     this.ok = true; this.dress(this.suited); }
   /** sleeve 0 none of the suit, 1 its torso and sleeves are on; gloves are separate */
   dress(suit: boolean, gl = suit, gr = suit) { this.suited = suit; for (const [h, g] of [[this.L, gl], [this.R, gr]] as const) { /* a suited arm without its glove shows the bare hand in the sleeve's cuff */ h.bare.forEach(o => { o.visible = !suit || !g && !!((o as THREE.Mesh).material as THREE.Material).userData.face; }); h.suit.forEach(o => o.visible = suit); h.watch.forEach(o => o.visible = !suit); h.gloveOn = suit && g; h.gloveOff = 0; h.glove.forEach(o => o.visible = h.gloveOn); } }
@@ -74,7 +80,7 @@ export class Arms {
   /** called once the camera of this picture is known */
   update(dt: number, cam: THREE.Camera, show: boolean) {
     this.t += dt; this.root.visible = this.ok && show && this.on; if (!this.ok) return; cam.updateMatrixWorld(); this.root.matrix.copy(cam.matrixWorld); this.root.matrixWorldNeedsUpdate = true; _e.setFromQuaternion(cam.quaternion, 'YXZ'); if (dt > 0) { const dy = Math.atan2(Math.sin(_e.y - this.yaw0), Math.cos(_e.y - this.yaw0)) / dt, dp = (_e.x - this.pit0) / dt; this.sway.x = damp(this.sway.x, clamp(dy * .012, -.05, .05), 9, dt); this.sway.y = damp(this.sway.y, clamp(-dp * .010, -.04, .04) + Math.sin(this.t * 1.6) * .0022, 9, dt); } this.yaw0 = _e.y; this.pit0 = _e.x; void this.vy;
-    for (const h of [this.R, this.L]) h.update(dt, this.sway); if (this.root.visible) this.root.updateMatrixWorld(true);
+    for (const h of [this.R, this.L]) h.update(dt, this.sway); if (this.root.visible) { this.root.updateMatrixWorld(true); this.R.gloveFit(); this.L.gloveFit(); }
   }
 }
 /** a point and two directions fixed to a moving thing, seen from the camera */

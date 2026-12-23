@@ -1,0 +1,8 @@
+// the pressure suit, put on and taken off piece by piece, and the rule that nobody opens a door onto a vacuum in shirt sleeves
+await g.jump('land:mars'); await run(1); const c=g.crafts.find(k=>k.mode==='landed'&&k.b.id==='mars'); if(g.pilot)g.stand(); if(g.inCraft()!==c){const at=c.m.nodes.P_cabin.position.clone();g.p.enter(c.space,at,0);g.boarded(c)} await run(.6); g.suitNow(false); ok(!g.suited,'in flight clothes'); ok(g.inCraft()===c,'inside the cabin');
+const way=c.s.kind==='drover'?'.ramp':'.A_door_side',th=g.things.list.find(t=>t.id===c.id+way); if(c.s.kind==='drover'&&c.ramp>.5){c.setRamp(false);await run(4)} const shut=()=>c.s.kind==='drover'?!c.rampTo:!c.side.open; th.act(); await run(.5); ok(shut(),'the way out stays shut without a suit'); ok(g.job&&g.job.name==='suit','the suit goes on first');
+let cine=0,maxT=0,lastT=0,back=0,nan=0; const n=await run(60,()=>{ if(g.cine){cine+=1/30;if(![...g.cine.p.toArray(),...g.cine.t.toArray()].every(Number.isFinite))nan++;} if(g.su.t<lastT-.001)back++; lastT=g.su.t; maxT=Math.max(maxT,g.su.t); return !g.job; });
+ok(!g.job,'it finishes by itself',(+n||0)+' s'); ok(cine>10,'seen from outside while dressing',cine.toFixed(1)+' s'); ok(!nan&&!back,'camera and film run cleanly'); ok(g.suited&&g.p.suit&&g.p.helmet&&!g.p.frozen,'suited, helmet on, free to move'); await run(.5); ok(!shut(),'and now the way out opens');
+g.suit(false); await run(.3); ok(g.suited&&!g.job,'the suit stays on while the way out is open'); th.act(); await run(8,()=>c.s.kind==='drover'?c.ramp<.01:c.side.t===0);
+g.suit(false); await run(60,()=>!g.job); ok(!g.suited&&!g.p.helmet&&!g.cine,'taken off again');
+g.suit(true); await run(4); press('interact'); await run(2); ok(g.suited&&!g.job&&!g.cine,'can be skipped');

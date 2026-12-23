@@ -90,10 +90,10 @@ export class Airlock {
 }
 export function boundsLocal(o: THREE.Object3D) { const b = new THREE.Box3(); o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(); o.traverse(c => { const m = c as THREE.Mesh; if (m.isMesh) { m.geometry.computeBoundingBox(); b.union(m.geometry.boundingBox!.clone().applyMatrix4(inv.clone().multiply(m.matrixWorld))); } }); return b; }
 /** wires hinged doors, sliding doors and light switches found by naming convention */
-export function wire(m: Model, space: Space, things: Things, o: { prefix?: string; lights?: (room: string, on: boolean) => void; filter?: (n: string) => boolean } = {}) {
+export function wire(m: Model, space: Space, things: Things, o: { prefix?: string; lights?: (room: string, on: boolean) => void; filter?: (n: string) => boolean; /** may put something in front of opening a door */ before?: (d: Door) => boolean } = {}) {
   const doors: Door[] = []; for (const [n, ob] of Object.entries(m.nodes)) {
     if (o.filter && !o.filter(n)) continue; const u = ob.userData;
-    if (n.startsWith('A_door') && u.door !== undefined) { const d = new Door(ob, space, { amt: u.door, shape: m.shapes[n] }); doors.push(d); const c = boundsLocal(ob).getCenter(new THREE.Vector3()); things.add({ id: (o.prefix || '') + n, space, obj: ob, off: c, r: 2.0, label: () => d.locked ? `Locked: ${d.locked}` : d.open ? 'Close door' : 'Open door', act: () => d.toggle() }); }
+    if (n.startsWith('A_door') && u.door !== undefined) { const d = new Door(ob, space, { amt: u.door, shape: m.shapes[n] }); doors.push(d); const c = boundsLocal(ob).getCenter(new THREE.Vector3()); things.add({ id: (o.prefix || '') + n, space, obj: ob, off: c, r: 2.0, label: () => d.locked ? `Locked: ${d.locked}` : d.open ? 'Close door' : 'Open door', act: () => { if (!d.open && o.before?.(d)) return; d.toggle(); } }); }
     else if (u.slide !== undefined) { const d = new Door(ob, space, { amt: u.slide, axis: 'slide', dir: new THREE.Vector3(u.sx ?? 1, u.sy ?? 0, u.sz ?? 0), speed: u.speed ?? .55, snd: u.snd ?? 'door', auto: u.auto ?? 0, shape: m.shapes[n] }); doors.push(d); }
     else if (n.startsWith('S_light_')) { const room = n.slice(8), g = m.groups[room]; things.add({ id: (o.prefix || '') + n, space, obj: ob, r: 1.9, cone: .9, label: () => g && g.value > .5 ? 'Lights off' : 'Lights on', act: () => { audio.play('switch', .6); if (g) { g.value = g.value > .5 ? 0 : 1; o.lights?.(room, g.value > .5); } } }); }
   } return doors;
