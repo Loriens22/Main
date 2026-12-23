@@ -6,13 +6,13 @@ export class Input {
   constructor(public el: HTMLElement) {
     addEventListener('keydown', e => { if ((e.target as HTMLElement)?.tagName === 'INPUT') return; if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'F8'].includes(e.code)) e.preventDefault(); if (e.ctrlKey && ['KeyW', 'KeyS', 'KeyD'].includes(e.code)) e.preventDefault(); if (!e.repeat) { this.hit.add(e.code); bus.emit('key', e.code); } this.down.add(e.code); this.lastDevice = 'kb'; });
     addEventListener('keyup', e => this.down.delete(e.code)); addEventListener('blur', () => { this.down.clear(); this.tDown.clear(); });
-    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; if (!this.locked) bus.emit('unlock'); });
+    document.addEventListener('pointerlockchange', () => { this.locked = document.pointerLockElement === el; if (!this.locked && performance.now() - this.freed > 600) bus.emit('unlock'); });
     el.addEventListener('mousedown', () => { if (this.touch) return; if (this.mode !== 'menu') { this.drag = true; if (!this.locked) this.lock(); } }); addEventListener('mouseup', () => this.drag = false);
     addEventListener('mousemove', e => { if (this.touch) return; if (this.locked || (this.drag && this.mode !== 'menu')) { this.lx += clamp(e.movementX, -160, 160) * .0021 * settings.sens; this.ly += clamp(e.movementY, -160, 160) * .0021 * settings.sens * (settings.invertY ? -1 : 1); } });
     addEventListener('wheel', e => { this.wheel += Math.sign(e.deltaY); }, { passive: true }); addEventListener('contextmenu', e => { if (e.target === el) e.preventDefault(); });
     addEventListener('touchstart', () => { if (!this.touch) { this.touch = true; bus.emit('touchmode'); } this.lastDevice = 'touch'; }, { passive: true, once: false });
   }
-  lock() { if (this.touch) return; try { const p = (this.el as any).requestPointerLock?.(); p?.catch?.(() => { }); } catch { } } unlock() { if (document.pointerLockElement) document.exitPointerLock(); }
+  lock() { if (this.touch) return; try { const p = (this.el as any).requestPointerLock?.(); p?.catch?.(() => { }); } catch { } } /** when the game itself let the mouse go; the browser reports that late, sometimes after the next panel has already closed */ private freed = -1e9; unlock() { if (document.pointerLockElement) { this.freed = performance.now(); document.exitPointerLock(); } }
   code(a: string) { return settings.keys[a] || DEFAULT_KEYS[a]; }
   label(a: string) { if (this.lastDevice === 'pad') return ({ interact: 'X', jump: 'A', crouch: 'B', camera: 'Y' } as any)[a] || a; return this.code(a).replace(/^Key|^Digit/, '').replace('Left', '').replace('Control', 'Ctrl'); }
   held(a: string) { return this.enabled && (this.down.has(this.code(a)) || this.tDown.has(a) || this.padHeld(a)); }
