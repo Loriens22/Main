@@ -155,7 +155,11 @@ export class Globe {
        if(b>0.||nr>.5){float r0=(b>0.?length(per):L)-1.;vec3 pn=normalize(b>0.?-per:-C);float nt=smoothstep(.12,-.12,dot(pn,S));float gl=hit>.5?0.:exp(-pow((r0-.0142)/.0016,2.))+.35*smoothstep(-.002,.013,r0)*smoothstep(.0142,.013,r0);col+=vec3(.50,.66,.38)*gl*nt*.0065;}
        #endif
        #ifdef RING
-       {vec3 N=transpose(M)*vec3(0.,1.,0.);float dn=dot(d,N);float tr=dot(C,N)/dn;if(tr>0.&&(hit<.5||tr<t)){vec3 p=d*tr-C;vec4 r=ring(p);if(r.a>0.){vec2 sd=ss2(p,S,1.);float lit=(sd.x<1e8&&sd.x>0.)?.02:1.;float side=dot(S,N)*dot(-d,N)>0.?1.:.42;vec3 c=r.rgb*I*.62*lit*side*(.35+.65*abs(dot(S,N))+.2);col=mix(col,c,r.a);al=al+(1.-al)*r.a;}}}
+       {vec3 N=transpose(M)*vec3(0.,1.,0.);float dn=dot(d,N);float hh=dot(C,N);float tr=hh/dn;
+        /* seen edge-on the whole ring is thinner than a pixel: draw it as a line whose brightness is the share of the pixel it fills */
+        vec3 ud=d-N*dn,c2=C-N*hh;float uu=max(dot(ud,ud),1e-6),sm=dot(c2,ud)/uu;vec3 cp=c2-ud*sm;float b2=dot(cp,cp),oo=rg.y*rg.y-b2,te=oo>0.?sm-sqrt(oo/uu):-1.,tm_=max(sm,.01),wd=te>0.?abs(hh)*(1./te-1./tm_):1.;
+        if(te>0.&&wd<px*1.6){float mid=hh*.5*(1./te+1./tm_);if(hit<.5||te<t){float cv=clamp(wd/px,.16,1.)*smoothstep(px*1.25,px*.15,abs(dn-mid))*smoothstep(0.,.06,oo);col=mix(col,vec3(.80,.72,.58)*I*.22,cv);al=al+(1.-al)*cv;}}
+        else if(tr>0.&&(hit<.5||tr<t)){vec3 p=d*tr-C;vec4 r=ring(p);if(r.a>0.){vec2 sd=ss2(p,S,1.);float lit=(sd.x<1e8&&sd.x>0.)?.02:1.;float side=dot(S,N)*dot(-d,N)>0.?1.:.42;vec3 c=r.rgb*I*.62*lit*side*(.35+.65*abs(dot(S,N))+.2);col=mix(col,c,r.a);al=al+(1.-al)*r.a;}}}
        #endif
        if(!(dot(abs(col),vec3(1.))<1e6))col=vec3(0.);if(!(al>=0.&&al<=1.001))al=clamp(hit,0.,1.);gl_FragColor=vec4(col,al)*vis;}` });
     this.mesh = new THREE.Mesh(quad, m); this.mesh.frustumCulled = false;
