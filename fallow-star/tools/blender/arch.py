@@ -42,7 +42,10 @@ def room(n,x0,x1,y0,y1,z0,h,doors=(),st=ST,bay=2.4,grid=(2,2),e=55,lamps=True,tr
         pipe_run(p,[(x1-.3,y0,z1-.34),(x1-.3,y1,z1-.34)],.055,'paint#8f9a90'); pipe_run(p,[(x1-.47,y0,z1-.36),(x1-.47,y1,z1-.36)],.035,'paint#a55a35')
     if lamps:
         for i in range(grid[0]):
-            for j in range(grid[1]): lamp(f,x0+W*(i+.5)/grid[0],y0+D*(j+.5)/grid[1],z1-.02-(0 if not beams else .0),ll,lax,e,st)
+            for j in range(grid[1]): # a lamp that would sit inside a ceiling beam hangs under it instead
+                lx,ly=x0+W*(i+.5)/grid[0],y0+D*(j+.5)/grid[1]; h_=(ll/2 if lax=='y' else .13)+.11; k=max(1,round(D/bay)); low=beams and any(abs(ly-(y0+D*q/k))<h_ for q in range(k+1)); lamp(f,lx,ly,z1-(.225 if low else .02),ll,lax,e,st)
+                if low:
+                    print('  lamp under a beam',n,round(lx,2),round(ly,2)); [f.box((lx+(s*ll*.40 if lax=='x' else 0),ly+(s*ll*.40 if lax=='y' else 0),z1-.115),(.030,.18,.225) if lax=='x' else (.14,.030,.225),st['trim'],.004,1) for s in(-1,1)]
     return p,f
 def sdoor(n,ax,pos,c,z0,w=1.3,h=2.2,m='paint#5d6b63',auto=2.6,win=True,stripe='paint#c08a3a'):
     """single leaf pocket door; slides along its wall and opens for whoever approaches"""

@@ -132,7 +132,7 @@ FN=[]
 for k,x in enumerate((1.78,-2.0)):
     q=Part(f'A_fan_{k}',origin=(x,IY0+.112,1.02)); FN.append(q); q.cyl((0,0,0),.03,.03,'darkmetal',12,'y'); [q.box((.07*math.cos(a),0,.07*math.sin(a)),(.10,.006,.045),'PLAIN_4a4d48_.5_0',.004,1,rot=(.55,-a,0)) for a in[j*2*pi/7 for j in range(7)]]
 I.grid(lambda u,v:(lambda A,B:(A[0]*(1-v)+B[0]*v,IY1,A[1]*(1-v)+B[1]*v))((lambda q:(q[0],q[2]))(ins(u,1)),(.52*math.cos(u*2*pi),.03+.52*math.sin(u*2*pi))),60,3,'cabin#55534b',closed_u=True,flip=False)
-F=Part('F_k'); CT=controls(F,-.92,3.05,-.77)
+F=Part('F_k'); CT=controls(F,-.92,3.05,-.77)+flightstrip(F,(-1.31,3.54,.02),(-.66,0,.44),(-1.52,3.64,-.262),'SCR_k_fs')
 for s,sc in((-1,('SCR_k_pfd','SCR_k_nav')),(1,('SCR_k_sys','SCR_k_dock'))):
     with F.at(s*.92,3.05,-.77): couch(F,stick=s>0)
     with F.at(s*.98,4.38,0): # dash

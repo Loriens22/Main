@@ -1,7 +1,7 @@
 """DROVER lander: four-legged truss hauler. +Y forward, Z up; cabin floor z=0, pads at z=-3.3, dorsal docking ring at the top."""
 from craftlib import *
 reset(); WH='hull#d5cfbe'; DK='hull#45423d'; OC='hull#b9772f'; CU='PLAIN_b0713a_.32_1'; ZP=-3.3
-H=Part('HULL'); I=Part('CABIN'); F=Part('F_d'); CT=controls(F,-.72,2.72,.02); GL=Part('GLASS_dark_d')
+H=Part('HULL'); I=Part('CABIN'); F=Part('F_d'); CT=controls(F,-.72,2.72,.02)+flightstrip(F,(-1.11,3.20,.80),(-.66,0,.44),(-1.36,3.34,.612),'SCR_d_fs'); GL=Part('GLASS_dark_d')
 # ---- chassis truss
 def truss(p,a,b,w,h,n,r=.045,m='paint#8d8a7c'):
     A,B=V(a),V(b); d=(B-A); ax=d.normalized(); sd=ax.cross(V((0,0,1))).normalized(); up=sd.cross(ax)

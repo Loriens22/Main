@@ -7,10 +7,10 @@ type V3 = THREE.Vector3; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x,
 /** thumb across the palm, thumb bend, index, middle, ring, little, spread */
 export type Fingers = readonly number[];
 export const FP: Record<string, Fingers> = {
-  rest: [.12, .18, .22, .28, .33, .40, .02], flat: [-.15, -.05, -.10, -.14, -.14, -.10, .06], point: [.75, .75, -.06, 1.35, 1.45, 1.5, 0], fist: [.85, .85, 1.38, 1.42, 1.44, 1.46, 0], grip: [.75, .55, 1.02, 1.08, 1.12, 1.18, 0], bar: [.8, .45, .92, .98, 1.02, 1.08, 0], wheel: [.35, .30, .88, .96, 1.0, 1.04, .02], pinch: [.72, .45, .82, .60, .70, .82, .02], claw: [.35, .40, .55, .55, .55, .6, .10], stick: [.45, .5, .55, 1.0, 1.06, 1.1, 0], cup: [.5, .3, .6, .66, .72, .8, .03],
+  rest: [.12, .18, .22, .28, .33, .40, .02], flat: [-.15, -.05, -.10, -.14, -.14, -.10, .06], point: [.75, .75, -.06, 1.35, 1.45, 1.5, 0], fist: [.85, .85, 1.38, 1.42, 1.44, 1.46, 0], grip: [.75, .55, 1.02, 1.08, 1.12, 1.18, 0], bar: [.8, .45, .92, .98, 1.02, 1.08, 0], wheel: [.35, .30, .88, .96, 1.0, 1.04, .02], /* pads of thumb and forefinger measured on the mesh: they meet at PINCH */ pinch: [.30, .475, .45, .50, .62, .75, .04], /* two to four centimetres between the pads */ hold: [.08, .625, .30, .35, .42, .52, .04], /* the size of an apple */ round: [-.05, .82, .05, .09, .14, .22, .06], claw: [.02, .62, .12, .16, .22, .30, .08], stick: [.45, .5, .55, 1.0, 1.06, 1.1, 0], cup: [.5, .3, .6, .66, .72, .8, .03],
 };
 /** where on the hand the target lies, in hand coordinates (wrist at 0, fingers -Y, palm -X, thumb -Z) */
-export const TIP = V(-.004, -.176, -.034), PALM = V(-.036, -.088, -.004), HEEL = V(-.020, -.060, 0), PINCH = V(-.062, -.128, -.050), WRIST = V();
+export const TIP = V(-.006, -.151, -.037), PALM = V(-.036, -.088, -.004), HEEL = V(-.020, -.060, 0), PINCH = V(-.051, -.097, -.032), WRIST = V();
 /** where a hand is meant to be: point of contact, palm normal and finger direction, all in camera space */
 export interface Aim { p: V3; n: V3; f: V3; o?: V3; }
 export interface Key { T: number; to: (hand: Hand) => Aim; pose?: string | Fingers; ease?: 'io' | 'out' | 'in' | 'lin'; arc?: number; on?: () => void; while?: () => boolean; }

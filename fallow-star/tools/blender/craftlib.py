@@ -77,6 +77,25 @@ def controls(p,x,y,z):
     s.box((0,.0235,.128),(.011,.010,.026),'PLAIN_a3180f_.45_0',.003,2); s.box((.0235,.002,.120),(.005,.014,.010),'steel',.001)
     t=Part('A_throt',origin=b); t.box((0,0,.055),(.013,.026,.10),'steel',.003,2); t.box((0,.002,.112),(.082,.034,.030),'rubber',.012,4); t.box((0,-.0155,.112),(.060,.004,.014),'PLAIN_2c2b28_.6_0',.001); t.cyl((.030,-.018,.112),.0050,.006,'PLAIN_3f7a4c_.4_0',10,'y'); t.box((-.043,.004,.112),(.006,.018,.014),'steel',.002)
     return [s,t]
+def flightstrip(p,c,rot,foot,name):
+    """box of flight controls by the pilot's left hand: a landing gear lever with a wheel for a knob and four toggles, each under its lamp. Pitch .054; the face looks along -Y before rot. Returns the moving parts"""
+    R=Euler(rot).to_matrix(); W=lambda q:tuple(V(c)+R@V(q)); X=[-.108+.054*i for i in range(5)]
+    with p.at(*c,*rot):
+        p.box((0,.030,0),(.298,.058,.150),'darkmetal',.009,3); p.box((0,-.0005,0),(.288,.004,.140),'cabin#4b4c47',.001,1); p.box((0,.064,0),(.20,.03,.10),'cabin#6f746a',.012,2)
+        p.box((0,-.0035,.045),(.280,.006,.044),'darkmetal',.002,1); p.box((0,-.0072,.045),(.270,.002,.036),name,0,uvr=(0,0,1,1),face='-y')
+        for sx in(-1,1):
+            for z in(-.062,.018): p.cyl((sx*.138,-.0032,z),.0036,.0024,'steel',10,'y')
+        p.box((X[0],-.0028,-.030),(.020,.0016,.064),'PLAIN_0a0b0b_.7_0',0); [p.box((X[0]+s*.0125,-.0036,-.030),(.004,.004,.070),'steel',.001,1) for s in(-1,1)]
+        for i in range(1,5): p.cyl((X[i],-.0045,-.026),.0098,.0050,'steel',6,'y'); p.cyl((X[i],-.0078,-.026),.0068,.0050,'darkmetal',16,'y'); p.box((X[i],-.0030,.004),(.022,.0012,.0022),'PLAIN_d8cfb8_.5_0',0); [p.box((X[i]+s*.0235,-.0030,-.022),(.0014,.0012,.052),'PLAIN_2b2c2a_.7_0',0) for s in(-1,1) if i<4 or s<0]
+        for s in(-1,1): p.tube([(X[4]+s*.0165,-.002,-.056),(X[4]+s*.0165,-.026,-.048),(X[4]+s*.0165,-.026,-.004),(X[4]+s*.0165,-.002,.004)],.0022,'PLAIN_a3180f_.45_0',8,smoothn=3) # the last one stops the engines: bars keep a sleeve off it
+    A=W((0,.066,-.02)); B=V(foot); p.tube([A,tuple((V(A)*2+B)/3+V((0,.02,.0))),tuple((V(A)+B*2)/3+V((0,.02,.02))),tuple(B)],.016,'darkmetal',12,smoothn=5); p.cyl(tuple(B),.036,.012,'darkmetal',18,'z',.003); [p.cyl((B[0]+.026*math.cos(a),B[1]+.026*math.sin(a),B[2]+.008),.0045,.005,'steel',6) for a in(.6,2.7,4.8)]
+    p.tube([W((.08,.058,-.05)),tuple(V(W((.05,.11,-.10)))),tuple((V(A)+B)/2+V((.03,.05,.02))),(B[0]+.05,B[1]+.05,B[2])],.006,'rubber',8,smoothn=5)
+    g=Part('A_fs_gear',origin=W((X[0],.014,-.030)),rot=rot); g.box((0,-.036,0),(.0085,.072,.010),'steel',.002,2); g.cyl((0,-.080,0),.0200,.0170,'rubber',28,'x',.0055); g.cyl((0,-.080,0),.0105,.0195,'PLAIN_d9d5c8_.4_0',18,'x',.0015); g.cyl((0,-.080,0),.0036,.0215,'steel',8,'x'); O=[g]
+    for i in range(1,5):
+        t=Part(f'A_fs_{i}',origin=W((X[i],-.005,-.026)),rot=rot); T_='PLAIN_a3180f_.42_0' if i==4 else 'steel'
+        with t.at(rx=pi/2): t.lathe([(.0030,.0),(.0029,.012),(.0042,.024),(.0051,.030),(.0047,.034),(.0006,.0358)],T_,14)
+        O.append(t)
+    return O
 def atlas(p,c,d,u,v,face='+z',rot=(0,0,0),k=(.25,.25)): p.box(c,d,'console',.004,1,rot=rot,uvr=(u*.25+k[0],v*.25+k[1],u*.25,v*.25) if face=='-z' else (u*.25,v*.25,u*.25+k[0],v*.25+k[1]),face=face) # overhead panels read upright for somebody looking up and forward
 def scr(p,c,w,h,name,rot=(0,0,0),bez=.02,m='darkmetal'):
     """screen facing -Y before rot"""

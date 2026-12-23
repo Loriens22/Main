@@ -5,7 +5,7 @@ import { audio } from '../core/audio';
 import { clamp } from '../core/globals';
 import type { Player } from '../core/player';
 /** Anything the player can use. `at` is in the coordinates of `space`. */
-export interface Thing { id: string; space: Space; at: (o: THREE.Vector3) => THREE.Vector3; r: number; label: () => string | null; act: () => void; hold?: number; cone?: number; /** what it sits on, if it is a real object */ obj?: THREE.Object3D; /** a small object the hand takes: a stone to bag, a cup to drink from */ take?: { k: 'chip' | 'cup'; o: THREE.Object3D; name: string }; }
+export interface Thing { id: string; space: Space; at: (o: THREE.Vector3) => THREE.Vector3; r: number; label: () => string | null; act: () => void; hold?: number; cone?: number; /** what it sits on, if it is a real object */ obj?: THREE.Object3D; /** a small object the hand takes: a stone to bag, a cup to drink from */ take?: { k: 'chip' | 'cup' | 'loose'; o: THREE.Object3D; name: string }; }
 export class Things {
   list: Thing[] = []; cur: Thing | null = null; private v = new THREE.Vector3(); private d = new THREE.Vector3(); hold = 0;
   add(t: Partial<Thing> & { space: Space; label: Thing['label'] | string; act: () => void; obj?: THREE.Object3D; pos?: THREE.Vector3; off?: THREE.Vector3 }): Thing {
