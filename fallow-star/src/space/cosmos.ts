@@ -100,9 +100,14 @@ export class Globe {
          #ifdef CRT
          {float cf=6.5,ck=CRS;
          #ifdef MARE
-         ck*=mix(.22,1.,smoothstep(.10,.26,A.r));
+         ck*=mix(.55,1.15,smoothstep(.10,.26,A.r));
          #endif
-         for(int i=0;i<CN;i++){float fd=smoothstep(.55,.10,fp*cf);if(fd<=0.)break;vec4 c=crater(q*cf+float(i)*13.7,CRT);g+=c.yzw*fd*ck*.66;A*=1.+c.x*.30*fd*ck;cf*=2.45;}}
+         for(int i=0;i<CN;i++){float fd=smoothstep(.55,.10,fp*cf);if(fd<=0.)break;vec4 c=crater(q*cf+float(i)*13.7,CRT);g+=c.yzw*fd*ck*.80;A*=1.+c.x*.42*fd*ck;cf*=2.45;}
+         #ifdef MARE
+         /* old lava plains, wrinkle ridges and the bright rays of young craters */
+         {float w=vn(q*9.)*.55+vn(q*31.)*.3+vn(q*110.)*.15;A*=.80+.42*w;float r=abs(vn(q*38.+3.)-.5)*2.,r2=abs(vn(q*150.+9.)-.5)*2.;A*=1.+.16*smoothstep(.10,.0,r)*smoothstep(.5,.1,fp*38.)+.12*smoothstep(.12,.0,r2)*smoothstep(.5,.1,fp*150.);}
+         #endif
+         }
          #endif
          g-=dot(g,q)*q;g/=1.+length(g)*.62;vec3 bn=normalize(n-g*M*1.5);
          #else

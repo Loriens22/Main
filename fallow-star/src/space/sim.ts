@@ -96,6 +96,8 @@ export interface Path { T: number; b: Body; st: (s: number, o: St) => St; phase:
 export const burnT = (v: number, h: number, min: number) => clamp(Math.max(v / 20, Math.sqrt(h * .2)), min, 1100);
 /** speed of a circular orbit over the turning ground */
 export const relV = (o: Orbit) => { const b = body(o.b), w = Math.sqrt(mu(b) / o.R ** 3); return Math.abs(o.R * w - spinRate(b) * o.R * Math.sign(orbitNormal(o).dot(V(0, 1, 0).applyQuaternion(tiltQ(b, new THREE.Quaternion()))))); };
+/** drops back to real time around each of the moments in `at`, so that they can be watched */
+export const linger = (f: (s: number) => number, at: number[], before = 3, after = 9) => (s: number) => { let k = 1; for (const a of at) k *= 1 - smooth(a - before - 5, a - before, s) * (1 - smooth(a + after, a + after + 10, s)); return 1 + (f(s) - 1) * k; };
 /** fits T seconds of flight into `real` seconds of play, with the first `head` and last `tail` seconds in real time */
 export function pace(T: number, head: number, tail: number, real: number): (s: number) => number {
   if (T <= real) return () => 1; const rm = Math.min(70, .2 * (T - head - tail)), w = (s: number) => smooth(head, head + rm, s) * (1 - smooth(T - tail - rm, T - tail, s)); const f = (N: number, s: number) => Math.exp(Math.log(N) * w(s)); const dur = (N: number) => { let a = 0; for (let i = 0; i < 400; i++) a += T / 400 / f(N, (i + .5) * T / 400); return a; }; let lo = 1, hi = 400; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (dur(m) > real) lo = m; else hi = m; } return s => f(hi, s);

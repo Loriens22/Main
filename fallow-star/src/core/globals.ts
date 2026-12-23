@@ -11,7 +11,7 @@ export const G = {
   uTime: { value: 0 }, uPx: { value: 2 / 720 }, uWind: { value: new THREE.Vector4(1, 0, 0.3, 1) }, // dir.xz, strength, gust
   uFogCol: { value: new THREE.Color(0.6, 0.62, 0.6) }, uFogSun: { value: new THREE.Color(1, 0.8, 0.55) }, uFog: { value: new THREE.Vector4(0.0002, 0.002, 0, 0) }, // density, height falloff, base height, max
   uSunDir: { value: new THREE.Vector3(0.3, 0.8, 0.4).normalize() }, uSunCol: { value: new THREE.Color(1, 1, 1) },
-  uDay: { value: new THREE.Color(1, 1, 1) }, uDust: { value: 0 }, uMist: { value: 0 }, uWet: { value: 0 }, uCurve: { value: 0 }, uOrg: { value: new THREE.Vector3() }, uHarv: { value: null as THREE.Texture | null }, uHarvBox: { value: new THREE.Vector4(0, 0, 1, 1) },
+  uIn: { value: 0 }, uDay: { value: new THREE.Color(1, 1, 1) }, uDust: { value: 0 }, uMist: { value: 0 }, uWet: { value: 0 }, uCurve: { value: 0 }, uOrg: { value: new THREE.Vector3() }, uHarv: { value: null as THREE.Texture | null }, uHarvBox: { value: new THREE.Vector4(0, 0, 1, 1) },
 };
 export type Quality = 'performance' | 'medium' | 'high' | 'ultra' | 'cinematic';
 export interface GfxProfile { scale: number; msaa: number; shadow: number; shadowRange: number; ao: number; bloom: boolean; volumetric: number; clouds: number; veg: number; view: number; texLo: boolean; water: number; terrain: number; reflect: number; }
