@@ -1,11 +1,25 @@
+import './ui/style.css';
 import * as THREE from 'three';
 import { Engine } from './core/engine';
-import { Input } from './core/input';
-import { Player } from './core/player';
-import { Things } from './game/things';
-import { Earth } from './world/earth';
+import { Game } from './game/game';
+import { UI } from './game/ui';
+import { Story } from './game/story';
+import { installScreens } from './game/screens';
+import { intro, endIntro } from './game/intro';
+import { audio } from './core/audio';
 import { loadSettings, settings } from './core/globals';
+import * as M from './world/earthmap';
 loadSettings(); const q = new URLSearchParams(location.search); if (q.get('q')) settings.quality = q.get('q') as any;
-const c = document.getElementById('view') as HTMLCanvasElement; c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%'; const e = new Engine(c), input = new Input(c), player = new Player(input), things = new Things(); const earth = new Earth(e, things); e.world.add(earth.root);
-(window as any).g = { e, input, player, things, earth, THREE };
-earth.load().then(() => { player.enter(earth.space, new THREE.Vector3(0, 0, 14), 0); earth.setHour(9); earth.terrain.update(player.pos, true); (window as any).ready = true; e.onFrame = dt => { player.update(dt); player.applyCamera(e.cam, dt); const w = new THREE.Vector3(); e.cam.getWorldPosition(w); const cw = w.add(e.shift); e.rebase(cw); player.applyCamera(e.cam, dt); e.camW.copy(cw); earth.update(dt, cw, player.yaw, player); input.end(); e.render(dt); }; e.start(); });
+const ui = new UI(document.getElementById('ui')!), W = window as any;
+const boot = async () => {
+  let e: Engine; try { e = new Engine(document.getElementById('view') as HTMLCanvasElement); } catch { ui.fail('This browser could not start WebGL 2, which the game needs. Try an up-to-date Chrome, Edge, Firefox or Safari with hardware acceleration on.'); return; }
+  installScreens(); const g = new Game(e); g.ui = ui; g.story = new Story(g); ui.attach(g); W.g = g; W.THREE = THREE; W.M = M; e.near.environmentIntensity = settings.reflections ? 1 : .35; e.canvas.addEventListener('webglcontextlost', ev => { ev.preventDefault(); ui.fail('The graphics driver reset. Reload the page to continue from the autosave.'); });
+  let label = 'Harrow End'; const D = THREE.DefaultLoadingManager; let peak = 1; D.onProgress = (_u, n, tot) => { peak = Math.max(peak, tot, 150); ui.load(label, Math.min(.97, n / peak)); };
+  await Promise.all(['600 20px "Saira Condensed"', '500 20px "Saira Condensed"', '500 20px "IBM Plex Mono"', '500 40px Cormorant'].map(f => document.fonts.load(f).catch(() => null))); await g.loadEarth(s => { label = s; ui.load(s, .1); }); D.onProgress = () => { };
+  const E = g.earth; g.p.enter(E.space, new THREE.Vector3(0, M.height(0, 14) + .05, 14), 0); E.terrain.update(g.p.pos, true); g.p.frozen = true; g.story.start(); g.setFrame('surface', g.b); g.running = true; g.paused = false; g.introT = 0; ui.menu(true); ui.el.menu.classList.add('hide'); e.start();
+  const begin = async (k: 'story' | 'creative') => { audio.init(); g.creative = k === 'creative'; ui.menu(false); ui.black(1); await new Promise(r => setTimeout(r, 350)); endIntro(g); g.p.frozen = false; const b = E.house.nodes.P_bed.position; g.p.enter(E.space, new THREE.Vector3(b.x, b.y + .05, b.z), -1.2); g.input.mode = 'walk'; audio.mood = 'earth'; g.input.lock(); await new Promise(r => setTimeout(r, 450)); let t = 1; const f = () => { t -= .02; ui.black(Math.max(0, t)); if (t > 0) requestAnimationFrame(f); }; f(); const o = g.story.objective(); ui.goal(o.t, o.d); if (g.creative) setTimeout(() => ui.open('creative'), 900); };
+  ui.onPlay = k => { begin(k); }; ui.onLoad = async o => { ui.loadAgain('Restoring'); try { endIntro(g); await g.restore(o); ui.menu(false); g.input.mode = 'walk'; audio.mood = 'space'; } catch (x: any) { console.error(x); ui.fail('That save could not be restored: ' + x.message); return; } ui.black(0); ui.loaded(); const w = g.story.objective(); ui.goal(w.t, w.d); };
+  await new Promise(r => setTimeout(r, 200)); ui.loaded(); W.ready = true; if (q.has('play')) { ui.el.menu.classList.remove('hide'); await intro(g, true); await begin(q.get('play') === 'creative' ? 'creative' : 'story'); if (q.get('play') === 'test') { ui.panel && ui.close(); } W.playing = true; return; }
+  await intro(g, q.has('nointro')); ui.el.menu.classList.remove('hide');
+};
+boot().catch(e => { console.error(e); ui.fail('Something failed while loading: ' + e.message); });

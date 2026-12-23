@@ -21,7 +21,7 @@ P.box((0,.75,5.3),(17,.3,.22),'darkmetal',.02,1); P.box((0,.75,.0),(17,.14,.04),
 T=rm('tunnel'); TF=fu('tunnel'); LT=120.; gz=lambda y:-12.*min(1,max(0,(y-6)/106)); W,H=4.3,5.3
 def tun(u,v):
     y=.7+v*(LT-.7); a=pi*u; r=1+.02*math.sin(y*1.7+u*9)+.015*math.sin(y*4.1+u*21); x=-W*math.copysign(abs(math.cos(a))**.72,math.cos(a))*r; z=(H-2.0)*abs(math.sin(a))**.8*r+2.0; return(x,y,gz(y)+z)
-T.grid(tun,26,64,'rock',flip=False,tile=4.5)
+T.grid(tun,26,64,'rock',flip=True,tile=4.5)
 for s in(-1,1): T.grid(lambda u,v,s=s:(s*W,.7+v*(LT-.7),gz(.7+v*(LT-.7))+2.0*u),2,64,CR,flip=s<0); T.grid(lambda u,v,s=s:(s*(W-.62+.62*u),.7+v*(LT-.7),gz(.7+v*(LT-.7))+.22),1,64,CR,flip=s>0) if s<0 else T.grid(lambda u,v,s=s:(s*(W-.62*u),.7+v*(LT-.7),gz(.7+v*(LT-.7))+.22),1,64,CR,flip=True)
 for s in(-1,1): T.grid(lambda u,v,s=s:(s*(W-.62),.7+v*(LT-.7),gz(.7+v*(LT-.7))+.22*u),1,64,'PLAIN_b98c34_.7_0',flip=s<0)
 T.grid(lambda u,v:(-W+.6+(2*W-1.2)*u,.2+v*(LT-.2),gz(.2+v*(LT-.2))),4,64,'asphalt',smooth=False)
@@ -177,11 +177,11 @@ with f.at(-8,211.7,Z0): shelf(f,4.0,2.3,.32,6,'books',seed=31)
 sign(f,(-12.87,205.6,Z0+2.1),2.8,1.6,'SCR_orbitmap','x',1)
 with f.at(-4.2,200.4,Z0,rz=pi): f.lathe([(.5,0),(.5,.03),(.06,.06),(.05,.8),(.1,.85)],'wood',24); f.lathe([(.001,-.42)]+[(.42*math.sin(k*pi/12),-.42*math.cos(k*pi/12)) for k in range(1,12)]+[(.001,.42)],'PLAIN_9aa79c_.5_0',32,c=(0,0,1.3),rot=(.4,0,0)); f.torus((0,0,1.3),.47,.014,'PLAIN_a88a4e_.35_1',32,8,'y')
 # --- gallery to the silo
-p,f=room('gallery',-2.6,2.6,214.2,225.4,Z0,3.3,[('y-',0,2.4,2.5),('y+',0,2.4,2.5)],grid=(1,3),e=46,lax='y')
+p,f=room('gallery',-2.6,2.6,214.2,225.05,Z0,3.3,[('y-',0,2.4,2.5),('y+',0,2.4,2.5)],grid=(1,3),e=46,lax='y')
 with f.at(-2.2,219,Z0,rz=pi/2): locker(f,3)
-sign(f,(0,225.26,Z0+2.8),1.6,.3,'SCR_s_silo')
+sign(f,(0,224.91,Z0+2.8),1.6,.3,'SCR_s_silo')
 for n,ax,pos,c,w in(('mc','x',-2.15,170,1.5),('lab','x',2.15,166,1.5),('green','x',2.15,180.5,1.5),('work','x',-2.15,190,1.5),('mess','x',2.15,194.5,1.5),('suit','x',2.15,206.5,1.5),('dir','x',-2.15,205.5,1.5)): sdoor(n,ax,pos,c,Z0,w-.02,2.28)
-sdoor('hallA','y',158.1,0,Z0,2.38,2.48,win=False); sdoor('hallB','y',214.1,0,Z0,2.38,2.48,win=False); sdoor('silo','y',225.6,0,Z0,2.38,2.48,'paint#7a3a28',win=False)
+sdoor('hallA','y',158.1,0,Z0,2.38,2.48,win=False); sdoor('hallB','y',214.1,0,Z0,2.38,2.48,win=False); sdoor('silo','y',225.18,0,Z0,2.38,2.48,'paint#7a3a28',win=False)
 for n,l in dict(gate=(0,-9,0),bay=(0,126,Z1),lift=(0,146.3,Z1),liftd=(0,146.3,Z0),lobby=(0,154,Z0),mc=(-8.6,170,Z0+.44),mcstand=(-22.4,170,Z0),lab=(6,166,Z0),green=(6,180.5,Z0),work=(-6,190,Z0),mess=(8.3,192.2,Z0),suit=(7.6,207.4,Z0),dir=(-6.4,205.6,Z0),gallery=(0,220,Z0),corridor=(0,186,Z0)).items(): empty('P_'+n,l)
 # ---------------- build ----------------
 X=[P.build()]+[g.build() for g in G]; bdo=bd.build(); lo=lf.build(); A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]

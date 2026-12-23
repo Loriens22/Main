@@ -6,9 +6,9 @@ ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'../..')); TEX=ROOT+
 pi=math.pi; rad=math.radians
 # tile size in metres for box projection
 TILE=dict(siding=2,barnwood=2,shingle=2,planks=1.8,wood=1.1,deck=1.8,plaster=2.5,wallpaper=1.2,corrugated=1.4,paint=2.2,rubber=.6,dirt=3,gravel=2,asphalt=5,drygrass=2.5,rock=6,basalt=5,concrete=4,confloor=5,walltile=1.5,rustmetal=2,steel=1.2,darkmetal=1.4,grate=.6,rubberfloor=.6,hull=6,tps=3,quilt=1.0,ribfab=.7,cabin=1.8,foil=1.6,radiator=2,canvas=.9,suitfab=.55,cloth=.28,skin=.16,hair=.22,plaid=.55,solar=1.5,console=2.0,corn=1,bark=1.2,ice=6,sand=5)
-MATS={}
+MATS={}; _ORI=[False]
 def reset():
-    bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); random.seed(1)
+    bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); _ORI[0]=False; ALLCOLS.clear() if "ALLCOLS" in globals() else None; random.seed(1)
     sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.device='CPU'; return sc
 def mat(name,tint=None,rough=None,metal=None,emit=None,es=1.0,alpha=None,col=None):
     """name = 'texset' or 'texset#hex' (tinted) or 'EMIT_xxx'/'GLASS_xxx'. Material name is the runtime contract."""
@@ -236,8 +236,48 @@ def build_cols(name='COL'):
         r=bmesh.ops.create_cube(bm,size=1,matrix=o.matrix_world@t@M.Diagonal((d[0],d[1],d[2],1)))
     if not bm.verts: return None
     me=bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(o); ALLCOLS.clear(); o.hide_render=True; return o
+_ORI=[False]
+def orient_all(skip=()):
+    """The game culls back faces, Cycles does not: make every primitive face the open side. Closed islands by signed volume, open sheets by ray voting."""
+    if _ORI[0]: return
+    _ORI[0]=True; from mathutils.bvhtree import BVHTree; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    t=time.time(); bpy.context.view_layer.update(); ob=[o for o in bpy.data.objects if o.type=='MESH' and len(o.data.polygons) and not o.name.startswith('COL')]; VV=[]; PP=[]; k=0
+    for o in ob:
+        if 'GLASS' in o.name: continue
+        me=o.data; W=np.array(o.matrix_world); a=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',a); a=a.reshape(-1,3)@W[:3,:3].T+W[:3,3]; VV.append(a); PP+=[[i+k for i in p.vertices] for p in me.polygons]; k+=len(a)
+    bv=BVHTree.FromPolygons(np.concatenate(VV).tolist(),PP); rn=random.Random(5); rep={}
+    dirs=[]
+    for i in range(10): z=math.sqrt((i+.5)/10); a=i*2.39996; r=math.sqrt(1-z*z); dirs.append((r*math.cos(a),r*math.sin(a),z))
+    for o in ob:
+        if o.name in skip: continue
+        me=o.data; nf=len(me.polygons); inner=o.name[:2] in('R_','F_') or o.name[:2]=='G_'; W=o.matrix_world; N3=W.to_3x3().inverted().transposed()
+        ed=np.empty(len(me.edges)*2,np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2); nv=len(me.vertices); _,lab=connected_components(coo_matrix((np.ones(len(ed)),(ed[:,0],ed[:,1])),shape=(nv,nv)),directed=False)
+        ls=np.empty(nf,np.int64); me.polygons.foreach_get('loop_start',ls); lt=np.empty(nf,np.int64); me.polygons.foreach_get('loop_total',lt); lv=np.empty(len(me.loops),np.int64); me.loops.foreach_get('vertex_index',lv); le=np.empty(len(me.loops),np.int64); me.loops.foreach_get('edge_index',le); fl=lab[lv[ls]]; ec=np.bincount(le,minlength=len(ed)); el=lab[ed[:,0]]; opn=np.zeros(lab.max()+1,bool); opn[el[ec!=2]]=True
+        ar=np.empty(nf); me.polygons.foreach_get('area',ar); ce=np.empty(nf*3); me.polygons.foreach_get('center',ce); ce=ce.reshape(-1,3); no=np.empty(nf*3); me.polygons.foreach_get('normal',no); no=no.reshape(-1,3); mi=np.empty(nf,np.int64); me.polygons.foreach_get('material_index',mi)
+        cnt=np.maximum(np.bincount(fl,minlength=len(opn)),1); cen=np.stack([np.bincount(fl,ce[:,i],minlength=len(opn))/cnt for i in range(3)],1); vol=np.bincount(fl,ar*((ce-cen[fl])*no).sum(1)/3,minlength=len(opn)); flip=np.zeros(len(opn),bool); od=np.argsort(fl,kind='stable'); st=np.searchsorted(fl[od],np.arange(len(opn)+1))
+        for i in range(len(opn)):
+            F=od[st[i]:st[i+1]]
+            if not len(F): continue
+            if not opn[i]: flip[i]=vol[i]<-1e-9; continue
+            A=ar[F]; n=min(len(F),14 if A.sum()>.2 else 5); pick=F if len(F)<=n else rn.choices(list(F),weights=list(A+1e-12),k=n); sc=[0.,0.]
+            for f in pick:
+                c=W@V(ce[f]); nn=(N3@V(no[f])); 
+                if nn.length<1e-9: continue
+                nn.normalize(); q=nn.to_track_quat('Z','Y').to_matrix()
+                for s,sg in((0,1),(1,-1)):
+                    for d in dirs:
+                        w=q@V(d)*sg; h=bv.ray_cast(c+w*.004+nn*sg*.002,w,40.); D=h[3]; sc[s]+=(min(D,8.) if D is not None else (0. if inner else 12.))
+            flip[i]=sc[1]>sc[0]*1.3+.02
+        bad=np.nonzero(flip[fl])[0]
+        if len(bad):
+            for f in bad: q=(o.name,me.materials[mi[f]].name if len(me.materials) else '-'); rep[q]=rep.get(q,0)+ar[f]
+            bm=bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.reverse_faces(bm,faces=[bm.faces[int(f)] for f in bad]); bm.to_mesh(me); bm.free(); me.update()
+    R=sorted(rep.items(),key=lambda e:-e[1]); print('  LM ORIENT',len(R),'groups',round(sum(rep.values()),1),'m2',round(time.time()-t,1),'s',flush=True)
+    for q,a in R[:int(os.environ.get('ORI_N',12))]: print('  LM   flip',*q,round(a,2),flush=True)
+    if arg('ori'): os._exit(0)
 def bake_ao(objs,samples=24,dist=1.2,ground=None):
     """Cycles AO into vertex colours (needs reasonably dense verts)"""
+    orient_all()
     sc=bpy.context.scene; sc.cycles.samples=samples; sc.cycles.use_denoising=False
     if sc.world is None: sc.world=bpy.data.worlds.new('w')
     sc.world.light_settings.distance=dist; sc.render.bake.target='VERTEX_COLORS'; t=time.time(); g=None
@@ -324,6 +364,7 @@ def _emis(on):
         b.inputs['Emission Strength'].default_value=m['es0'] if on else 0
 def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vsamples=96,scale=4.0,world=(1,1,1),margin=.0012,dens=None,also=(),scount=None):
     """passes: (suffix, world strength, lamps on)"""
+    orient_all()
     sc=bpy.context.scene; t0=time.time(); sc.cycles.max_bounces=6; sc.cycles.diffuse_bounces=5; sc.cycles.use_denoising=False; sc.cycles.sample_clamp_indirect=5; sc.cycles.use_adaptive_sampling=False
     if sc.world is None: sc.world=bpy.data.worlds.new('w')
     sc.world.use_nodes=True; bg=sc.world.node_tree.nodes['Background']; bg.inputs[0].default_value=(*world,1); L=[o for o in bpy.data.objects if o.type=='LIGHT']; hidden=[o for o in bpy.data.objects if o.type=='MESH' and o not in arch and o not in props and o not in also]
