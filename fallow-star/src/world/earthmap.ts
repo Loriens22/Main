@@ -19,7 +19,7 @@ const CELL = 64, buck = new Map<number, number[]>(); const key = (i: number, j: 
 const out = { d: 1e9, lat: 1e9, s: 0, y: 0 };
 /** nearest point on the road: distance, signed lateral offset, arc length, profile height */
 export function roadAt(x: number, z: number) { out.d = 1e9; out.lat = 1e9; const l = buck.get(key(Math.floor(x / CELL), Math.floor(z / CELL))); if (!l) return out; let bi = -1, bd = 1e12; for (const i of l) { const r = road[i], d = (r.x - x) ** 2 + (r.z - z) ** 2; if (d < bd) { bd = d; bi = i; } } for (let k = Math.max(0, bi - 1); k <= Math.min(road.length - 2, bi); k++) { const a = road[k], b = road[k + 1], ux = b.x - a.x, uz = b.z - a.z, L2 = ux * ux + uz * uz, t = clamp(((x - a.x) * ux + (z - a.z) * uz) / L2), px = a.x + ux * t, pz = a.z + uz * t, d = Math.hypot(x - px, z - pz); if (d < out.d) { out.d = d; out.s = a.s + (b.s - a.s) * t; out.y = a.y + (b.y - a.y) * t; out.lat = ((x - px) * uz - (z - pz) * ux) / Math.sqrt(L2); } } return out; }
-const toGate = (x: number, z: number): [number, number] => { const c = Math.cos(GATE.a), s = Math.sin(GATE.a), dx = x - GATE.x, dz = z - GATE.z; return [dx * c - dz * s, dx * s + dz * c]; };
+export const toGate = (x: number, z: number): [number, number] => { const c = Math.cos(GATE.a), s = Math.sin(GATE.a), dx = x - GATE.x, dz = z - GATE.z; return [dx * c - dz * s, dx * s + dz * c]; };
 export const gateLocal = toGate; export const gateWorld = (lx: number, lz: number): [number, number] => { const c = Math.cos(GATE.a), s = Math.sin(GATE.a); return [GATE.x + lx * c + lz * s, GATE.z - lx * s + lz * c]; };
 function raw(x: number, z: number) {
   const d = Math.hypot(x, z), far = smooth(250, 2600, d); let h = fbm(x / 900 + 3.1, z / 900 - 1.7, 4) * lerp(3.2, 34, far) + fbm(x / 170, z / 170, 3) * lerp(.55, 3.2, far) + n2(x / 34, z / 34) * .12;
@@ -30,13 +30,13 @@ const YX0 = -58, YX1 = 48, YZ0 = -48, YZ1 = 60;
 export function height(x: number, z: number) {
   let h = raw(x, z); const yd = Math.max(YX0 - x, x - YX1, YZ0 - z, z - YZ1, 0); h = lerp(n2(x / 11, z / 11) * .06, h, smooth(0, 70, yd));
   const r = roadAt(x, z); if (r.d < 40) { const crown = .10 - Math.min(r.d, 5) * .024, k = smooth(5.4, 32, r.d); let y = r.y + crown; if (r.d > 5 && r.d < 9) y -= Math.sin((r.d - 5) / 4 * Math.PI) * .38; h = lerp(y, h, k); }
-  const [lx, lz] = toGate(x, z); if (lz > -330 && lz < 60 && Math.abs(lx) < 90) { // forecourt cut, portal notch, silo apron
-    const fc = Math.max(Math.abs(lx) - 17, lz < 0 ? 99 : 0, lz - 26, 0); if (fc < 30) h = lerp(GATE.y - .02, h, smooth(0, 26, fc)); if (lz <= 0) { const tg = GATE.y + 7.4 * smooth(0, -2.2, lz) + clamp((-lz - 2) * .32, 0, 9) - Math.max(0, Math.abs(lx) - 12) * .16; h = Math.max(h, lerp(h, tg, smooth(-95, -45, lz) * smooth(88, 40, Math.abs(lx)))); } const sd = Math.hypot(lx, lz + 236); if (sd < 46) h = lerp(GATE.y + 40, h, smooth(24, 46, sd)); }
+  const [lx, lz] = toGate(x, z); if (lz > -390 && lz < 60 && Math.abs(lx) < 152) { // forecourt cut, portal notch, silo apron
+    const fc = Math.max(Math.abs(lx) - 17, lz < 0 ? 99 : 0, lz - 26, 0); if (fc < 30) h = lerp(GATE.y - .02, h, smooth(0, 26, fc)); if (lz <= 0) { const tg = GATE.y + 7.4 * smooth(0, -2.2, lz) + 9 * (1 - Math.exp(-Math.max(0, -lz - 2) * .036)) - (q => q * q / (q + 16))(Math.max(0, Math.abs(lx) - 12)) * .17; h = Math.max(h, lerp(h, tg, smooth(-95, -45, lz) * smooth(88, 40, Math.abs(lx)))); } const sd = Math.hypot(lx, lz + 236); if (sd < 150) h = lerp(GATE.y + 40, h, smooth(30, 150, sd)); }
   return h;
 }
 export const SILO_TOP = GATE.y + 40;
 export const inTunnel = (x: number, z: number) => { const [lx, lz] = toGate(x, z); return Math.abs(lx) < 4.4 && lz < 1.2 && lz > -10; };
-export const hole = (x: number, z: number) => { const [lx, lz] = toGate(x, z); return (Math.abs(lx) < 5.0 && lz < .4 && lz > -9) || Math.hypot(lx, lz + 236) < 11.6; };
+export const hole = (x: number, z: number) => { const [lx, lz] = toGate(x, z); return (Math.abs(lx) < 5.0 && lz < .4 && lz > -2.5) || Math.hypot(lx, lz + 236) < 12.5; };
 /** GPU map: R signed road offset (m), G worn-track distance, B field code, A free */
 export function infraTexture() {
   const S = 2048, B = 8192, d = new Uint16Array(S * S * 4), H = THREE.DataUtils.toHalfFloat, far = H(40); for (let i = 0; i < d.length; i += 4) { d[i] = far; d[i + 1] = far; } const cx = 2048, cz = -1024, m = B / S; const box = new THREE.Vector4(cx - B / 2, cz - B / 2, B, 0);

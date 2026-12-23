@@ -25,7 +25,8 @@ def skin(p,off,m,flip,ym0=Y0,ym1=Y1,nb=None):
     for k,(a,b) in enumerate(zip(S,S[1:])):
         L=math.dist(a,b)
         if k==2: holed(p,HZ-off,HX-HC,ym0,ym1,-.6,.93 if off==0 else .50,m(k,.5,.5),off==0); continue
-        p.grid(lambda u,v,a=a,b=b:(a[0]+(b[0]-a[0])*u,ym0+(ym1-ym0)*v,max(a[1]+(b[1]-a[1])*u,.02)),max(2,int(L/.5)),12,None,smooth=False,flip=flip,mfn=(lambda u,v,k=k:m(k,u,v)))
+        with p.look((lambda c:(0,c[1],1.2)) if off else (lambda c:(c[0]*3,c[1],(c[2]-1.2)*3+1.2))): # lining towards the cabin, hull away from it
+            p.grid(lambda u,v,a=a,b=b:(a[0]+(b[0]-a[0])*u,ym0+(ym1-ym0)*v,max(a[1]+(b[1]-a[1])*u,.02)),max(2,int(L/.5)),12,None,smooth=False,flip=flip,mfn=(lambda u,v,k=k:m(k,u,v)))
 skin(H,0,lambda k,u,v:OC if (k in(0,4) and .30<v<.38) else (DK if k in(1,3) else WH),True)
 skin(I,.13,lambda k,u,v:('quilt#c9c2ae' if int(v*12)%3 else 'cabin#bdb7a3') if k in(0,4) else 'ribfab#a39c86' if k in(1,3) else 'cabin#d2ccba',False,Y0+.05,Y1+.6)
 for y in(-3.62,-2.4,-1.2,.0,1.2,2.1): S=sect(HX+.03,HZ+.03,HC); H.tube([(x,y,z) for x,z in S],.055,DK,8)
@@ -65,9 +66,14 @@ LG=[]
 for sx,sy,n in((-1,1,'fl'),(1,1,'fr'),(-1,-1,'rl'),(1,-1,'rr')):
     c=(sx*2.55,sy*3.35,-.6); q=Part('A_leg_'+n,origin=c); LG.append(q); f=(sx*1.15,sy*.75,ZP-c[2]+.08); q.tube([(0,0,0),(f[0]*.55,f[1]*.55,f[2]*.52)],.115,WH,14); q.tube([(f[0]*.5,f[1]*.5,f[2]*.48),(f[0],f[1],f[2])],.075,'PLAIN_d8d6cf_.15_1',12); [q.tube([(ox,oy,.02),(f[0]*.5,f[1]*.5,f[2]*.5)],.045,'steel',8) for ox,oy in((-sx*.95,0),(0,-sy*.95))]; q.lathe([(0,-.08),(.42,-.08),(.46,-.03),(.40,.03),(.12,.08),(0,.1)],DK,26,c=f); q.torus((f[0],f[1],f[2]+.04),.13,.03,'steel',16,6); q.box((f[0]*.3,f[1]*.3,f[2]*.3+.2),(.2,.2,.3),'canvas#8a7f66',.04,2)
 # ---- ramp + aft frame
-RP=Part('A_ramp',origin=(0,Y0-.02,.0)); RP.box((0,-.05,1.18),(2.9,.10,2.36),WH,.02,2); RP.box((0,-.0,1.18),(2.7,.03,2.2),'grate',.005); [RP.box((0,.02,.2+.25*i),(2.6,.02,.035),'steel',.004) for i in range(9)]; RP.box((0,-.11,1.9),(1.6,.02,.3),OC,.01); RP.colbox((0,-.05,1.18),(2.9,.10,2.36)); [RP.box((s*1.35,.01,1.18),(.05,.06,2.3),'paint#c7a02c',.01) for s in(-1,1)]
-for s in(-1,1): H.box((s*1.66,Y0,1.0),(.34,.12,2.0),DK,.02,2)
-H.box((0,Y0,2.44),(2.8,.12,.2),DK,.02,2); [H.poly([(s*1.45,2.0),(s*1.45,2.5),(s*1.25,2.5)] ,DK,.1,'y') for s in(-1,1)]; [H.box((s*.9,Y0-.06,2.44),(.3,.06,.1),'EMIT_fff0d0_7',.01) for s in(-1,1)]
+RP=Part('A_ramp',origin=(0,Y0-.02,.0)); RP.box((0,-.05,1.18),(2.9,.10,2.36),WH,.02,2); RP.box((0,-.0,1.18),(2.7,.03,2.2),'grate',.005); [RP.box((0,.02,.2+.25*i),(2.6 if i<8 else 2.1,.02,.035),'steel',.004) for i in range(9)]; RP.box((0,-.11,1.9),(1.6,.02,.3),OC,.01); RP.colbox((0,-.05,1.18),(2.9,.10,2.36)); [RP.box((s*1.35,.01,1.0),(.05,.06,1.9),'paint#c7a02c',.01) for s in(-1,1)]
+# pressure frame: the ramp closes from outside onto a continuous plate with a rubber seal, dogs hold it
+for s in(-1,1):
+    H.box((s*1.60,-3.665,1.0),(.40,.10,2.0),DK,.012,2); H.box((s*1.66,Y0-.04,1.0),(.34,.12,2.0),DK,.02,2)
+    with H.at(0,-3.715,0): H.poly([(s*x,z) for x,z in([(1.40,1.98),(1.80,1.98),(1.30,2.50),(1.09,2.50),(1.09,2.30)][::s])],DK,.10,'y')
+    [(H.box((s*1.50,-3.605,z),(.16,.03,.09),'steel',.008,2),H.cyl((s*1.50,-3.585,z),.022,.03,'darkmetal',12,'y'),H.box((s*1.415,-3.60,z),(.07,.022,.045),OC,.005,1)) for z in(.35,1.05,1.75)]
+H.box((0,-3.665,2.40),(2.22,.10,.20),DK,.012,2); H.tube([(-1.405,-3.628,.03),(-1.405,-3.628,1.975),(-1.095,-3.628,2.305),(1.095,-3.628,2.305),(1.405,-3.628,1.975),(1.405,-3.628,.03)],.016,'rubber',8)
+H.box((0,Y0,2.44),(2.8,.12,.2),DK,.02,2); [H.box((s*.9,Y0-.06,2.44),(.3,.06,.1),'EMIT_fff0d0_7',.01) for s in(-1,1)]
 # ---- dorsal docking hatch tower
 H.lathe([(.98,2.45),(.90,2.62),(.74,2.74)],DK,36,c=(0,-.6,0),cap=False); dockring(H,(0,-.6,2.86),(0,0,0),.56,False); SRG=softring('A_sring',(0,-.6,2.86),(0,0,0)); bore(I,'z',(0,-.6),.50,2.385,2.86,lambda u,v:'cabin#c08a3a' if v<.14 else 'cabin#8c9087')
 for i in range(8): a=(i+.5)*pi/4; I.colbox((math.cos(a)*.62,-.6+math.sin(a)*.62,2.70),(.2,.52,.44),rot=(0,0,a))

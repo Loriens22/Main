@@ -157,7 +157,7 @@ export function material(name: string, o: MatOpt = {}): THREE.MeshStandardMateri
   else {
     const [b, t] = name.split('#'); m = new THREE.MeshStandardMaterial({ map: tex(`tex/${b}_a.webp`, true), normalMap: tex(`tex/${b}_n.webp`), roughnessMap: tex(`tex/${b}_o.webp`), roughness: 1, metalness: 1 }); m.metalnessMap = m.roughnessMap; m.normalScale.set(1, 1);
     if (b === 'console') { m.emissiveMap = tex('tex/console_e.webp', true); m.emissive.set(0xffffff); m.emissiveIntensity = 1.6; }
-    if (['corn', 'drygrass'].includes(b)) m.side = THREE.DoubleSide;
+    if (['corn', 'drygrass', 'corrugated'].includes(b)) m.side = THREE.DoubleSide;
     patch(m, { ...o, tint: t ? c(t) : null, leaf: b === 'corn' || b === 'drygrass' && !!o.wind });
   }
   m.name = name; mats.set(key, m); return m;
@@ -166,7 +166,7 @@ export function setScreen(name: string, t: THREE.Texture) { screens.set(name, t)
 const models = new Map<string, Promise<THREE.Group>>();
 export interface Model { root: THREE.Group; nodes: Record<string, THREE.Object3D>; cols: THREE.Mesh[]; groups: Record<string, { value: number }>; /** collision shape of each moving part, by the part's name */ shapes: Record<string, THREE.Mesh>; /** where the collision meshes hang, if not under `root` */ home?: THREE.Object3D; }
 /** loads GLB, binds materials by name, splits collision meshes out */
-export async function model(name: string, o: { groupOf?: (n: string) => string | null; wind?: (n: string) => number; shadow?: boolean; remap?: (n: string) => string; probe?: (n: string) => Probe | null | undefined; wire?: (n: string, mat: string) => number | undefined; /** parts that outdoor lamps must not reach */ indoor?: (n: string) => boolean } = {}): Promise<Model> {
+export async function model(name: string, o: { groupOf?: (n: string) => string | null; wind?: (n: string) => number; shadow?: boolean; remap?: (n: string) => string; probe?: (n: string) => Probe | null | undefined; wire?: (n: string, mat: string) => number | undefined; /** parts that outdoor lamps must not reach */ /** rooms that keep the sun out themselves */ casts?: RegExp; indoor?: (n: string) => boolean } = {}): Promise<Model> {
   if (!models.has(name)) models.set(name, track(again(() => gl.loadAsync(`${base}models/${name}.glb`)).then(g => g.scene as unknown as THREE.Group).catch(e => { models.delete(name); throw e; })));
   const root = (await models.get(name)!).clone(true); const nodes: Record<string, THREE.Object3D> = {}, cols: THREE.Mesh[] = [], groups: Record<string, { value: number }> = {}, shapes: Record<string, THREE.Mesh> = {};
   root.updateMatrixWorld(true);
@@ -179,7 +179,7 @@ export async function model(name: string, o: { groupOf?: (n: string) => string |
     if (own.lit && g.attributes.aBake && !g.attributes.aBake1) { g.setAttribute('aBake1', g.attributes.aBake); g.setAttribute('aBake', new THREE.BufferAttribute(new Uint8Array(g.attributes.position.count * 4), 4, true)); } // one light pass: it is the lamps
     const host = (n.parent && (n.parent as any).isGroup && n.parent !== root && n.name.startsWith(n.parent.name)) ? n.parent.name : n.name; const gn = o.groupOf?.(host); const grp = gn ? (groups[gn] ||= { value: 1 }) : undefined;
     const bake = own.lm && g.attributes.aLm ? 'lm' : own.lit && g.attributes.aBake1 ? 'vert' : g.attributes.aBake ? 'ao' : 'none'; const s0 = m.material as THREE.Material, src = { name: o.remap ? o.remap(s0.name) : s0.name }; m.material = material(src.name, { bake: NOTEX.test(src.name) && !src.name.startsWith('PLAIN') && !src.name.startsWith('CARD') ? 'none' : bake as any, lm: own.lm, group: grp, wind: o.wind?.(host), wire: o.wire?.(host, src.name), probe: own.lm || own.lit ? undefined : o.probe?.(host) || undefined, indoor: o.indoor?.(host) } as any);
-    m.castShadow = o.shadow !== false && !/^[RF]_/.test(host) && !src.name.startsWith('GLASS') && !src.name.startsWith('DECAL') && !src.name.startsWith('EMIT'); m.receiveShadow = !src.name.startsWith('GLASS'); if (src.name.startsWith('GLASS')) m.renderOrder = 5;
+    m.castShadow = o.shadow !== false && (!/^[RF]_/.test(host) || !!o.casts?.test(host)) && !src.name.startsWith('GLASS') && !src.name.startsWith('DECAL') && !src.name.startsWith('EMIT'); m.receiveShadow = !src.name.startsWith('GLASS'); if (src.name.startsWith('GLASS')) m.renderOrder = 5;
   });
   cols.forEach(c => { c.updateWorldMatrix(true, false); });
   return { root, nodes, cols, groups, shapes };

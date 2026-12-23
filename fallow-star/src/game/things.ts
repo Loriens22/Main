@@ -24,9 +24,10 @@ const _dv = new THREE.Vector3(), _da = new THREE.Vector3(), _dq = new THREE.Quat
 /** A leaf that swings or slides. It is driven like a real one: it gathers speed, runs, and is braked before the stop. Automatic doors watch the doorway itself,
  *  not the moving leaf, stay open for a moment after the last person, and never close on anybody. */
 export class Door {
+  private out = false;
   /** 0 shut, 1 open */ t = 0; to = 0; private v = 0; m: Mover | null = null; speed: number; locked = ''; auto = 0; base = new THREE.Vector3(); snd = 'door'; axis: 'rot' | 'slide' | 'up' = 'rot'; amt = 1.5; onChange: ((open: boolean) => void) | null = null; onStop: ((open: boolean) => void) | null = null; dirv = new THREE.Vector3(1, 0, 0); ry = 0; name = '';
   /** middle of the doorway in the coordinates of its space, and its size */ centre = new THREE.Vector3(); wide = 1; private box = new THREE.Box3(); private hold = 0; private folk = 0; private lent = false; /** keeps the leaf shut whatever the sensor says (lifts, airlocks) */ hush = false; private me: Player | null = null; private vmax: number; private ramp: number; blocked = 0;
-  constructor(public obj: THREE.Object3D, public space: Space, o: { amt?: number; axis?: Door['axis']; dir?: THREE.Vector3; speed?: number; snd?: string; auto?: number; solid?: boolean; shape?: THREE.Mesh } = {}) {
+  constructor(public obj: THREE.Object3D, public space: Space, o: { amt?: number; axis?: Door['axis']; dir?: THREE.Vector3; speed?: number; snd?: string; auto?: number; solid?: boolean; shape?: THREE.Mesh; /** a leaf that hangs outside the wall is still in the way when it is open */ outside?: boolean } = {}) { this.out = !!o.outside;
     this.amt = o.amt ?? 1.5; this.axis = o.axis ?? 'rot'; this.snd = o.snd ?? 'door'; this.auto = o.auto ?? 0; this.name = obj.name; if (o.dir) this.dirv.copy(o.dir); this.base.copy(obj.position); this.ry = obj.rotation.y;
     /* 2.1 rad/s for a hinged leaf, 1.35 m/s for a sliding one, or whatever slower speed its motor allows */ const way = Math.max(.05, Math.abs(this.amt)); this.speed = o.speed ?? 9; this.vmax = Math.min(this.speed, (this.axis === 'rot' ? 2.1 : 1.35) / way); this.ramp = clamp(.24 / this.vmax, .26, 1.3);
     const b = this.box.copy(boundsLocal(obj)); if (o.solid !== false) this.m = o.shape ? space.addMoverMesh(obj, o.shape, o.shape.parent!) : space.addMover(obj, b.getSize(new THREE.Vector3()).multiplyScalar(.5).max(new THREE.Vector3(.03, .03, .03)), b.getCenter(new THREE.Vector3()));
@@ -55,7 +56,7 @@ export class Door {
     if (body) { const b = this.inside(body, n); if (b > .012 && b > this.inside(body, this.t) + 1e-5) { if (body.zeroG && this.axis === 'rot') { /* afloat, the leaf simply moves them along */ const m = this.box.getCenter(new THREE.Vector3()), a = m.clone().applyMatrix4(this.pose(this.t, _dm)), z = m.applyMatrix4(this.pose(clamp(this.t + sg * .05), _dm)).sub(a).normalize(); const v = body.vel.dot(z); if (v < .7) body.vel.addScaledVector(z, Math.min(.7 - v, dt * 5)); this.v *= Math.exp(-dt * 5); } if (this.axis !== 'rot') { if (sg < 0) { this.hold = 1.4; this.v = 0; this.to = 1; this.onChange?.(true); return; } } else if (b > .06) { /* pinned: the leaf rests against them */ this.v = 0; this.blocked += dt; return; } else { this.v *= Math.exp(-dt * 7); } } else this.blocked = 0; }
     this.t = clamp(n); if (this.t === this.to) { this.v = 0; const l = this.loud(.5); if (l > .02) audio.play(this.axis === 'rot' ? (this.t ? 'stop' : 'latch') : 'stop', l); this.onStop?.(this.t > .5); } this.apply();
   }
-  apply() { if (this.axis === 'rot') this.obj.rotation.y = this.ry + this.amt * this.t; else this.obj.position.copy(this.base).addScaledVector(this.dirv, this.amt * this.t); if (this.m) this.m.on = this.axis === 'rot' || this.t < .985; }
+  apply() { if (this.axis === 'rot') this.obj.rotation.y = this.ry + this.amt * this.t; else this.obj.position.copy(this.base).addScaledVector(this.dirv, this.amt * this.t); if (this.m) this.m.on = this.axis === 'rot' || this.out || this.t < .985; }
   /** puts the leaf somewhere at once */
   jam(k: number) { this.t = this.to = k; this.v = 0; this.apply(); }
 }

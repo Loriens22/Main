@@ -1,7 +1,7 @@
 // raw/*.glb (Blender) -> public/models/*.glb : rounded floats, int8 normals, byte colours, meshopt stream compression
 import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'; import { reorder, dedup, prune, weld } from '@gltf-transform/functions'; import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer'; import fs from 'node:fs'; import path from 'node:path'; import { solidify } from './solid.mjs';
 // models people can walk into get collision made from what is drawn
-const SOLID = { base: {}, silo: { move: /^(S1|S2|ADP)$/ }, farmhouse: {}, yard: { each: true }, truck: {}, tractor: {}, combine: {}, kestrel: {}, drover: {}, perennial: {}, o_aero: {}, o_loam: {}, o_rime: {}, o_tarn: {} };
+const SOLID = { base: {}, silo: { move: /^(S1|S2|ADP)$/ }, farmhouse: {}, yard: { each: true }, truck: { all: true }, tractor: { all: true }, combine: { all: true }, kestrel: {}, drover: {}, perennial: {}, o_aero: {}, o_loam: {}, o_rime: {}, o_tarn: {} };
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; const root = path.resolve(import.meta.dirname, '..'), io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
 const only = process.argv.slice(2); fs.mkdirSync(root + '/public/models', { recursive: true });
 for (const f of fs.readdirSync(root + '/raw').filter(f => f.endsWith('.glb') && (!only.length || only.includes(f.replace('.glb', ''))))) {

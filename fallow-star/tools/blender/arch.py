@@ -11,10 +11,14 @@ def lamp(p,x,y,z,l=1.5,ax='x',e=60,st=ST,w=.26):
     if ax=='x': [p.box((x+(i-1)*l/3,y,z-.085),(.012,w-.05,.02),st['trim']) for i in range(3)]
     else: [p.box((x,y+(i-1)*l/3,z-.085),(w-.05,.012,.02),st['trim']) for i in range(3)]
     light((x,y,z-.12),e,st['lcol'],l if ax=='x' else w,'AREA',(0,0,0),w if ax=='x' else l)
+ROOMS=[] # the space inside every room and its doorways, for carve()
 def room(n,x0,x1,y0,y1,z0,h,doors=(),st=ST,bay=2.4,grid=(2,2),e=55,lamps=True,tray=True,dado=1.15,th=.14,beams=True,lax='x',ll=1.5,col=True,skip=''):
     """doors: (side 'x-','x+','y-','y+', centre, width, height)"""
-    p=rm(n); f=fu(n); z1=z0+h; W,D=x1-x0,y1-y0
-    p.grid(lambda u,v:(x0+W*u,y0+D*v,z0),max(2,int(W/2)),max(2,int(D/2)),st['floor'],smooth=False); p.grid(lambda u,v:(x0+W*u,y0+D*v,z1),max(2,int(W/2)),max(2,int(D/2)),st['ceil'],smooth=False,flip=True)
+    p=rm(n); f=fu(n); z1=z0+h; W,D=x1-x0,y1-y0; ROOMS.append((x0,x1,y0,y1,z0-.02,z1))
+    for s,c,w,hh in doors: q=.36; ROOMS.append({'x-':(x0-q,x0,c-w/2,c+w/2),'x+':(x1,x1+q,c-w/2,c+w/2),'y-':(c-w/2,c+w/2,y0-q,y0),'y+':(c-w/2,c+w/2,y1,y1+q)}[s]+(z0-.02,z0+hh))
+    with p.look(((x0+x1)/2,(y0+y1)/2,(z0+z1)/2)): p.grid(lambda u,v:(x0+W*u,y0+D*v,z0),max(2,int(W/2)),max(2,int(D/2)),st['floor'],smooth=False); p.grid(lambda u,v:(x0+W*u,y0+D*v,z1),max(2,int(W/2)),max(2,int(D/2)),st['ceil'],smooth=False,flip=True)
+    if 'sill' in st: # plates under the doors, one from either side
+        for s,c,w,hh in doors: q=.2; u=.004 if '-' in s else .007; X0,X1,Y0,Y1={'x-':(x0-q,x0,c-w/2,c+w/2),'x+':(x1,x1+q,c-w/2,c+w/2),'y-':(c-w/2,c+w/2,y0-q,y0),'y+':(c-w/2,c+w/2,y1,y1+q)}[s]; p.box(((X0+X1)/2,(Y0+Y1)/2,z0+u-.05),(X1-X0+.02,Y1-Y0+.02,.1),st['sill'],.003,1)
     if col: p.colbox(((x0+x1)/2,(y0+y1)/2,z0-.1),(W+.4,D+.4,.2)); p.colbox(((x0+x1)/2,(y0+y1)/2,z1+.1),(W,D,.2))
     for s,ax,pos,a0,a1,sg in(('x-','x',x0,y0,y1,1),('x+','x',x1,y0,y1,-1),('y-','y',y0,x0,x1,1),('y+','y',y1,x0,x1,-1)):
         if s in skip: continue

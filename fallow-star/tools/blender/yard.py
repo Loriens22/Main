@@ -31,7 +31,7 @@ for i,(x,y) in enumerate(((-5.7,2.2),(-5.1,2.4),(-5.6,2.9),(5.5,-3.0))):
     with B.at(x,y,.05,rz=i): drum(B,['5b6a5a','7a2c22','2f5266','8a7a3a'][i])
 with B.at(4.6,-6.8,.05,rz=.3): crate(B,1.1,.9,.8)
 with B.at(4.7,-6.7,.85,rz=.1): crate(B,.7,.6,.5)
-with B.at(-3.0,8.4,.05): ladder(B,4.4,.5,'deck')
+with B.at(-3.0,8.4,.05): ladder(B,4.4,.5,'deck'); B.colbox((0,0,2.2),(.55,.06,4.4))
 B.box((-3.0,7.3,.4),(1.6,.8,.75),'paint#4b5a55',.03,2,col=True); B.cyl((-3.0,7.3,.95),.3,1.2,'paint#7a2c22',20,'x',bev=.05); B.cyl((-2.6,7.3,1.4),.12,.35,'darkmetal',14) # compressor
 for y in(-5,0,5): 
     with B.at(0,y,H-.2): pendant(B,.5,'paint#3c4a3e')
@@ -43,7 +43,7 @@ C=build_cols('COL_barn')
 # ---------- grain bin ----------
 B=Part('bin'); r=3.3; h=6.2; B.lathe([(r+(.03 if i%2 else 0),h*i/60) for i in range(61)],'steel#b9bcb8' if 0 else 'corrugated',48,cap=False,tile=1.1); [B.box((math.cos(a)*(r+.06),math.sin(a)*(r+.06),h/2),(.09,.05,h),'steel',.008,rot=(0,0,a)) for a in[2*pi*i/16 for i in range(16)]]; B.lathe([(r+.22,h-.1),(r+.1,h+.03),(.55,h+1.75),(.5,h+1.95),(.62,h+1.98),(.4,h+2.2),(0,h+2.25)],'corrugated',48,cap=False,smooth=True); [B.box((math.cos(a)*(r/2+.3),math.sin(a)*(r/2+.3),h+.93),(3.15,.05,.06),'steel',rot=(0,.585,a)) for a in[2*pi*i/24 for i in range(24)]]
 B.lathe([(r+.35,-.4),(r+.35,.12),(r,.14)],'concrete',40,cap=False)
-with B.at(0,-r-.18,0): ladder(B,h+.3,.42,'steel'); [B.torus((0,-.32,2.4+.7*i),.38,.012,'steel',20,6) for i in range(6)]; [B.cyl((.38*math.cos(a),-.32+.38*math.sin(a),4.3),.01,4.0,'steel',6) for a in(-2.6,-1.57,-.5)]
+with B.at(0,-r-.18,0): ladder(B,h+.3,.42,'steel'); B.colbox((0,0,h/2+.15),(.47,.06,h+.3)); [B.torus((0,-.32,2.4+.7*i),.38,.012,'steel',20,6) for i in range(6)]; [B.cyl((.38*math.cos(a),-.32+.38*math.sin(a),4.3),.01,4.0,'steel',6) for a in(-2.6,-1.57,-.5)]
 B.box((1.9,-2.72,1.1),(.9,.1,1.7),'steel',.02,2,rot=(0,0,.61)); B.tube([(-2.2,-2.6,.4),(-4.2,-4.4,.5)],.16,'steel',14); B.box((-4.3,-4.5,.55),(.7,.7,.6),'paint#7a2c22',.04,2,rot=(0,0,.7)); B.colbox((0,0,3),(2*r*.75,2*r*.98,6)); B.colbox((0,0,3),(2*r*.98,2*r*.75,6)); B.colbox((0,0,3),(2*r*.92,2*r*.92,6),rot=(0,0,pi/4)); objs.append(B.build()); build_cols('COL_bin')
 # ---------- wind pump ----------
 B=Part('windpump'); T=10.5

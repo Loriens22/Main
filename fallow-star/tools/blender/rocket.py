@@ -71,11 +71,36 @@ AR.box((1.6,L-.9,2.32),(2.1,2.3,.1),'paint#e2dfd0',.03,2); [AR.box((1.6+s*1.02,L
 UM=[]
 for i,(z,a) in enumerate(((-42,2.4),(-51,.7),(-64,3.9))):
     u_=Part(f'A_umb_{i}',origin=((RS-.4)*math.cos(a),CY+(RS-.4)*math.sin(a),z),rot=(0,0,a+pi)); q=RS-.4-R-.15; u_.box((q/2,0,0),(q,.7,.5),'paint#c7a02c',.03,2); [u_.tube([(.4+k*1.2,s*.36,-.25),(1.0+k*1.2,s*.36,.25)],.03,'darkmetal',6) for k in range(6) for s in(-1,1)]; u_.box((q-.1,0,.1),(.35,1.1,1.2),'darkmetal',.05,2); [u_.tube([(.2,y,.35),(q*.5,y,.18-.2),(q,y,.4)],.08,m,10,smoothn=6) for y,m in((-.2,'rubber'),(.02,'steel'),(.24,'PLAIN_3f6a8a_.4_0'))]; UM.append(u_)
-LD=[]
+LD=[]; GL=ZT+1.0; TL=.62 # GL: level of the ground round the mouth. Each half lid rides on bogies above a concrete apron
 for s,n in((-1,'l'),(1,'r')):
-    q=Part('A_lid_'+n,origin=(0,CY,ZT)); q.grid(lambda u,v,s=s:(s*11.9*v*math.sin(u*pi),11.9*v*math.cos(u*pi),1.1),40,5,'rustmetal',flip=s<0,smooth=False); q.grid(lambda u,v,s=s:(s*11.9*v*math.sin(u*pi),11.9*v*math.cos(u*pi),0),40,5,'darkmetal',flip=s>0,smooth=False); q.grid(lambda u,v,s=s:(s*11.9*math.sin(u*pi),11.9*math.cos(u*pi),1.1*v),40,1,'PLAIN_b98c34_.7_0',flip=s>0); [q.box((s*x,0,1.18),(.3,2*math.sqrt(max(.1,11.6**2-x*x)),.2),'paint#59635a',.03,1) for x in(1,3.4,5.8,8.2,10.4)]; q.box((s*.05,0,.55),(.12,23.6,1.1),'steel'); LD.append(q)
-X=Part('X_apron')
-with X.at(0,CY,0): X.lathe([(11.0,ZT-.1),(11.0,ZT+.02),(12.1,ZT+.05),(16,ZT+1.0),(17.5,ZT+.9)],'concrete',72,cap=False); [X.box((s*12,y,ZT+1.02),(26,.5,.16),'steel',.02,1) for s in(-1,1) for y in(-6,6)]; [X.box((14.6*math.cos(a),14.6*math.sin(a),ZT+1.4),(.3,.3,1.0),'PLAIN_c08a2a_.6_0',.03,2) for a in[i*pi/8 for i in range(16)]]
+    q=Part('A_lid_'+n,origin=(0,CY,GL+.16)); arc=lambda u,r=11.9:(s*r*math.sin(u*pi),r*math.cos(u*pi))
+    with q.look((0,0,40)): q.grid(lambda u,v:(*arc(u,11.9*v),TL),40,5,'rustmetal',smooth=False)
+    with q.look((0,0,-40)): q.grid(lambda u,v:(*arc(u,11.9*v),0),40,5,'darkmetal',smooth=False)
+    with q.look(lambda c:(c[0]*3,c[1]*3,c[2])): q.grid(lambda u,v:(*arc(u),TL*v),48,1,'PLAIN_b98c34_.7_0')
+    for i in range(24): # hazard bars round the rim
+        a=(i+.5)/24; x,y=arc(a,11.93); q.box((x,y,TL/2),(.02,.5,TL*.96),'PLAIN_1c1b19_.7_0',0,rot=(.5,0,math.atan2(y,x)))
+    for x in(1,3.4,5.8,8.2,10.4): w=2*math.sqrt(max(.1,11.6**2-x*x)); q.box((s*x,0,TL+.09),(.3,w,.2),'paint#59635a',.03,1); [q.box((s*x,y,TL+.02),(.62,.5,.06),'steel',.01,1) for y in(-w/2+.4,0,w/2-.4)]
+    for y in(-8,-4,4,8): q.box((s*5.4,y,TL+.05),(9.4 if abs(y)<6 else 5.6,.18,.12),'paint#59635a',.02,1)
+    q.box((s*.05,0,TL/2),(.12,23.6,TL),'steel'); q.box((s*.02,0,TL*.5),(.05,23.6,TL*.6),'rubber',.01,1)
+    for w in(-1,1): # bogies: one under each end of the straight edge, one under the rim, and a drive motor
+        q.box((s*1.5,w*12.05,.3),(2.6,.5,.34),'paint#c7a02c',.04,2); [q.cyl((s*(.6+k*.9),w*12.35,.08),.19,.12,'darkmetal',18,'y',.02) for k in range(3)]; q.box((s*1.6,w*11.75,.5),(.9,.6,.4),'paint#59635a',.05,2)
+        x=10.05; q.box((s*x,w*6,.14),(1.5,.4,.3),'paint#c7a02c',.03,2); [q.cyl((s*(x-.4+k*.8),w*6,.08),.19,.12,'darkmetal',18,'y',.02) for k in range(2)]
+        for k in range(3): q.tube([(s*(6.6+k*.42),w*(9.75-k*.33)+w*.18,-.02+0*k),(s*(6.6+k*.42),w*(9.75-k*.33)+w*.18,.0)],.01,'steel',4) if 0 else None
+    q.cyl((s*4.6,0,TL+.26),.42,.36,'paint#8f9a90',24,'z',.04); q.torus((s*4.6,0,TL+.46),.26,.025,'paint#c7a02c',20,6); q.box((s*11.2,0,TL+.32),(.18,.18,.3),'EMIT_ffb040_3',.04,2); LD.append(q)
+X=Part('X_apron'); HX,HY,RM=25.8,14.4,11.32; AN=sorted([i*2*pi/96 for i in range(96)]+[a%(2*pi) for a in(math.atan2(HY,HX),math.atan2(HY,-HX),math.atan2(-HY,-HX),math.atan2(-HY,HX))])
+def rim(i,k=1.): a=AN[int(i)%len(AN)]; c,s_=math.cos(a),math.sin(a); t=min(HX/max(1e-9,abs(c)),HY/max(1e-9,abs(s_))); return (RM*c+(t*c-RM*c)*k,RM*s_+(t*s_-RM*s_)*k)
+with X.at(0,CY,0):
+    N_=len(AN)
+    with X.look((0,0,400)): X.grid(lambda u,v:(*rim(round(u*N_),v),GL+.09),N_,3,'concrete',smooth=False)
+    with X.look(lambda c:(c[0]*4,c[1]*4,c[2])): X.grid(lambda u,v:(*rim(round(u*N_)),GL+.09-1.6*v),N_,1,'concrete',smooth=False)
+    with X.look(lambda c:(0,0,c[2])): X.grid(lambda u,v:(RM*math.cos(u*2*pi),RM*math.sin(u*2*pi),GL+.09-(1.25)*v),96,1,'concrete#9a958a',closed_u=True)
+    X.torus((0,0,GL+.09),RM,.045,'paint#c7a02c',96,6)
+    for s in(-1,1):
+        X.box((0,s*12.35,GL+.10),(32.6,.14,.1),'steel',.01,1); X.box((0,s*12.35,GL+.095),(32.6,.5,.03),'darkmetal',.005,1)
+        for t in(-1,1): X.box((t*17.55,s*6,GL+.10),(15.5,.14,.1),'steel',.01,1); X.box((t*17.55,s*6,GL+.095),(15.5,.5,.03),'darkmetal',.005,1); X.box((t*25.35,s*6,GL+.3),(.3,.9,.44),'PLAIN_c08a2a_.6_0',.04,2); X.box((t*16.25,s*12.35,GL+.3),(.3,.9,.44),'PLAIN_c08a2a_.6_0',.04,2)
+    P_=[(x,s*13.9) for x in(-24.8,-18.6,-12.4,-6.2,0,6.2,12.4,18.6,24.8) for s in(-1,1)]+[(s*25.3,y) for y in(-10,0,10) for s in(-1,1)]
+    for i,(x,y) in enumerate(P_): X.cyl((x,y,GL+.55),.11,1.0,'PLAIN_c08a2a_.6_0',18,bev=.02); X.cyl((x,y,GL+.8),.113,.12,'PLAIN_1c1b19_.7_0',18); (X.lathe([(0,.16),(.06,.13),(.075,.05),(.075,0)],'EMIT_ffb040_3',14,c=(x,y,GL+1.05)) if i%2==0 else None)
+    for s in(-1,1): X.box((s*19.5,s*13.2,GL+.75),(.9,.5,1.35),'cabin#8c9087',.03,2); X.box((s*19.5,s*12.93,GL+1.05),(.5,.02,.3),'PLAIN_2b2f2e_.25_0',.004,1)
 sb=[q.build() for q in PARTS]; sf=[q.build() for q in FURN]; mv=[AR.build()]+[q.build() for q in UM+LD]+[X.build()]
 for n,l in dict(rocket=(0,CY,-72.55),hatch=(0,CY-3.1,ZG),armend=(0,CY-4.4,ZG)).items(): empty('P_'+n,l)
 MOVES.add('A_arm'); build_cols('COL_silo')

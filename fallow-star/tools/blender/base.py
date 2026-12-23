@@ -18,14 +18,24 @@ for s,n in((-1,'l'),(1,'r')):
     g=Part('A_gate_'+n,origin=(s*2.06,.75,0)); g.box((0,0,2.58),(4.12,.12,5.15),'rustmetal',.02,1); G.append(g); [g.box((-2.0+.4*i,-.09,2.58),(.09,.08,5.1),'paint#6a6152',.01) for i in range(11)]; [g.box((0,-.1,z),(4.1,.1,.18),'paint#6a6152',.012,2) for z in(.12,1.8,3.4,5.0)]; [g.box((-1.8+.45*i,-.155,1.8),(.24,.01,.16),'PLAIN_c08a2a_.6_0',.003) for i in range(9)]; [g.cyl((x,0,.02),.12,.09,'darkmetal',14,'y') for x in(-1.6,1.6)]
 P.box((0,.75,5.3),(17,.3,.22),'darkmetal',.02,1); P.box((0,.75,.0),(17,.14,.04),'steel')
 # ---------------- tunnel ----------------
-T=rm('tunnel'); TF=fu('tunnel'); LT=120.; gz=lambda y:-12.*min(1,max(0,(y-6)/106)); W,H=4.3,5.3
+T=rm('tunnel'); TF=fu('tunnel'); LT=120.; TY=.96; gz=lambda y:-12.*min(1,max(0,(y-6)/106)); W,H=4.3,5.3
 def tun(u,v):
-    y=.7+v*(LT-.7); a=pi*u; r=1+.02*math.sin(y*1.7+u*9)+.015*math.sin(y*4.1+u*21); x=-W*math.copysign(abs(math.cos(a))**.72,math.cos(a))*r; z=(H-2.0)*abs(math.sin(a))**.8*r+2.0; return(x,y,gz(y)+z)
+    y=TY+v*(LT-TY); a=pi*u; r=1+(.02*math.sin(y*1.7+u*9)+.015*math.sin(y*4.1+u*21))*min(1,3*math.sin(a)); x=-W*math.copysign(abs(math.cos(a))**.72,math.cos(a))*r; z=(H-2.0)*abs(math.sin(a))**.8*r+1.97; return(x,y,gz(y)+z)
 T.grid(tun,26,64,'rock',flip=True,tile=4.5)
-for s in(-1,1): T.grid(lambda u,v,s=s:(s*W,.7+v*(LT-.7),gz(.7+v*(LT-.7))+2.0*u),2,64,CR,flip=s<0); T.grid(lambda u,v,s=s:(s*(W-.62+.62*u),.7+v*(LT-.7),gz(.7+v*(LT-.7))+.22),1,64,CR,flip=s>0) if s<0 else T.grid(lambda u,v,s=s:(s*(W-.62*u),.7+v*(LT-.7),gz(.7+v*(LT-.7))+.22),1,64,CR,flip=True)
-for s in(-1,1): T.grid(lambda u,v,s=s:(s*(W-.62),.7+v*(LT-.7),gz(.7+v*(LT-.7))+.22*u),1,64,'PLAIN_b98c34_.7_0',flip=s<0)
+for s in(-1,1): T.grid(lambda u,v,s=s:(s*W,TY+v*(LT-TY),gz(TY+v*(LT-TY))+2.0*u),2,64,CR,flip=s<0); T.grid(lambda u,v,s=s:(s*(W-.62+.62*u),TY+v*(LT-TY),gz(TY+v*(LT-TY))+.22),1,64,CR,flip=s>0) if s<0 else T.grid(lambda u,v,s=s:(s*(W-.62*u),TY+v*(LT-TY),gz(TY+v*(LT-TY))+.22),1,64,CR,flip=True)
+for s in(-1,1): T.grid(lambda u,v,s=s:(s*(W-.62),TY+v*(LT-TY),gz(TY+v*(LT-TY))+.22*u),1,64,'PLAIN_b98c34_.7_0',flip=s<0)
 T.grid(lambda u,v:(-W+.6+(2*W-1.2)*u,.2+v*(LT-.2),gz(.2+v*(LT-.2))),4,64,'asphalt',smooth=False)
 a=math.atan2(12,106); T.colbox((0,3,-.15),(9,7,.3)); T.colbox((0,59,-6.15),(9,106.8,.3),rot=(-a,0,0)); T.colbox((0,116,-12.15),(9,9,.3)); [T.colbox((s*(W+.15),60,-4),(.4,122,20)) for s in(-1,1)]
+# the mouth: threshold slab under the gate and over the edge of the ground, slot for the leaves closed at the ends, plate between the square opening and the arch
+P.box((0,-.24,-.09),(11.6,1.9,.2),CR,.03,2); P.box((0,.98,-.09),(8.9,.56,.2),'asphalt',.0,1); [P.box((0,y,.014),(8.2,.09,.012),'steel',.004,1) for y in(-.95,.5,1.0)]; P.box((0,.75,.012),(8.2,.26,.008),'PLAIN_0b0b0c_.8_0')
+for s in(-1,1): P.box((s*8.62,.82,2.45),(.2,.34,6.1),CR,.01,1); P.box((s*6.3,.84,-.1),(4.6,.3,.2),'darkmetal',.01,1); P.box((s*4.35,.56,2.6),(.06,.3,5.3),'rubber',.01,1)
+P.box((0,1.9,7.4),(22.6,2.6,.24),CR,.02,1); [P.box((x,1.9,7.53),(.05,2.5,.02),'darkmetal',.004,1) for x in(-7.5,-3.75,3.75,7.5)]; [P.box((s*(W-.31),TY+.0,.10),(.62,.05,.24),'PLAIN_b98c34_.7_0',.004,1) for s in(-1,1)]
+def mouth(u,v): # polar strip: arch of the tunnel -> frame of the plate
+    k=u*2 # left half runs up from the floor, right half down again
+    A=tun(min(1,max(0,u)),0); X_=8.72; Z_=5.6; a=pi*u; c,s_=-math.cos(a),math.sin(a); t=min(X_/max(1e-6,abs(c)),Z_/max(1e-6,s_)); L=.982; return (A[0]*L*(1-v)+c*t*v,TY+.004,max(0,2+(A[2]-2)*L if A[2]>2 else A[2])*(1-v)+max(0,s_*t)*v)
+with P.look((0,-60,2.5)): P.grid(mouth,64,3,CR,smooth=False)
+with P.look((0,60,2.5)): P.grid(lambda u,v:(lambda q:(q[0],q[1]+.05,q[2]))(mouth(u,v)),64,3,CR,smooth=False)
+for s in(-1,1): P.box((s*(W+2.2),TY+.03,1.0),(4.4,.08,2.02),CR,.0,1,col=True)
 for i in range(20):
     y=3+i*6.0; z=gz(y); pts=[]
     for k in range(17):

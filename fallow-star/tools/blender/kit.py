@@ -241,6 +241,24 @@ def empty(name,loc,rot=(0,0,0),parent=None,**k):
     for a,b in k.items(): o[a]=b
     return o
 MOVES=set()
+def carve(o,boxes,eps=1e-4):
+    """cut a built object out of axis-aligned boxes (x0,x1,y0,y1,z0,z1) in its own coordinates: a hull must never reach into the rooms it covers"""
+    bm=bmesh.new(); bm.from_mesh(o.data); n0=len(bm.faces); gone=0
+    for x0,x1,y0,y1,z0,z1 in boxes:
+        lo,hi=V((x0,y0,z0)),V((x1,y1,z1))
+        def near():
+            L=[]
+            for f in bm.faces:
+                c=[v.co for v in f.verts]
+                if all(min(p[i] for p in c)<hi[i]-eps and max(p[i] for p in c)>lo[i]+eps for i in range(3)): L.append(f)
+            return L
+        for i in range(3):
+            for co in(lo,hi):
+                F=near()
+                if not F: break
+                no=V((0,0,0)); no[i]=1; bmesh.ops.bisect_plane(bm,geom=list({e for f in F for e in(*f.verts,*f.edges)})+F,dist=eps,plane_co=co,plane_no=no)
+        D=[f for f in near() if all(lo[i]-eps<f.calc_center_median()[i]<hi[i]+eps for i in range(3))]; gone+=len(D); bmesh.ops.delete(bm,geom=D,context='FACES')
+    bm.to_mesh(o.data); bm.free(); o.data.update(); print('carved',o.name,n0,'->',len(o.data.polygons),'faces,',gone,'removed')
 def build_cols(name='COL'):
     """merge collision proxies into one mesh in world space of the root"""
     bpy.context.view_layer.update(); bm=bmesh.new()

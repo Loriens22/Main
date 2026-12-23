@@ -3,19 +3,19 @@ from arch import *
 from craftlib import handrail,strut,dockring,atlas
 reset(); K=[a for a in sys.argv[1:] if a in('tarn','rime','loam','aero','rocks')][0]; R_=random.Random(K); DK='hull#45423d'; X=Part('EXT'); GL=Part('GLASS_dark_o')
 SK={'tarn':'hull#b9b7a8','rime':'hull#cfd6d8','loam':'hull#d9cdb4','aero':'hull#d5cfbe','rocks':''}[K]; AC={'tarn':'hull#a7632c','rime':'hull#8a3f2a','loam':'hull#5f7460','aero':'hull#b46f2c','rocks':''}[K]
-ST3=dict(ST,wall={'tarn':'cabin#c3c4b8','rime':'cabin#c9d0d0','loam':'cabin#d8cdb4','aero':'cabin#cfc8b6'}.get(K,'cabin'),dado='cabin#7c827a',stripe={'tarn':'paint#a7632c','rime':'paint#8a3f2a','loam':'paint#5f7460','aero':'paint#b46f2c'}.get(K,'paint'),floor='rubberfloor',ceil='ribfab#b9b3a2',beam='cabin#a7a18d')
+ST3=dict(ST,wall={'tarn':'cabin#c3c4b8','rime':'cabin#c9d0d0','loam':'cabin#d8cdb4','aero':'cabin#cfc8b6'}.get(K,'cabin'),dado='cabin#7c827a',stripe={'tarn':'paint#a7632c','rime':'paint#8a3f2a','loam':'paint#5f7460','aero':'paint#b46f2c'}.get(K,'paint'),sill='steel',floor='rubberfloor',ceil='ribfab#b9b3a2',beam='cabin#a7a18d')
 def skin(x0,x1,y0,y1,z1,doors=(),win=(),z0=-.45,ch=.75,seed=0):
     """exterior pressure shell around a room: chamfered box with ribs, vents, plumbing. doors: ('y-',cx,w,h); win: (side,c,z,w,h)"""
-    x0-=.32;x1+=.32;y0-=.32;y1+=.32;z1+=.42; r=random.Random(seed+7); W,D=x1-x0,y1-y0
+    x0-=.32;x1+=.32;y0-=.32;y1+=.32;z1+=.60; r=random.Random(seed+7); W,D=x1-x0,y1-y0
     for s,ax,pos,a0,a1 in(('y-','y',y0,x0,x1),('y+','y',y1,x0,x1),('x-','x',x0,y0,y1),('x+','x',x1,y0,y1)):
-        op=[(c,w,-.02 if z0<0 else z0,h) for q,c,w,h in doors if q==s]+[(c,w,z,z+h) for q,c,z,w,h in win if q==s]; wallrect(X,ax,pos,a0+ch*.55,a1-ch*.55,z0,z1-ch,op,SK,.12,None)
+        op=[(c,w,-.02 if z0<0 else z0,h) for q,c,w,h in doors if q==s]+[(c,w,z,z+h) for q,c,z,w,h in win if q==s]; wallrect(X,ax,pos,a0+ch*.27,a1-ch*.27,z0,z1-ch,op,SK,.12,None)
         for q,c,z,w,h in win:
             if q==s: C=(c,pos,z+h/2) if ax=='y' else (pos,c,z+h/2); GL.box(C,(w,.03,h) if ax=='y' else (.03,w,h),'GLASS_dark'); [X.box((c+k*(w/2+.05),pos,z+h/2) if ax=='y' else (pos,c+k*(w/2+.05),z+h/2),(.1,.26,h+.2) if ax=='y' else (.26,.1,h+.2),DK,.02,2) for k in(-1,1)]; [X.box((c,pos,z+h/2+k*(h/2+.05)) if ax=='y' else (pos,c,z+h/2+k*(h/2+.05)),(w+.2,.26,.1) if ax=='y' else (.26,w+.2,.1),DK,.02,2) for k in(-1,1)]
-    k=ch*.55; ring=lambda i,z:[(x0+i,y0+k+i,z),(x0+k+i,y0+i,z),(x1-k-i,y0+i,z),(x1-i,y0+k+i,z),(x1-i,y1-k-i,z),(x1-k-i,y1-i,z),(x0+k+i,y1-i,z),(x0+i,y1-k-i,z)]
+    k=ch*.27; ring=lambda i,z:[(x0+i,y0+k+i,z),(x0+k+i,y0+i,z),(x1-k-i,y0+i,z),(x1-i,y0+k+i,z),(x1-i,y1-k-i,z),(x1-k-i,y1-i,z),(x0+k+i,y1-i,z),(x0+i,y1-k-i,z)]
     a,b=ring(0,z1-ch),ring(ch*.9,z1); lo=ring(0,z0)
     def q4(p,q,r_,s_,m): X.grid(lambda u,v:tuple((V(p)*(1-u)+V(q)*u)*(1-v)+(V(s_)*(1-u)+V(r_)*u)*v),max(1,int((V(q)-V(p)).length/1.5)),1,m,smooth=False); X.grid(lambda u,v:tuple((V(p)*(1-u)+V(q)*u)*(1-v)+(V(s_)*(1-u)+V(r_)*u)*v),max(1,int((V(q)-V(p)).length/1.5)),1,m,smooth=False,flip=True)
     for i in range(8): j=(i+1)%8; q4(a[i],a[j],b[j],b[i],AC if i%4==1 else SK); (q4(lo[i],lo[j],a[j],a[i],DK) if i%2==0 else None)
-    X.grid(lambda u,v:(x0+ch*.9+(W-ch*1.8)*u,y0+ch*.9+(D-ch*1.8)*v,z1),int(W/1.5)+1,int(D/1.5)+1,SK,smooth=False)
+    with X.look(((x0+x1)/2,(y0+y1)/2,z1+60)): X.grid(lambda u,v:(x0+ch*.9+(W-ch*1.8)*u,y0+ch*.9+(D-ch*1.8)*v,z1),int(W/1.5)+1,int(D/1.5)+1,SK,smooth=False)
     n=max(2,int(W/2.4))
     for i in range(n+1): x=x0+.5+(W-1.0)*i/n; X.tube([(x,y0+ch*.9,z1+.02),(x,y1-ch*.9,z1+.02)],.05,DK,6); [X.tube([(x,y,z1-ch),(x,y+(ch*.9 if y==y0 else -ch*.9),z1)],.05,DK,6) for y in(y0,y1)]
     for i in range(int(W*D/14)): 
@@ -34,7 +34,11 @@ def solar_(x,y,a=0,n=3):
     with X.at(x,y,0,a): X.tube([(-n*1.1,0,1.5),(n*1.1,0,1.5)],.06,'steel',8); [X.tube([(q*n*.8,0,-.4),(q*n*.8,0,1.5)],.06,'steel',8) for q in(-1,1)]; [X.box((-n*1.1+1.1+i*2.2,0,1.55),(2.1,2.6,.05),'solar',.01,1,rot=(.55,0,0)) for i in range(n)]
 def tank_(x,y,a=0,m='foil'):
     with X.at(x,y,0,a): X.lathe([(0,-1.5),(.5,-1.42),(.78,-1.1),(.8,0),(.78,1.1),(.5,1.42),(0,1.5)],m,30,'x',c=(0,0,1.15)); [X.torus((q,0,1.15),.82,.04,DK,30,6,'x') for q in(-.8,.8)]; [X.box((q,0,.2),(.2,1.3,.7),'steel',.02,2) for q in(-.8,.8)]; X.colbox((0,0,1),(3,1.6,2))
-def pad(x,y,r=11): X.lathe([(0,.03),(r,.03),(r+.25,-.02),(r+.3,-1.6)],'deckplate' if 0 else 'grate' if K=='aero' else 'concrete#9a958a',56,c=(x,y,0),cap=False); X.lathe([(r-1.0,.036),(r-.75,.036)],'paint#c7a02c',56,c=(x,y,0),cap=False); X.lathe([(r*.35,.036),(r*.35+.22,.036)],'paint#d8d2c2',44,c=(x,y,0),cap=False); [X.box((x+(r-.35)*math.cos(a),y+(r-.35)*math.sin(a),.08),(.18,.18,.12),'EMIT_ffc65a_9',.03,2) for a in[i*pi/6 for i in range(12)]]; empty('P_pad',(x,y,.03))
+def slab(x,y,r,m):
+    with X.look((x,y,60)): X.lathe([(0,.03),(r*.5,.03),(r,.03),(r+.25,-.02),(r+.3,-1.6)],m,56,c=(x,y,0),cap=False)
+def band(x,y,r,w,m):
+    with X.look((x,y,60)): X.lathe([(r,.036),(r+w,.036)],m,56,c=(x,y,0),cap=False)
+def pad(x,y,r=11): slab(x,y,r,'grate' if K=='aero' else 'concrete#9a958a'); band(x,y,r-1.0,.25,'paint#c7a02c'); band(x,y,r*.35,.22,'paint#d8d2c2'); [X.box((x+(r-.35)*math.cos(a),y+(r-.35)*math.sin(a),.08),(.18,.18,.12),'EMIT_ffc65a_9',.03,2) for a in[i*pi/6 for i in range(12)]]; empty('P_pad',(x,y,.03))
 def lab_bench(f,x,y,z,rz,seed=0,w=2.6):
     with f.at(x,y,z,rz):
         f.box((0,0,.88),(w,.75,.05),'PLAIN_2b2f2e_.25_0',.012,2,col=True); f.box((0,.08,.43),(w-.1,.55,.84),'cabin#a7a18d',.01,2)
@@ -128,10 +132,12 @@ if K=='loam':
                 for i in range(6): 
                     with f.at(-.55+i*.22,R_.uniform(-.2,.2),.16,R_.random()*6): plant(f,.7,10,i*7+int(y),'corn')
     skin(-1.35,1.35,.05,3.2,2.7,[('y-',0,1.2,2.15)],seed=21); skin(-5,5,3.05,10.0,3.2,[('y-',0,1.6,2.2)],seed=22); skin(-10.2,-5.15,3.9,9.6,2.9,[('x+',6.6,1.6,2.2)],seed=23); skin(5.15,10.2,3.9,9.6,2.9,[('x-',6.6,1.6,2.2)],seed=24); skin(-3.6,3.6,10.3,16.4,3.0,[('y-',0,1.6,2.2)],seed=25)
-    mast(10.5,-.5,14); tank_(-11,.6,0); tank_(-14.5,.6,0); [flood(x,y,4.2,(0,-10)) for x,y in((-5,1.2),(5,1.2))]; pad(0,-18,12); pad2=(27,-14,0); X.lathe([(0,.03),(9,.03),(9.2,-.02),(9.3,-1.6)],'concrete#9a958a',48,c=pad2,cap=False); empty('P_wreck',(27,-14,.03)); solar_(-14,8,.2,3); solar_(-14,12.5,.2,3); solar_(14,9,-.2,3); solar_(14,13.5,-.2,3)
+    mast(10.5,-.5,14); tank_(-11,.6,0); tank_(-14.5,.6,0); [flood(x,y,4.2,(0,-10)) for x,y in((-5,1.2),(5,1.2))]; pad(0,-18,12); pad2=(27,-14,0); slab(27,-14,9,'concrete#9a958a'); empty('P_wreck',(27,-14,.03)); solar_(-14,8,.2,3); solar_(-14,12.5,.2,3); solar_(14,9,-.2,3); solar_(14,13.5,-.2,3)
 if K=='aero':
     RD=17.; n=12; P=[(RD*math.cos(i*2*pi/n+pi/n),RD*math.sin(i*2*pi/n+pi/n)) for i in range(n)]
-    X.grid(lambda u,v:((RD*v)*math.cos(u*2*pi+pi/n)*(1 if v<1 else 1),(RD*v)*math.sin(u*2*pi+pi/n),0),n,6,'deck' if 0 else 'cabin#7c7a70',smooth=False,closed_u=True); X.lathe([(RD,0),(RD+.1,-.2),(RD-1,-1.0),(6,-2.6),(2.5,-5.4),(0,-5.8)],DK,n,cap=False); X.lathe([(12.0,.012),(12.3,.012)],'paint#c7a02c',56,cap=False); X.lathe([(4.2,.012),(4.45,.012)],'paint#d8d2c2',48,cap=False); [X.box((12.6*math.cos(a),12.6*math.sin(a),.06),(.2,.2,.12),'EMIT_ffc65a_9',.03,2) for a in[i*pi/8 for i in range(16)]]
+    with X.look((0,0,60)): X.grid(lambda u,v:((RD*v)*math.cos(u*2*pi+pi/n)*(1 if v<1 else 1),(RD*v)*math.sin(u*2*pi+pi/n),0),n,6,'cabin#7c7a70',smooth=False,closed_u=True); X.lathe([(12.0,.012),(12.3,.012)],'paint#c7a02c',56,cap=False); X.lathe([(4.2,.012),(4.45,.012)],'paint#d8d2c2',48,cap=False)
+    with X.at(0,0,0,rz=pi/n),X.look(lambda c:(c[0]*4,c[1]*4,-40)): X.lathe([(RD,0),(RD+.1,-.2),(RD-1,-1.0),(6,-2.6),(2.5,-5.4),(0,-5.8)],DK,n,cap=False)
+    [X.box((12.6*math.cos(a),12.6*math.sin(a),.06),(.2,.2,.12),'EMIT_ffc65a_9',.03,2) for a in[i*pi/8 for i in range(16)]]
     X.colbox((0,0,-.25),(24,24,.5)); [X.colbox((14.0*math.cos(a),14.0*math.sin(a),-.25),(6.4,9.2,.5),rot=(0,0,a)) for a in[i*2*pi/n for i in range(n)]]; empty('P_pad',(0,0,0.02))
     pts=[(*q,0) for q in P]; railing(X,pts+[pts[0]],1.15); 
     TR,tr_=36.,8.2 # buoyant ring
@@ -172,7 +178,7 @@ if K=='rocks':
     if arg('shot'): render(SCR+'/o_rocks.jpg',(24,-26,12),(23,0,1),34,(1100,405),16)
     for o in O: o.location=(0,0,0)
     export('rocks'); sys.exit()
-A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]; E_=[X.build()]; g=None
+A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]; E_=[X.build()]; carve(E_[0],ROOMS); g=None
 for o in D: tag_door(o,'y',1.2,2.4 if 'annex' not in o.name else 0); 
 build_cols()
 for o in bpy.data.objects:

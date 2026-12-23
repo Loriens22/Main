@@ -43,6 +43,19 @@ def mi(u,v):
     return 'quilt#c9c2ae' if (k%2==0 and y<3.2) else 'cabin#bdb7a3' if y<3.4 else 'cabin#8c9087'
 I.grid(ins,NU,72,None,closed_u=True,flip=False,mfn=mi)
 # window jambs + glass
+def lin(y,a,o=.178): x,_,z=pt(SEC,y,a,o); return(x,y,max(-.763,min(z,1.412)))
+def rim(p,y0,y1,a0,a1,w,q,m,to,bottom=True):
+    """flat frame round an opening, lying on the skin q(y,a): covers the stepped edge of the cut-out"""
+    d=w/1.75
+    with p.look(to):
+        for (ya0,ya1,b0,b1) in((y0-w,y1+w,a0-d,a0),(y0-w,y1+w,a1,a1+d))[0 if bottom else 0:2 if bottom else 1]+((y0-w,y0,a0,a1),(y1,y1+w,a0,a1)): p.grid(lambda u,v:q(ya0+(ya1-ya0)*v,b0+(b1-b0)*u),max(2,int((b1-b0)*12)),max(2,int((ya1-ya0)*7)),m,smooth=False)
+IN_=lambda c:(0,c[1],.2); OUT_=lambda c:(c[0]*3,c[1],(c[2]-.1)*3)
+def reveal(p,y0,y1,a0,a1,m,o0=-.006):
+    """the four sides of an opening, from the hull to the lining"""
+    c=pt(SEC,(y0+y1)/2,(a0+a1)/2,.1); L=lambda y,a,v:tuple(i+(j-i)*v for i,j in zip(pt(SEC,y,a,o0),lin(y,a,.19)))
+    with p.look(c):
+        for y in(y0,y1): p.grid(lambda u,v:L(y,a0+(a1-a0)*u,v),max(3,int((a1-a0)*12)),2,m,smooth=False)
+        for a in(a0,a1): p.grid(lambda u,v:L(y0+(y1-y0)*u,a,v),max(3,int((y1-y0)*6)),2,m,smooth=False)
 GL=Part('GLASS_dark_k'); 
 def jamb(y0,y1,a0,a1):
     a0,a1=rad(a0),rad(a1); du=1/NU*2*pi; dv=(Y1-Y0)/NV
@@ -50,10 +63,18 @@ def jamb(y0,y1,a0,a1):
     us=[i for i in range(NU) if a0<(i+.5)*du<a1]; vs=[j for j in range(NV) if y0<ya((j+.5)/NV)<y1]; A0,A1=us[0]*du,(us[-1]+1)*du; B0,B1=ya(vs[0]/NV),ya((vs[-1]+1)/NV)
     H.grid(lambda u,v:pt(SEC,B0+(B1-B0)*v,A0+(A1-A0)*u,.05),max(3,len(us)),max(3,len(vs)),'GLASS_dark') if False else GL.grid(lambda u,v:pt(SEC,B0+(B1-B0)*v,A0+(A1-A0)*u,.06),max(3,len(us)),max(3,len(vs)),'GLASS_dark')
     n=max(3,len(us)); m=max(3,len(vs))
-    for y in(B0,B1): I.grid(lambda u,v:pt(SEC,y,A0+(A1-A0)*u,v*.2-.005),n,1,'darkmetal',flip=y==B1)
-    for a in(A0,A1): I.grid(lambda u,v:pt(SEC,B0+(B1-B0)*u,a,v*.2-.005),m,1,'darkmetal',flip=a==A0)
+    reveal(I,B0,B1,A0,A1,'darkmetal'); rim(I,B0,B1,A0,A1,.15,lin,'cabin#55534b',IN_)
     H.tube([pt(SEC,B0+(B1-B0)*i/6,A0,-.01) for i in range(7)]+[pt(SEC,B1,A0+(A1-A0)*i/6,-.01) for i in range(1,7)]+[pt(SEC,B1-(B1-B0)*i/6,A1,-.01) for i in range(1,7)]+[pt(SEC,B0,A1-(A1-A0)*i/6,-.01) for i in range(1,6)],.028,'darkmetal',6,closed=True)
 for w in WIN: jamb(*w)
+# hoops between flight deck and cabin: they carry the joint of the two linings
+for y,a0,a1 in((3.40,46,134),(4.40,51,129)):
+    a0,a1=rad(a0),rad(a1); q=lambda u,o,dy:lin(y+dy,a0+(a1-a0)*u,.178+o)
+    with I.look((0,y,.1)): I.grid(lambda u,v:q(u,.035,-.045+.09*v),24,2,'cabin#6f746a',smooth=False)
+    for s in(-1,1):
+        with I.look((0,y+s*2,1.2)): I.grid(lambda u,v:q(u,.035*v,s*.045),24,1,'cabin#6f746a',smooth=False)
+    [I.cyl(q(.04+.92*k/7,.036,0),.009,.01,'darkmetal',8,'z') for k in range(8)]
+# side doorway: frame, sill and a flange on both skins
+DA=(rad(131.2),rad(205.6)); DY=(DOORY[0]+.012,DOORY[1]-.012); reveal(I,*DY,*DA,'darkmetal'); rim(I,*DY,*DA,.17,lin,'cabin#6f746a',IN_); rim(H,*DY,*DA,.17,lambda y,a:pt(SEC,y,a,-.005),'hull#4a4743',OUT_)
 # aft face, main engines
 def cap(p,ring,c,m,k=4,out=1,n=60):
     """closes the end of a tube at y=c[1]; out = +1 faces forward (+Y), -1 aft"""
@@ -68,7 +89,7 @@ def foil(u): # closed airfoil loop, u 0..1 ; returns chord frac, thickness
     a=u*2*pi; c=.5+.5*math.cos(a); t=.10*math.copysign(abs(math.sin(a))**.8,math.sin(a))*(1-(1-c)**6)*(c**.5*1.35 if c<.6 else 1.05*(1-(c-.6)/.4*.75)); return c,t
 for s in(-1,1):
     def wg(u,v,s=s):
-        c,t=foil(u); x=2.25+v*2.35; ch=4.6-1.9*v; le=.9-1.5*v; y=le-ch*(1-c); return(s*x,y,.05+v*-.12+t*(ch*.62))
+        c,t=foil(u); ch=3.0-.4*v; le=.9-1.4*v; y=le-ch*(1-c); h=t*ch*(.84-.06*v); x0=pt(SEC,y,max(-.6,min(.6,h*.6)))[0]-.07; return(s*(x0+(4.60-x0)*v),y,.05+v*-.12+h)
     W.grid(wg,44,14,None,closed_u=True,flip=s>0,mfn=lambda u,v:'hull#b9772f' if (u<.055 or u>.945) else ('tps#4a4743' if u>.5 else ('hull#3b3a37' if v>.86 else 'hull#d9d4c6')))
     # canted fins
     def fn(u,v,s=s):
@@ -126,14 +147,14 @@ with F.at(0,3.6,1.34,rx=.12): F.box((0,0,.02),(.95,1.0,.07),'cabin#4b4c47',.03,2
 with F.at(0,4.66,.62): scr(F,(0,.02,.0),.34,.16,'SCR_k_clock',(-.1,0,0)); 
 F.box((0,4.9,.88),(.12,.6,.10),'cabin#4b4c47',.03,2,rot=(.5,0,0))
 for y in(2.4,.3,-1.9): F.box((0,y,1.405),(.2,1.2,.03),'cabin#d8d4c4',.01,2); F.box((0,y,1.386),(.13,1.1,.012),'EMIT_fff0d8_6')
-for s in(-1,1): handrail(F,(s*.32,2.6,1.40),(s*.32,-3.2,1.40),(0,0,-.09)); handrail(F,(s*.42,4.55,.55),(s*.42,4.2,.62),(0,0,-.1)) if False else None; F.tube([(s*1.9,2.5,.95),(s*2.0,0,.98),(s*2.05,-3.4,.95)],.03,'paint#8f9a90',8)
+for s in(-1,1): handrail(F,(s*.32,2.6,1.40),(s*.32,-3.2,1.40),(0,0,-.09)); handrail(F,(s*.42,4.55,.55),(s*.42,4.2,.62),(0,0,-.1)) if False else None; F.tube([(s*1.9,2.5,.95),(s*2.0,0,.98)]+([(2.05,-3.4,.95)] if s>0 else [(-2.02,-1.95,.96),(-2.10,-2.06,.96)]),.03,'paint#8f9a90',8)
 with F.at(0,-3.86,0): # aft bulkhead: galley, comm rack, extinguisher
     [atlas(F,(-1.25+.5*i,.03,.35),(.47,.05,.75),i,1,'+y',(0,0,0),(.25,.25)) for i in(0,1)]; F.box((0,.1,-.35),(1.6,.22,.75),'cabin#a7a18d',.03,3); F.box((.85,.05,.3),(.9,.06,1.2),'quilt#c9c2ae',.03,3)
 with F.at(1.55,-3.45,-.7): extinguisher(F)
 for y in(4.0,2.0,.0,-2.0): F.box((0,y,-.765),(.55,1.2,.012),'grate',.004)
 # side hatch, fold-down steps
 DR=Part('A_door_side',origin=(-2.0,DOORY[0]+.02,0)); 
-def dsk(u,v,o): y=DOORY[0]+.03+(DOORY[1]-DOORY[0]-.06)*v; a=rad(131.5+(205-131.5)*u); q=pt(SEC,y,a,o); return(q[0]+2.0,q[1]-DOORY[0]-.02,q[2])
+def dsk(u,v,o): y=DOORY[0]+.015+(DOORY[1]-DOORY[0]-.03)*v; a=rad(131.3+(205.5-131.3)*u); q=pt(SEC,y,a,o); return(q[0]+2.0,q[1]-DOORY[0]-.02,q[2])
 DR.grid(lambda u,v:dsk(u,v,.0),18,10,'hull#d9d4c6',flip=True); DR.grid(lambda u,v:dsk(u,v,.15),18,10,'cabin#bdb7a3',flip=False)
 for v in(0,1): DR.grid(lambda u,w:dsk(u,v,.15*w),18,1,'darkmetal',flip=v==1)
 for u in(0,1): DR.grid(lambda v,w:dsk(u,v,.15*w),10,1,'darkmetal',flip=u==0)
