@@ -1,5 +1,5 @@
 """Expedition outposts. tarn / rime / loam / aero / rocks. Outer door sits at y=0 facing -Y, ground or deck at z=0."""
-from arch import *
+from lively import *
 from craftlib import handrail,strut,dockring,atlas
 reset(); K=[a for a in sys.argv[1:] if a in('tarn','rime','loam','aero','rocks')][0]; R_=random.Random(K); DK='hull#45423d'; X=Part('EXT'); GL=Part('GLASS_dark_o')
 SK={'tarn':'hull#b9b7a8','rime':'hull#cfd6d8','loam':'hull#d9cdb4','aero':'hull#d5cfbe','rocks':''}[K]; AC={'tarn':'hull#a7632c','rime':'hull#8a3f2a','loam':'hull#5f7460','aero':'hull#b46f2c','rocks':''}[K]
@@ -178,14 +178,19 @@ if K=='rocks':
     if arg('shot'): render(SCR+'/o_rocks.jpg',(24,-26,12),(23,0,1),34,(1100,405),16)
     for o in O: o.location=(0,0,0)
     export('rocks'); sys.exit()
-A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]; E_=[X.build()]; carve(E_[0],ROOMS); g=None
+# what moves indoors: extractor fan, wall clock, strips at the air grille, a camera over the beds
+f={q.name[2:]:q for q in FURN}; m_=f['main']
+(fx,cx,y1,zf,rx,ry,h)={'tarn':(-3.75,-1.25,10.2,2.35,2.0,6.6,3.0),'rime':(.62,3.3,9.4,2.35,1.6,6.2,3.0),'loam':(-1.55,1.55,10.0,2.5,1.7,6.5,3.2),'aero':(0,2.2,17.6,2.0,0,14.2,2.7)}[K]
+wallfan(m_,'main','fan',(fx,y1-.07,zf),'y',-1,.26,8.); clock(m_,'main',(cx,y1-.07,zf+.03),'y',-1,.17); ribbons(m_,'main',0,rx,ry,h-.03)
+if K=='loam': railcam(f['garden'],'garden',10.6,16.0,0,3.0,2.45,'y'); wallfan(f['garden'],'garden','fan',(0,16.33,2.35),'y',-1,.24,8.)
+A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]; Mv=finish(); E_=[X.build()]; carve(E_[0],ROOMS); g=None
 for o in D: tag_door(o,'y',1.2,2.4 if 'annex' not in o.name else 0); 
 build_cols()
 for o in bpy.data.objects:
     if o.name.startswith(('COL','GLASS')): o.hide_render=True
 if arg('ao'):
-    [setattr(o,'hide_render',True) for o in A+U]; bake_ao(E_,10,1.6,ground=0.0 if K!='aero' else None); [setattr(o,'hide_render',False) for o in A+U]; bake_ao(D,10,.4)
-if arg('bake'): [setattr(o,'hide_render',True) for o in E_]; bake_lit(A,U,K,1024,(('lamp',0.0,True),),samples=40,vsamples=40); [setattr(o,'hide_render',False) for o in E_]
+    [setattr(o,'hide_render',True) for o in A+U+Mv]; bake_ao(E_,10,1.6,ground=0.0 if K!='aero' else None); [setattr(o,'hide_render',False) for o in A+U+Mv]; bake_ao(D,10,.4)
+if arg('bake'): [setattr(o,'hide_render',True) for o in E_]; bake_lit(A,U+Mv,K,1024,(('lamp',0.0,True),),samples=40,vsamples=40); [setattr(o,'hide_render',False) for o in E_]
 if arg('shot'):
     c=((-24,-30,11),(0,0,1.5)) if K!='aero' else ((-62,-70,30),(0,0,6)); render(SCR+f'/o_{K}.jpg',*c,34,(720,405),14); [setattr(o,'hide_render',True) for o in E_]; y=(3.6,9.4) if K!='aero' else(13.3,17); render(SCR+f'/oi_{K}.jpg',(4.0 if K!='aero' else 2.8,y[0],1.75),(-3,y[1],1.0),16,(720,405),22,sky_e=0,sun_e=0,expo=.4)
 export('o_'+K)

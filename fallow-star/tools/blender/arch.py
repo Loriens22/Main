@@ -11,6 +11,13 @@ def lamp(p,x,y,z,l=1.5,ax='x',e=60,st=ST,w=.26):
     if ax=='x': [p.box((x+(i-1)*l/3,y,z-.085),(.012,w-.05,.02),st['trim']) for i in range(3)]
     else: [p.box((x,y+(i-1)*l/3,z-.085),(w-.05,.012,.02),st['trim']) for i in range(3)]
     light((x,y,z-.12),e,st['lcol'],l if ax=='x' else w,'AREA',(0,0,0),w if ax=='x' else l)
+def exitsign(f,C,ax,sg):
+    """lit emergency exit box: running figure, doorway and arrow"""
+    G_='EMIT_2f9a62_1.5'; W_='EMIT_eafff2_2.6'; f.box(C,(.06,.48,.17) if ax=='x' else (.48,.06,.17),'cabin#c9c5b6',.008,2); o=sg*.031; B=(lambda a,b,h=0:(C[0]+o+sg*h,C[1]+sg*a,C[2]+b)) if ax=='x' else (lambda a,b,h=0:(C[0]-sg*a,C[1]+o+sg*h,C[2]+b)) # a to the right as you look at it
+    D=(lambda a,b,t=.002:(t,a,b)) if ax=='x' else (lambda a,b,t=.002:(a,t,b)); Q=(lambda a:(sg*a,0,0)) if ax=='x' else (lambda a:(0,sg*a,0)); f.box(B(0,0),D(.45,.14),G_)
+    def bar(x,y,L,w,a): f.box(B(x,y,.002),D(L,w),W_,rot=Q(a)) # a: angle in the plane of the sign, seen from the front
+    x=-.06; f.cyl(B(x+.022,.047,.002),.0115,.002,W_,14,ax); bar(x+.004,.012,.052,.019,1.18); bar(x+.030,.020,.036,.0085,-.55); bar(x+.050,.018,.020,.0080,.75); bar(x-.018,.022,.034,.0085,.35); bar(x-.036,.008,.022,.0080,1.2); bar(x+.010,-.022,.038,.0110,-.75); bar(x+.018,-.047,.030,.0100,1.25); bar(x-.018,-.026,.040,.0110,.80); bar(x-.044,-.040,.030,.0095,.05)
+    bar(.055,.0,.008,.112,0); bar(.115,.0,.008,.112,0); bar(.085,.054,.068,.008,0); bar(-.155,.0,.075,.013,0); bar(-.180,.013,.038,.012,.70); bar(-.180,-.013,.038,.012,-.70)
 ROOMS=[] # the space inside every room and its doorways, for carve()
 def room(n,x0,x1,y0,y1,z0,h,doors=(),st=ST,bay=2.4,grid=(2,2),e=55,lamps=True,tray=True,dado=1.15,th=.14,beams=True,lax='x',ll=1.5,col=True,skip=''):
     """doors: (side 'x-','x+','y-','y+', centre, width, height)"""
@@ -32,7 +39,7 @@ def room(n,x0,x1,y0,y1,z0,h,doors=(),st=ST,bay=2.4,grid=(2,2),e=55,lamps=True,tr
             for q in(.35,h-.4): C2=(pos+sg*.125,a,z0+q) if ax=='x' else (a,pos+sg*.125,z0+q); [p.cyl((C2[0],C2[1]+(k if ax=='x' else 0),C2[2]) if ax=='x' else (C2[0]+k,C2[1],C2[2]),.014,.02,'steel',6,ax) for k in(-.06,.06)]
         for c,w,a,b in op: # jambs
             for k in(-1,1): C=(pos+o,c+k*(w/2+.03),(a+b)/2) if ax=='x' else (c+k*(w/2+.03),pos+o,(a+b)/2); d=(th+.12,.08,b-a+.06) if ax=='x' else (.08,th+.12,b-a+.06); p.box(C,d,st['trim'],.012,2)
-            C=(pos+o,c,b+.03) if ax=='x' else (c,pos+o,b+.03); d=(th+.12,w+.14,.08) if ax=='x' else (w+.14,th+.12,.08); p.box(C,d,st['trim'],.012,2); C=(pos+sg*.14,c,b+.24) if ax=='x' else (c,pos+sg*.14,b+.24); f.box(C,(.05,.46,.13) if ax=='x' else (.46,.05,.13),'EMIT_9fd8a8_1.4',.01,2)
+            C=(pos+o,c,b+.03) if ax=='x' else (c,pos+o,b+.03); d=(th+.12,w+.14,.08) if ax=='x' else (w+.14,th+.12,.08); p.box(C,d,st['trim'],.012,2); C=(pos+sg*.14,c,b+.24) if ax=='x' else (c,pos+sg*.14,b+.24); exitsign(f,C,ax,sg)
     if beams:
         k=max(1,round(D/bay))
         for i in range(k+1): y=y0+D*i/k; p.box(((x0+x1)/2,min(max(y,y0+.1),y1-.1),z1-.11),(W,.18,.22),st['beam'],.012,2)

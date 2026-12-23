@@ -1,5 +1,5 @@
 """LONGACRE: salt mine turned launch complex. Origin = gate threshold, +Y into the hill, Z relative to the road."""
-from arch import *
+from lively import *
 reset()
 Z1,Z0=-12.,-32.
 # ---------------- portal ----------------
@@ -181,10 +181,10 @@ with f.at(-11,190,Z0): # engine on a stand
     f.lathe([(1.15,.35),(1.05,.6),(.78,1.1),(.42,1.65),(.3,1.85),(.34,2.05),(.5,2.2),(.52,2.5),(.4,2.6)],'steel',40,cap=False); f.lathe([(1.11,.36),(1.0,.62),(.74,1.12),(.38,1.65),(.26,1.85)],'darkmetal',40,cap=False); [f.torus((0,0,.45+i*.14),1.13-i*.075,.018,'rustmetal',40,6) for i in range(8)]; [f.tube([(.5*math.cos(a),.5*math.sin(a),2.3),(.8*math.cos(a),.8*math.sin(a),2.1),(.72*math.cos(a+.3),.72*math.sin(a+.3),1.2),(.98*math.cos(a+.4),.98*math.sin(a+.4),.8)],.045,['steel','rustmetal','PLAIN_a55a35_.35_1'][i%3],10,smoothn=5) for i,a in enumerate([k*pi/3 for k in range(6)])]; f.box((0,0,2.72),(.9,.9,.2),'darkmetal',.03,2); [f.lathe([(.2,0),(.24,.1),(.24,.42),(.16,.5)],'steel',18,c=(x,.0,2.8)) for x in(-.25,.28)]
     for a in range(4): t=a*pi/2+pi/4; f.tube([(1.5*math.cos(t),1.5*math.sin(t),.05),(1.1*math.cos(t),1.1*math.sin(t),2.5),(.45*math.cos(t),.45*math.sin(t),2.65)],.05,'paint#c7a02c',8)
     f.torus((0,0,.06),1.5,.05,'paint#c7a02c',28,8); f.colbox((0,0,1.3),(2.1,2.1,2.6))
-with f.at(-4,184,Z0): locker(f,4)
+with f.at(-4,182.3,Z0,rz=pi): locker(f,4)
 with f.at(-5.5,196.9,Z0): shelf(f,3.0,2.4,.6,4,'boxes',seed=5)
 with f.at(-10,196.9,Z0): shelf(f,3.0,2.4,.6,4,'boxes',seed=6)
-f.box((-11,190,Z0+4.75),(14,.24,.3),'paint#c7a02c',.02,1); f.box((-9,190,Z0+4.5),(.5,.5,.35),'darkmetal',.03,2); f.cyl((-9,190,Z0+4.0),.012,.9,'steel',6)
+f.box((-11,190,Z0+4.75),(14,.24,.3),'paint#c7a02c',.02,1)
 # --- mess
 p,f=room('mess',2.3,17,189,200,Z0,3.6,[('x-',194.5,1.5,2.3)],grid=(3,2),e=52,st=dict(ST,wall='paint#e0d8c2',floor='planks',dado='wood'))
 for x in(6.2,10.4):
@@ -216,7 +216,7 @@ for y in(204.8,206.5):
     with f.at(-7.9,y,Z0,rz=pi/2): chair(f)
 with f.at(-8,211.7,Z0): shelf(f,4.0,2.3,.32,6,'books',seed=31)
 sign(f,(-12.87,205.6,Z0+2.1),2.8,1.6,'SCR_orbitmap','x',1)
-with f.at(-4.2,200.4,Z0,rz=pi): f.lathe([(.5,0),(.5,.03),(.06,.06),(.05,.8),(.1,.85)],'wood',24); f.lathe([(.001,-.42)]+[(.42*math.sin(k*pi/12),-.42*math.cos(k*pi/12)) for k in range(1,12)]+[(.001,.42)],'PLAIN_9aa79c_.5_0',32,c=(0,0,1.3),rot=(.4,0,0)); f.torus((0,0,1.3),.47,.014,'PLAIN_a88a4e_.35_1',32,8,'y')
+globe(f,'dir',(-4.2,200.4,Z0+1.3))
 # --- gallery to the silo
 p,f=room('gallery',-2.6,2.6,214.2,225.05,Z0,3.3,[('y-',0,2.4,2.5),('y+',0,2.4,2.5)],grid=(1,3),e=46,lax='y')
 with f.at(-2.2,219,Z0,rz=pi/2): locker(f,3)
@@ -231,9 +231,70 @@ for n,ax,pos,c,w in(('mc','x',-2.15,170,1.5),('lab','x',2.15,166,1.5),('green','
 sdoor('hallA','y',158.1,0,Z0,2.38,2.48,win=False); sdoor('hallB','y',214.1,0,Z0,2.38,2.48,win=False); sdoor('silo','y',225.18,0,Z0,2.38,2.48,'paint#7a3a28',win=False)
 for n,l in dict(gate=(0,-9,0),bay=(0,126,Z1),lift=(0,146.3,Z1),liftd=(0,146.3,Z0),lobby=(0,154,Z0),mc=(-8.6,170,Z0+.44),mcstand=(-22.4,170,Z0),lab=(6,166,Z0),green=(6,180.5,Z0),work=(-6,190,Z0),mess=(8.3,192.2,Z0),suit=(7.6,207.4,Z0),dir=(-6.4,205.6,Z0),gallery=(0,220,Z0),corridor=(0,186,Z0)).items(): empty('P_'+n,l)
 # ---------------- build ----------------
+# ---------------- everything that makes the rooms look used, and what moves in them ----------------
+F={q.name[2:]:q for q in FURN}
+f=F['lobby']; clock(f,'lobby',(2.4,157.93,Z0+2.7),'y',-1,.24)
+f.lathe([(1.36,0),(1.36,.003),(1.28,.003),(1.28,0)],'PLAIN_a88a4e_.45_1',72,c=(0,154.1,Z0),cap=False); f.lathe([(1.24,0),(1.24,.002),(1.22,.002),(1.22,0)],'PLAIN_2b4a55_.5_0',72,c=(0,154.1,Z0),cap=False)
+for k in range(8): # compass rose let into the floor
+    a=k*pi/4; L=1.12 if k%2==0 else .72
+    with f.at(0,154.1,Z0,rz=a): f.poly([(0,0),(.12,.12) if k%2==0 else (.10,.06),(0,L)],'PLAIN_a88a4e_.45_1',.003); f.poly([(0,0),(0,L),(-.12,.12) if k%2==0 else (-.10,.06)],'PLAIN_2b4a55_.5_0',.003)
+f.lathe([(.27,0),(.27,.005),(.25,.006),(0,.006)],'PLAIN_a88a4e_.45_1',40,c=(0,154.1,Z0)); f.box((0,150.75,Z0+.006),(2.5,1.1,.012),'rubber',.004,1); [f.box((-1.2+i*.1,150.75,Z0+.013),(.03,1.02,.004),'PLAIN_3a3a38_.9_0') for i in range(25)]
+with f.at(-4.05,151.5,Z0,rz=pi/2): lowtable(f,1.1,.55)
+with f.at(-4.05,151.5,Z0+.42,rz=pi/2): magazines(f,3)
+with f.at(-4.15,153.05,Z0): sofa(f,.95,'ribfab#59635a')
+with f.at(-5.965,154.78,Z0+1.65,rz=pi/2): cork(f,1.5,.95,4)
+with f.at(5.965,156.6,Z0+1.75,rz=-pi/2): hardhats(f,4)
+with f.at(4.55,151.0,Z0): # the ship, turning under glass
+    f.box((0,0,.45),(.86,.86,.86),'wood',.02,2,col=True); f.box((0,0,.03),(.94,.94,.06),'darkmetal',.01,1); f.box((0,0,.90),(.92,.92,.04),'wood',.01,2); f.box((0,-.436,.62),(.34,.006,.09),'PLAIN_a88a4e_.35_1',.002,1); f.box((0,0,1.27),(.80,.80,.70),'GLASS_x'); [f.box((sx*.40,sy*.40,1.27),(.012,.012,.70),'PLAIN_a88a4e_.35_1') for sx in(-1,1) for sy in(-1,1)]; [f.box((sx*.40*(1-q),sx*.40*q,1.62),(.012 if q==0 else .80,.80 if q==0 else .012,.012),'PLAIN_a88a4e_.35_1') for sx in(-1,1) for q in(0,1)]; f.cyl((0,0,1.02),.006,.2,'PLAIN_a88a4e_.35_1',8); f.lathe([(.06,0),(.06,.01),(.01,.02)],'PLAIN_a88a4e_.35_1',20,c=(0,0,.92)); f.colbox((0,0,1.27),(.84,.84,.74))
+ringmodel('lobby',(4.55,151.0,Z0+1.32),.27); light((4.55,151.0,Z0+1.58),5,(1,.93,.8),.3,'AREA',(0,0,0),.3)
+f=F['corridor']; f.cyl((1.42,185.9,Z0+3.03),.15,54.6,'steel',20,'y'); [f.torus((1.42,159.5+i*3.3,Z0+3.03),.152,.010,'steel',22,6,'y') for i in range(17)]; [f.box((1.42,160.9+i*6.6,Z0+3.24),(.03,.02,.14),'steel') for i in range(8)]
+for i,y in enumerate((162.8,173.5,184.2,197.4,209.6)): f.box((1.42,y,Z0+2.875),(.24,.42,.06),'steel',.01,1); ribbons(f,'corridor',i,1.42,y,Z0+2.835)
+f=F['mc']; clock(f,'mc',(-12.25,160.07,Z0+3.1),'y',1,.32)
+for i in range(5): tapedrive(f,'mc',i,-15.4+i*.75,160.42,Z0)
+sign(f,(-6.56,179.9,Z0+1.75),2.45,1.25,'SCR_s_chalk'); f.box((-6.56,179.84,Z0+1.10),(2.5,.09,.02),'wood',.004,1); [f.cyl((-7.6+i*.13,179.83,Z0+1.118),.006,.06,'PLAIN_e8e4da_.9_0',8,'x') for i in range(4)]; f.box((-6.2,179.83,Z0+1.13),(.13,.05,.035),'cloth#4a4438',.008,1)
+with f.at(-3.2,161.2,Z0): bin_(f)
+with f.at(-2.75,163.4,Z0): plant(f,1.2,20,7); f.lathe([(.16,0),(.21,.30),(.23,.34),(.19,.34),(.17,.28)],'PLAIN_7a4a30_.7_0',20)
+f=F['lab']; clock(f,'lab',(5.97,160.07,Z0+2.7),'y',1); centrifuge(f,'lab',8.0,163.62,Z0+.925); shaker(f,'lab',10.9,163.60,Z0+.925)
+for x,y in((8.6,164.25),(11.5,164.3),(9.2,167.95),(12.2,168.0)):
+    with f.at(x,y,Z0,rz=x): stoolr(f)
+with f.at(2.95,161.3,Z0,rz=pi/2): gasbottles(f,('d9d6cc','2f5a78','8d8f86'))
+with f.at(3.1,170.6,Z0): bin_(f,'b0a890')
+f=F['green']; railcam(f,'green',4.0,18.2,180.5,Z0+4.4,Z0+3.35); [wallfan(f,'green',f'fan{i}',(19.92,y,Z0+3.55),'x',-1,.38,8.) for i,y in enumerate((176.75,184.25))]
+f=F['work']; clock(f,'work',(-6.1,182.07,Z0+3.3),'y',1,.26); wallfan(f,'work','vent',(-8.62,197.93,Z0+3.7),'y',-1,.50,7.); crane('work',-8.6,-5.4,190,Z0+4.63)
+with f.at(-11.2,182.62,Z0,rz=pi): lathe_machine(f,'work'); LT=f.stack[-1].copy()
+with f.at(-8.2,182.55,Z0,rz=pi): drillpress(f)
+with f.at(-13.9,186.6,Z0,rz=.25): tooltrolley(f)
+with f.at(-17.9,196.0,Z0): pallet(f); f.stack.append(f.stack[-1]@M.Translation((0,0,.12))); crate(f,1.0,.8,.62); f.stack.append(f.stack[-1]@M.Translation((.05,.02,.62))); crate(f,.7,.55,.45); f.stack.pop(); f.stack.pop()
+with f.at(-14.6,197.5,Z0): gasbottles(f,('2f5a78','7a2f28'),cart=True)
+[stripes(f,-13.3,-8.7,190+s*2.3,Z0) for s in(-1,1)]; [stripes(f,187.7,192.3,-11+s*2.3,Z0,.12,'y') for s in(-1,1)]
+with f.at(-3.0,196.9,Z0): drum(f,'2f5266')
+f=F['mess']; clock(f,'mess',(5.95,189.07,Z0+2.55),'y',1,.22); [ceilfan(f,'mess',f'fan{i}',x,194.5,Z0+3.6) for i,x in enumerate((7.2,12.1))]
+with f.at(2.335,198.92,Z0+1.6,rz=pi/2): cork(f,1.5,.95,9)
+sign(f,(8.6,189.1,Z0+1.75),1.3,.95,'SCR_s_menu','y',1)
+with f.at(14.0,189.95,Z0+.908,rz=pi): coffeeurn(f)
+for i in range(3):
+    with f.at(13.68-.09*(i%2),190.05-.10*(i//2),Z0+.908): mug(f,['c08a3a','5d6b63','a5542f'][i])
+with f.at(16.4,191.4,Z0): bin_(f)
+with f.at(2.9,199.4,Z0): plant(f,1.1,18,11); f.lathe([(.16,0),(.21,.30),(.23,.34),(.19,.34),(.17,.28)],'PLAIN_7a4a30_.7_0',20)
+f=F['suit']; clock(f,'suit',(3.64,201.07,Z0+2.6),'y',1,.22); wallfan(f,'suit','vent',(12.93,208.7,Z0+2.75),'x',-1,.30,8.)
+with f.at(2.64,203.4,Z0,rz=pi/2): helmetrack(f)
+with f.at(12.55,208.0,Z0,rz=pi/2): bottlecart(f)
+stripes(f,3.4,12.1,210.35,Z0,.10)
+f=F['dir']; ceilfan(f,'dir','fan',-7.65,205.75,Z0+3.6); pendulumclock(f,'dir',-12.83,208.2,Z0,pi/2)
+with f.at(-9.0,205.65,Z0): rug(f,4.4,3.6)
+with f.at(-12.55,201.6,Z0,rz=pi/2): filing(f,3)
+with f.at(-2.80,209.4,Z0,rz=-pi/2): sofa(f,1.9,'ribfab#5a3326')
+with f.at(-4.25,209.4,Z0,rz=pi/2): lowtable(f,1.1,.55)
+with f.at(-4.25,209.4,Z0+.42,rz=pi/2): magazines(f,8)
+with f.at(-3.0,202.6,Z0): coatstand(f)
+with f.at(-12.2,211.3,Z0): lampshade(f,1.65)
+light((-12.2,211.3,Z0+1.5),22,(1,.72,.42),.16,'POINT')
+with f.at(-9.75,206.35,Z0+.752): f.lathe([(.05,0),(.05,.012),(.012,.02),(.010,.05)],'wood',20); f.lathe([(.022,.05),(.026,.06),(.026,.26),(.022,.29),(.022,.35),(.016,.39),(.004,.43),(0,.435)],'PLAIN_e2ddcf_.35_0',20); f.lathe([(.0265,.10),(.0265,.13)],'PLAIN_a5371f_.4_0',20,cap=False); [f.box((math.cos(a)*.036,math.sin(a)*.036,.075),(.03,.002,.05),'PLAIN_2b2f33_.4_0',rot=(0,0,a)) for a in(0,pi/2,pi,3*pi/2)]
+f=F['gallery']; [beacon(f,'gallery',f'beacon{i}',s*1.35,224.9,Z0+2.72) for i,s in enumerate((-1,1))]; clock(f,'gallery',(2.53,221.5,Z0+2.2),'x',-1,.2)
+f=F['bay']; [wallfan(f,'bay',f'fan{i}',(s*6.4,142.86,Z1+5.7),'y',-1,.62,5.) for i,s in enumerate((-1,1))]; clock(f,'bay',(3.6,142.86,Z1+3.9),'y',-1,.3)
 X=[P.build()]+[g.build() for g in G]; bdo=bd.build(); lo=lf.build(); lg=[]
 for q in LG: q.parent=lo; lg.append(q.build())
-sr=SR.build(); A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]
+sr=SR.build(); A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]; Mv=finish()
 for g,s in zip(X[1:],(-1,1)): g['slide']=4.2*s; g['sx']=1; g['speed']=.14; g['snd']='gear'
 bdo['slide']=8.0; bdo['sx']=1; bdo['speed']=.12; bdo['snd']='blast'
 for o in D:
@@ -244,9 +305,9 @@ for o in D:
 build_cols()
 if arg('bake'):
     bake_ao(X+[bdo,lo,sr]+lg,12,1.5); gls=[o for o in A+U+D if 0]
-    bake_lit(A,U+D,'base',2048,(('lamp',0.0,True),),samples=int(os.environ.get('SPP',40)),vsamples=48)
+    bake_lit(A,U+D+Mv,'base',2048,(('lamp',0.0,True),),samples=int(os.environ.get('SPP',40)),vsamples=48)
 if arg('shot'):
     bpy.data.objects['COL'].hide_render=True
-    V_=[((-6.0,163.5,Z0+3.4),(-20,171.5,Z0+1.6),20),((1.2,159.5,Z0+1.7),(-.3,200,Z0+1.3),22),((3.4,161.2,Z0+2.4),(12,170,Z0+.8),19),((3.2,187,Z0+2.6),(14,178,Z0+1),19),((9.5,122.6,Z1+3.4),(-4,140,Z1+1.5),19),((-3.5,197,Z0+2.8),(-13,187,Z0+1),19),((0,3,1.7),(0,60,-3.5),22),((3,202,Z0+2.4),(9,211,Z0+1),19),((-9,-16,2.4),(1,0,3.2),26)]
-    for i in [int(a[1:]) for a in sys.argv if a[0]=='v' and a[1:].isdigit()] or range(len(V_)): c,l,le=V_[i]; render(SCR+f'/b{i}.jpg',c,l,le,(640,360),20,sky_e=0 if i<8 else .7,sun_e=0 if i<8 else 3,expo=.6 if i<8 else 0)
+    V_=[((-6.0,163.5,Z0+3.4),(-20,171.5,Z0+1.6),20),((1.2,159.5,Z0+1.7),(-.3,200,Z0+1.3),22),((3.4,161.2,Z0+2.4),(12,170,Z0+.8),19),((3.2,187,Z0+2.6),(14,178,Z0+1),19),((9.5,122.6,Z1+3.4),(-4,140,Z1+1.5),19),((-3.5,197,Z0+2.8),(-13,187,Z0+1),19),((0,3,1.7),(0,60,-3.5),22),((3,202,Z0+2.4),(9,211,Z0+1),19),((-9,-16,2.4),(1,0,3.2),26),((3.6,155.4,Z0+1.6),(5.9,156.7,Z0+1.7),20),((2.2,150.4,Z0+1.8),(-5.5,154,Z0+.9),20),((-5.0,202.2,Z0+1.75),(-12.5,209,Z0+.9),18),((-10.5,209.8,Z0+1.75),(-2.6,202.5,Z0+.9),18),((3.6,198.6,Z0+1.8),(13,190,Z0+1.3),18),((14.5,197.8,Z0+1.8),(3,197.6,Z0+1.5),18),((9.4,165.4,Z0+1.65),(9.3,163.4,Z0+1.0),24),((-9.6,161.9,Z0+1.6),(-14.4,160.5,Z0+1.3),24),((-8.2,185.6,Z0+1.8),(-11.6,182.5,Z0+1.0),24),((-11.5,193.2,Z0+1.7),(-5.4,190,Z0+3.4),22),((6.6,205.4,Z0+1.7),(2.4,203.2,Z0+1.1),24),((1.0,208.0,Z0+1.8),(1.4,209.6,Z0+2.8),24),((0,221.4,Z0+1.6),(0,225,Z0+2.6),24),((5.2,180.5,Z0+2.2),(11,180.4,Z0+3.0),26)]
+    for i in [int(a[1:]) for a in sys.argv if a[0]=='v' and a[1:].isdigit()] or range(len(V_)): c,l,le=V_[i]; render(SCR+f'/b{i}.jpg',c,l,le,(640,360),20,sky_e=.7 if i==8 else 0,sun_e=3 if i==8 else 0,expo=0 if i==8 else .6)
 export('base')

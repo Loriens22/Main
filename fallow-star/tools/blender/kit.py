@@ -30,7 +30,7 @@ def mat(name,tint=None,rough=None,metal=None,emit=None,es=1.0,alpha=None,col=Non
         if base=='console':
             e=nt.nodes.new('ShaderNodeTexImage'); e.image=bpy.data.images.load(f'{TEX}/console_e.webp',check_existing=True); nt.links.new(e.outputs[0],b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=1.5
     else: # plain colour: 'PLAIN_hex_rough_metal'
-        p=name.split('_'); b.inputs['Base Color'].default_value=rgb(p[1]); b.inputs['Roughness'].default_value=float(p[2]) if len(p)>2 else .5; b.inputs['Metallic'].default_value=float(p[3]) if len(p)>3 else 0
+        p=name.split('_'); b.inputs['Base Color'].default_value=rgb(p[1]); b.inputs['Roughness'].default_value=float(p[2]) if len(p)>2 else .5; b.inputs['Metallic'].default_value=min(.9,float(p[3])) if len(p)>3 else 0 # never a full metal: it has no diffuse part, and the light bake would come out black
     MATS[name]=m; return m
 class Part:
     """accumulates geometry in one bmesh; becomes a single object (one draw call per material)"""

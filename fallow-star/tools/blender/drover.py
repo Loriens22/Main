@@ -81,7 +81,7 @@ for a in(pi/4,3*pi/4,5*pi/4,7*pi/4): I.box((.488*math.cos(a),-.6+.488*math.sin(a
 I.torus((0,-.6,2.383),.525,.022,'rubber',40,8)
 HT=Part('A_door_top',origin=(-.52,-.6,2.60)); HT.cyl((.52,0,0),.50,.08,'cabin#8c9087',30,bev=.015); HG=hatchgear('top','z',(.52,0,-.045),-1,.16,.44); HT.torus((.52,0,-.045),.42,.018,'steel',30,8)
 with F.at(-.28,-.6,.02): pass
-with F.at(.41,-.6,.02,rz=pi/2): ladder(F,2.34,.44,'paint#c7a02c')
+with F.at(.41,-.6,.02,rz=pi/2): ladder(F,2.34,.44,'paint#c7a02c'); F.colbox((0,0,1.17),(.46,.05,2.34))
 # ---- cockpit furniture
 for s,sc in((-1,('SCR_d_pfd','SCR_d_nav')),(1,('SCR_d_sys','SCR_d_dock'))):
     with F.at(s*.72,2.72,.02): couch(F,'ribfab#4a4f49',stick=s>0)

@@ -121,7 +121,7 @@ export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.
         vec3 b0=texture2D(lmDay,vLm).rgb,b1=texture2D(lmLamp,vLm).rgb;b0*=b0*4.;b1*=b1*4.;
         #endif
         ${o.lm === 'houseext' ? '' : 'b0=mix(vec3(dot(b0,vec3(.3333))),b0,.5)*2.1;'}
-        vec3 bk=b0*uDay+b1*uGrp; reflectedLight.indirectDiffuse=bk*material.diffuseColor; float so=clamp(dot(b0,vec3(.4))+dot(b1,vec3(.25))*uGrp,0.,1.); reflectedLight.indirectSpecular*=so;
+        vec3 bk=b0*uDay+b1*uGrp; reflectedLight.indirectDiffuse=bk*material.diffuseColor; /* polished metal shows the room: dim floor below, bright ceiling with its lamps above */ if(material.metalness>.3){vec3 rr=inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);float sh=(1.-roughnessFactor)*smoothstep(.3,.8,material.metalness),st=smoothstep(.62,.96,.5+.5*sin(rr.x*8.+rr.z*5.))*smoothstep(.2,.75,rr.y);reflectedLight.indirectDiffuse*=mix(1.,.55+1.15*smoothstep(-.25,.95,rr.y)+1.5*st,sh);} float so=clamp(dot(b0,vec3(.4))+dot(b1,vec3(.25))*uGrp,0.,1.); reflectedLight.indirectSpecular*=so;
       #endif`)
       .replace('#include <opaque_fragment>', `${o.leaf ? `{vec3 vd=normalize(vWPos-cameraPosition);float tl=.10+.50*pow(clamp(dot(vd,uSunDir)*.5+.5,0.,1.),3.);
 #ifdef BK_AO
