@@ -24,7 +24,7 @@ def shell(k,wall='cabin#d8d2c2',accent='paint#b46f2c',floor='rubberfloor',ceil='
     prof=[(-HW,0),(-HW,1.05),(-HW,2.35),(-HW+.75,3.2),(-1.1,CH),(1.1,CH),(HW-.75,3.2),(HW,2.35),(HW,1.05),(HW,0)]; ns=22
     def win(u,side,h0): 
         s=-SL+2*SL*u; return any(abs(s-c)<.62 and sd==side for c,sd in ow)
-    hs=.85
+    hs=.85; mid=lambda c: bend(R*math.atan2(c[0],-c[2]),0,1.8) # the walls face the middle of the room, whatever stands in front of them
     for i,((y0,h0),(y1,h1)) in enumerate(zip(prof,prof[1:])):
         side=-1 if i<4 else 1; tall=i in(1,7)
         def m(u,v,i=i,side=side,tall=tall,h0=h0): 
@@ -35,9 +35,11 @@ def shell(k,wall='cabin#d8d2c2',accent='paint#b46f2c',floor='rubberfloor',ceil='
             if tall: return pad if int((u*ns)//2)%2 else wall
             if i in(2,6): return wall
             return ceil
-        N=44; p.grid(lambda u,v:bend(-SL+2*SL*u,y0+(y1-y0)*v,h0+(h1-h0)*v),N,1 if i!=4 else 9,None,smooth=False,mfn=m)
-    p.grid(lambda u,v:bend(-SL+2*SL*u,-HW+2*HW*v,0),44,8,None,smooth=False,flip=True,mfn=lambda u,v:'grate' if .44<v<.56 else floor)
-    [p.grid(lambda u,v,y=y:bend(-SL+2*SL*u,y+(.06 if y<0 else -.06)*0,1.0+.10*v),44,1,accent,flip=y>0,smooth=False) for y in(-HW+.012,HW-.012)]
+        N=44
+        with p.look(mid): p.grid(lambda u,v:bend(-SL+2*SL*u,y0+(y1-y0)*v,h0+(h1-h0)*v),N,1 if i!=4 else 9,None,smooth=False,mfn=m)
+    with p.look(mid):
+      p.grid(lambda u,v:bend(-SL+2*SL*u,-HW+2*HW*v,0),44,8,None,smooth=False,flip=True,mfn=lambda u,v:'grate' if .44<v<.56 else floor)
+      [p.grid(lambda u,v,y=y:bend(-SL+2*SL*u,y+(.06 if y<0 else -.06)*0,1.0+.10*v),44,1,accent,flip=y>0,smooth=False) for y in(-HW+.012,HW-.012)]
     for c,sd in ow:
         us=[j for j in range(44) if abs(-SL+2*SL*(j+.5)/44-c)<.62]; s0,s1=-SL+2*SL*us[0]/44,-SL+2*SL*(us[-1]+1)/44; Y=sd*HW
         for a,b in(((s0,1.05),(s1,1.05)),((s1,1.05),(s1,2.35)),((s1,2.35),(s0,2.35)),((s0,2.35),(s0,1.05))): 
@@ -248,9 +250,42 @@ for k in range(8): # ventilator in the end wall of every module, over the door
 for i,x in enumerate((-1.5,0,1.5)): q=spin(f'pump{i}',4,-3.2+x,-2.3,1.36,'z',95+30*i); q.cyl((0,0,0),.05,.10,'steel',14,'z',.006); [q.box((.10*math.cos(b),.10*math.sin(b),.02),(.16,.035,.02),'PLAIN_c08a2a_.5_0',.004,1,rot=(0,0,b)) for b in(0,2*pi/3,4*pi/3)]
 q=spin('mix',5,-5.6+.95,2.30,1.31,'z',240); q.cyl((0,0,0),.11,.05,'cabin#6f746a',22,'z',.006); [q.cyl((.075*math.cos(b),.075*math.sin(b),.05),.016,.09,'GLASS_x',10,'z') for b in[j*pi/3 for j in range(6)]]
 q=spin('globe',0,0,0,0,'z',2) if 0 else None
-LI=[]
+LI=[]; LG=[] # the two spoke lifts: an open cage on four guide rollers, gates on both sides of the way through, a column with the buttons and a weight on a rod that shows how heavy one is
+def arc_(q,r,z,b0,b1,tr,m,k=8): n=max(6,int(abs(b1-b0)*r/.045)); q.tube([(r*math.cos(b0+(b1-b0)*i/n),r*math.sin(b0+(b1-b0)*i/n),z) for i in range(n+1)],tr,m,k)
+YL='paint#c7a02c'; GO=rad(38); LB=rad(52)
 for n,a in((0,0),(2,1)):
-    q=Part(f'A_spokelift{n}',origin=(0,0,0)); LI.append((q,a)); q.cyl((0,0,-.04),SR-.05,.08,'rubberfloor',24,bev=.01); q.torus((0,0,1.05),SR-.08,.022,'paint#c7a02c',24,6); [q.cyl(((SR-.08)*math.cos(b),(SR-.08)*math.sin(b),.52),.016,1.05,'paint#c7a02c',6) for b in(.9,2.2,4.1,5.3)]; q.colbox((0,0,-.05),(1.3,1.3,.1)); q.box((.5,.42,1.12),(.16,.05,.2),'cabin#b9b19c',.01,2,rot=(0,0,-.8))
+    q=Part(f'A_spokelift{n}',origin=(0,0,0)); LI.append((q,a)); rr=.685
+    q.cyl((0,0,-.034),.735,.056,'darkmetal',44,bev=.010); q.cyl((0,0,-.004),.700,.012,'rubberfloor',44,bev=.003); q.torus((0,0,-.006),.712,.011,YL,44,8)
+    for c in(pi/2,-pi/2):
+        b0,b1=c-(pi/2-GO),c+(pi/2-GO); arc_(q,rr,1.06,b0,b1,.021,YL); arc_(q,rr,.58,b0,b1,.013,YL)
+        for k_ in(0,1): q.grid(lambda u,v:((rr+(.005 if k_ else -.005))*math.cos(b0+(b1-b0)*u),(rr+(.005 if k_ else -.005))*math.sin(b0+(b1-b0)*u),.004+.115*v),16,1,YL,flip=bool(k_),smooth=True)
+        arc_(q,rr,.119,b0,b1,.0055,YL,6)
+        for b in(b0,c,b1): q.cyl((rr*math.cos(b),rr*math.sin(b),.53),.019,1.06,YL,12); q.cyl((rr*math.cos(b),rr*math.sin(b),.010),.036,.018,'steel',14,bev=.004)
+        for b in(b0,b1): q.lathe([(0,.014),(.012,.012),(.020,0),(.012,-.012),(0,-.014)],YL,12,c=(rr*math.cos(b),rr*math.sin(b),1.064))
+        for f_ in(.2,.35,.65,.8): b=b0+(b1-b0)*f_; q.cyl((rr*math.cos(b),rr*math.sin(b),.585),.0065,.93,'steel',8)
+        for b in(c-rad(33),c+rad(33)): # guide rollers against the wall of the spoke
+            for z in(.17,.98):
+                with q.at(math.cos(b)*rr,math.sin(b)*rr,z,rz=b): q.box((.026,0,0),(.045,.050,.034),'darkmetal',.005,2); q.cyl((.052,0,0),.026,.024,'rubber',18,'y',.004); q.cyl((.052,0,0),.008,.060,'steel',10,'y')
+    with q.at(math.cos(LB)*.555,math.sin(LB)*.555,0,rz=LB-pi/2): # column: local -Y looks at the rider
+        q.box((0,.012,.50),(.070,.050,.99),'cabin#8c9087',.010,3); q.box((0,.012,.012),(.12,.10,.018),'steel',.005,2); [q.cyl((x,y,.024),.008,.010,'steel',6) for x in(-.045,.045) for y in(-.026,.050)]
+        q.tube([(.022,.040,.03),(.024,.046,.4),(.020,.046,.96)],.006,'rubber',6)
+    with q.at(math.cos(LB)*.535,math.sin(LB)*.535,1.06,rx=-rad(38),rz=LB-pi/2):
+        q.box((0,.030,0),(.205,.060,.165),'cabin#b9b19c',.012,3); q.box((0,-.001,0),(.180,.004,.140),'darkmetal',.004,2)
+        for z,m in((.032,'PLAIN_3f7a4a_.35_0'),(-.032,'PLAIN_c08a2a_.4_0')): q.torus((-.048,-.004,z),.0205,.004,'steel',22,6,'y'); q.cyl((-.048,-.010,z),.0165,.016,m,22,'y',.003)
+        for z,e in((.032,1),(-.032,-1)): q.poly([(-.0155,z-.006*e),(-.0035,z-.006*e),(-.0095,z+.007*e)],'PLAIN_d8d4c4_.6_0',thick=-.0012,axis='y') if 0 else [q.box((-.0095,-.0036,z+e*(.006-.004*w)),(.003+.004*w,.0012,.004),'PLAIN_d8d4c4_.6_0') for w in range(4)]
+        # weight on a rod between two springs' ends, with a scale beside it
+        for z in(-.056,.056): q.box((.046,-.010,z),(.036,.018,.008),'steel',.002,1)
+        q.cyl((.046,-.011,0),.0022,.112,'steel',8); q.box((.066,-.0032,0),(.018,.0014,.112),'PLAIN_d8d4c4_.6_0'); [q.box((.063 if w%5 else .065,-.0042,-.048+.0096*w),(.006 if w%5 else .010,.0008,.0012),'PLAIN_16181a_.6_0') for w in range(11)]
+    q.colbox((0,0,-.05),(1.3,1.3,.1))
+    g_=[]
+    for e in(0,1):
+        t=Part(f'A_liftgate{n}{e}'); c=pi*e; r=.640; b0,b1=c-GO-.045,c+GO+.045; g_.append(t)
+        arc_(t,r,1.030,b0,b1,.016,YL); arc_(t,r,.56,b0,b1,.011,YL); arc_(t,r,.075,b0,b1,.011,YL)
+        for b in(b0,b1): t.cyl((r*math.cos(b),r*math.sin(b),.5525),.013,.955,YL,12)
+        for f_ in(.2,.4,.6,.8): b=b0+(b1-b0)*f_; t.cyl((r*math.cos(b),r*math.sin(b),.5525),.006,.955,'steel',8)
+        t.box((r*math.cos(b0+.10),r*math.sin(b0+.10),.80),(.030,.055,.10),'darkmetal',.006,2,rot=(0,0,b0+.10))
+    m_=Part(f'A_liftbob{n}',origin=(math.cos(LB)*.535,math.sin(LB)*.535,1.06),rot=(-rad(38),0,LB-pi/2)); m_.cyl((.046,-.011,0),.0085,.020,'PLAIN_a3180f_.35_0',16,bev=.003); g_.append(m_); LG.append(g_)
+_m=M.Translation((math.cos(LB)*.535,math.sin(LB)*.535,1.06))@Euler((-rad(38),0,LB-pi/2)).to_matrix().to_4x4(); print('LIFTBTN',[tuple(round(c,4) for c in(lambda v:(v.x,v.z,-v.y))(_m@V((-.048,-.018,z)))) for z in(.032,-.032)],tuple(round(c,3) for c in(lambda v:(v.x,v.z,-v.y))(_m.to_3x3()@V((0,-1,0)))),tuple(round(c,3) for c in(lambda v:(v.x,v.z,-v.y))(_m.to_3x3()@V((0,0,1)))))
 ND=Part('R_node'); NF=Part('F_node'); PARTS.append(ND); FURN.append(NF); NR=1.75; YP=12.; pr=.62
 ph=lambda a,y:min(math.hypot(y-YP,NR*(((a-j*pi/2+pi)%(2*pi))-pi)) for j in range(4))<.72
 cyl_in(ND,5.3,16.6,NR,qm,40,44,ph)
@@ -372,6 +407,8 @@ for o in A+U+GG:
     elif n.startswith('tun'): o.rotation_euler=(0,-(int(n[3:])+.5)*pi/4,0)
 for k,o in enumerate(XO): turn(o,k)
 for q,a in LI: o=q.build(); LO.append(o); o.rotation_euler=(0,-a*pi/2,0); o['spoke']=a; o.location=M.Rotation(-a*pi/2,4,'Y')@V((0,0,-R+.0))
+for o,g_ in zip(LO[-len(LI):],LG):
+    for q in g_: q.parent=o; LO.append(q.build())
 for i,o in enumerate(PO): o['door']=0
 for q,a in CAMP: q.parent=PO[a]; q.build()['ax']='x'
 bpy.context.view_layer.update()

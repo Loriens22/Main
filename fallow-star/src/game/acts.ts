@@ -6,6 +6,7 @@ import { audio } from '../core/audio';
 import { clamp, smooth } from '../core/globals';
 import { bag, steam, heldLight, cups } from './props';
 import { looseOf, tray, sway } from './drift';
+import { LIFT_BTN, type SpokeLift } from '../space/lift';
 const once = (f: () => void) => { let did = false; return () => { if (!did) { did = true; f(); } }; };
 /** What the hands do: every use of a thing is a movement with a beginning, a moment of contact and an end. The effect belongs to the moment of contact. */
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z); /** middle of a mug held round its body, rim above the thumb */ const CUP = V(-.070, -.098, -.036);
@@ -90,6 +91,20 @@ export class Acts {
       M.copy(this.cam.matrixWorld).invert().multiply(par.matrixWorld); rest.copy(w.position).applyMatrix4(M); const n = ax.clone().transformDirection(M); let sg = 1; if (n.z < 0) { n.negate(); sg = -1; } const u = V(0, 1, 0).addScaledVector(n, -n.y).normalize(), x = V().crossVectors(u, n); const th = (1 - d.dog) * 9.6 * sg; let k = (th / S + (h.side > 0 ? 0 : .5)) % 1; if (k < 0) k += 1; const grip = k < .74, a0 = grip ? k / .74 - .5 : .5 - (k - .74) / .26, lift = grip ? 0 : Math.sin((k - .74) / .26 * Math.PI) * .045; const a = Math.PI / 2 * h.side * -1 + Math.PI / 2 + a0 * S * .74; /* angle from x towards u */ const out = x.clone().multiplyScalar(Math.cos(a)).addScaledVector(u, Math.sin(a)); const p = rest.clone().addScaledVector(out, r).addScaledVector(n, .012 + lift); h.f; return { p, n: n.clone().negate().addScaledVector(out, -.7), f: n.clone().multiplyScalar(-.55).addScaledVector(out, .75).add(V(0, .25, 0)) }; };
     const lim = this.lim(side); const run = () => (t += 1 / 120) < 6 && (d.dog > 0 && d.dog < 1); for (const h of [this.R, this.L]) h.play([{ T: .30, pose: 'bar', to: lim }, { T: .05, pose: 'bar', to: lim, while: run }, { T: .5, pose: 'flat', to: lim }]);
   }
+  /** the button on the column of the spoke lift */
+  liftButton(l: SpokeLift, up: boolean, done: () => void) {
+    const b = up ? LIFT_BTN.up : LIFT_BTN.down, g = this.g, at = (o: THREE.Vector3) => o.copy(b).applyQuaternion(l.o.quaternion).add(l.o.position); g.p.focus = { s: g.p.space, at, t: 1.5 }; if (!this.seen || this.carrying) { this.later(.8, done); return; }
+    const th = { space: g.p.space, at } as Thing; this.later(.42, () => { if (!this.seen) { done(); return; } const h = this.pick(th), to = this.at(th); h.play([{ T: .40, pose: 'point', to: q => { const a = to(q); a.p.z += .05; return a; } }, { T: .11, pose: 'point', to, ease: 'in', on: done }, { T: .16, pose: 'point', to }, { T: .20, pose: 'rest', to: q => { const a = to(q); a.p.z += .09; return a; } }]); });
+  }
+  private railOn = false;
+  /** a hand on the rail while the lift runs: it lets go when the rider looks round, and takes hold again */
+  liftRail(l: SpokeLift, on: boolean) {
+    this.railOn = on; if (!on) return; const h = this.L, inv = new THREE.Matrix4(), w = V(); let b = V(), idle = 0;
+    const find = () => { inv.copy(l.o.matrixWorld).invert().multiply(this.cam.matrixWorld); const f = V(-.75, 0, -.72).transformDirection(inv); let k = -9; for (const c of [Math.PI / 2, -Math.PI / 2]) for (let i = -5; i <= 5; i++) { const a = c + i * .15, p = V(Math.cos(a), 0, Math.sin(a)), d = p.dot(f); if (d > k) { k = d; b = p; } } return this.sees(l.o, w.copy(b).multiplyScalar(.685).setY(1.06)); };
+    const go = () => { if (!this.railOn || !l.pl) return; if (!this.seen || h.busy || this.carrying || !find()) { idle++; if (idle < 200) this.later(.25, go); return; } const p = b.clone().multiplyScalar(.685).setY(1.081), to = this.lim(fixed(l.o, this.cam, p, V(b.x * .25, -1, b.z * .25), V(b.x, -.10, b.z), PALM)); h.play([{ T: .46, pose: 'claw', to: q => { const a = to(q); a.p.y += .03; return a; } }, { T: .16, pose: 'bar', to, on: () => audio.play('press', .12) }, { T: .05, pose: 'bar', to, while: () => this.railOn && this.seen && this.sees(l.o, p) }, { T: .22, pose: 'claw', to: q => { const a = to(q); a.p.y += .05; return a; } }], () => this.later(.3, go)); }; this.later(.5, go);
+  }
+  /** whether a point of an object lies well inside the view and within an arm's reach */
+  private sees(o: THREE.Object3D, p: THREE.Vector3) { const v = p.clone().applyMatrix4(o.matrixWorld).applyMatrix4(this.cam.matrixWorld.clone().invert()); return v.z < .05 && v.distanceTo(V(-.19, -.27, 0)) < .78; }
   /** settling into a couch: straps over the shoulders, buckle home, hands to the controls */
   /** both hands on the way into the craft on the stand: the rails beside the door, then hand over hand along the cabin rails */
   climbIn(c: { space: Thing['space'] }) {
