@@ -4,8 +4,9 @@ import { Hand, fixed, TIP, PALM, PINCH, type Key, type Aim } from './arms';
 import { Door, Hatch, doorsOf, boundsLocal, type Thing } from './things';
 import { audio } from '../core/audio';
 import { clamp, smooth } from '../core/globals';
+import { bag, steam, heldLight, cups } from './props';
 /** What the hands do: every use of a thing is a movement with a beginning, a moment of contact and an end. The effect belongs to the moment of contact. */
-const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z); /** middle of a mug held round its body, rim above the thumb */ const CUP = V(-.070, -.098, -.036);
 export class Acts {
   private timers: { t: number; f: () => void }[] = []; private walk: { th: Thing; t: number; go: () => void } | null = null; pend: Thing | null = null;
   constructor(public g: Game) { }
@@ -14,13 +15,14 @@ export class Acts {
   /** true while the player's own hands can be seen */
   get seen() { const g = this.g; return g.arms.ok && g.arms.on && !g.freeCam && !((g.pilot || g.drive) && g.cam !== 'cockpit') && !(g.p.third && !g.p.tight && !g.p.seated); }
   update(dt: number) {
+    heldLight.v.value.copy(this.g.arms.probe.v.value); heldLight.up.value.copy(this.g.arms.probe.up.value); if (this.held) this.held(dt); for (const c of cups) { const near = c.s === this.g.p.space && c.o.position.distanceToSquared(this.g.p.pos) < 49; c.v.visible = near && c.o.visible; if (c.v.visible) c.v.userData.tick(dt, 1); }
     for (const q of [...this.timers]) if ((q.t -= dt) <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.f(); }
-    const w = this.walk; if (w) { w.t += dt; const p = this.g.p, a = w.th.at(V()), d = a.clone().sub(p.eye), up = p.up, h = d.dot(up); if (!p.zeroG) d.addScaledVector(up, -h); const l = d.length(), near = l < .74; if (near || w.t > 1.5 || p.seated || p.frozen || this.g.input.mx || this.g.input.my || !this.g.things.list.includes(w.th)) { this.walk = null; p.auto = null; w.go(); } else p.auto = d.multiplyScalar(1 / Math.max(l, .01)); }
+    const w = this.walk; if (w) { w.t += dt; const p = this.g.p, a = w.th.at(V()), d = a.clone().sub(p.eye), up = p.up, h = d.dot(up); if (!p.zeroG) d.addScaledVector(up, -h); const l = d.length(), near = l < (w.th.take ? .46 : .74); if (near || w.t > 1.5 || p.seated || p.frozen || this.g.input.mx || this.g.input.my || !this.g.things.list.includes(w.th)) { this.walk = null; p.auto = null; w.go(); } else p.auto = d.multiplyScalar(1 / Math.max(l, .01)); }
   }
   /** the player uses a thing: walk the last step, reach, and act at the touch */
   use(th: Thing) {
     if (this.pend) return; const g = this.g, p = g.p, lab = th.label() || ''; if (!this.seen || p.fly || /suit/i.test(lab) && !/Suit required/.test(lab) || /^(Board|Drive|Get in|Climb|Take the pilot|Sit|Ride)/.test(lab)) { th.act(); return; }
-    this.pend = th; p.focus = { s: th.space, at: th.at, t: 1.3 }; const go = () => { this.reach(th, lab); }; if (this.isHatch(th, lab) && p.zeroG) { go(); return; } const a = th.at(V()), d = a.sub(p.eye); if (!p.zeroG) d.addScaledVector(p.up, -d.dot(p.up)); if (d.length() > .80 && !p.seated) this.walk = { th, t: 0, go }; else go();
+    this.pend = th; p.focus = { s: th.space, at: th.at, t: 1.3 }; const go = () => { this.reach(th, lab); }; if (this.isHatch(th, lab) && p.zeroG) { go(); return; } const a = th.at(V()), d = a.sub(p.eye); if (!p.zeroG) d.addScaledVector(p.up, -d.dot(p.up)); if (d.length() > (th.take ? .5 : .80) && !p.seated) this.walk = { th, t: 0, go }; else go();
   }
   private isHatch(th: Thing, lab: string) { return /hatch/i.test(lab) && !/ramp|side/i.test(th.id); }
   /** target of a hand on a thing: contact point with the palm towards it; `dir` in camera space */
@@ -30,9 +32,32 @@ export class Acts {
   private reach(th: Thing, lab: string) {
     if (this.isHatch(th, lab)) { this.fire(th); return; } const d = doorsOf(th.space).find(q => q.obj === th.obj || q instanceof Hatch && q.wheelAt === th.obj); if (d instanceof Hatch) { this.fire(th); if (d.moving) this.crank(d); return; }
     if (d && d.axis === 'rot') { this.handle(th, d); return; } if (d && d.axis === 'slide' && !d.auto) { this.slide(th, d); return; }
+    if (th.take) { if (th.take.k === 'chip') this.specimen(th); else this.drink(th); return; }
     const h = this.pick(th); if (/Take|Pick|Collect|Sample|Harvest|Gather|Grab|tray|Drink|Eat/i.test(lab)) { h.play([{ T: .34, pose: 'claw', to: this.at(th, PINCH, V(-.3, -.8, -.5)) }, { T: .14, pose: 'pinch', to: this.at(th, PINCH, V(-.3, -.8, -.5)), on: () => this.fire(th) }, { T: .42, pose: 'pinch', to: q => ({ p: V(.12 * q.side, -.34, -.24), n: V(-.6 * q.side, -.6, -.2), f: V(-.3 * q.side, .2, -1), o: PALM }) }]); return; }
     h.play([{ T: .30, pose: 'point', ease: 'io', to: h => { const a = this.at(th)(h); a.p.z += .045; return a; } }, { T: .09, pose: 'point', to: this.at(th), ease: 'in', on: () => this.fire(th) }, { T: .11, pose: 'point', to: this.at(th) }, { T: .13, pose: 'rest', to: h => { const a = this.at(th)(h); a.p.z += .07; return a; } }]);
   }
+  private held: ((dt: number) => void) | null = null;
+  /** hangs an object on a hand. The hand lies along -Y with the palm to -X and the thumb to -Z; the left one is mirrored by its own scale */
+  private give(h: Hand, o: THREE.Object3D, p: THREE.Vector3, r = new THREE.Euler()) { h.bones[2].add(o); o.position.copy(p); o.rotation.copy(r); o.scale.set(1, 1, 1); o.traverse(q => { q.frustumCulled = false; }); }
+  /** a hand specimen: down on one knee, thumb and fingers round it, a look at it in the light, into the bag, bag shut, bag away */
+  private specimen(th: Thing) {
+    const p = this.g.p, R = this.R, L = this.L, src = th.take!.o as THREE.Mesh, B = bag(), c = src.clone(); c.castShadow = false; if (!p.zeroG) p.stoop = 1.5; p.focus = { s: th.space, at: th.at, t: 1.9 }; const got = this.at(th, PINCH, V(-.25, -.9, -.35)), over = (h: Hand): Aim => { const a = got(h); a.p.y += .06; return a; };
+    const show = (y: number, tx: number): (h: Hand) => Aim => () => ({ p: V(.055, y, -.34), n: V(-.62 + tx, -.10, -.75), f: V(-.45, .82 + tx * .3, -.30), o: PINCH }), bagAt = (y: number, z = -.36): (h: Hand) => Aim => () => ({ p: V(-.075, y, z), n: V(.75, -.05, -.62), f: V(.30, .72, -.45), o: PINCH }), mouth = (dy: number): (h: Hand) => Aim => () => ({ p: V(-.030, -.075 + dy, -.36), n: V(-.55, -.70, -.30), f: V(-.35, -.82, -.40), o: PINCH });
+    let gone = false; const bin = () => { if (gone) return; gone = true; B.removeFromParent(); c.removeFromParent(); };
+    R.play([{ T: .55, pose: 'claw', to: over }, { T: .22, pose: 'claw', to: got, ease: 'in' }, { T: .20, pose: 'pinch', to: got, on: () => { this.fire(th); this.give(R, c, PINCH.clone().add(V(.010, -.004, .004)), new THREE.Euler(.4, .3, .2)); } },
+      { T: .75, pose: 'pinch', to: show(-.05, 0), arc: .03 }, { T: .55, pose: 'pinch', to: show(-.03, .5) }, { T: .55, pose: 'pinch', to: show(-.045, -.25), on: () => { p.focus = null; this.give(L, B, PINCH.clone().add(V(-.014, -.034, .002)), new THREE.Euler(2.75, 0, .25)); L.play([{ T: .55, pose: 'pinch', to: bagAt(-.13) }, { T: 1.35, pose: 'pinch', to: bagAt(-.125) }, { T: .70, pose: 'pinch', to: bagAt(-.12) }, { T: .5, pose: 'pinch', to: () => ({ p: V(-.20, -.46, -.18), n: V(.7, -.2, -.5), f: V(.2, -.1, -.9), o: PINCH }) }], bin); } },
+      { T: .55, pose: 'pinch', to: mouth(.10) }, { T: .28, pose: 'pinch', to: mouth(.045) }, { T: .18, pose: 'claw', to: mouth(.05), on: () => { audio.play('rustle', .5); const f = B.userData.film as THREE.Object3D; f.add(c); c.position.set(0, -.035, 0); c.rotation.set(.3, .8, 1.2); c.scale.set(.92, .92, .92 / .55); } },
+      { T: .26, pose: 'pinch', to: () => ({ p: V(-.105, -.052, -.355), n: V(-.4, -.2, -.85), f: V(-.75, .1, -.45), o: PINCH }) }, { T: .42, pose: 'pinch', to: () => ({ p: V(-.020, -.052, -.355), n: V(-.4, -.2, -.85), f: V(-.75, .1, -.45), o: PINCH }), on: () => { audio.play('latch', .25); const l = B.userData.lip as THREE.Object3D; l.scale.y = .12; } }], () => { if (!L.busy) bin(); });
+  }
+  /** a hot drink: taken by the handle, two sips, set back where it stood */
+  private drink(th: Thing) {
+    const src = th.take!.o, R = this.R, c = src.clone(), v = steam(); let k = 0, tilt = 0, want = 0, over = false; const put = () => { if (over) return; over = true; c.removeFromParent(); src.visible = true; this.held = null; this.fire2(th); };
+    const got = this.at(th, CUP, V(-1, 0, -.15), V(-.15, .05, -1)), up = (y: number, z: number, t: number): (h: Hand) => Aim => () => ({ p: V(.035, y, z), n: V(-1, 0, -.05), f: V(-.10, t, -1), o: CUP });
+    R.play([{ T: .42, pose: 'claw', to: h => { const a = got(h); a.p.x += .05; return a; } }, { T: .16, pose: 'cup', to: got, on: () => { src.visible = false; this.pend = null; th.act(); this.give(R, c, CUP, new THREE.Euler(-Math.PI / 2, Math.PI, 0)); { /* the eyes come up from the table */ const p = this.g.p, d = p.look.clone(); d.addScaledVector(p.up, -d.dot(p.up)); if (d.lengthSq() > .01) { d.normalize(); p.focus = { s: th.space, at: o => o.copy(p.eye).addScaledVector(d, 2).addScaledVector(p.up, -.45), t: 4.6 }; } } c.add(v); this.held = dt => { k = Math.min(1, k + dt); tilt += (want - tilt) * (1 - Math.exp(-dt * 5)); v.userData.tick(dt, k * (1 - tilt)); }; } },
+      { T: .85, pose: 'cup', to: up(-.13, -.33, .10), arc: .02 }, { T: .7, pose: 'cup', to: up(-.13, -.33, .12) }, { T: .55, pose: 'cup', to: up(-.075, -.165, .55), on: () => { want = 1; audio.play('sip', .6); } }, { T: .75, pose: 'cup', to: up(-.060, -.150, .85) }, { T: .6, pose: 'cup', to: up(-.14, -.32, .10), on: () => { want = 0; } }, { T: 1.0, pose: 'cup', to: up(-.145, -.33, .14) },
+      { T: .55, pose: 'cup', to: up(-.075, -.165, .6), on: () => { want = 1; audio.play('sip', .6); } }, { T: .7, pose: 'cup', to: up(-.058, -.150, .95) }, { T: .55, pose: 'cup', to: up(-.15, -.32, .10), on: () => { want = 0; this.g.p.focus = { s: th.space, at: th.at, t: 1.1 }; } }, { T: .7, pose: 'cup', to: got, on: () => { put(); audio.play('clunk', .18); } }, { T: .2, pose: 'claw', to: h => { const a = got(h); a.p.x += .06; return a; } }], put);
+  }
+  private fire2(_: Thing) { this.pend = null; }
   /** lever of a hinged door: grip, turn, walk the leaf along, let go */
   private handle(th: Thing, d: Door) {
     const o = d.obj, b = boundsLocal(o), c = b.getCenter(V()), far = Math.abs(b.max.x) > Math.abs(b.min.x) ? b.max.x - .085 : b.min.x + .085, wideX = b.max.x - b.min.x > b.max.z - b.min.z; const eye = this.g.p.eye.clone().applyMatrix4(th.space.root.matrixWorld).applyMatrix4(o.matrixWorld.clone().invert()); const y = clamp(b.min.y + 1.02, b.min.y, b.max.y - .2); let q: THREE.Vector3, n: THREE.Vector3; if (wideX) { const s = Math.sign(eye.z - c.z) || 1; q = V(far, y, (s > 0 ? b.max.z : b.min.z) + s * .035); n = V(0, 0, -s); } else { const s = Math.sign(eye.x - c.x) || 1; q = V((s > 0 ? b.max.x : b.min.x) + s * .035, y, Math.abs(b.max.z) > Math.abs(b.min.z) ? b.max.z - .085 : b.min.z + .085); n = V(-s, 0, 0); }
@@ -50,6 +75,12 @@ export class Acts {
     const lim = this.lim(side); const run = () => (t += 1 / 120) < 6 && (d.dog > 0 && d.dog < 1); for (const h of [this.R, this.L]) h.play([{ T: .30, pose: 'bar', to: lim }, { T: .05, pose: 'bar', to: lim, while: run }, { T: .5, pose: 'flat', to: lim }]);
   }
   /** settling into a couch: straps over the shoulders, buckle home, hands to the controls */
+  /** both hands on the way into the craft on the stand: the rails beside the door, then hand over hand along the cabin rails */
+  climbIn(c: { space: Thing['space'] }) {
+    if (!this.g.arms.ok) return; const p = this.g.p, G = (x: number, y: number, z: number, n: THREE.Vector3, f: THREE.Vector3) => this.at({ space: c.space, at: (o: THREE.Vector3) => o.set(x, y, z) } as Thing, PALM, n, f), up = V(-.86, .30, -.25), fu = V(0, .95, -.35);
+    const seq = (h: Hand, wait: number, L: [number, (h: Hand) => Aim][]) => this.later(wait, () => { if (!this.seen || p.wayT > 90) return; const K: Key[] = []; for (const [t, to] of L) K.push({ T: .42, pose: 'claw', to, arc: .05 }, { T: .14, pose: 'bar', to, on: () => audio.play('rustle', .25) }, { T: .02, pose: 'bar', to, while: () => p.wayT < t }); K.push({ T: .35, pose: 'rest', to: h => ({ p: V(.22 * h.side, -.45, -.25), n: V(-.6 * h.side, -.5, .2), f: V(0, -.2, -1), o: PALM }) }); h.play(K); });
+    seq(this.R, .9, [[3.1, G(-2.82, 1.42, 3.15, V(-.9, 0, -.3), V(0, .9, -.5))], [5.5, G(.32, 1.28, 1.75, up, fu)], [6.9, G(.32, 1.28, .35, up, fu)], [8.1, G(.32, 1.28, -1.25, up, fu)]]); seq(this.L, 1.25, [[3.5, G(-3.05, -.72, 3.10, V(-.9, 0, -.3), V(0, .9, -.5))], [6.2, G(-.32, 1.28, 1.05, up, fu)], [7.6, G(-.32, 1.28, -.45, up, fu)]]);
+  }
   buckle(delay = .9) { if (!this.g.arms.ok) return; this.later(delay, () => { if (!this.g.p.seated || !this.seen) return; for (const h of [this.R, this.L]) h.play([{ T: .45, pose: 'pinch', to: h => ({ p: V(.17 * h.side, -.10, -.20), n: V(-.4 * h.side, 0, .9), f: V(-.5 * h.side, .75, .1), o: PINCH }) }, { T: .12, pose: 'pinch', to: h => ({ p: V(.165 * h.side, -.11, -.21), n: V(-.4 * h.side, 0, .9), f: V(-.5 * h.side, .75, .1), o: PINCH }) }, { T: .55, pose: 'pinch', to: h => ({ p: V(.022 * h.side, -.40, -.27), n: V(-.5 * h.side, -.1, .8), f: V(-.8 * h.side, -.15, -.2), o: PINCH }), on: () => { if (h === this.R) audio.play('harness', .8); } }, { T: .16, pose: 'fist', to: h => ({ p: V(.03 * h.side, -.41, -.26), n: V(-.5 * h.side, -.1, .8), f: V(-.8 * h.side, -.15, -.2), o: PINCH }) }]); }); }
   /** getting into a vehicle: one hand on the wheel rim, the other turns the key */
   ignition(delay = 1.35) { this.later(delay, () => { if (!this.g.drive || !this.seen) return; const w = this.g.drive.m.nodes.A_steer; if (!w) { audio.play('starter', .6); return; } const a = fixed(w.parent!, this.cam, w.position.clone().add(V(.20, -.07, -.04)), V(-.6, -.3, -.5), V(-.25, .05, -1), PINCH), b = fixed(w.parent!, this.cam, w.position.clone().add(V(.20, -.07, -.04)), V(-.1, -.95, -.2), V(-.25, .05, -1), PINCH); this.R.play([{ T: .38, pose: 'pinch', to: a }, { T: .22, pose: 'pinch', to: b, on: () => audio.play('starter', .6) }, { T: .42, pose: 'pinch', to: b }, { T: .14, pose: 'pinch', to: a }]); }); }
