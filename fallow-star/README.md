@@ -1,0 +1,99 @@
+# FALLOW STAR
+
+A first-person space-exploration simulator that runs in the browser. Six blighted harvests in a row, a hidden launch site under the county grain store, a ring ship waiting in orbit, and a wormhole near Saturn.
+
+![PERENNIAL over a dawn coastline](docs/screens/05-perennial-dawn.jpg)
+
+**This is an original game.** Its title, ships, people, worlds, story, look and music were all made for it. It is hard science fiction in the tradition of the great space films, but it is not a recreation of, or affiliated with, any of them.
+
+## Play
+
+Open the published page (see the repository's GitHub Pages site, folder `fallow-star/`), or run it yourself:
+
+```bash
+cd fallow-star
+npm install
+npm run dev        # http://localhost:5180
+```
+
+A production copy:
+
+```bash
+npm run build      # writes dist/
+npm run preview    # http://localhost:4180
+```
+
+`dist/` is a plain static site with relative paths, so any web server or subfolder works. Opening `index.html` straight from disk does not: browsers block modules and models on `file://`.
+
+**You need** a browser with WebGL2 (current Chrome, Edge, Firefox or Safari). A desktop with a separate graphics card is best. Phones and tablets work with touch controls on the Performance preset. The first visit downloads about 60 to 120 MB, depending on how far you travel. If it runs slowly, choose a lower preset in **Settings, Graphics**, or leave **Adaptive resolution** on.
+
+## What is in it
+
+| | |
+|---|---|
+| ![Harrow End](docs/screens/01-harrow-end.jpg) | **Harrow End.** A farm with an enterable house, neighbours with daily routines, dust storms, and tractors and combines that take orders. A pickup, a GPS pin and six kilometres of county road. |
+| ![Silo](docs/screens/04-silo-kestrel-on-ploughman.jpg) | **Longacre.** The base under the grain store: mission control, laboratory, greenhouse, workshop, suit room, and a silo with the shuttle KESTREL on its booster, PLOUGHMAN. Stay and research the blight, or begin the mission. No timer. |
+| ![Saturn](docs/screens/06-saturn-from-enceladus.jpg) | **PERENNIAL.** A 64 m ring ship you can walk all the way round. Change the spin and your weight changes. Two shuttles and two landers, all flyable by hand or autopilot. |
+| ![The Furrow](docs/screens/07-furrow.jpg) | **The Furrow.** A traversable wormhole near Saturn, drawn by bending the light of the real sky behind it. |
+| ![Thresher](docs/screens/13-thresher.jpg) | **Thresher.** The black hole on the far side. Its disc and shadow are ray-traced through curved space, every frame. |
+
+Sixteen places to land:
+
+- **Solar System:** Mercury, Venus, Earth, the Moon, Mars, Io, Europa, Enceladus, Titan and Triton have ground to walk on. Jupiter, Saturn, Uranus and Neptune have no surface in reality, so there you land on a floating aerostat station in the clouds.
+- **Beyond the Furrow:** Tarn, a shallow ocean with a kilometre-long wave, where one hour costs four years at home. Rime, blue ice and geysers. Loam, dry highlands with breathable air.
+
+| Tarn | Rime | Loam |
+|---|---|---|
+| ![](docs/screens/08-tarn.jpg) | ![](docs/screens/09-rime.jpg) | ![](docs/screens/10-loam.jpg) |
+
+**Creative mode** (main menu, PLAY, CREATIVE MODE) opens everything at once: jump to any place, set the clock and weather, break and mend ship systems, fly a free camera.
+
+## Controls
+
+All keys can be changed in **Settings, Key bindings**. Escape opens the game menu.
+
+| On foot | | Hovering | | Orbital flight | |
+|---|---|---|---|---|---|
+| Move | W A S D | Forward, back | W S | Pitch, yaw | W S, A D |
+| Look | Mouse | Turn | A D | Roll | Q E |
+| Interact, talk | E | Slide | Q E | Throttle | Shift, Ctrl |
+| Run, jump, crouch | Shift, Space, C | Climb, sink | Shift, Ctrl | Cut engines | X |
+| Suit, light | H, F | Orbital flight | Space | Thrusters | I J K L U O |
+| Crew orders | R | Landing gear | G | Attitude hold | T |
+| Mission computer | Tab | Autopilot | B | Autopilot | B |
+| Third person | V | Camera | V | Leave the seat | F |
+
+Driving: W S A D, Space for the handbrake, F to get out. **F8** toggles the free camera anywhere.
+
+**Touch:** the left thumb moves, the right thumb looks, and the buttons change with what you are doing.
+**Gamepad:** left stick moves, right stick looks. A jump, B crouch, X interact, Y camera, LB RB roll, View computer, Menu pause, d-pad for gear, autopilot, crew orders and light. In a craft the triggers are the throttle.
+
+## Documentation
+
+- [Mission guide](docs/MISSION.md): the story path, crew orders, what each world asks of you
+- [Vehicles and physics](docs/VEHICLES.md): ships, autopilots, fuel, and which parts are real physics
+- [Performance](docs/PERFORMANCE.md): presets and measurements
+- [Assets](docs/ASSETS.md): the Blender and texture pipeline
+- [Testing](docs/TESTING.md): what was tested, what was not, known limits
+- [Design notes](docs/DESIGN.md)
+
+## Project layout
+
+```
+src/core      renderer, sky, terrain, collision, input, sound
+src/world     Earth: farm, road, vehicles, underground base
+src/space     orbits, flight, ring ship, planets, wormhole, black hole
+src/game      story, people, dialogue, interface, saves
+tools         Blender scripts, texture and planet generators, model packer
+public        packed models, textures, baked light
+tests         physics checks and automated playthroughs (npm test)
+```
+
+## Credits
+
+- Earth colour, elevation and night lights: NASA Visible Earth (Blue Marble, public domain), taken from the `three-globe` package.
+- Coastlines: Natural Earth (public domain), through `world-atlas`.
+- [three.js](https://threejs.org), [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh), [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT).
+- Fonts: Saira Condensed, IBM Plex Mono, Cormorant (SIL Open Font License).
+
+Every model, all other textures, the score and the sound were made for this game, by the scripts in this repository.

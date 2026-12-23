@@ -362,7 +362,7 @@ def render(path,cam,look,lens=35,res=(720,405),samples=14,sun=(-.5,-.6,.8),sun_e
     bpy.data.objects.remove(o)
     if L: bpy.data.objects.remove(L)
 def arg(k): return k in sys.argv
-SCR=os.environ.get('SCR','/tmp/claude-0/s/694743953794/scratchpad')
+SCR=os.environ.get('SCR') or __import__('tempfile').gettempdir()
 # ---------- baked lighting (architecture -> lightmap atlas, props -> vertex colours) ----------
 def _emis(on):
     for m in bpy.data.materials:

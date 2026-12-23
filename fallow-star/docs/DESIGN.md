@@ -4,7 +4,7 @@ Original hard-SF exploration sim. Own title, ships, people, worlds, story, score
 ## Names
 - Game: FALLOW STAR. Farm: HARROW END. Crop disease: BLACK RUST. Base: LONGACRE (old salt mine turned launch complex). Agency: Deep Range Office (DRO).
 - Ring ship: PERENNIAL (despun docking node + spine, 32 m radius wheel of 8 curved-floor modules, spherical tanks, copper radiators).
-- Shuttles: KESTREL 1/2 (blended lifting body, twin canted fins, ochre leading edges). Landers: DROVER 1/2 (four-legged truss hauler with corner engine pods). Launch vehicle: COLOSSUS-less name -> "PLOUGHMAN".
+- Shuttles: KESTREL 1/2 (blended lifting body, twin canted fins, ochre leading edges). Landers: DROVER 1/2 (four-legged truss hauler with corner engine pods). Launch vehicle: PLOUGHMAN.
 - Wormhole near Saturn: THE FURROW. Black hole: THRESHER. Worlds: TARN (tidal ocean, basalt columns), RIME (ice canyons, geysers), LOAM (ochre highlands).
 - Crew: Idris Okonjo (flight systems), Dr. Noor Castellane (planetary science), Dr. Tobias Lindgren (medical/mission).
 - Expedition: Dr. Maren Oyelaran (Tarn, alive, terrified), Dr. Leland Voss (Rime, hidden agenda: believes PERENNIAL's seed vault carries Black Rust and must not reach Loam or go home), Dr. Junia Achterberg (Loam, missing).

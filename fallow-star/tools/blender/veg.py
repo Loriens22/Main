@@ -68,7 +68,7 @@ def card(path,fn,center,size,view,res):
     q=Part('tmp'); fn(q); o=q.build(); c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=size; k=bpy.data.objects.new('c',c); sc.collection.objects.link(k); C=V(center); k.location=C+V(view)*8; k.rotation_euler=V(view).to_track_quat('Z','Y').to_euler(); sc.camera=k
     if sc.world is None: sc.world=bpy.data.worlds.new('w')
     sc.world.use_nodes=True; b=sc.world.node_tree.nodes['Background']; b.inputs[0].default_value=(1,1,1,1); b.inputs[1].default_value=1.0
-    sc.render.film_transparent=True; sc.render.resolution_x=sc.render.resolution_y=res; sc.cycles.samples=24; sc.cycles.use_denoising=False; sc.view_settings.view_transform='Standard'; sc.render.image_settings.file_format='PNG'; sc.render.image_settings.color_mode='RGBA'; sc.render.filepath='/tmp/claude-0/s/694743953794/scratchpad/card.png'; bpy.ops.render.render(write_still=True)
+    sc.render.film_transparent=True; sc.render.resolution_x=sc.render.resolution_y=res; sc.cycles.samples=24; sc.cycles.use_denoising=False; sc.view_settings.view_transform='Standard'; sc.render.image_settings.file_format='PNG'; sc.render.image_settings.color_mode='RGBA'; sc.render.filepath=''+__import__('tempfile').gettempdir()+'/card.png'; bpy.ops.render.render(write_still=True)
     a=np.asarray(Image.open(sc.render.filepath).convert('RGBA'),float); al=a[...,3:]/255
     from scipy import ndimage as ndi # bleed colour into transparent texels
     rgb=a[...,:3]*(al>.3); w=(al>.3).astype(float); 

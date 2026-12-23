@@ -9,10 +9,11 @@ let server; if (!env.BASE) {
   await new Promise(r => server.listen(0, '127.0.0.1', r)); env.BASE = `http://127.0.0.1:${server.address().port}/`;
 }
 const jobs = []; const add = (name, cmd, args) => { if (!want.length || want.includes(name) || want.includes(name.split(':')[0])) jobs.push({ name, cmd, args }); };
+// physics
 for (const u of ['sim', 'craft', 'dock']) add('unit:' + u, 'bash', ['tools/nrun.sh', `tests/${u}.ts`]);
 const pre = { p5: [["'mercury','venus','moon'", 'a'], ["'io','europa','jupiter'", 'b'], ["'titan','saturn','enceladus'", 'c'], ["'uranus','triton','neptune'", 'd']], t1: [["mars", 'mars'], ['earth', 'earth'], ['moon', 'moon'], ['tarn', 'tarn']] };
 for (const f of readdirSync(join(here, 'plays')).sort()) { const n = f.replace('.js', ''), js = readFileSync(join(here, 'plays', f), 'utf8'); if (n === 'p5') for (const [ids, k] of pre.p5) add('p5:' + k, 'node', ['tests/play.cjs', 'p5' + k, `const IDS=[${ids}];${js}`]); else if (n === 't1') for (const [b, k] of pre.t1) add('t1:' + k, 'node', ['tests/play.cjs', 't1' + k, `const B='${b}';${js}`]); else add(n, 'node', ['tests/play.cjs', n, js]); }
-mkdirSync(join(root, '.shots'), { recursive: true }); add('reload', 'node', ['tests/reload.cjs']); add('phone', 'node', ['tests/phone.cjs', '.shots']); add('phone-layout', 'node', ['tests/phone-layout.cjs', '.shots']);
+mkdirSync(join(root, '.shots'), { recursive: true }); add('reload', 'node', ['tests/reload.cjs']); add('visit', 'node', ['tests/visit.cjs', '.shots']); add('phone', 'node', ['tests/phone.cjs', '.shots']); add('phone-layout', 'node', ['tests/phone-layout.cjs', '.shots']);
 let bad = 0; const one = j => new Promise(done => { const t = Date.now(); let out = ''; const p = spawn(j.cmd, j.args, { cwd: root, env }); p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d); const kill = setTimeout(() => { out += '\nTIMED OUT'; p.kill('SIGKILL'); }, 400000); p.on('close', c => { clearTimeout(kill); const ok = c === 0 && !/\bFAIL|FAILED|TIMED OUT|NOT READY/.test(out); if (!ok) bad++; console.log(`${ok ? 'pass' : 'FAIL'}  ${j.name.padEnd(14)} ${((Date.now() - t) / 1000).toFixed(0)} s`); if (!ok) console.log(out.split('\n').filter(l => !/ ok  /.test(l)).slice(-14).join('\n').slice(0, 1800)); done(); }); });
 const q = [...jobs], wide = Math.max(1, Math.min(4, cpus().length)); await Promise.all(Array.from({ length: wide }, async () => { while (q.length) await one(q.shift()); }));
 server?.close(); console.log(bad ? `${bad} of ${jobs.length} failed` : `All ${jobs.length} passed`); process.exit(bad ? 1 : 0);
