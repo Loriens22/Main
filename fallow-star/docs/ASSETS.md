@@ -14,10 +14,32 @@ node tools/pack.mjs perennial        # compresses into public/models/perennial.g
 ```
 
 - Interiors carry light baked by Cycles in two passes, daylight and lamps. The game mixes them, so rooms change with the hour and the switches.
-- `tools/blender/lmfix.py MODEL LIGHTMAP PASS` cleans noise and bleeding in a lightmap. `tools/remat.mjs MODEL old=new` renames a material.
+- `tools/remat.mjs MODEL old=new` renames a material.
 - `outposts.py` takes `tarn`, `rime`, `loam`, `aero` or `rocks`; `people.py` takes a person's name or `suit`.
 - A model and its lightmap must come from the same bake.
-- Naming: `COL*` is collision only, `A_*` moves, `P_*` marks a place, `SCR_*` is a live screen. Materials are named for the texture set they use (`steel`, `hull#cfcabb`), and the game supplies the shader.
+- Naming: `COL*` is collision only, `A_*` moves, `A_m_<room>_<name>` is machinery that runs by itself, `P_*` marks a place, `SCR_*` is a live screen, `R_` and `F_` are a room's shell and its furniture. Materials are named for the texture set they use (`steel`, `hull#cfcabb`), and the game supplies the shader. A plain material ending in `_live` gets no dust.
+
+### Which script makes what
+
+| Script | Makes |
+|---|---|
+| `kit.py` | Modelling tools. `p.look(point)` makes faces show their front to that point; use it for room shells and thin sheets, because the automatic guess (`orient_all`) can be wrong. `carve()` cuts hull parts out of rooms. |
+| `arch.py`, `props.py`, `lively.py` | Rooms with doors and lit exit signs; furniture; machinery (fans, clocks, tape drives, hoist, lathe, centrifuge, pendulum clock). `src/world/machines.ts` drives what `lively.py` makes. |
+| `base.py`, `rocket.py`, `yard.py`, `farmhouse.py`, `outposts.py` | Longacre, silo and booster, barn yard, house, outposts and rocks |
+| `kestrel.py`, `drover.py`, `perennial.py` | The craft, with the flight strip, hatch gear and spoke lifts |
+| `dockkit.py` | The folding instrument that comes out for docking and landing |
+| `human.py`, `sculpt.py`, `people.py`, `arms.py`, `figure.py` | People, suits, and the hands you see in first person |
+| `stool.py`, `crow.py` | The dressing stool, the crows |
+
+### Colliders
+
+`tools/solid.mjs` runs inside `pack.mjs`. Hand-made boxes (`colbox`, or `col=True` on a box) come first. Every other drawn piece that is not already inside such a box gets its own exact collision mesh. Pieces under 14 cm and very thin ones are skipped. Moving parts get a mesh that moves with them. Loose boulders on other worlds are made solid at run time around whoever is near (`Boulders` in `src/world/scatter.ts`).
+
+### Repairs after a bake
+
+- `lmfix.py MODEL LIGHTMAP PASS` cleans noise and bleeding.
+- `metalfix.py MODEL` lights polished metals that the bake left black.
+- `tests/audit.js` walks (or floats) through a space on a grid and looks round from every place. It lists faces seen from behind, openings to nowhere, surfaces without a collider, and colliders without a surface.
 
 ## Textures
 

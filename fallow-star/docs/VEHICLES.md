@@ -18,12 +18,17 @@ PERENNIAL's wheel has a 32 m floor radius. At 5.28 turns a minute that gives exa
 
 Press **B** in the pilot seat.
 
-| Sequence | Time to the player |
-|---|---|
-| Automatic docking, from the hold point | 60 s or less |
-| Landing, from the descent staging point to touchdown | 104 s (limit 120 s) |
-| Lift-off to docked | 110 s (limit 120 s) |
-| Refuelling a craft | 10 s with a countdown |
+Docking and landing are played out in full, because that is where the tension is. If you would rather be quick, turn on **Settings, Controls, Short sequences**.
+
+| Sequence | Full | Short |
+|---|---|---|
+| Automatic docking, from the hold point | about 3 min, with holds, slips and checks | 60 s or less |
+| Landing, from the descent staging point to touchdown | about 2 min | 104 s |
+| Lift-off to contact with the ring ship | 183 s | 110 s |
+| Contact to hard mate | 34 s | 18 s |
+| Refuelling a craft | 10 s with a countdown | the same |
+
+**The docking instrument.** On approach a panel folds out beside the pilot with a live 3D diagram: the port, your craft, the corridor and the drift. It goes through ten steps, from the first hold to equal pressure. At contact the petals ride in, the capture latches snap, the ring draws the craft on to its seals, twelve hooks close in opposite pairs, and the tunnel is filled and listened to for leaks. The same instrument shows terrain, slope and legs during a landing.
 
 You can take over at any moment. Nothing teleports: the craft flies every metre. To fit an hours-long orbit into two minutes, the clock runs faster during the middle of long burns and coasts, and in real time at both ends. The screen shows the rate, and the mission clock counts all of it.
 

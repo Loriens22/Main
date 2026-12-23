@@ -65,7 +65,7 @@ All keys can be changed in **Settings, Key bindings**. Escape opens the game men
 | Mission computer | Tab | Autopilot | B | Autopilot | B |
 | Third person | V | Camera | V | Leave the seat | F |
 
-Driving: W S A D, Space for the handbrake, F to get out. **F8** toggles the free camera anywhere.
+Driving: W S A D, Space for the handbrake, F to get out (the truck brakes first), R to be put back on the road. **F8** toggles the free camera anywhere.
 
 **Touch:** the left thumb moves, the right thumb looks, and the buttons change with what you are doing.
 **Gamepad:** left stick moves, right stick looks. A jump, B crouch, X interact, Y camera, LB RB roll, View computer, Menu pause, d-pad for gear, autopilot, crew orders and light. In a craft the triggers are the throttle.

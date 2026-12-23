@@ -2,7 +2,7 @@
 
 ```bash
 npm run build
-npm test                 # everything, about 20 minutes on four cores
+npm test                 # everything, about 30 minutes on four cores
 npm test p3 unit         # some of it
 BASE=https://… npm test visit    # against a running copy
 ```
@@ -31,6 +31,17 @@ Most playthroughs drive the real game with drawing switched off, so minutes of p
 | 12 | Lander: undock, land, return and dock within the time limits | Pass, 104 s down, 110 s back | `t1`, `p5`, `p9` |
 | 13 | Save, restart, load | Pass | `p6`, `reload` |
 | 14 | Phone-sized screen with touch, both ways up, nothing overlapping | Pass, emulated | `phone`, `phone-layout` |
+
+More, added after the first release:
+
+| What | Test |
+|---|---|
+| Every door of the base walked through while it moves; no gaps to fall into; leaves that do not shake | `b1`, `b2`, `b3` |
+| The craft's own hatches, ramps and side doors: shut stops you, open lets you pass, both ways | `d1`, `d2` |
+| Putting on and taking off the suit, step by step | `s2` |
+| Truck: steadiness of the view at the wheel; jump, getting out while moving, back on the road | `s1`, `v1` |
+| Spoke lift of the ring ship, and the crew who use it | `l1` |
+| Machinery in the base: fans, clocks, hoist, tape drives | `m1` |
 
 Also covered: landing, walking and return on all twelve other Solar System sites (`p5`), docking by hand with thrusters only (`p7a`), recovery after a crash (`p7b`), launching by hand (`p7c`), key rebinding, gamepad input and free camera (`p8`), the abandoned lander flying itself home (`p9`), recovery when every fourth download fails (`flaky`), and the orbit and flight mathematics (`unit`).
 
