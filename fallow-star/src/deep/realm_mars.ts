@@ -4,6 +4,8 @@ export const M = { door: 0, hall: 1, paper: 2, coal: 3, pantry: 4, glass: 5, nur
 type P3 = [number, number, number];
 /** the Long Corridor: middle of its floor */
 export const HALL: P3[] = [[0, -118, -30], [26, -127, -210], [-24, -141, -400], [36, -155, -600], [6, -168, -806]];
+/** a place on the runner: metres from the front door, metres to its side, metres up */
+export const hallAt = (s: number, u = 0, v = 0): P3 => { for (let i = 1; ; i++) { const p = HALL[i - 1], q = HALL[i], dx = q[0] - p[0], dz = q[2] - p[2], l = Math.hypot(dx, dz); if (s <= l || i === HALL.length - 1) { const t = s / l; return [p[0] + dx * t - dz / l * u, p[1] + (q[1] - p[1]) * t + v, p[2] + dz * t + dx / l * u]; } s -= l; } };
 /** shaft of the Back Stairs: the ledge comes round once in `pitch` metres */
 export const STAIRS = { x: 0, z: -902, R: 46, top: -126, bottom: -571, pitch: 84, ph: -108.4 };
 export const BALL = { x: -20, z: -1180, y: -570, R: 205, H: 236 };

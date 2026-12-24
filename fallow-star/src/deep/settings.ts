@@ -6,6 +6,7 @@ import type { Animal } from './minds';
 import './minds_mars';
 import './gaits_mars';
 import './voice_mars';
+import { MARS_HERDS } from './herds_mars';
 import { household } from './household';
 import { MARS, MARS_OWN } from './species/mars';
 import type { Species, Tool } from './species/types';
@@ -15,7 +16,7 @@ import { buildTarn, tickTarn } from './land_tarn';
 import { buildMars, tickMars } from './land_mars';
 import { BRINE } from './realm_tarn';
 import { clamp, smooth } from '../core/globals';
-export interface Herd { sp: string; n: number; seed: number; at?: At[]; zone?: number; spread?: number; lift?: number; }
+export interface Herd { sp: string; n: number; seed: number; at?: At[]; zone?: number; spread?: number; lift?: number; /** size, when it is not left to the depth */ k?: number; /** for what hangs: how far above the floor */ low?: number; }
 /** what makes one deep place itself, apart from its shape */
 export interface Setting { /** the faint light of each region, by its number: what the dark there is made of */ glow?: number[][]; /** whatever the place keeps for itself */ state?: any; world: World; species: Species[]; herds: Herd[]; dock: { p: [number, number, number]; yaw: number }; build: (d: Dive) => Promise<void>; tick: (d: Dive, dt: number) => void; wind: (d: Dive) => number; dust: number; lampCol: number; sonCol: [number, number, number]; top: number; open: boolean; crushWord: string; lossWord: string; /** where one wakes after losing */ topName: string; hideHull?: boolean; pick: (R: Realm, zone: number, r: () => number, lift: number) => THREE.Vector3 | null; tide?: (d: Dive, dt: number) => number; flow?: (d: Dive, o: THREE.Vector3, dt: number) => void; floating?: (d: Dive) => boolean; floatGoal?: { p: THREE.Vector3; r: number }; downGoal?: (m: number) => { p: THREE.Vector3; r: number } | null; rock?: (d: Dive, p: THREE.Vector3, t: Tool) => void; stepBegun?: (d: Dive, s: Step) => void; /** what the animals do, for the place to answer */ on?: (d: Dive, e: string, a: Animal) => void; }
 /** a random open place in a region: on the plain by its share of the map, underground by its halls */
@@ -43,7 +44,7 @@ const tarn: Setting = {
 const mars: Setting = {
   /* doorstep, corridor, wallpaper, coal, pantry, glasshouse, nursery, ballroom, chapel, bathroom, boiler, under the stairs, Grandfather, passages, attic */
   glow: [[.0130, .0111, .0097], [.0128, .0090, .0063], [.0127, .0145, .0099], [.0060, .0064, .0080], [.0221, .0187, .0170], [.0285, .0285, .0209], [.0114, .0162, .0285], [.0240, .0173, .0125], [.0264, .0096, .0062], [.0100, .0190, .0250], [.0408, .0149, .0048], [.0110, .0096, .0082], [.0168, .0129, .0084], [.0056, .0048, .0045], [.0252, .0182, .0126]],
-  world: { ...TARN_WORLD, id: 'mars', jobs: [], tapes: [] }, species: [...MARS, ...MARS_OWN], dock: { p: [0, -116.86, 20], yaw: 0 }, build: buildMars, tick: tickMars, on: household, dust: 0xa06a48, lampCol: 0xfff0d8, sonCol: [1.0, .62, .36], top: -14, open: false, crushWord: 'Cooked', topName: 'the lift', lossWord: '', pick: pickIn, wind: () => .1, herds: [],
+  world: { ...TARN_WORLD, id: 'mars', jobs: [], tapes: [] }, species: [...MARS, ...MARS_OWN], dock: { p: [0, -116.86, 20], yaw: 0 }, build: buildMars, tick: tickMars, on: household, dust: 0xa06a48, lampCol: 0xfff0d8, sonCol: [1.0, .62, .36], top: -14, open: false, crushWord: 'Cooked', topName: 'the lift', lossWord: '', pick: pickIn, wind: () => .1, herds: MARS_HERDS,
 };
 const ALL: Record<string, Setting> = { tarn, mars };
 export const setting = (id: string) => { const s = ALL[id]; if (!s) throw new Error('no such place below: ' + id); return s; };
