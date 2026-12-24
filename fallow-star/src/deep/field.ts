@@ -58,6 +58,7 @@ export interface Zone { name: string; note: string; /** share of each scattered 
 export abstract class Realm {
   abstract id: string; /** places known by what has been put there */ spots: Record<string, [number, number, number]> = {}; feats: Feature[] = []; nodes: Node3[] = []; links: Link[] = []; ways: { a: string; b: string; pts: [number, number, number][]; r: number }[] = []; marks: Mark[] = []; zones: Zone[] = []; half = 2200; top = 40; bottom = -2700; private grid = new Map<number, Feature[]>(); G = 96;
   /** solid rock everywhere except where something was dug: distances away from the holes say nothing */ closed = false;
+  /** number of ground textures */ nl = 8;
   /** the ground before anything was dug: height, how craggy, and the share of each region */
   abstract col(x: number, z: number, c: Col): void;
   /** the ground at a point, given its column and the features that can reach it */
@@ -69,7 +70,7 @@ export abstract class Realm {
   abstract grow(x: number, y: number, z: number, ny: number, c: Col, r: number, r2: number, ao: number): [string, number] | null;
   inside(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) { return this.feats.filter(({ box: b, k }) => x1 > b[0] - k && x0 < b[3] + k && y1 > b[1] - k && y0 < b[4] + k && z1 > b[2] - k && z0 < b[5] + k); }
   private bucket(x: number, y: number, z: number) { const G = this.G, a = Math.floor(x / G), b = Math.floor(y / G), c = Math.floor(z / G), k = (a + 512) * 1048576 + (b + 512) * 1024 + c + 512; let L = this.grid.get(k); if (!L) this.grid.set(k, L = this.inside(a * G, b * G, c * G, a * G + G, b * G + G, c * G + G)); return L; }
-  private c: Col = { h: 0, a: 0, s: 0, w: new Float32Array(16) }; private cx = 1e9; private cz = 1e9;
+  private c: Col = { h: 0, a: 0, s: 0, w: new Float32Array(26) }; private cx = 1e9; private cz = 1e9;
   column(x: number, z: number) { if (x !== this.cx || z !== this.cz) { this.col(x, z, this.c); this.cx = x; this.cz = z; } return this.c; }
   /** open (positive) or rock, about how many metres to the wall */
   d(x: number, y: number, z: number) { return this.at(x, y, z, this.column(x, z), this.bucket(x, y, z)); }
