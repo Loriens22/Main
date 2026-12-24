@@ -1,0 +1,31 @@
+"""Voltdrifter, built 3 units of body (3-15 m with its arms): metal-violet hunter of the thunder edges. Narrow mantle with four long tapering fins that lie back, a great dark eye, hard beak, six heavy arms and hair-fine sensing threads."""
+import os,sys; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
+from limbs import *
+b=Beast('voltdrifter'); T=[(1.12,.05,.05,.05,-.10),(1.02,.13,.12,.12,-.07),(.82,.20,.19,.17,-.02),(.60,.225,.225,.19,.02),(.35,.20,.20,.17,.03),(.05,.24,.21,.19,.02),(-.40,.27,.22,.20,.01),(-.90,.22,.17,.16,.0),(-1.40,.13,.10,.10,.0),(-1.85,.05,.04,.04,.0),(-2.05,.01,.01,.01,.0)]; ax=lambda y:float(curve(T,np.array([y]),4)[0]); base=body(T,2.05)
+def f(x,y,z):
+    a=np.abs(x); d=base(x,y,z); d=smin(d,rc(a,y,z,(.06,1.0,.05),(.15,.42,.15),.055,.075),.09); d=smin(d,ell(a,y,z,(.185,.60,.055),(.075,.14,.115)),.06); d=smax(d,-ell(a,y,z,(.258,.61,.062),(.045,.088,.082)),.018); d=smin(d,rc(a,y,z,(.06,.30,.20),(.07,-1.3,.09),.030,.012),.05)
+    for i in range(3): A=[.62,1.75,2.62][i]; c=np.array([.125*math.sin(A),.93,-.06+.115*math.cos(A)]); d=smin(d,rc(a,y,z,c-[0,.22,0],c+[0,.10,0],.095,.072),.07)
+    d=smax(d,-ell(a,y,z,(.20,.05,-.10),(.07,.16,.07)),.05); return d+.006*np.sin(y*34+3*noise(x,y,z,2.,3))*ss(.4,.1,y)*ss(-1.7,-1.0,y)
+b.bone('root',(0,.0,.02),(0,.45,.02)); b.bone('head',(0,.45,.02),(0,1.1,-.06),'root'); b.chain('spine',[(0,0,.02),(0,-.45,.01),(0,-.95,0),(0,-1.45,0),(0,-2.0,0)],'root')
+bw=lambda v:{**{k:a*(1-ss(-.1,.3,v[:,1])) for k,a in b.along('spine')(v).items()},'root':ss(-.1,.3,v[:,1])*(1-ss(.3,.55,v[:,1])),'head':ss(.3,.55,v[:,1])}
+b.sculpt('skin',f,(-.55,-2.1,-.5),(.55,1.2,.5),.0135,26000,True,st=lambda v:np.stack([(1.2-v[:,1])/3.3,np.arctan2(v[:,0],v[:,2])/6.2832+.5],1),w=bw); n0=len(b.parts)
+b.ball('eye',(.232,.612,.060),.079,22,14,'head',ax=(.95,.28,.10),dens=1.4)
+# hard beak: two hooks between the arms
+b.spike('beak',(0,1.02,-.045),(0,1.30,-.115),.062,(0,.01,.045),12,10,'head',.8,1.2,flat=.75,up=(1,0,0)); b.spike('beak',(0,1.02,-.115),(0,1.22,-.125),.050,(0,.0,-.030),12,8,'head',.8,1.2,flat=.75,up=(1,0,0))
+rg=np.random.default_rng(8)
+for i in range(3): # arms
+    A=[.62,1.75,2.62][i]; e=np.array([math.sin(A),0,math.cos(A)]); c=np.array([.125*e[0],1.0,-.06+.115*e[2]]); L=[2.7,3.2,2.9][i]; K=[c-[0,.05,0],c+[0,.22,0]+e*.05,c+[0,.62,0]+e*[.34,0,.26],c+[0,1.15,0]+e*[.46,0,.30]+[0,0,-.12],c+[0,L*.62,0]+e*[.52,0,.30]+[0,0,-.42],c+[0,L*.78,0]+e*[.60,0,.35]+[0,0,-.95],c+[0,L*.80,0]+e*[.72,0,.35]+[0,0,-1.5]]; Q=path(K,76); t=np.linspace(0,1,76); b.chain(f'arm{i}_R',path(K,11),'head'); w=b.along(f'arm{i}_R'); r=.074*(1-t)**.62*(1+.05*np.sin(t*120))*(1+.28*np.exp(-((t-.80)/.07)**2))+.0045; b.tube('arm',Q,r,12,w,1.,flat=r*.82)
+    U=frames(Q)[1] if False else None
+    for k in range(26): # hooked suckers, in a row beneath
+        j=6+int(k*2.5); m=unit(Q[min(j+1,75)]-Q[j-1]); dn=unit(-e*.6+[0,0,-.8]-m*np.dot(m,-e*.6+[0,0,-.8])); q=Q[j]+dn*r[j]*.62; b.spike('hook',q,q+dn*(.030*(1-k/34))+m*-.010,.013*(1-k/34),k=6,n=3,w=w,dens=.6)
+for i,(y,A,L,be,sw) in enumerate([(-.15,1.15,2.05,.85,.30),(-.55,2.0,1.7,.92,-.22)]): # four fins, long knives of skin
+    e=np.array([math.sin(A),0,math.cos(A)]); rr=.19; flipper(b,'fin',np.array([0,y,.01])+e*rr,e*(1-be*.55)+np.array([0,-be,0]),(0,-1,0) if False else tuple(-e*.55+np.array([0,-.75,0])),L,lambda v:(.46*(1-v)**.85+.02)*(1-.25*math.sin(v*pi))*math.sqrt(max(0,1-v**7))+.003,.050,f'fin{i}_R',44,16,.35,sw*.5,lead=.14,nb=4,parent='spine_00' if i<1 else 'spine_01')
+for i in range(9): A=.3+i*.32; e=np.array([math.sin(A),0,math.cos(A)]); p=np.array([0,.50-.05*(i%3),.02])+e*[.20,0,.185]; L=1.5+.9*rg.uniform(); feeler(b,'thread',f'thr{i}_R',[p,p+e*.16+[0,-.10,0],p+e*(.38+.1*rg.uniform())+[0,-L*.45,-.05],p+e*(.42+.2*rg.uniform())+[0,-L,-.15*rg.uniform()]],.0062,.0011,'head',4,5,26,.6)
+mirror_bones(b); b.mirror(n0)
+def paint(T_):
+    P=T_.p; s,t=T_.s,T_.t; big=fbm(P,1.6,3); med=fbm(P,6,5); fine=fbm(P,26,7,4); ln=ridged(P*np.array([5,.8,5],F)+med[:,None]*.12,1.7,11,4); d1,d2,ci=cell(P*np.array([1,.7,1],F),20,3); sc=np.clip(1-(d1/.62)**2,0,1); c=irid(T_,np.clip(.42+.5*big+.28*med,0,1),['18122a','2a1c4a','3c2c74','2c3a6a','56306a']); un=ss(-.15,-.8,T_.n[:,2]); c=lay(c,'5a2c86',un*.6); c=lay(c,'c08048',ss(.58,.92,ln)*ss(-.1,.45,med+.5*fine)*.65); c=lay(c,'9a9ac8',ss(.62,.95,sc)*ss(.0,.5,big)*.25); c=lay(c,'0a0812',ss(.42,.15,ln)*.65); h=.0040*ln+.0016*sc+.0010*fine; ro=.22+.10*(1-ln)-.05*sc; tr=.08*un; em=ss(.18,.06,cell(P,15,31)[0])*ss(.62,.8,cell(P,15,31)[2])*.35*un
+    a=T_.is_('arm'); rb=.5+.5*np.cos(s*230+med*2); dv=ss(.15,-.7,T_.n[:,2]+.3*med); ac=mix(irid(T_,np.clip(.2+.7*s+.3*med,0,1),['2a1c34','4a3048','5a3a6a','6a4a9a']),np.broadcast_to(hx('6a34a0'),c.shape),dv*.65); ac=lay(ac,'c88a4a',ss(.5,.95,ln)*ss(-.1,.4,med)*(1-dv)*.6); ac=lay(ac,'140e1c',ss(.35,.0,rb)*.40); c[a]=ac[a]; h=np.where(a,.0022*rb+.0025*ln+.0008*fine,h); tr=np.where(a,.15+.5*ss(.6,1.,s),tr); em=np.where(a,dv*ss(.2,.06,cell(P,20,37)[0])*.45,em)
+    f=T_.is_('fin'); q=veilpaint(T_,'32204e','9a7ac8','c89a6a',10,1.2,3,True,0); fc=lay(q[0],'1a1226',ss(.3,.05,t)*.8); fc=lay(fc,'b8783e',ss(.55,.9,ln)*ss(.5,.1,t)*.5); c[f]=fc[f]; h=np.where(f,q[1],h); ro=np.where(f,.2,ro); tr=np.where(f,ss(.25,.8,t)*ss(.02,.2,s)*(1-.4*q[3]*0)*.8,tr); em=np.where(f,0,em)
+    k=T_.is_('hook'); c[k]=mix(np.broadcast_to(hx('3a2438'),c.shape),hx('d8b088'),ss(.3,1.,s))[k]; k=T_.is_('beak'); c[k]=mix(np.broadcast_to(hx('2a2026'),c.shape),hx('0a080a'),ss(.2,.8,s))[k]; h=np.where(k,.002*ln,h); ro=np.where(k,.18,ro); k=T_.is_('thread'); c[k]=mix(np.broadcast_to(hx('4a2a6a'),c.shape),hx('b8a0ff'),s)[k]; tr=np.where(k,.6,tr); em=np.where(k,.10*s,em)
+    e=T_.is_('eye'); r=T_.s; an=T_.t*2*pi; e1,e2,_=cell(np.stack([r*np.cos(an)*9,r*np.sin(an)*9,0*r],1),1.,41); fac=ss(.02,.10,e2-e1); pu=ss(.23,.19,r); ir=ss(.62,.56,r); ec=irid(T_,np.clip(r*1.5,0,1),['3a6aa8','2a4a8a','8a5a24','c88a34']); ec*=(.45+.6*fac)[:,None]; ec=lay(ec,'020204',pu); ec=mix(np.broadcast_to(hx('15101c'),c.shape),ec,ir); c[e]=ec[e]; h=np.where(e,0,h); ro=np.where(e,.04,ro); em=np.where(e,.05*ir*(1-pu),em); return c,h,ro,em,tr
+run(b,paint,[((3.6,3.6,.75),(0,.55,-.15),42),((3.6,-2.6,1.6),(0,-.1,-.05),42),((1.15,1.75,.42),(.02,.78,-.02),46),((0,.6,7.),(0,.35,0),42)],ao=.4,light=dict(sky=(.16,.14,.30),sky_e=1.5))

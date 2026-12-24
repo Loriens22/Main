@@ -37,7 +37,7 @@ def body(tab,n=2.2):
     """a body along y. rows: y, half width, height above axis, depth below axis, axis height [, exponent]. Returns f(x,y,z)"""
     lo,hi=min(r[0] for r in tab),max(r[0] for r in tab); Y=np.linspace(lo,hi,600); C=[curve(tab,Y,k) for k in range(1,len(tab[0]))]
     def f(x,y,z):
-        g=lambda k:np.interp(y,Y,C[k]).astype(F); w,t,b,c=g(0),g(1),g(2),g(3); e=g(4) if len(C)>4 else n; dz=z-c; h=np.where(dz>0,t,b); w=np.maximum(w,1e-4); h=np.maximum(h,1e-4); q=((np.abs(x)/w)**e+(np.abs(dz)/h)**e)**(1/e); d=(q-1)*np.minimum(w,h)*.85; return np.where(y<lo,np.maximum(d,lo-y),np.where(y>hi,np.maximum(d,y-hi),d)).astype(F)
+        g=lambda k:np.interp(y,Y,C[k]).astype(F); w,t,b,c=g(0),g(1),g(2),g(3); e=g(4) if len(C)>4 else n; dz=z-c; h=np.where(dz>0,t,b); w=np.maximum(w,1e-4); h=np.maximum(h,1e-4); q=((np.abs(x)/w)**e+(np.abs(dz)/h)**e)**(1/e); d=(q-1)*np.minimum(w,h)*.85; return np.maximum(np.maximum(d,lo-y),y-hi).astype(F)
     return f
 def path(pts,n):
     """Catmull-Rom through points, evenly resampled to n"""
@@ -182,11 +182,11 @@ def flipper(b,part,root,span,back,L,chord,th,name,rows=22,cols=16,sweep=.35,curl
     """a paddle: root point, direction outwards, direction of the trailing edge, length, chord(v), thickness at the root. Rays fan out in the texture (s across, t along)"""
     R,O,B=[np.array(a,float) for a in(root,span,back)]; O=unit(O); B=unit(B-O*O.dot(B)); N=np.cross(O,B); v=np.linspace(0,1,rows)[:,None]; u=np.linspace(0,1,cols)[None]; c=np.vectorize(chord)(v); tr=1+(scal and .05*np.sin(u*0+v*scal*2*pi)*(u>.99)); d=sweep*L*v**1.8; P=R+O*(L*v)[...,None]+B*(d+c*(u*tr-lead))[...,None]+N*(curl*L*v*v+.10*c*np.sin(u*pi)*.35)[...,None]
     t=th*(1-.86*v**.8)*(np.sin(np.clip(u,0,1)**.62*pi)**.7*.95+.05)*np.ones_like(u); C=[R+O*L*k/nb+B*(sweep*L*(k/nb)**1.8+(.2-lead)*0)+N*curl*L*(k/nb)**2 for k in range(nb+1)]; b.chain(name,C,parent); s,q=np.broadcast_arrays(u,v); b.sheet(part,P,t,b.along(name),dens,np.stack([s,q],-1)); return P
-def mouth(f,hy,hz,ang,zm,hx=None,wall=.055,deep=.07,k=.05,tongue=None):
+def mouth(f,hy,hz,ang,zm,hx=None,wall=.055,deep=.07,k=.05,tongue=None,fr=99.):
     """opens a closed head: the part ahead of the hinge splits along the line zm(y); the lower half swings down by ang. Returns f and the turning function for lower teeth"""
     c,s=math.cos(ang),math.sin(ang); back=lambda y,z:(hy+(y-hy)*c-(z-hz)*s,hz+(y-hy)*s+(z-hz)*c)
     def g(x,y,z):
-        d=f(x,y,z); m=zm(y); up=np.maximum(d,np.minimum(m-z,y-hy)); up=smax(up,-smax(smax(d+wall,z-(m+deep),.03),hy+.02-y,.03),.02); y2,z2=back(y,z); d2=f(x,y2,z2); m2=zm(y2); lo=np.maximum(np.maximum(d2,z2-m2),hy-.35-y2); lo=smax(lo,-smax(smax(d2+wall,m2-deep-z2,.03),hy+.02-y2,.03),.02)
+        d=f(x,y,z); m=zm(y); up=np.maximum(d,np.minimum(m-z,y-hy)); up=smax(up,-smax(smax(d+wall,z-(m+deep),.03),np.maximum(hy+.02-y,y-fr),.03),.02); y2,z2=back(y,z); d2=f(x,y2,z2); m2=zm(y2); lo=np.maximum(np.maximum(d2,z2-m2),hy-.35-y2); lo=smax(lo,-smax(smax(d2+wall,m2-deep-z2,.03),np.maximum(hy+.02-y2,y2-fr),.03),.02)
         if tongue: lo=np.minimum(lo,tongue(x,y2,z2))
         return smin(up,lo,k*np.clip(1-(y-hy)/.25,.02,1))
     def low(p): p=np.asarray(p,float); y,z=p[...,1]-hy,p[...,2]-hz; return np.stack([p[...,0],hy+y*c+z*s,hz-y*s+z*c],-1)

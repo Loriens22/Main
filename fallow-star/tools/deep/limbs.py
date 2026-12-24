@@ -92,3 +92,6 @@ def veilpaint(T,base,ray,edge_,n=18,f=1.,seed=0,fork=True,iri=0.):
     k=k*ss(1.02,.75,t); x=np.exp(-(((t*34+med*2)%1-.5)/.10)**2)*.25; c=np.broadcast_to(hx(base),(len(P),3)).copy(); c=lay(c,ray,k*.85); c=lay(c,ray,x*.3); c=lay(c,edge_,ss(.90,1.,t)*.7+.25*ss(.3,.8,fine)); 
     if iri: hue=t*1.8+s*1.1+med*.8; c=c+np.stack([.5+.5*np.cos(6.28*(hue+o)) for o in(0.,.33,.67)],1)*(iri*(.35+.65*k))[:,None]
     return c,(.0035*k+.0008*x+.0006*fine)/f,.22+.1*(1-k),np.clip(ss(.0,.2,t)*(1-.62*k)*.96+.04,0,1)
+def irid(T,hue,pal):
+    """a colour that runs through a palette, hue 0..1"""
+    q=np.clip(hue*(len(pal)-1.0001),0,len(pal)-1.0002); i=np.floor(q).astype(int); A=np.array([hx(p) for p in pal],F); return (A[i]*(1-(q-i))[:,None]+A[i+1]*(q-i)[:,None]).astype(F)
