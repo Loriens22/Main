@@ -5,7 +5,7 @@ import os,sys; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__
 from limbs import *
 import limbs,beast,json
 A=lambda *p:np.array(p,float)
-CLS=['skin','fin','eye','tooth','gum','horn','lamp','glass','hair','shell','cloth','gem','string','leaf','web','iron']
+CLS=['skin','fin','eye','tooth','gum','horn','lamp','glass','hair','shell','cloth','gem','string','leaf','web','iron','fur','plume','wing']
 class Brood(Beast):
     def __init__(s,name,gait='fish',**meta): super().__init__(name); s.meta=dict(gait=gait,**meta); s.at=None; s.gb={}
     def add(s,part,v,f,n=None,st=None,w=None,dens=1.,base=None):
@@ -25,7 +25,7 @@ class Brood(Beast):
     def breed(s,angle=66,ao=.5,size=1024,margin=.0022):
         s.mesh(); s.base=np.concatenate([p['b'] for p in s.parts]); s.unwrap(angle,margin); first={}
         for n in s.pn: g,_,v=n.split(':')[0].partition('@'); first.setdefault(g,v)
-        worn=np.array([n.split(':')[0].partition('@')[2]==first[n.split(':')[0].partition('@')[0]] for n in s.pn]); fk=worn[s.id[s.f[:,0]]]; m2=bpy.data.meshes.new('ao'); m2.from_pydata(s.v.tolist(),[],s.f[fk].tolist()); m2.update(); m2.polygons.foreach_set('use_smooth',np.ones(len(m2.polygons),bool)); o2=bpy.data.objects.new('ao',m2); bpy.context.scene.collection.objects.link(o2); s.o.hide_render=True; kit._ORI[0]=True; kit.bake_ao([o2],24,ao); c=np.ones(len(m2.loops)*4,F); m2.color_attributes['Col'].data.foreach_get('color',c); c=c.reshape(-1,4)[:,0]; li=s.f[fk].ravel(); av=np.zeros(len(s.v)); cn=np.zeros(len(s.v)); np.add.at(av,li,c); np.add.at(cn,li,1); o_=np.where(cn>0,av/np.maximum(cn,1),.5+.5*ss(0,.3,s.st[:,1])); bpy.data.objects.remove(o2); s.o.hide_render=False
+        worn=np.array([n.split(':')[0].partition('@')[2]==first[n.split(':')[0].partition('@')[0]] for n in s.pn]); fk=worn[s.id[s.f[:,0]]]&~getattr(s,'furf',np.zeros(len(s.f),bool)); m2=bpy.data.meshes.new('ao'); m2.from_pydata(s.v.tolist(),[],s.f[fk].tolist()); m2.update(); m2.polygons.foreach_set('use_smooth',np.ones(len(m2.polygons),bool)); o2=bpy.data.objects.new('ao',m2); bpy.context.scene.collection.objects.link(o2); s.o.hide_render=True; kit._ORI[0]=True; kit.bake_ao([o2],24,ao); c=np.ones(len(m2.loops)*4,F); m2.color_attributes['Col'].data.foreach_get('color',c); c=c.reshape(-1,4)[:,0]; li=s.f[fk].ravel(); av=np.zeros(len(s.v)); cn=np.zeros(len(s.v)); np.add.at(av,li,c); np.add.at(cn,li,1); o_=np.where(cn>0,av/np.maximum(cn,1),.5+.5*ss(0,.3,s.st[:,1])); bpy.data.objects.remove(o2); s.o.hide_render=False; [o_.__setitem__(slice(i,j),q) for i,j,q in getattr(s,'als',[])]
         s.rig(0); me=s.o.data; k=me.color_attributes['Col']; c=np.empty(len(me.loops)*4,F); k.data.foreach_get('color',c); c=c.reshape(-1,4); c[:,0]=o_[s.f.ravel()]; c[:,3]=(s.id[s.f.ravel()]+.5)/64; k.data.foreach_set('color',c.astype(F).ravel()); at=me.attributes.new('_BASE','FLOAT_VECTOR','POINT'); B=np.stack([s.base[:,0],s.base[:,2],-s.base[:,1]],1); at.data.foreach_set('vector',B.astype(F).ravel())
         pt=[]; 
         for n in s.pn: g,c=n.split(':'); g,_,v=g.partition('@'); pt.append([g,v,CLS.index(c)])

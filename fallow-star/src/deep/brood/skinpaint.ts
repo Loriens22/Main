@@ -46,8 +46,17 @@ float pat(int k,float f,float hd,vec3 P,vec2 st,float se){
  if(k==21){float a=0.;for(int i=0;i<4;i++){float c=.16+.21*float(i)+.03*h1(se+float(i));a=max(a,ed(.036+.012*fb(q*3.,2)-abs(st.x-c),hd));}return a;}/* four rings */
  if(k==22){vec3 v=vo(q*vec3(2.6,1.1,2.6),.6);return ed(.30-v.x,hd)*(.5+.5*v.z);}/* streaks */
  if(k==23){float x=st.x*f*2.+st.y*f*1.1;return ed(sin(x*PI)*.5,hd);}/* barber's pole */
+ if(k==24){vec2 g=vec2(uv.x*1.1,uv.y*2.2);g.x+=.5*mod(floor(g.y),2.);vec2 e=(fract(g)-.5)*vec2(1.,.86);float a=atan(e.x,e.y),r=length(e);float o=.36+.07*cos(a*2.)+.035*cos(a*8.),in1=.20+.05*cos(a*6.);float m=ed((o-r)*.9,hd)*(1.-ed((.05-abs(r-in1-.05)),hd))*(1.-ed(.045-r,hd));vec2 b2=abs(fract(g+.5)-.5);float og=ed(.022-abs(b2.x+b2.y*.9-.47+.05*cos(b2.y*12.)),hd);return clamp(m+og,0.,1.);}/* damask, off a wall */
+ if(k==25){float x=uv.x*2.6+abs(fract(uv.y*2.)-.5)*1.5+.05*fb(q,2);return ed(sin(x*PI)*.5,hd);}/* chevrons */
+ if(k==26){vec2 g=vec2(uv.x*1.5,uv.y*3.);vec2 a=step(.55,fract(g)),l=step(abs(fract(g)-.27),vec2(.035));float tw=.5+.5*sin((st.x+st.y)*f*90.);return clamp(.42*a.x+.42*a.y+.8*max(l.x,l.y)*(.6+.4*tw),0.,1.);}/* tartan */
+ if(k==27){vec2 g=vec2(uv.x*2.+uv.y*3.4,uv.x*2.-uv.y*3.4);float c=mod(floor(g.x)+floor(g.y),2.);vec2 e=abs(fract(g)-.5);return c*step(max(e.x,e.y),.47);}/* harlequin */
+ if(k==28){vec3 v=vo(q*.55,.8);return ed(sin(v.x*26.+fb(q*.8,2))*.5,hd);}/* watered silk */
+ if(k==29){vec3 v=vo(w*1.5,.95),v2=vo(w*3.7,.95);return max(ed(.05-v.y,hd),.55*ed(.035-v2.y,hd));}/* old varnish */
+ if(k==30){float x=(P.x+P.z*.83)*f*1.7;float c=floor(x),r=h1(c+se),e=abs(fract(x)-.5);float len=.95-.75*r*r-.25*e*e*4.;return ed((st.y-len)*.8+.04*fb(q*2.,2),hd);}/* it has run */
+ if(k==31){vec3 v=vo(q*.62,.35);float r=v.x;return clamp(ed(sin(r*22.+.6*fb(q*2.,2))*.5-.15,hd)*smoothstep(.05,.16,v.y)+ed(.10-r,hd),0.,1.);}/* tortoiseshell */
  return 0.;}
 /* skin that can be felt */
+vec3 w1(vec3 q){return q*.9+.25*vec3(fb(q*.7,2),fb(q*.7+9.,2),fb(q*.7+19.,2));}
 float rel(int k,float f,vec3 P,vec2 st){vec3 q=P*f;
  if(k==1){vec2 g=vec2(st.x*f*1.5,st.y*f*1.05);float r=floor(g.x);g.y+=.5*mod(r,2.);vec2 e=fract(g)-vec2(0.,.5);float d=length(e*vec2(.85,1.15));vec2 e2=fract(g+vec2(1.,.5))-vec2(1.,.5);return max(smoothstep(1.02,.2,d)*(1.-e.x*.6)*.8,.0)-.35*smoothstep(.10,.0,abs(d-.80));}/* scales */
  if(k==2){vec3 v=vo(q*3.4,.8);return smoothstep(.6,.1,v.x)*.6;}/* shagreen */
@@ -61,11 +70,17 @@ float rel(int k,float f,vec3 P,vec2 st){vec3 q=P*f;
  if(k==10){vec3 v=vo(q*1.4+.4*fb(q,2),1.);return -smoothstep(.028,.0,v.y)*.22;}/* a cracked glaze */
  if(k==11){float a=fb(q*vec3(5.,.6,5.),3);return a*.9;}/* grain */
  if(k==12){vec3 v=vo(q*2.2,.9);return smoothstep(.5,.0,v.x)*.9;}/* beads */
+ if(k==13){vec3 g=q*vec3(6.5,6.5,.95)+.9*fb(q*.55,3);float a=fb(g,3);vec3 v=vo(q*vec3(1.9,1.9,.75)+.4*fb(q,2),.95);return .9*a+.75*smoothstep(.62,.0,v.x);}/* fur */
+ if(k==14){float a=fb(q*vec3(1.7,.20,1.7)+3.,3);return 1.3*smoothstep(-.12,.42,a)+.12*fb(q*1.1,2);}/* wax that has run */
+ if(k==15){vec3 of;vec4 v=vof(q*.95,.9,of);return dot(of,normalize(v.yzw-.5+1e-3))*2.4;}/* facets */
+ if(k==16){vec2 g=vec2(st.x*f*1.05,st.y*f*.92);g.y+=.5*mod(floor(g.x),2.);vec2 e=fract(g)-vec2(0.,.5);float d=length(e*vec2(.72,1.5+e.x*.9));float ba=.5+.5*sin((e.x*2.-abs(e.y)*3.)*38.);return smoothstep(1.,.25,d)*(1.-e.x*.75)*(.86+.14*ba)+.22*smoothstep(.05,.0,abs(e.y))*(1.-e.x);}/* feathers */
+ if(k==17){vec3 of;vec4 v=vof(w1(q),.95,of);vec3 v2=vo(w1(q)*1.02,.95);return dot(of,normalize(v.yzw-.5+1e-3))*1.0+.6*smoothstep(.07,.0,v2.y);}/* paper that has been crumpled and smoothed out */
  return .10*fb(q*3.,3);}
 void main(){vec3 P=vP,N=normalize(vN);float ao=vK.r;vec2 st=vK.gb;int C=vC;vec3 p0=P*9.+uSeed*3.;float big=fb(p0*.35,3),med=fb(p0*1.2,4),fine=fb(p0*6.,4),mic=vn(p0*42.);
  vec3 col=uC[0];float h=0.,ro=uSur.x,tr=uSur.y*.25,em=0.;vec3 ec=uC[6];float hs=.0022*uRel.z;
  float sh=smoothstep(uAx.y-uAx.z,uAx.y+uAx.z,st.y+.10*big);
  float m0=uPat[0].x>.5?pat(int(uPat[0].x),uPat[0].y,uPat[0].w,P,st,uSeed)*uPat[0].z:0.;float m1=uPat[1].x>.5?pat(int(uPat[1].x),uPat[1].y,uPat[1].w,P,st,uSeed+3.3)*uPat[1].z:0.;
+ float al=vK.r;if(C==16)ao=1.;
  if(C==0||C==9||C==10||C==7){/* skin, shell, cloth, glass */
   col=mix(uC[0],uC[1],sh*uAx.x);col=mix(col,uC[2],(1.-smoothstep(uAx.y-.45,uAx.y-.45+uAx.z*1.6+.02,st.y+.06*big))*uAx.x);col*=1.+.22*med+.12*fine;col=mix(col,uC[3],m0);col=mix(col,uC[4],m1);
   float r=rel(int(uRel.x),uRel.y,P,st);h+=hs*r;col*=1.+.26*(r-.4)*min(1.,uRel.z);
@@ -81,6 +96,15 @@ void main(){vec3 P=vP,N=normalize(vN);float ao=vK.r;vec2 st=vK.gb;int C=vC;vec3 
  }else if(C==2){/* eye */
   float r=st.x*2.;float a=st.y*2.*PI;int k=int(uEye.x);float pr=uEye.y;vec2 e=vec2(cos(a),sin(a))*r;float d;if(k==1)d=length(e*vec2(1.,3.4));else if(k==2)d=length(e*vec2(3.4,1.));else if(k==3){float w=e.x;d=length(vec2(w,(e.y+.12*cos(w*9.))*3.))*1.;}else if(k==4)d=max(abs(e.x),abs(e.y))*1.15;else if(k==5)d=abs(r-.34)*2.6;else if(k==6)d=r*(1.+.22*cos(a*5.));else d=r;
   float pu=smoothstep(pr+.03,pr-.02,d);float ir=1.-smoothstep(.80,.92,r);float fib=vn(vec3(a*14.,r*3.,uSeed))*.5+vn(vec3(a*41.,r*5.,uSeed+4.))*.35;col=uC[5]*(.75+.5*fib+.35*smoothstep(.75,.35,r));if(uEye.z>0.)col*=.8+.35*sin(r*uEye.z*6.28);col=mix(vec3(.72,.69,.62)*(.9+.2*med),col,ir);col=mix(col,uC[5]*.18,smoothstep(.10,.0,abs(r-.84)));col=mix(col,vec3(.006),pu);ro=.045;h=0.;tr=.1;em=uEye.w*ir*(1.-pu)*(.6+.4*fib);ec=uC[5];
+ }else if(C==16){/* fur: the colour of the skin it stands on, dark below, pale at the ends; vK.r runs along the hair */
+  col=mix(uC[0],uC[1],sh*uAx.x);col=mix(col,uC[2],(1.-smoothstep(uAx.y-.45,uAx.y-.45+uAx.z*1.6+.02,st.y+.06*big))*uAx.x);col*=1.+.22*med;col=mix(col,uC[3],m0*.92);col=mix(col,uC[4],m1*.92);float k1=h3(vec3(floor(P*90.))).x;col*=mix(.34,1.18,smoothstep(-.05,.75,al))*(.82+.36*k1);col=mix(col,col*1.5+uC[2]*.06,smoothstep(.72,1.,al)*.55);ro=.62-.12*al;tr=.25+.5*al;h=.0004*al;
+ }else if(C==17){/* a feather: st.x along, st.y across */
+  float a=(st.y-.5)*2.;col=mix(uC[0],uC[1],.45+.4*med);col=mix(col,uC[2],.30*smoothstep(.35,.0,st.x));float br=bd(st.x*max(3.,uPat[0].y*.55)+.10*med+.25*abs(a),.52)*step(.5,uPat[0].x)*uPat[0].z;col=mix(col,uC[3],br*.9);float tip=smoothstep(.80,.93,st.x+.10*(1.-abs(a)));col=mix(col,uPat[1].x>.5?uC[4]:uC[3],tip*.85);float bb=.5+.5*sin((st.x*1.6-abs(a)*.8)*210.);col*=.80+.24*bb+.14*med;float sp=smoothstep(.06,.03,abs(fract(st.x*7.+a*.6+h1(3.))-.5))*step(.66,vn(vec3(st.x*9.,a*2.,uSeed)))*smoothstep(.3,.8,abs(a));col*=1.-.55*sp;float sf=exp(-pow(a/.09,2.));col=mix(col,mix(uC[4],vec3(.72,.62,.46),.6),sf*.8);h=.0011*sf+.0003*bb;tr=(.35+.4*abs(a))*(1.-sf);ro=.50-.1*sf;
+ }else if(C==18){/* the wing of a moth or a butterfly: st.x out along it, st.y from its front edge to its back */
+  vec2 u=st;float wob=.035*fb(vec3(u*6.,uSeed),3)+.018*sin(u.x*31.+uSeed*9.);float n=2.+floor(uPat[0].y*.28);float dd=1.-pow(1.-smoothstep(.0,1.,max(u.x,u.y*.92)),1.);float e=max(u.x,smoothstep(.0,1.,u.y)*.98)+wob;col=mix(uC[1],uC[0],smoothstep(.02,.38,e+.08*med));col=mix(col,uC[2],smoothstep(.35,.75,e)*.35);
+  float bnd=ed(sin((e*n+.12*sin(u.y*9.+uSeed*5.))*2.*PI)*.5-.12,.72)*smoothstep(.10,.22,e);col=mix(col,uC[3],bnd*(.35+.6*uPat[0].z)*step(.5,uPat[0].x));if(uPat[1].x>.5)col=mix(col,uC[4],m1*.8);
+  float ey=0.;vec2 c0=vec2(.62+.10*h1(1.7),.46+.12*h1(2.9)),c1=vec2(.30+.08*h1(4.1),.70+.08*h1(5.3));for(int i=0;i<2;i++){vec2 c=i==0?c0:c1;float R=(i==0?.150+.05*h1(7.1):.085+.04*h1(8.3));if(i==1&&h1(9.7)<.4)continue;vec2 q2=(u-c)*vec2(1.25,1.)/R;float r=length(q2)+.03*vn(vec3(u*30.,2.));if(r<1.15){vec3 o=uC[3];o=mix(o,uC[4],ed((.86-r),.95));o=mix(o,uC[3]*.5,ed(.66-r,.95));o=mix(o,uC[5],ed(.50-r,.95));o=mix(o,vec3(.012,.010,.016),ed(.32-r,.95));float gl=ed(.10-length(q2-vec2(-.12,-.14)),.9);o=mix(o,vec3(.95),gl);col=mix(col,o,ed(1.02-r,.9));ey=max(ey,ed(.50-r,.9)*(1.-ed(.32-r,.9))+gl);}}
+  float hm=smoothstep(.925,.955,e);col=mix(col,mix(uC[4],uC[3],step(.5,fract(u.x*9.+u.y*15.))),hm*.85);float vx=abs(fract(u.y*6.+.25*sin(u.x*3.))-.5);float ve=smoothstep(.055,.0,abs(vx-.5+.44))*smoothstep(.02,.2,u.x);h=.0010*ve;col*=1.-.22*ve;float pw=h3(vec3(u*vec2(420.,300.),uSeed)).x;col*=.80+.38*pw;tr=.30+.25*(1.-ve);ro=.72;h+=.00012*pw;if(uGlo.x==6.||uGlo.x==7.||uGlo.x==1.){em=ey*uGlo.z;ec=uC[6];}else if(uGlo.x==9.||uGlo.x==5.)em=hm*uGlo.z*.8;
  }else if(C==3){/* tooth */float s=st.x;col=mix(vec3(.55,.42,.27),vec3(.86,.81,.68),smoothstep(0.,.55,s));col=mix(col,vec3(.9,.9,.85),smoothstep(.7,1.,s)*.6);col*=.92+.16*fine;h=.0006*vn(vec3(st.y*20.,s*2.,1.));ro=.26;tr=.45;
  }else if(C==4){/* gum */col=mix(vec3(.30,.07,.07),uC[4]*.6,.25)*(1.+.35*med);h=.0012*fine;ro=.24;tr=.5;
  }else if(C==5){/* horn */float s=st.x;col=mix(uC[1]*.6,uC[4],smoothstep(.15,.95,s));col*=.8+.3*vn(vec3(st.y*18.,s*3.,2.))+.12*fine;h=.0011*bd(s*24.+.3*med,.6);col*=1.-.25*bd(s*24.+.3*med,.5);ro=.34;tr=.15;
@@ -89,7 +113,7 @@ void main(){vec3 P=vP,N=normalize(vN);float ao=vK.r;vec2 st=vK.gb;int C=vC;vec3 
  }else if(C==11){col=uC[4];float f=abs(vn(P*60.));col*=.8+.5*f;ro=.06;tr=.8;
  }else if(C==13){float v1=exp(-pow(abs(st.x-.5)/.03,2.)),v2=exp(-pow((abs(fract(st.y*9.-abs(st.x-.5)*3.)-.5)-.0)/.09,2.));col=mix(uC[0],uC[1],.5+.5*med);col=mix(col,uC[4],max(v1,v2*.6));col=mix(col,uC[3],smoothstep(.55,.9,fb(p0*1.7,3)+.35*st.y));h=.0016*max(v1,v2);tr=.7;ro=.42;
  }else{/* iron */float ru=smoothstep(-.05,.35,fb(p0*1.4,4)+.3*fine);col=mix(uC[4],vec3(.30,.125,.055)*(1.+.5*fine),ru);h=.0016*ru*(.5+fine);ro=.34+.5*ru;tr=0.;}
- /* light of its own */int G=int(uGlo.x);if(G>0&&(C==0||C==1||C==7||C==9||C==10||C==14)){float n=uGlo.y,g=0.;float bodyish=C==1||C==14?0.:1.;
+ /* light of its own */int G=int(uGlo.x);if(G>0&&(C==0||C==1||C==7||C==9||C==10||C==14||C==16)){float n=uGlo.y,g=0.;float bodyish=C==1||C==14?0.:1.;
   if(G==1){float x=st.x*n;float d=length(vec2((fract(x)-.5)/n*1.,(st.y-.46-.03*sin(st.x*5.))*.30));g=smoothstep(.0085,.0035,d)*step(.06,st.x)*step(st.x,.95)*bodyish;}/* a lit row down the side */
   else if(G==2){vec3 v=vo(P*n,.95);g=smoothstep(.13*(.4+v.z),.03,v.x)*(.4+.6*v.z);}/* stars */
   else if(G==3){vec3 v=vo(P*vec3(1.,1.,.4)*n,.5);g=smoothstep(.25,.08,v.x)*smoothstep(.34,.16,st.y)*bodyish;}/* a lit belly */
@@ -109,7 +133,7 @@ export const LAY_FRAG = /*glsl*/`precision highp float;layout(location=0) out ve
 void main(){ivec2 m=textureSize(a,0)-1,p=ivec2(gl_FragCoord.xy);vec4 C=texelFetch(k,p,0);if(C.a<.5){bool hit=false;for(int q=1;q<9&&!hit;q++)for(int i=0;i<8;i++){vec2 d=vec2(cos(float(i)*.7854),sin(float(i)*.7854));ivec2 t=clamp(p+ivec2(round(d*float(q))),ivec2(0),m);vec4 e=texelFetch(k,t,0);if(e.a>.5){p=t;C=e;hit=true;break;}}if(!hit){o0=vec4(.3,.3,.3,0.);o1=vec4(.5,.5,.5,.2);return;}}
  vec4 L=texelFetch(k,clamp(p-ivec2(1,0),ivec2(0),m),0),R=texelFetch(k,clamp(p+ivec2(1,0),ivec2(0),m),0),D=texelFetch(k,clamp(p-ivec2(0,1),ivec2(0),m),0),U=texelFetch(k,clamp(p+ivec2(0,1),ivec2(0),m),0);
  float gx=((R.a>.5?R.r:C.r)-(L.a>.5?L.r:C.r))/max(1.,step(.5,R.a)+step(.5,L.a)),gy=((U.a>.5?U.r:C.r)-(D.a>.5?D.r:C.r))/max(1.,step(.5,U.a)+step(.5,D.a));vec2 g=-vec2(gx/C.g,gy/C.b)*uB;float l=length(g);g*=min(1.,1.5/max(l,1e-5));vec3 n=normalize(vec3(g,1.));vec4 q=texelFetch(b,p,0);o0=texelFetch(a,p,0);o1=vec4(n.xy*.5+.5,q.r,q.g);}`;
-export const PATS = ['', 'spot', 'rosette', 'band', 'line', 'net', 'marble', 'mackerel', 'eyes', 'tiger', 'maze', 'freckle', 'fade', 'gingham', 'lace', 'china', 'wood', 'patch', 'stitch', 'news', 'saddle', 'ring', 'streak', 'barber'];
-export const RELS = ['', 'scale', 'shagreen', 'wart', 'wrinkle', 'plate', 'knit', 'quilt', 'barnacle', 'rib', 'glaze', 'grain', 'bead'];
+export const PATS = ['', 'spot', 'rosette', 'band', 'line', 'net', 'marble', 'mackerel', 'eyes', 'tiger', 'maze', 'freckle', 'fade', 'gingham', 'lace', 'china', 'wood', 'patch', 'stitch', 'news', 'saddle', 'ring', 'streak', 'barber', 'damask', 'chevron', 'tartan', 'dice', 'moire', 'crackle', 'drip', 'tort'];
+export const RELS = ['', 'scale', 'shagreen', 'wart', 'wrinkle', 'plate', 'knit', 'quilt', 'barnacle', 'rib', 'glaze', 'grain', 'bead', 'fur', 'wax', 'facet', 'plume', 'crumple'];
 export const GLOWS = ['', 'row', 'stars', 'belly', 'veins', 'hem', 'marks', 'rings', 'lines', 'tips', 'marks2', 'rays', 'windows'];
 export const PUPILS = ['round', 'slot', 'slit', 'wave', 'square', 'ring', 'star'];

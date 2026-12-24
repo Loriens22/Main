@@ -1,0 +1,26 @@
+"""CLOCK: walks at one speed and is never late. A dial for a face, two hands that know something, a pendulum behind for a tail; bells for ears, a cuckoo that is not a cuckoo. Mantel, carriage, alarm, or cuckoo."""
+from dry import *
+b=Dry('clock','clock',len=1.9,mouth=[.30,-.20],axis='z',frame='case',legs=4,bare=['bell','finial','lamp','bird'])
+b.bone('root',(0,0,0),(0,0,.4)); stz=lambda v:np.stack([np.clip((.80-v[...,2])/1.4,0,1),np.clip(.5+v[...,0]*.8,0,1)],-1).reshape(-1,2)
+bx=lambda x,y,z,c,h,r:np.maximum.reduce([np.abs(x-c[0])-h[0]+r,np.abs(y-c[1])-h[1]+r,np.abs(z-c[2])-h[2]+r]) if 0 else (lambda qx,qy,qz:np.sqrt(np.maximum(qx,0)**2+np.maximum(qy,0)**2+np.maximum(qz,0)**2)+np.minimum(np.maximum(np.maximum(qx,qy),qz),0)-r)(np.abs(x-c[0])-h[0]+r,np.abs(y-c[1])-h[1]+r,np.abs(z-c[2])-h[2]+r)
+def case(v,f,hi,cls='shell'): b.sculpt(f'case@{v}:{cls}',f,(-.68,-.36,-.52),(.68,.40,hi),.0145,8000,True,w='root',st=stz); own(b,len(b.parts)-1)
+dish=lambda x,y,z,zc,r:np.maximum(np.hypot(x,z-zc)-r,np.abs(y-.30)-.075)
+rm=lambda x,y,z,zc,r,y0:np.hypot(np.hypot(x,z-zc)-r,y-y0)-.026
+case('a',lambda x,y,z:smin(smax(smin(smax(smin(bx(x,y,z,(0,0,-.02),(.44,.23,.34),.03),np.maximum(np.hypot(x,z-.20)-.44,np.abs(y)-.23),.03),-dish(x,y,z,.16,.33),.01),bx(x,y,z,(0,0,-.38),(.56,.29,.055),.02),.02),-9,.01),rm(x,y,z,.16,.34,.235),.012),.72)
+case('b',lambda x,y,z:smin(smax(smin(bx(x,y,z,(0,0,.06),(.34,.26,.44),.02),np.minimum(bx(x,y,z,(0,0,-.40),(.42,.32,.05),.02),bx(x,y,z,(0,0,.52),(.42,.32,.05),.02)),.02),-dish(x,y,z,.16,.27),.01),rm(x,y,z,.16,.28,.26),.012),.66)
+case('c',lambda x,y,z:smin(smax(np.maximum(np.hypot(x,z-.12)-.46,np.abs(y)-.22)-.02,-dish(x,y,z,.12,.38),.012),rm(x,y,z,.12,.40,.235),.015),.66)
+case('d',lambda x,y,z:smin(smax(smin(bx(x,y,z,(0,0,.0),(.36,.22,.40),.02),smax(np.abs(x)*.70+(z-.80)*.72,np.abs(y)-.33,.02),.03) if 1 else 0,-dish(x,y,z,.10,.26),.01),rm(x,y,z,.10,.27,.235),.012),.86)
+# the face
+b.at=A(0,.23,.14); b.tube('face:cloth',np.array([(0,.215,.145),(0,.232,.145)]),np.array([.345,.34]),48,'root',1.); n0=len(b.parts)
+for i in range(12): a=i/12*2*pi; R_=.265; b.tube('face:iron',np.array([(math.sin(a)*(R_-.035),.240,.145+math.cos(a)*(R_-.035)),(math.sin(a)*(R_+.025),.240,.145+math.cos(a)*(R_+.025))]),.009 if i%3 else .016,5,'root',.2)
+b.bone('hourh',(0,.250,.145),(0,.250,.32),'root'); b.bone('minh',(0,.262,.145),(0,.262,.40),'root'); hd=lambda n,y,L,w:b.sheet('hand:iron',np.array([[(x*w*np.interp(q,[0,.15,.62,.74,.86,1],[.6,.5,.35,1.4,.8,.05]),y,.145-.05+(L+.05)*q) for x in np.linspace(-1,1,5)] for q in np.linspace(0,1,14)]),.008,n,.3); hd('hourh',.250,.17,.026); hd('minh',.262,.26,.018); b.ball('hand:gem',(0,.268,.145),.022,10,6,'root',.2); b.at=None; b.grow(['hourh','minh'],(0,.23,.14),'hand'); n0=len(b.parts)
+b.at=A(.13,.23,.22); eye(b,(.130,.250,.235),.060,(.10,1,.02),'root',.28,22,13); b.at=None
+for i,y in enumerate((.17,-.17)): p=A(.32,y,-.36); limb(b,'leg:shell',f'leg_{i}_R',[p,p+A(.10,.01,-.04),p+A(.15,.02,-.20),p+A(.12,.03,-.36)],(.055,.060,.042,.030),'root','leg',k=10,cuff=.15); b.at=p; b.ball('leg:shell',tuple(p+A(.12,.045,-.365)),.052,12,8,f'leg_{i}_R_02',.4,sq=(1,1.3,.7)); [b.spike('leg:horn',tuple(p+A(.12+(j-1)*.03,.08,-.37)),tuple(p+A(.12+(j-1)*.045,.15,-.395)),.015,(0,0,.01),6,4,f'leg_{i}_R_02',.2) for j in range(3)]; b.at=None
+b.at=A(.24,0,.58); b.sculpt('bell@a:iron',lambda x,y,z:np.maximum(np.abs(ell(x,y,z,(.25,0,.60),(.17,.17,.15)))-.014,-(z-.60)),(.0,-.25,.55),(.5,.25,.82),.0125,900,w='root'); b.ball('bell@a:iron',(.25,0,.77),.028,8,6,'root',.2); b.tube('bell@a:iron',np.array([(.20,0,.44),(.25,0,.62)]),.018,7,'root',.2); b.at=None
+b.at=A(.30,0,.50); b.spike('finial@a:horn',(.31,.0,.48),(.33,0,.80),.040,(0,0,0),10,9,'root',.4); b.ball('finial@a:gem',(.33,0,.80),.036,10,7,'root',.3); b.at=None; lr(b,n0)
+b.chain('tl',[(0,-.24,-.05),(0,-.40,-.30),(0,-.50,-.60),(0,-.52,-.90)],'root'); w=b.along('tl'); b.at=A(0,-.24,-.05); P=path([(0,-.22,-.02),(0,-.40,-.30),(0,-.50,-.60),(0,-.50,-.70)],16); b.tube('tail@a:iron',P,.014,7,w,.4); b.ball('tail@a:iron',(0,-.505,-.76),.105,18,11,'tl_02',.6,sq=(1,.35,1)); 
+for q in range(3): X=path([((q-1)*.10,-.22,-.05),((q-1)*.13,-.36,-.26),((q-1)*.14,-.42,-.40-.10*q)],12); b.tube('tail@b:iron',X,.009,6,w,.3); b.sculpt('tail@b:shell',lambda x,y,z,X=X:ell(x,y,z,tuple(X[-1]-A(0,0,.10)),(.045,.045,.11)),tuple(X[-1]-A(.08,.08,.24)),tuple(X[-1]+A(.08,.08,.04)),.0115,260,w='tl_02')
+b.at=None; auto(b,{'tl':'tail'}); b.at=A(0,.2,-.2); b.tube('mouth:gum',path([(-.09,.24,-.255),(0,.255,-.275),(.09,.24,-.255)],9),.016,7,'root',.3); [b.spike('mouth:tooth',(x,.25,-.262-.01*(1-abs(x)*10)),(x,.262,-.315),.014,(0,0,0),5,4,'root',.2) for x in np.linspace(-.075,.075,7)]; b.at=None
+b.bone('bird',(0,.10,.56),(0,.34,.60),'root'); b.at=A(0,.10,.58); b.sculpt('bird@a:skin',lambda x,y,z:smin(ell(x,y,z,(0,.22,.62),(.060,.10,.062)),ell(x,y,z,(0,.31,.68),(.045,.05,.045)),.02),(-.14,.05,.5),(.14,.45,.78),.0095,700,True,w='bird'); b.spike('bird@a:horn',(0,.345,.68),(0,.43,.665),.018,(0,0,.01),6,4,'bird',.2); [b.ball('bird@a:eye',(s*.034,.335,.695),.013,8,6,'bird',.2,ax=(s,.4,.2)) for s in(1,-1)]; b.at=None; b.grow('bird',(0,.10,.58),'bird')
+for i in range(12): a=i/12*2*pi; b.ball('lamp@a:lamp',(math.sin(a)*.385,.235,.145+math.cos(a)*.385),.018,8,5,'root',.25); own(b,len(b.parts)-1)
+b.meta['foot']=-.74; b.breed(ao=.3)

@@ -4,6 +4,12 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { G, profile, settings } from './globals';
 const base = import.meta.env.BASE_URL;
 export const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder as any);
+/** a model by its name. The published ones are packed once more (tools/slim.mjs); the first two bytes tell */
+export async function glb(name: string) {
+  const r = await fetch(`${base}models/${name}.glb`); if (!r.ok) throw new Error(`${name}.glb ${r.status}`); let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2);
+  if (h[0] === 0x1f && h[1] === 0x8b) { if (typeof DecompressionStream !== 'undefined') b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); else { const { gunzipSync } = await import('three/examples/jsm/libs/fflate.module.js'); const u = gunzipSync(new Uint8Array(b)); b = u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer; } }
+  return gl.parseAsync(b, `${base}models/`);
+}
 const tl = new THREE.TextureLoader();
 export const load = { total: 0, done: 0, on: (_: number) => { } };
 export const track = <T>(p: Promise<T>) => { load.total++; return p.finally(() => { load.done++; load.on(load.done / load.total); }); };
@@ -167,7 +173,7 @@ const models = new Map<string, Promise<THREE.Group>>();
 export interface Model { root: THREE.Group; nodes: Record<string, THREE.Object3D>; cols: THREE.Mesh[]; groups: Record<string, { value: number }>; /** collision shape of each moving part, by the part's name */ shapes: Record<string, THREE.Mesh>; /** where the collision meshes hang, if not under `root` */ home?: THREE.Object3D; }
 /** loads GLB, binds materials by name, splits collision meshes out */
 export async function model(name: string, o: { groupOf?: (n: string) => string | null; wind?: (n: string) => number; shadow?: boolean; remap?: (n: string) => string; probe?: (n: string) => Probe | null | undefined; wire?: (n: string, mat: string) => number | undefined; /** parts that outdoor lamps must not reach */ /** rooms that keep the sun out themselves */ casts?: RegExp; indoor?: (n: string) => boolean } = {}): Promise<Model> {
-  if (!models.has(name)) models.set(name, track(again(() => gl.loadAsync(`${base}models/${name}.glb`)).then(g => g.scene as unknown as THREE.Group).catch(e => { models.delete(name); throw e; })));
+  if (!models.has(name)) models.set(name, track(again(() => glb(name)).then(g => g.scene as unknown as THREE.Group).catch(e => { models.delete(name); throw e; })));
   const root = (await models.get(name)!).clone(true); const nodes: Record<string, THREE.Object3D> = {}, cols: THREE.Mesh[] = [], groups: Record<string, { value: number }> = {}, shapes: Record<string, THREE.Mesh> = {};
   root.updateMatrixWorld(true);
   root.traverse(n => {

@@ -27,7 +27,7 @@ export function terse(line: string, plan: string, n: number): Kind {
 /** where the light has gone */
 export const DEEP = new Set([5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 21, 22, 23, 24]);
 /** some parts go together */
-const TIE: Record<string, Record<string, string>> = { star: { foot: 'arm' } };
+const TIE: Record<string, Record<string, string>> = { star: { foot: 'arm' }, lantern: { rim: 'shade', eye: 'shade' } };
 /** what no line should be able to have by accident */
 const KEEP = new Set(['hat', 'garden', 'lodger', 'top', 'quill', 'mouth', 'float2', 'crack', 'jaw', 'pouch', 'square', 'saw', 'hammer', 'spine', 'lid', 'key', 'bag', 'shell', 'form', 'back', 'horn', 'stalk', 'claw']);
 /** fills in proportions and parts from the seed of a species */

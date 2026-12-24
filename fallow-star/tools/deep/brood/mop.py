@@ -1,0 +1,20 @@
+"""MOP: hair, and presumably a dog. Strands to the floor all round, a nose at one end, a handle at the other; ringlets, dreadlocks or a fringe. It has cleaned that corner and would like you to notice."""
+from dry import *
+b=Dry('mop','run',len=2.2,mouth=[.98,-.06],legs=4,bare=['bow','lamp','horn'],tails='tail')
+T=[(.98,.045,.045,.045,.02),(.90,.080,.075,.070,.03),(.76,.120,.115,.100,.07),(.60,.150,.160,.130,.10),(.44,.160,.17,.15,.08),(.22,.215,.20,.19,.04),(-.10,.235,.20,.20,.03),(-.42,.225,.20,.19,.03),(-.66,.150,.15,.15,.03),(-.78,.04,.05,.05,.04)]
+o=fish(b,T,2.1,jaw=dict(y=.74,z=-.0,ang=.26,zm=lambda y:-.005,wall=.02,deep=.035,tongue=(0,.86,-.02,.03,.08,.012)),neck=(.46,.56),root=.20,nsp=3,h=.0145,tris=4200); n0=len(b.parts); b.ball('nose:gum',(0,.985,.045),.040,14,9,'head',.5,sq=(1.2,.8,.9)); n0=len(b.parts); eye(b,(.080,.76,.155),.034,(.6,.8,.3),'head',.2,16,10)
+quad(b,{'leg_0_R':([(.14,.30,-.08),(.16,.24,-.24),(.15,.32,-.40),(.155,.36,-.50)],(.075,.055,.045,.050),'root'),'leg_1_R':([(.15,-.44,-.08),(.18,-.34,-.24),(.17,-.52,-.40),(.175,-.46,-.50)],(.085,.060,.045,.050),'spine_01')},part='leg',k=9); lr(b,n0)
+gd=lambda q:np.clip((q[:,2]+.50),.12,.80)
+b.fur('coat@a:fur',0,3000,lambda q:gd(q)*.98,.0125,lay=(0,-.25,-1),stand=.18,where=lambda c:np.clip((.62-c[:,1])/.1,0,1),clump=.30,wild=.18,curl=.18,seg=3,sag=.10) if 0 else None
+def locks(v,n,L,r,wig,k=6,m=10,rings=0.,cls='hair',seed=1,where=None,lay=(0,-.2,-1),out=.35):
+    p=b.parts[0]; rg=np.random.default_rng(seed); vv,f,nn,sv=p['v'],p['f'],p['n'],p['st']; a=vv[f]; ar=np.linalg.norm(np.cross(a[:,1]-a[:,0],a[:,2]-a[:,0]),axis=1); c=a.mean(1); ar=ar*np.clip(where(c),0,1); 
+    for i in rg.choice(len(f),n,p=ar/ar.sum()):
+        X=c[i]; N=unit(nn[f[i]].sum(0)); l=L(X)*(.86+.22*rg.random()); D=unit(A(*lay)+N*.25); t=np.linspace(0,1,m); ph=rg.uniform(0,6); e=unit(np.cross(D,N)+1e-6); P=X-N*.01+N[None]*(out*l*.32*np.sin(np.minimum(1,t*1.5)*pi/2))[:,None]+D[None]*(l*t)[:,None]+e[None]*(wig*np.sin(t*11+ph)*t)[:,None]+N[None]*(wig*np.cos(t*11+ph)*t)[:,None]; P[:,2]=np.maximum(P[:,2],-.535+.01*rg.random()); b.at=X; q=b.tube(f'coat@{v}:{cls}',P,r*(1-.55*t**3)*(1+rings*np.abs(np.sin(t*m*1.3))),k,None,.22); W=b.matrix({**p,'v':np.repeat(X[None],1,0)})[0] if 0 else None; q['w']={kk:np.full(len(q['v']),float(a_[0])) for kk,a_ in o.w(X[None]).items()} ; b.at=None
+wh=lambda c:np.clip((.60-c[:,1])/.08,0,1)*(c[:,2]>-.10)
+locks('a',300,lambda X:min(.62,X[2]+.53),.017,.010,5,8,0.,'hair',1,wh); locks('b',150,lambda X:min(.62,X[2]+.53),.030,.006,7,12,.28,'cloth',2,wh); locks('c',220,lambda X:min(.36,X[2]+.50),.014,.045,5,16,0.,'hair',3,wh,out=.5)
+b.fur('face:fur',0,700,lambda q:np.interp(q[:,1],[.5,.75,.95],[.26,.16,.05]),.0095,lay=(0,-.3,-1),stand=.35,where=lambda c:((c[:,1]>.52)&(c[:,1]<.93)).astype(float),clump=.3); locks('a',70,lambda X:.34,.013,.010,5,8,0.,'hair',5,lambda c:((c[:,1]>.50)&(c[:,1]<.72)&(c[:,2]>.12)).astype(float),(0,.35,-1),.9)
+b.chain('taila',[(0,-.74,.08),(0,-.82,.42),(0,-.92,.86),(0,-1.02,1.30)],'spine_02'); b.at=A(0,-.74,.06); w=b.along('taila'); b.tube('tail@a:horn',path([(0,-.72,.04),(0,-.82,.42),(0,-.92,.86),(0,-1.02,1.30)],20),np.linspace(.040,.032,20),10,w,.5); b.ball('tail@a:gem',(0,-1.03,1.33),.050,12,8,w,.3)
+b.chain('tailb',[(0,-.74,.08),(0,-.98,.26),(0,-1.18,.24),(0,-1.36,.08)],'spine_02'); P=path([(0,-.74,.08),(0,-.98,.26),(0,-1.18,.24),(0,-1.36,.08)],16); q=b.tube('tail@b:skin',P,np.linspace(.040,.018,16),8,b.along('tailb'),.4); b.fur('tail@b:fur',len(b.parts)-1,560,.30,.012,lay=(0,-.6,-1),stand=.2,clump=.3); b.at=None; auto(b,{'taila':'tail','tailb':'tail'})
+b.at=A(0,.62,.27); [leaves(b,'bow@a:cloth',[(s*.02,.62,.27)],'head',4,.24,3+s,(.3,.2,.3),(s*1.,0,.2),.55) for s in(1,-1)]; b.ball('bow@a:cloth',(0,.62,.28),.034,10,7,'head',.3); b.at=None
+for s in(1,-1): b.at=A(s*.06,.62,.24); b.tube('horn@a:horn',path([(s*.06,.62,.22),(s*.16,.56,.36),(s*.28,.62,.40),(s*.32,.74,.34)],16),np.linspace(.036,.008,16)*(1+.10*np.abs(np.sin(np.arange(16)*1.4))),9,'head',.5); b.at=None; b.ball('lamp@a:lamp',(s*.075,.76,.155),.040,12,8,'head',.3)
+b.meta['foot']=-.54; b.breed(ao=.2)

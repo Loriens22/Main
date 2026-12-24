@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clone as cloneSkin } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { again, decal, gl, tex, track } from '../core/assets';
+import { again, decal, glb, tex, track } from '../core/assets';
 import { deepen as deepen0, W, type DeepOpt } from './medium';
 const base = import.meta.env.BASE_URL, cache = new Map<string, Promise<THREE.Group>>(), mats = new Map<string, THREE.Material>();
 export const deepScreens = new Map<string, THREE.Texture>();
@@ -23,7 +23,7 @@ export function deepMat(name: string, ao = true, /** something that also moves t
 }
 export const dropMats = (id: string) => mats.forEach((m, k) => { if (k.endsWith('|' + id)) { m.dispose(); mats.delete(k); } });
 export function deepScreen(name: string, t: THREE.Texture) { deepScreens.set(name, t); mats.forEach(m => { if (m.name === name) { (m as THREE.MeshStandardMaterial).emissiveMap = t; m.needsUpdate = true; } }); }
-export const raw = (name: string) => { if (!cache.has(name)) cache.set(name, track(again(() => gl.loadAsync(`${base}models/${name}.glb`)).then(g => { const r = g.scene as unknown as THREE.Group; r.userData.clips = g.animations; return r; }).catch(e => { cache.delete(name); throw e; }))); return cache.get(name)!; };
+export const raw = (name: string) => { if (!cache.has(name)) cache.set(name, track(again(() => glb(name)).then(g => { const r = g.scene as unknown as THREE.Group; r.userData.clips = g.animations; return r; }).catch(e => { cache.delete(name); throw e; }))); return cache.get(name)!; };
 export interface Kit { root: THREE.Group; n: Record<string, THREE.Object3D>; }
 /** loads a hard model (vehicles, landmarks) and gives it deep materials */
 export async function deepModel(name: string, remap: (n: string) => string = n => n): Promise<Kit> {
