@@ -8,10 +8,12 @@ reset(); GY='hull#8d8a80'; BK='hull#23262a'; WH='hull#e6e1d2'; DK='darkmetal'; S
 H=Part('HULL')
 sg=lambda v,e:math.copysign(abs(v)**e,v)
 def sec(y,hw,z0,z1,e,a,o=0): zc,hh=(z0+z1)/2,(z1-z0)/2; return((hw+o)*sg(math.cos(a),2/e),y,zc+(hh+o)*sg(math.sin(a),2/e))
-def body(p,S,m,a0=0,a1=2*pi,nu=48,nv=None,o=0,uvt=None):
+def body(p,S,m,a0=0,a1=2*pi,nu=48,nv=None,o=0,uvt=None,y0=None,y1=None):
     """a skin through cross-sections (y, half width, bottom, top, squareness), smoothly joined"""
     Y=np.array([s[0] for s in S]); C=[np.array([s[i] for s in S]) for i in range(1,5)]; n=nv or (len(S)-1)*5
     t=np.linspace(0,1,len(S)); from scipy.interpolate import PchipInterpolator as Pc; F=[Pc(t,Y)]+[Pc(t,c) for c in C]; full=abs(a1-a0-2*pi)<1e-6
+    if y0 is not None: # only the stretch between two frames
+        q=np.linspace(0,1,2001); yy=F[0](q); ta,tb=np.interp([y0,y1],yy,q) if yy[-1]>yy[0] else (0,1); F=[(lambda v,f=f:f(ta+(tb-ta)*v)) for f in F]
     p.grid(lambda u,v:sec(float(F[0](v)),float(F[1](v)),float(F[2](v)),float(F[3](v)),float(F[4](v)),a0+(a1-a0)*u,o),nu,n,m,closed_u=full,flip=True)
 def cap(p,s,m,o=0,back=False,k=5):
     p.grid(lambda u,v:(lambda q:((q[0])*(v),q[1]+(.05*(1-v**3))*(-1 if back else 1),(s[2]+s[3])/2+(q[2]-(s[2]+s[3])/2)*v))(sec(*s,2*pi*u,o)),48,k,m,closed_u=True,flip=not back)
@@ -49,20 +51,34 @@ for s in(-1,1):
         H.grid(lambda u,v:q(u,v,.0),(len(A)-1)*2,5,GY,flip=s>0); H.grid(lambda u,v:q(u,v,-.022),(len(A)-1)*2,5,BK,flip=s<0); H.tube([(s*1.425,a,b-.04) for a,b in A],.024,RB,8); [H.cyl((s*1.18,a*.5+c*.5,(b+d)/2+.006),.016,.02,ST,6) for (a,b),(c,d) in zip(A[1:-1:2],A[2::2])]
     H.box((s*1.10,.875,.50),(.36,.34,.035),'grate',.008); H.box((s*1.10,-.875,.50),(.36,.34,.035),'grate',.008); H.tube([(s*1.00,-.55,-.12),(s*1.20,-.55,-.22),(s*1.20,.55,-.22),(s*1.00,.55,-.12)],.032,YE,10,smoothn=3)
 # ---- lower cabin and doors
-cb=[(-1.06,.90,.40,.94,7),(-.5,.95,.40,.96,7),(.4,.95,.40,.96,7),(1.06,.90,.40,.92,7)]; body(H,cb,GY,.752*pi,2.248*pi,48,12); cap(H,cb[0],GY,back=True)
+cb=[(-1.06,.90,.40,.94,7),(-.5,.95,.40,.96,7),(.4,.95,.40,.96,7),(1.06,.90,.40,.92,7)]; YA,YB=-.235,.862; AD=pi+.435 # the pilot's door is cut out of the left side and hung on its own hinges
+body(H,cb,GY,.752*pi,2.248*pi,48,5,y0=-1.06,y1=YA); body(H,cb,GY,AD,2.248*pi,36,8,y0=YA,y1=YB); body(H,cb,GY,.752*pi,2.248*pi,48,3,y0=YB,y1=1.06); cap(H,cb[0],GY,back=True)
+HG=V((-.957,.872,.70)); D=Part('A_door',origin=tuple(HG))
+with D.at(-HG.x,-HG.y,-HG.z):
+    body(D,cb,GY,.752*pi,AD,16,10,o=.003,y0=YA+.012,y1=YB-.012); D.box((-.885,.31,.79),(.05,1.05,.30),'cabin#6b6a5e',.02,2); D.box((-.92,.31,.475),(.07,1.06,.03),DK,.006); D.box((-.915,YA+.02,.70),(.06,.03,.46),DK,.006); D.box((-.915,YB-.03,.70),(.06,.03,.44),DK,.006)
+    D.box((-.855,.30,.72),(.05,.62,.10),'ribfab#6a3f2c',.02,2); D.tube([(-.83,.05,.80),(-.79,.08,.86),(-.79,.40,.86),(-.83,.43,.80)],.013,DK,8,smoothn=4); D.box((-.965,-.10,.80),(.035,.16,.035),DK,.012,2); D.box((-.955,-.10,.80),(.02,.22,.09),BK,.01,2); D.tube([(-.858,.62,.84),(-.835,.62,.84),(-.828,.62,.79),(-.835,.62,.74)],.009,ST,8,smoothn=3)
+    A0,A1,B0,B1=[V(q) for q in((-.868,.93,.945),(-.752,.612,1.585),(-.918,-.185,.955),(-.786,-.170,1.585))]; D.tube([A0,A1,B1,B0],.017,BK,8,smoothn=0); D.tube([A0,(-.925,.40,.957),B0],.020,RB,8)
+for q in((-.957,.872,.55),(-.957,.872,.80)): H.box((q[0]+.03,q[1]+.03,q[2]),(.07,.06,.05),DK,.008)
+[H.box(c,d,'cabin#6b6a5e',.008) for c,d in (((-.885,YA-.012,.70),(.09,.02,.50)),((-.885,YB+.012,.70),(.09,.02,.50)),((-.885,.31,.452),(.09,1.09,.02)))] # the frame it shuts against
 for s in(-1,1):
-    H.tube([(s*.955,.86,.93),(s*.957,.86,.46),(s*.957,-.24,.46),(s*.955,-.24,.93)],.012,RB,6,smoothn=0); H.box((s*.965,-.10,.80),(.035,.16,.035),DK,.012,2); H.box((s*.955,-.10,.80),(.02,.22,.09),BK,.01,2); [H.cyl((s*.97,.89,z),.026,.10,DK,10) for z in(.55,.80)]
+    H.tube([(s*.955,.86,.93),(s*.957,.86,.46),(s*.957,-.24,.46),(s*.955,-.24,.93)],.012 if s>0 else .006,RB,6,smoothn=0)
+    if s>0: H.box((s*.965,-.10,.80),(.035,.16,.035),DK,.012,2); H.box((s*.955,-.10,.80),(.02,.22,.09),BK,.01,2)
+    [H.cyl((s*.97,.89,z),.026,.10,DK,10) for z in(.55,.80)]
     n=Part('DECAL_BADGER_'+('l' if s<0 else 'r')); n.grid(lambda u,v:(s*(.957),.31+((u-.5)*.82)*s,.52+.155*v),2,1,'DECAL_BADGER',uvfn=lambda u,v:(u,v),flip=s<0)
     # ears: two round mirrors
     H.tube([(s*.86,.98,.95),(s*1.12,1.05,1.12),(s*1.16,1.04,1.22)],.016,DK,8,smoothn=4); H.lathe([(0,-.035),(.085,-.03),(.115,0),(.115,.02),(.10,.025)],BK,24,'y',(s*1.18,1.03,1.28),cap=False); H.lathe([(0,.02),(.10,.02)],'PLAIN_dfe6e8_.05_1',24,'y',(s*1.18,.985,1.28),rot=(0,0,pi),cap=False)
 # ---- glass house: pillars, roof, cage
 P={s:dict(a0=(s*.86,1.02,.93),a1=(s*.74,.66,1.62),b0=(s*.92,-.24,.95),b1=(s*.78,-.22,1.66),c0=(s*.88,-1.02,.93),c1=(s*.76,-.90,1.62)) for s in(-1,1)}
-for s in(-1,1): q=P[s]; H.tube([q['a0'],q['a1']],.040,BK,10); H.tube([q['b0'],q['b1']],.036,BK,10); H.tube([q['c0'],q['c1']],.042,BK,10); H.tube([q['a0'],(s*.93,.40,.955),q['b0'],(s*.93,-.64,.955),q['c0']],.026,RB,8)
+for s in(-1,1): q=P[s]; H.tube([q['a0'],q['a1']],.040,BK,10); H.tube([q['b0'],q['b1']],.036,BK,10); H.tube([q['c0'],q['c1']],.042,BK,10); H.tube(([q['a0'],(s*.93,.40,.955)] if s>0 else [])+[q['b0'],(s*.93,-.64,.955),q['c0']],.026,RB,8)
 H.tube([P[-1]['a0'],(0,1.10,.93),P[1]['a0']],.030,RB,8,smoothn=4); H.tube([P[-1]['c0'],P[1]['c0']],.030,RB,8)
 rf=[(-.98,.70,1.56,1.66,4),(-.88,.78,1.56,1.70,4.5),(-.2,.80,1.57,1.735,4.5),(.5,.77,1.57,1.715,4.5),(.70,.70,1.56,1.66,4)]; body(H,rf,WH); cap(H,rf[0],WH,back=True); cap(H,rf[-1],WH); [body(H,rf,BK,pi/2+s*.5-.17,pi/2+s*.5+.17,6,20,.006) for s in(-1,1)] # stripes run on over the roof
 G=Part('GLASS_dome')
 def pane(a,b,c,d,o,flip=False): A,B,C_,D=[V(p) for p in(a,b,c,d)]; O=V(o); G.grid(lambda u,v:tuple((A*(1-u)+B*u)*(1-v)+(D*(1-u)+C_*u)*v+O*(4*u*(1-u))),8,4,'GLASS_clear',flip=flip)
-for s in(-1,1): q=P[s]; pane((0,1.085,.94),q['a0'],q['a1'],(0,.70,1.60),(0,.012,0),s<0); pane(q['a0'],q['b0'],q['b1'],q['a1'],(s*.012,0,0),s>0); pane(q['b0'],q['c0'],q['c1'],q['b1'],(s*.012,0,0),s>0)
+for s in(-1,1):
+    q=P[s]; pane((0,1.085,.94),q['a0'],q['a1'],(0,.70,1.60),(0,.012,0),s<0)
+    if s>0: pane(q['a0'],q['b0'],q['b1'],q['a1'],(s*.012,0,0),s>0)
+    else: G2=Part('GLASS_door',origin=tuple(HG)); O_=HG; q2=[V(v)-HG for v in((-.868,.93,.945),(-.918,-.185,.955),(-.786,-.170,1.585),(-.752,.612,1.585))]; G2.grid(lambda u,v:tuple((q2[0]*(1-u)+q2[1]*u)*(1-v)+(q2[3]*(1-u)+q2[2]*u)*v+V((-.012*4*u*(1-u),0,0))),8,4,'GLASS_clear')
+    pane(q['b0'],q['c0'],q['c1'],q['b1'],(s*.012,0,0),s>0)
 pane(P[-1]['c0'],P[1]['c0'],P[1]['c1'],P[-1]['c1'],(0,-.015,0),True)
 for s in(-1,1): # wipers
     H.tube([(s*.40,1.115,.945),(s*.22,1.085,1.00)],.008,DK,6); H.box((s*.22,1.078,1.006),(.50,.016,.018),RB,.003,1,rot=(0,s*.10,0)); H.cyl((s*.40,1.11,.94),.022,.05,DK,10,rot=(-.5,0,0))
@@ -123,7 +139,7 @@ def belly(f,m): f.box((0,0,-.45),(1.3,3.7,.06),m,.02,2); f.box((0,2.10,-.26),(1.
 for i,(m,fs) in enumerate(((ST,(bull,)),(CP,(bull,cage)),(WH,(bull,cage,plates)),(RD,(bull,cage,plates,belly)))):
     f=Part(f'U_frame{i+2}'); [g(f,m) for g in fs]
 # ---- inside
-I=Part('CABIN'); I.box((0,0,.636),(1.7,2.0,.03),'rubberfloor',.01); I.box((0,-.98,.80),(1.7,.04,.30),'cabin#6b6a5e',.01); I.grid(lambda u,v:(.86*(1-2*u),-.98+1.9*v,1.555+.04*math.sin(pi*u)),6,8,'cabin#8f8a7c'); [I.box((s*.885,0,.79),(.05,1.96,.31),'cabin#6b6a5e',.02,2) for s in(-1,1)]; [I.box((s*.855,.30,.72),(.05,.62,.10),'ribfab#6a3f2c',.02,2) for s in(-1,1)]; [I.tube([(s*.83,.05,.80),(s*.79,.08,.86),(s*.79,.40,.86),(s*.83,.43,.80)],.013,DK,8,smoothn=4) for s in(-1,1)]
+I=Part('CABIN'); I.box((0,0,.636),(1.7,2.0,.03),'rubberfloor',.01); I.box((0,-.98,.80),(1.7,.04,.30),'cabin#6b6a5e',.01); I.grid(lambda u,v:(float(np.interp(v,[0,.1,.5,.9,1],[.69,.76,.785,.755,.68]))*(1-2*u),-.95+1.64*v,1.566+.03*math.sin(pi*u)),8,10,'cabin#8f8a7c'); I.box((.885,0,.79),(.05,1.96,.31),'cabin#6b6a5e',.02,2); I.box((-.885,-.615,.79),(.05,.73,.31),'cabin#6b6a5e',.02,2); I.box((-.885,.93,.79),(.05,.10,.31),'cabin#6b6a5e',.01); I.box((.855,.30,.72),(.05,.62,.10),'ribfab#6a3f2c',.02,2); I.tube([(.83,.05,.80),(.79,.08,.86),(.79,.40,.86),(.83,.43,.80)],.013,DK,8,smoothn=4)
 for x in(-.40,.40):
     with I.at(x,-.36,.72): I.box((0,.02,0),(.50,.52,.15),'ribfab#6a3f2c',.05,3); I.box((0,-.27,.36),(.48,.14,.66),'ribfab#6a3f2c',.05,3,rot=(.17,0,0)); I.box((0,-.385,.80),(.28,.10,.18),'ribfab#6a3f2c',.04,3); [I.tube([(s*.14,-.18,.66),(s*.15,-.10,.40),(s*.17,-.06,.10)],.018,'canvas#4a4a42',6,smoothn=4) for s in(-1,1)]
 with I.at(0,.86,.90): # dashboard: a plank of it, then dials
@@ -132,7 +148,7 @@ with I.at(0,.86,.90): # dashboard: a plank of it, then dials
     [I.cyl((-.62+i*.10,-.13,-.075),.010,.03,('EMIT_ffb040_1.4' if i%5==1 else 'EMIT_60ff90_1' if i%6==0 else 'steel'),8,rot=(pi/2-.35,0,0)) for i in range(13)]
 S0=Part('A_wheelhand',origin=(-.40,.56,.98),rot=(-1.05+pi/2-pi/2,0,0)); S0.torus((0,0,0),.175,.016,RB,30,10); [S0.tube([(0,0,-.03),(.17*math.cos(a),.17*math.sin(a),0)],.011,ST,6) for a in(-pi/2,pi/6,5*pi/6)]; S0.cyl((0,0,-.03),.04,.04,YE,18,bev=.01); I.tube([(-.40,.555,.965),(-.40,.80,.84)],.026,DK,10)
 I.tube([(.02,.40,.70),(.02,.36,.84)],.014,ST,8); I.lathe([(0,.03),(.022,.022),(.028,0),(.02,-.025)],RD,14,c=(.02,.355,.865),cap=False); I.box((0,.10,.68),(.18,.70,.12),'cabin#4a4a42',.03,2); [I.box((x,.66,.70),(.09,.03,.12),RB,.006,1,rot=(.5,0,0)) for x in(-.50,-.34)]
-I.box((0,.50,1.53),(.60,.20,.05),'cabin#59584c',.02,2); [I.box((x,.44,1.50),(.05,.03,.03),'EMIT_ffcf90_1.6',.005) for x in(-.2,0,.2)]; I.box((0,.74,1.47),(.26,.03,.08),BK,.02,2); I.box((0,.722,1.47),(.23,.006,.06),'PLAIN_dfe6e8_.05_1',.002)
+I.box((0,.46,1.545),(.60,.20,.05),'cabin#59584c',.02,2); [I.box((x,.40,1.515),(.05,.03,.03),'EMIT_ffcf90_1.6',.005) for x in(-.2,0,.2)]; I.box((0,.74,1.47),(.26,.03,.08),BK,.02,2); I.box((0,.722,1.47),(.23,.006,.06),'PLAIN_dfe6e8_.05_1',.002)
 I.box((.60,.72,.985),(.20,.14,.05),'PLAIN_c8b48a_.9_0',.004,1,rot=(0,0,.2)); I.cyl((.06,.10,.79),.042,.11,'enamel#d8d2c0',18,bev=.008); I.torus((.115,.10,.79),.028,.007,'enamel#d8d2c0',14,6,'y') # the map, the mug
 C=Part('A_charm',origin=(0,.735,1.42)); C.tube([(0,0,0),(0,0,-.13)],.0025,'canvas#b8321f',4); C.torus((0,0,-.150),.020,.0055,CP,18,8,'y'); C.cyl((0,0,-.205),.006,.075,CP,10); [C.box((.012,0,-.222-.013*k),(.020,.006,.008),CP,.001) for k in range(2)] # the key
 empty('P_eye',(-.38,.20,1.24)); empty('P_tool',(0,.25,1.95)); empty('P_bill',(0,2.7,.3)); empty('P_claw',(.88,3.38,.42)); empty('P_bub_l',(-.6,-2.4,-.2)); empty('P_bub_r',(.6,-2.4,-.2)); empty('P_winch',(0,2.86,-.05))
@@ -146,5 +162,8 @@ if arg('look'):
     for o in bpy.data.objects:
         if 'wheel_' in o.name: o.location.z-=.2
     render(S+'c1.jpg',(4.6,5.4,2.4),(0,.1,.2),42,(960,640),24); render(S+'c2.jpg',(-5.0,-5.2,2.6),(0,-.3,.3),42,(960,640),24); render(S+'c3.jpg',(-.38,.0,1.24),(-.2,3,.95),16,(960,640),24)
+    for o in bpy.data.objects:
+        if o.name in('A_door','GLASS_door'): o.rotation_euler=(0,0,-1.15)
+    render(S+'c4.jpg',(-3.4,-.9,1.9),(-.7,.3,.7),40,(960,640),24)
     sys.exit()
 bake_ao([o for o in bpy.data.objects if o.type=='MESH' and not o.name.startswith(('GLASS','DECAL','T_','U_'))],24,1.0); export('badger')
