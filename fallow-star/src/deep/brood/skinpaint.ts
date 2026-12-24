@@ -4,7 +4,7 @@ export const PAINT_VERT = /*glsl*/`in vec3 aPl;in vec4 aBk;out vec3 vP;out vec3 
 void main(){vP=position/uLen;vN=normal;vK=aBk;vC=int(aBk.a*255.+.5);gl_Position=vec4(uv*2.-1.,0.,1.);}`;
 export const PAINT_FRAG = /*glsl*/`precision highp float;precision highp int;layout(location=0) out vec4 o0;layout(location=1) out vec4 o1;layout(location=2) out vec4 o2;in vec3 vP;in vec3 vN;in vec4 vK;flat in int vC;
 uniform vec3 uC[7];/* flank, back, belly, mark, second mark, eye, light */
-uniform vec4 uPat[3];/* kind, scale, amount, hardness */uniform vec4 uRel;/* kind, scale, height, wear */uniform vec4 uGlo;/* layout, count, amount, hue shift */uniform vec4 uFin;/* rays, fork, edge, marks carried on */uniform vec4 uEye;/* pupil kind, size, rings, glow */uniform vec4 uSur;/* roughness, light through, silt, age */uniform float uSeed;uniform vec3 uAx;/* counter shade: strength, middle, softness */
+uniform vec4 uPat[3];/* kind, scale, amount, hardness */uniform vec4 uRel;/* kind, scale, height, wear */uniform vec4 uGlo;/* layout, count, amount, hue shift */uniform vec4 uFin;/* rays, fork, edge, marks carried on */uniform vec4 uEye;/* pupil kind, size, rings, glow */uniform vec4 uSur;/* roughness, light through, silt, age */uniform float uSeed,uGrow;uniform vec3 uAx;/* counter shade: strength, middle, softness */
 const float PI=3.14159265;
 uvec3 pcg(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
 vec3 h3(vec3 p){return vec3(pcg(uvec3(ivec3(floor(p))+ivec3(1000))))*(1./4294967295.);}
@@ -69,7 +69,7 @@ void main(){vec3 P=vP,N=normalize(vN);float ao=vK.r;vec2 st=vK.gb;int C=vC;vec3 
  if(C==0||C==9||C==10||C==7){/* skin, shell, cloth, glass */
   col=mix(uC[0],uC[1],sh*uAx.x);col=mix(col,uC[2],(1.-smoothstep(uAx.y-.45,uAx.y-.45+uAx.z*1.6+.02,st.y+.06*big))*uAx.x);col*=1.+.22*med+.12*fine;col=mix(col,uC[3],m0);col=mix(col,uC[4],m1);
   float r=rel(int(uRel.x),uRel.y,P,st);h+=hs*r;col*=1.+.26*(r-.4)*min(1.,uRel.z);
-  if(C==9){float g=st.y*26.+med*.8;float l=bd(g,.5);h+=.0009*l;col*=.88+.2*l;ro*=.75;}
+  if(C==9){float g=st.y*26.+med*.8;float l=bd(g,.5)*uGrow;h+=.0009*l;col*=1.-.12*uGrow+.2*l;ro*=.75;}
   if(C==7){tr=mix(.96,.55,clamp(m0*.5+.4*smoothstep(.4,.8,med+.5),0.,1.));ro=.10;}else tr=uSur.y*(.35+.4*smoothstep(.3,-.3,med));
   {vec3 pv=vo(P*70.,.9);float pz=smoothstep(.10,.34,med+.5*big+.35*step(st.x,.30)*float(C==0));float po=smoothstep(.17*(.4+pv.z),.02,pv.x)*pz*step(.35,pv.z);h-=.00075*po;col*=1.-.38*po;float ne=fb(P*26.+uSeed,3);float nt=pow(1.-min(1.,abs(ne)*9.),4.);col=mix(col,mix(uC[2],vec3(.45,.12,.12),.5),nt*.13*uSur.y);
    for(int i=0;i<3;i++){float a=h1(float(i)+3.)*6.28,c=h1(float(i)+9.);vec3 d=vec3(sin(a)*.4,cos(a),sin(a));vec3 e=P-vec3(0.,(h1(float(i)+20.)-.5)*.12,(c-.5)*.7);float al=dot(e,normalize(d)),ac=dot(e,normalize(cross(d,vec3(1.,.2,0.))))+.004*fine;float sc=exp(-pow(ac/.0016,2.))*smoothstep(.055,.03,abs(al))*step(.45,uRel.w+.3*c);h-=.0011*sc;col=mix(col,uC[2]*1.05,sc*.55);}}

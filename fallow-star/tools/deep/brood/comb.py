@@ -1,0 +1,14 @@
+"""COMB: eight rows of tiny oars that split the light into colours. A gooseberry, a girdle, or two great lobes that close like hands; two feathered fishing lines."""
+from kin import *
+b=Brood('comb','drift',len=2.0,mouth=[0,-.6],axis='z',frame='bell',bare=['lobe','ear'])
+b.bone('root',(0,0,0),(0,0,.3)); prof=[(0,.62),(.18,.58),(.34,.38),(.42,.06),(.38,-.26),(.22,-.52),(.10,-.60)]
+def berry(part,kx,ky,kz,sq): P=path([(r,0,z) for r,z in prof],34); a=np.linspace(0,2*pi,72,endpoint=False); gro=1-.05*np.maximum(0,np.cos(a*8))**4; S=[np.stack([np.sin(a)*p[0]*kx*gro,np.cos(a)*p[0]*ky*gro,p[2]*kz*np.ones(72)],1) for p in P]; loft(b,part,np.array(S),'root',1.,np.vstack([np.stack([np.full(72,i/33),np.arange(72)/72],1) for i in range(34)])); own(b,len(b.parts)-1); return P
+def oars(part,P,kx,ky,kz,k):
+    for i in range(8):
+        a=i/8*2*pi; e=A(math.sin(a)*kx,math.cos(a)*ky,0); s=unit(A(math.cos(a)*kx,-math.sin(a)*ky,0))
+        for j in range(k): f=.10+.76*j/(k-1); q=P[int(f*33)]; q2=P[min(33,int(f*33)+1)]; n=unit(A(*(e/np.linalg.norm(e)*(q[2]-q2[2]+1e-3)))+A(0,0,(q2[0]-q[0])*-0+.0)); c=e*q[0]*.965+A(0,0,q[2]*kz); W=.050*math.sin(f*pi)**.5; b.sheet(part,np.array([[c+s*x*W+unit(e)*(.004+.030*r)+A(0,0,-.022*r) for x in(-1,-.33,.33,1)] for r in(0,.5,1)]),.003,'root',.45); own(b,len(b.parts)-1)
+P=berry('bell@a:glass',1.,1.,1.,2.); oars('bell@a:lamp',P,1.,1.,1.,26); berry('bell@b:glass',.42,1.55,.82,2.); oars('bell@b:lamp',P,.42,1.55,.82,26); berry('bell@c:glass',.80,.80,1.55,2.); oars('bell@c:lamp',P,.80,.80,1.55,34)
+b.at=A(0,0,0); b.tube('gut:gum',path([(0,0,-.50),(0,0,-.10),(0,0,.20)],12),np.interp(np.linspace(0,1,12),[0,.4,.8,1],[.035,.085,.05,.02]),12,'root',.7,flat=np.interp(np.linspace(0,1,12),[0,.4,.8,1],[.02,.045,.03,.02])); b.ball('gut:lamp',(0,0,.40),.030,10,7,'root',.6); b.at=None; n0=len(b.parts)
+nm='line_R'; P0=A(.26,0,.10); C=[P0]+[P0+A(.10+.20*math.sin(i*.5),.10*math.sin(i*.9),-.30*i) for i in range(1,10)]; b.chain(nm,C,'root'); w=b.along(nm); Q=path(C,90); b.at=P0; b.tube('line@a:string',Q,np.linspace(.013,.005,90),5,w,.6); [b.tube('line@a:hair',path([Q[i],Q[i]+A(.05,.03*math.sin(i),-.08),Q[i]+A(.07,.05*math.sin(i*1.7),-.19*(1.1-i/90))],5),np.linspace(.005,.0015,5),3,w,.2) for i in range(6,88,2)]; b.at=None; auto(b,{nm:'line'})
+for v,(L,yw) in dict(a=(.95,.40)).items(): R0=[(.22,-yw,-.10),(.34,-yw*.5,.02),(.39,0,.06),(.34,yw*.5,.02),(.22,yw,-.10)]; b.at=A(.35,0,0); veil(b,'lobe@a:glass',R0,[(.35,-.35,-1),(.5,-.2,-1),(.55,0,-1),(.5,.2,-1),(.35,.35,-1)],lambda u:L*(.62+.38*math.sin(u*pi)),.030,'lob_R','root',18,30,.03,1.,nb=3,sweep=(-.35,0,0),edge=.02); b.at=None; auto(b,{'lob_R':'lobe'})
+b.at=A(.16,.24,-.36); veil(b,'ear@a:fin',[(.14,.22,-.34),(.18,.22,-.38),(.16,.20,-.44)],[(.8,.6,-.2),(.9,.5,-.4),(.7,.5,-.7)],lambda u:.40*(.7+.3*math.sin(u*pi)),.012,'erf_R','root',12,10,.05,1.,nb=2); b.at=None; auto(b,{'erf_R':'ear'}); lr(b,n0); b.breed(ao=.15)

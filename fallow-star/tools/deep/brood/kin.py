@@ -29,7 +29,7 @@ class Brood(Beast):
         s.rig(0); me=s.o.data; k=me.color_attributes['Col']; c=np.empty(len(me.loops)*4,F); k.data.foreach_get('color',c); c=c.reshape(-1,4); c[:,0]=o_[s.f.ravel()]; c[:,3]=(s.id[s.f.ravel()]+.5)/64; k.data.foreach_set('color',c.astype(F).ravel()); at=me.attributes.new('_BASE','FLOAT_VECTOR','POINT'); B=np.stack([s.base[:,0],s.base[:,2],-s.base[:,1]],1); at.data.foreach_set('vector',B.astype(F).ravel())
         pt=[]; 
         for n in s.pn: g,c=n.split(':'); g,_,v=g.partition('@'); pt.append([g,v,CLS.index(c)])
-        lo,hi=s.v.min(0),s.v.max(0); sk=np.array([CLS[pt[i][2]] in('skin','shell','glass') and pt[i][0]=='body' for i in range(len(pt))])[s.id]; by=s.v[sk] if sk.any() else s.v
+        lo,hi=s.v.min(0),s.v.max(0); own_=s.meta.pop('frame','body'); sk=np.array([pt[i][0]==own_ and CLS[pt[i][2]] in('skin','shell','glass','cloth','web','fin') for i in range(len(pt))])[s.id]; by=s.v[sk] if sk.any() else s.v
         # where the middle of the body runs, seen from the side: twelve stations along it
         ax=s.meta.pop('axis','y'); j=1 if ax=='y' else 2; o=2 if ax=='y' else 1; q0,q1=by[:,j].min(),by[:,j].max(); Q=np.linspace(q0,q1,13); mid=[]; rad=[]
         for i in range(13): m=np.abs(by[:,j]-Q[i])<(q1-q0)/16; b_=by[m] if m.any() else by; mid.append(float((b_[:,o].min()+b_[:,o].max())/2)); rad.append([float(np.abs(b_[:,0]).max()),float((b_[:,o].max()-b_[:,o].min())/2)])
@@ -141,3 +141,73 @@ def leaves(b,part,at,w,n,L,seed=0,spread=(1.,1.,1.),bias=(0,0,0),wide=.35):
     rg=np.random.default_rng(seed)
     for q in at:
         d=unit(rg.normal(size=3)*np.array(spread)+np.array(bias)); l=L*(.6+.8*rg.random()); s=unit(np.cross(d,rg.normal(size=3))); r=np.linspace(0,1,n)[:,None]; c=np.linspace(-1,1,5)[None]; nn=np.cross(d,s); W=wide*l*np.sin(np.clip(r*1.05+.06,0,1)*pi)**.7*(1+.18*np.sin(r*21+rg.random()*6)); P=A(*q)+d*(l*r)[...,None]+s*(W*c*.5)[...,None]+nn*(.12*l*np.sin(r*5+rg.random()*6)*r+.05*l*c*c)[...,None]; b.at=A(*q); b.sheet(part,P,.05*l/n,w,.7); b.at=None
+def armw(names,L,n,at,ax='y'):
+    """weights of a web between several arms that spread from a point: names {chain: angle}, L length, n bones"""
+    def w(v):
+        d=v-A(*at); an=np.arctan2(d[:,0],d[:,2] if ax=='y' else d[:,1]); l=np.linalg.norm(d,axis=1); q={}; tot=0
+        for nm,a in names.items():
+            da=np.abs((an-a+pi)%(2*pi)-pi); k=ss(2.2*pi/len(names),.0,da); t=l/L*n
+            for j in range(n): u=k*np.clip(1-np.abs(t-(j+.5)),0,1); u=np.where((j==0)&(t<.5),k,u); u=np.where((j==n-1)&(t>n-.5),k,u); q[f'{nm}_{j:02d}']=u; tot=tot+u
+        return {k:c/np.maximum(tot,1e-6) for k,c in q.items()}
+    return w
+def shellcoil(turns,r0,r1,wid,n=120,k=28,ribs=0.,rib_n=30,sh=1.,rise=0.,flare=1.,sq=2.,spine=0.,spine_n=14):
+    """a coiled shell as rows of sections, wound in the plane y-z, mouth at the front below; returns sections, centre line, radii"""
+    t=np.linspace(0,1,n); th=-turns*2*pi*(1-t); R=r0*(r1/r0)**t; a=np.linspace(0,2*pi,k,endpoint=False); S=[]; C=[]
+    for i in range(n):
+        d=A(0,math.sin(th[i]),-math.cos(th[i])) ; c=d*R[i]+A(rise*(1-t[i]),0,0); w=R[i]*wid*(1+(flare-1)*ss(.93,1.,t[i])); rb=1+ribs*abs(math.sin(t[i]*rib_n*pi))**1.5; C.append(c); row=[]
+        for q in a:
+            cx,cy=math.cos(q),math.sin(q); e=(abs(cx)**sq+abs(cy)**sq)**(-1/sq); sp=1+spine*max(0,math.cos(q))**14*max(0,math.sin(t[i]*spine_n*2*pi))**2; row.append(c+(d*cx*e*sp+A(1,0,0)*cy*e*sh)*w*rb)
+        S.append(row)
+    return np.array(S),np.array(C),R
+# ---- animals in armour
+def limb(b,part,name,P,r,parent,group,**k):
+    b.at=A(*P[0]); seglimb(b,part,name,P,r,parent,**k); b.at=None; auto(b,{name:group})
+def pincer(b,part,at,d,up,L,W,hand,name,group,root,teeth_=6,slim=1.,hook=.25,spread=.32,flat=.62):
+    """a claw: a palm, a fixed finger, and a finger that moves on a bone of its own. root: the point the whole limb starts from"""
+    at=A(*at); d=unit(A(*d)); s=unit(np.cross(d,A(*up))); u=np.cross(s,d); b.at=A(*root); t=np.linspace(0,1,12); pr=np.interp(t,[0,.12,.35,.65,.88,1],[.30,.62,.98,1.,.80,.50])*W*slim; pc=[at+d*L*.52*q for q in t]; b.tube(part+':shell',np.array(pc),pr,18,hand,1.,flat=pr*flat,up=u)
+    def fin(o0,sgn,wt,ln,wd):
+        q=np.linspace(0,1,15); C=np.array([o0+d*ln*x+u*sgn*W*(hook*2.2*math.sin(x*pi*.80)*(1-x*.55)-.16*x) for x in q]); R=wd*(1-q**1.6*.93); b.tube(part+':shell',C,R,12,wt,.9,flat=R*.62,up=u)
+        for i in range(teeth_): x=int(2+i*11/teeth_); b.ball(part+':tooth',tuple(C[x]-u*sgn*R[x]*.80),R[x]*(.42 if i%2 else .58),7,5,wt,.4)
+    fin(at+d*L*.44-u*W*.42*slim,-1,hand,L*.56,W*.42*slim); h=at+d*L*.42+u*W*.50*slim; b.bone(name,tuple(h),tuple(h+d*L*.55),hand); fin(h,1,name,L*.55,W*.38*slim); b.at=None; b.grow(name,root,group); b.meta.setdefault('snap',[]).append(name)
+def segs(b,part,Q,names,lap=.35,k=40,lip=.10,belly_=.55,teeth_=0,sq=2.3,dens=1.):
+    """overlapping hoops: Q rows (y, z, half width, height, depth); one hoop between each pair, stiff on its own bone"""
+    Q=[A(*q) for q in Q]; a=np.linspace(0,2*pi,k,endpoint=False)
+    for i in range(len(Q)-1):
+        S=[]
+        for t,e in((-.10,.80),(0,.93),(.12,.99),(.35,1.02),(.7,1.03),(1.0,1.03+lip),(1.+lap*.6,1.03+lip*1.15),(1.+lap*.55,1.0),(1.0,.90)):
+            q=Q[i]+(Q[min(i+1,len(Q)-1)]-Q[i])*t; row=[]
+            for g in a: c,s=math.cos(g),math.sin(g); m=(abs(c)**sq+abs(s)**sq)**(-1/sq); ext=1+(teeth_*max(0,math.cos(g*9))**3*.10 if t>=1 and s>0 else 0); h=q[3] if s>0 else q[4]*(belly_ if t>.95 else 1); row.append((c*m*q[2]*e,q[0]+(Q[i+1][0]-Q[i][0])*0-(.03*abs(c)*q[2] if t>.9 else 0),q[1]+s*m*h*e*ext))
+            S.append(row)
+        S=np.array(S); st=np.stack(np.broadcast_arrays(((i+np.clip(np.linspace(0,1,9),0,1))/(len(Q)-1))[:,None],(.5+.5*np.sin(a))[None]),-1).reshape(-1,2); loft(b,part,S,names[i],dens,st,True); own(b,len(b.parts)-1)
+def stalkeye(b,at,d,L,r,parent,group='eye'):
+    at=A(*at); d=unit(A(*d)); b.at=at; b.tube('eye:skin',path([at,at+d*L*.5,at+d*L],7),np.linspace(r*.62,r*.55,7),9,parent,.6); b.ball('eye:eye',tuple(at+d*(L+r*.5)),r,20,12,parent,1.3,ax=tuple(unit(d+A(.3*np.sign(at[0]+1e-6),.4,0)))); b.at=None
+def feelers(b,part,name,at,d,L,r,parent,group,n=4,droop=.3,out=.4,rings=26,seg_=30):
+    at=A(*at); d=unit(A(*d)); P=[at,at+d*L*.33+A(np.sign(at[0])*out*.10*L,0,.05*L),at+d*L*.68+A(np.sign(at[0])*out*.32*L,0,-.02*L*droop),at+d*L+A(np.sign(at[0])*out*.62*L,0,-droop*L*.4)]; b.at=at; feeler(b,part,name,P,r,r*.18,parent,n,6,seg_,.6,rings); b.at=None; auto(b,{name:group})
+
+# ---- things that drift: +Z is up
+def rim(b,n,R,z,parent='root',name='rim',nb=2,L=.5,drop=.2):
+    """n petals of bones round a bell, from the shoulder to the hem"""
+    for i in range(n): a=i/n*2*pi; d=A(math.sin(a),math.cos(a),0); b.chain(f'{name}_{i:02d}x',[d*(R*(1-L)+R*L*j/nb)+A(0,0,z-drop*j/nb) for j in range(nb+1)],parent)
+def rimw(n,R,L,nb=2,name='rim',parent='root',z=None):
+    """weights: the middle of the bell keeps still, the hem follows its petals"""
+    def w(v):
+        r=np.hypot(v[:,0],v[:,1]); a=np.arctan2(v[:,0],v[:,1])/(2*pi)*n; q={}; k=ss(R*(1-L)*.7,R*(1-L*.35),r); q[parent]=1-k; g=ss(R*(1-L*.5)-.12*R,R*(1-L*.5)+.12*R,r)
+        for i in range(n): d=np.abs((a-i+n/2)%n-n/2); m=np.clip(1-d,0,1); m=m*m*(3-2*m); q[f'{name}_{i:02d}x_00']=k*m*(1-g if nb>1 else 1); (nb>1) and q.__setitem__(f'{name}_{i:02d}x_01',k*m*g)
+        return q
+    return w
+def bowl(b,part,prof,inner,w,k=112,lap=0,lapd=.06,rib=0.,ribn=16,twist=0.,dens=1.,sq=2.,wob=.01,seed=0):
+    """a turned bell with thickness; prof: (radius, height) from the crown to the hem, inner: the same for the inside. s crown to hem, t round"""
+    P=path([(r,0,z) for r,z in prof],30); I=path([(r,0,z) for r,z in inner],16)[::-1]; a=np.linspace(0,2*pi,k,endpoint=False); rows=[]; st=[]; rg=np.random.default_rng(seed); ph=rg.uniform(0,6,4)
+    for j,(q,s) in enumerate([(p,i/29) for i,p in enumerate(P)]+[(p,1-i/15) for i,p in enumerate(I)]):
+        e=ss(.55,1.,s); r=max(q[0],.002)*(1+rib*np.abs(np.cos(a*ribn/2))**.8*ss(.1,.6,s)*(1 if j<30 else .3)+wob*(np.sin(a*3+ph[0])+np.sin(a*5+ph[1]))*s); m=(np.abs(np.cos(a))**sq+np.abs(np.sin(a))**sq)**(-1/sq); z=q[2]+(lapd*np.abs(np.cos(a*lap/2))**.7*e**3 if lap else 0); rows.append(np.stack([np.sin(a+twist*s)*r*m,np.cos(a+twist*s)*r*m,z*np.ones(k)],1)); st.append(np.stack([np.full(k,s),np.arange(k)/k],1))
+    loft(b,part,np.array(rows),w,dens,np.vstack(st),True); own(b,len(b.parts)-1); return P
+def hang(b,part,name,at,L,r0,r1,parent,group,n=6,k=5,seg_=26,wob=.05,seed=0,dens=.5,strings=1,spread=.03,beads=0,rings=0):
+    """a bundle of threads on one chain of bones"""
+    rg=np.random.default_rng(seed); at=A(*at); C=[at+A(wob*L*math.sin(i*1.1+seed)*.5*(i/n),wob*L*math.cos(i*1.3+seed*2)*.5*(i/n),-L*i/n) for i in range(n+1)]; b.chain(name,C,parent); w=b.along(name); b.at=at; Q=path(C,seg_); t=np.linspace(0,1,seg_)
+    for j in range(strings):
+        o=A(rg.normal()*spread,rg.normal()*spread,0) if strings>1 else A(0,0,0); l=1-.35*rg.random() if strings>1 else 1.; X=at+(Q-at)*l+o*(.3+t[:,None]*2)+np.stack([np.sin(t*9+j*2.1+seed)*wob*.25*L*t,np.cos(t*8+j+seed)*wob*.25*L*t,0*t],1); R=(r0+(r1-r0)*t**.7)*(1+(.5*np.maximum(0,np.sin(t*rings*2*pi))**4 if rings else 0)); b.tube(part,X,R,k,w,dens)
+        for q in range(beads): i=int((q+1)/(beads+1)*(seg_-1)); b.ball(part.split(':')[0]+':lamp',tuple(X[i]),R[i]*2.6,8,6,w,.35)
+    b.at=None; auto(b,{name:group})
+def lace(b,part,name,at,d,L,W,parent,group,n=6,rows=46,cols=11,ruff=.5,seed=0,dens=.8,turns=9.):
+    """an arm of the mouth: a ribbon whose two edges are far too long for it"""
+    at=A(*at); d=unit(A(*d)); C=[at+d*L*.10*math.sin(i/n*pi)+A(0,0,-L*i/n)+d*L*.06*i/n for i in range(n+1)]; b.chain(name,C,parent); Q=path(C,rows); t=np.linspace(0,1,rows)[:,None]; u=np.linspace(-1,1,cols)[None]; s=unit(np.cross(d,A(0,0,1))); wd=W*np.sin(np.clip(t*.93+.07,0,1)*pi)**.6*(1-.55*t); e=np.abs(u)**1.6; ph=t*turns*2*pi+seed; P=Q[:,None]+s*(wd*u)[...,None]+d*(wd*e*ruff*np.sin(ph+u*1.2))[...,None]+A(0,0,1)*(wd*e*ruff*.45*np.cos(ph*1.7+u))[...,None]+s*(wd*e*ruff*.35*np.cos(ph*2.3))[...,None]; b.at=at; b.sheet(part,P,.010*W/.12*(1-.6*np.abs(u))*np.ones_like(t),b.along(name),dens,np.stack(np.broadcast_arrays(t,np.abs(u)*.92+.04),-1)); b.at=None; auto(b,{name:group})
