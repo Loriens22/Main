@@ -139,7 +139,8 @@ if K=='aero':
     with X.at(0,0,0,rz=pi/n),X.look(lambda c:(c[0]*4,c[1]*4,-40)): X.lathe([(RD,0),(RD+.1,-.2),(RD-1,-1.0),(6,-2.6),(2.5,-5.4),(0,-5.8)],DK,n,cap=False)
     [X.box((12.6*math.cos(a),12.6*math.sin(a),.06),(.2,.2,.12),'EMIT_ffc65a_9',.03,2) for a in[i*pi/8 for i in range(16)]]
     X.colbox((0,0,-.25),(24,24,.5)); [X.colbox((14.0*math.cos(a),14.0*math.sin(a),-.25),(6.4,9.2,.5),rot=(0,0,a)) for a in[i*2*pi/n for i in range(n)]]; empty('P_pad',(0,0,0.02))
-    pts=[(*q,0) for q in P]; railing(X,pts+[pts[0]],1.15); 
+    pts=[(*q,0) for q in P]; railing(X,pts,1.15) # open to the east: tools/deep/boom.py puts the gangway and the rest of the rail there
+    
     TR,tr_=36.,8.2 # buoyant ring
     X.grid(lambda u,v:((TR+tr_*math.cos(v*2*pi))*math.cos(u*2*pi),(TR+tr_*math.cos(v*2*pi))*math.sin(u*2*pi),13+tr_*math.sin(v*2*pi)*(1+.03*math.cos(u*2*pi*24))),96,28,None,closed_u=True,mfn=lambda u,v:'canvas#b46f2c' if int(u*24)%6==0 else 'canvas#e2dccb')
     for i in range(24): a=i*2*pi/24; X.tube([((TR+(tr_+.05)*math.cos(b))*math.cos(a),(TR+(tr_+.05)*math.cos(b))*math.sin(a),13+(tr_+.05)*math.sin(b)) for b in[k*2*pi/20 for k in range(20)]],.09,DK,6,closed=True); (X.tube([((TR-tr_*.75)*math.cos(a),(TR-tr_*.75)*math.sin(a),13-tr_*.66),(RD*math.cos(a),RD*math.sin(a),-.4)],.06,'steel',6))

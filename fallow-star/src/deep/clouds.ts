@@ -55,6 +55,7 @@ export class Clouds {
     const A = this.h[this.flip], B = this.h[1 - this.flip], r = this.r.uniforms; r.t.value = this.a.textures[0]; r.u.value = this.a.textures[1]; r.h.value = A.textures[0]; r.Pi.value.copy(cam.projectionMatrixInverse); r.Cw.value.copy(cam.matrixWorld); r.cp.value.copy(cp); r.px.value.set(1 / w, 1 / h); r.k.value = this.fresh ? 1 : Math.min(1, Math.max(.10, 1 - Math.exp(-dt * 7))); post.pass(this.r, B); this.flip = 1 - this.flip; this.fresh = false; this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const c = this.c.uniforms; c.t.value = B.textures[0]; c.d.value = post.main.depthTexture; c.s.value = post.main.texture; c.ao.value = post.aoB.texture; c.uAO.value = ao; c.px.value.set(1 / w, 1 / h); c.Pi.value.copy(cam.projectionMatrixInverse); post.pass(this.c, this.out); return this.out.texture;
   }
+  /** the clouds of the last picture and how far off they are; the finished picture */ get seen() { const h = this.h[this.flip]; return [h.textures[0], h.textures[1]]; } get over() { return this.out; }
   /** the picture jumped: forget the last one */ cut() { this.fresh = true; }
   dispose() { this.a.dispose(); this.h.forEach(t => t.dispose()); this.out.dispose(); [this.m, this.r, this.c].forEach(m => m.dispose()); this.lum.dispose(); this.vol.dispose(); }
 }

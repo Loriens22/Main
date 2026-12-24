@@ -14,6 +14,10 @@ export const W = {
 };
 { const t = new THREE.Data3DTexture(new Uint8Array([0, 255, 255, 0]), 1, 1, 1); t.needsUpdate = true; W.uVol.value = t; }
 export const AIR = W;
+/** What is thin (mist, sparks, rain, bubbles, glass) is laid over the finished sky, or the clouds behind it would be painted over it. It has to find out for itself what stands in front: depth of the picture, the clouds and how far they are */
+export const OV = { uOvD: { value: null as THREE.Texture | null }, uOvC: { value: null as THREE.Texture | null }, uOvT: { value: null as THREE.Texture | null }, uOvP: { value: new THREE.Vector4(0, 0, 0, 0) }, uOvI: { value: new THREE.Matrix4() } };
+export const OVER = /*glsl*/`uniform sampler2D uOvD,uOvC,uOvT;uniform vec4 uOvP;uniform mat4 uOvI;
+float over(float soft){if(uOvP.z<.5)return 1.;float Z=1./gl_FragCoord.w;vec2 u=gl_FragCoord.xy*uOvP.xy;float z=texture2D(uOvD,u).r;float w=9000.;if(uOvP.w>.5?z>1e-9:z<.9999999){vec4 q=uOvI*vec4(u*2.-1.,uOvP.w>.5?z:z*2.-1.,1.);w=-q.z/q.w;}float k=smoothstep(0.,soft,w-Z);vec4 c=texture2D(uOvC,u);float d=texture2D(uOvT,u).r*1000.;return k*mix(1.,c.a,smoothstep(d*.6,d*1.25,Z));}`;
 export const PARS = /*glsl*/`uniform vec3 uKd,uKc,uKl,uE0,uSca,uAmb,uSunW,uSonC,uGlow;uniform float uSurf,uOpen,uT,uCaus;uniform vec4 uSon,uSonK,uFlow,uAirK;uniform vec3 uAirH,uAirZ,uAirN,uAirSun;
 /* the sky in a direction, as seen from the height of the eye */
 vec3 airAt(vec3 d){vec3 c=d.y>0.?mix(uAirH,uAirZ,sqrt(d.y)):mix(uAirH,uAirN,sqrt(-d.y));float s=max(dot(d,uSunW),0.);return c+uAirSun*(.10*pow(s,6.)+.34*pow(s,70.));}
