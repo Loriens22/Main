@@ -1,0 +1,40 @@
+import type { Form, PlanMeta } from './breed';
+import { bad, read, seedOf, slug, type Kind } from './kind';
+import { PALS, turn } from './palettes';
+import { PLANS } from './plans';
+import { GLOWS, PATS, PUPILS, RELS } from './skinpaint';
+/** The Census as it is written:  name | size Palette words… | note
+ *  Palette may be followed by m=fc8 (f flank, b back, u belly, m mark, n second mark, e eye, l light). *stars12 is a light. group=variant, -group; dorsal1.6 or tail1x2x1 sizes a part; g1,.8 t l s b u shape the body; @1,2 homes; everything else as in kind.ts.
+ *  What a line does not say is drawn from its name, always the same */
+const EXTRA = new Set(['film', 'glass', 'silk', 'glow', 'run', 'rays', 'fork', 'hem', 'carry', 'rough', 'clear', 'silt', 'cs', 'eyelit', 'eyering', ...PUPILS]), W = (t: string) => t.match(/^[a-z]+2?/)?.[0].replace(/2$/, '') || '';
+const HAB = /^(shy|bold|nosy|hunt|lure|guard|trap|swallow|still|sulk|solo|pairs|rare|common|giant|asleep|follow|parade|bluff|thief|sings|roof|open|low|high|harmless|bites|shoal|pack)([\d.,-]*)$/;
+/** patterns that suit most backs, and those that suit glass or cloth */
+const POOL = ['spot', 'rosette', 'band', 'line', 'net', 'marble', 'mackerel', 'eyes', 'tiger', 'maze', 'freckle', 'saddle', 'ring', 'streak', 'wood'], SOFT = ['streak', 'spot', 'freckle', 'ring', 'marble', 'line', 'barber'], CLOTH = ['gingham', 'lace', 'stitch', 'barber', 'patch', 'spot', 'ring', 'china'], LIGHT: Record<string, string[]> = { Glass: ['tips', 'lines', 'marks', 'rings', 'hem', 'stars', 'veins'], Rooted: ['tips', 'tips', 'marks', 'rings'], d: ['row', 'stars', 'belly', 'lines', 'marks', 'rings', 'veins', 'tips'] };
+export function terse(line: string, plan: string, n: number): Kind {
+  const [name, body, note] = line.split('|').map(s => s.trim()), sd = seedOf(plan + '/' + slug(name)), P = PLANS[plan], r = (k: number) => { const x = Math.sin((sd + k * .1931) * 127.1) * 43758.5453; return x - Math.floor(x); }; const F: string[][] = Array.from({ length: 10 }, () => []); let col: string[] = [], pal = false; const KEY = 'fbumnel';
+  for (const t of body.split(/\s+/)) {
+    if (/^[\d.]+(-[\d.]+)?$/.test(t) && !F[1].length) { F[1].push(t); continue; } if (/^[A-Z]/.test(t)) { const p = PALS[t]; if (!p) bad.push(`${plan}/${name}: palette ${t}`); else { pal = true; const dh = (r(1) - .5) * .055, ds = .88 + .28 * r(2), dv = .90 + .22 * r(3); col = p.map((c, i) => i > 4 ? c : turn(c, dh, ds, dv)); } continue; } const ov = t.match(/^([fbumnel])=([0-9a-f]{3}|[0-9a-f]{6})$/); if (ov) { col[KEY.indexOf(ov[1])] = ov[2]; continue; }
+    if (t[0] === '*') { F[5].push(t.slice(1)); continue; } if (t[0] === '@') { F[8].push(t); continue; } if (t[0] === '-' || /^[a-z]+\d?=/.test(t) && !t.startsWith('thru=')) { F[7].push(t); continue; } if (/^[gtlsb]-?[\d.]/.test(t) || /^u[\d.]+,/.test(t)) { F[6].push(t); continue; } const w = W(t); if (PATS.includes(w) && w) { F[3].push(t); continue; } if (RELS.includes(w) && w) { F[4].push(t); continue; } if (EXTRA.has(w) || t.startsWith('thru=') || HAB.test(t)) { F[8].push(t); continue; } if (/^[a-z_]+\d*[\d.]/.test(t)) { F[6].push(t); continue; } bad.push(`${plan}/${name}: ${t}`);
+  }
+  if (!col.length) bad.push(`${plan}/${name}: no colours`); void pal; F[0] = [name]; F[2] = col; F[9] = [note || '']; const glass = P.order === 'Glass', cloth = P.order === 'Household' || plan === 'cloth', homes = F[8].filter(t => t[0] === '@').flatMap(t => t.slice(1).split(',').map(Number)), deep = homes.length > 0 && homes.every(h => DEEP.has(h)), sz = (F[1][0] || '1').split('-').map(Number);
+  /* what was left to chance */ if (!F[3].length && r(4) > (glass ? .35 : .12)) { const L = glass || P.order === 'Rooted' ? SOFT : cloth && r(5) > .4 ? CLOTH : POOL; const a = L[Math.floor(r(6) * L.length)]; F[3].push(`${a}${(['band', 'saddle', 'fade'].includes(a) ? '' : (5 + 11 * r(7)).toFixed(1))}*${(.45 + .5 * r(8)).toFixed(2)}`); if (r(9) > .68) { const b = L[Math.floor(r(10) * L.length)]; if (b !== a) F[3].push(`${b}2*${(.35 + .5 * r(11)).toFixed(2)}`.replace('2*', '*')); } }
+  if (F[4].length > 1) { const g = F[4].find(t => t.startsWith('glaze')); F[4] = [F[4].find(t => t !== g)!]; if (g && !F[8].some(t => t.startsWith('rough'))) F[8].push('rough.13'); }
+  if (!F[4].length) { const h = P.home.rel || 'scale34', m = h.match(/^([a-z]+)([\d.]*)(\*[\d.]+)?/)!; F[4].push(`${m[1]}${m[2] ? (+m[2] * (.72 + .6 * r(12))).toFixed(0) : ''}${m[3] || '*' + (.7 + .6 * r(13)).toFixed(2)}`); }
+  if (!F[5].length && r(14) < (deep ? .62 : homes.some(h => DEEP.has(h)) ? .3 : glass ? .3 : .06)) { const L = LIGHT[P.order] || LIGHT.d; F[5].push(`${L[Math.floor(r(15) * L.length)]}${(6 + 12 * r(16)).toFixed(0)}*${(.45 + .5 * r(17)).toFixed(2)}`); }
+  const has = (w: string) => F[8].some(t => W(t) === w); if (!has('film') && r(18) > .84) F[8].push(`film${(.25 + .5 * r(19)).toFixed(2)}`); if (!has('rays') && P.home.fin) F[8].push(`rays${(P.home.fin[0] * (.7 + .7 * r(20))).toFixed(0)}`); if (!has('hem') && r(21) > .55) F[8].push(`hem${(.05 + .10 * r(22)).toFixed(2)}`); if (glass && !has('silk')) F[8].push(`silk${(14 + 40 * r(23)).toFixed(0)}`); if (glass && !has('film')) F[8].push(`film${(.3 + .7 * r(24)).toFixed(2)}`); if (!has('thru') && r(25) > .5) F[8].push('thru=' + col[4]); if (!PUPILS.some(p => p && has(p)) && r(26) > .6 && !['spider', 'pod', 'comb'].includes(plan)) F[8].push(PUPILS[Math.floor(r(27) * PUPILS.length)] || 'round'); if (deep && !has('eyelit') && r(28) > .55) F[8].push(`eyelit${(.4 + .6 * r(29)).toFixed(2)}`);
+  const k = read(F.map((f, i) => i === 0 || i === 9 ? f[0] : f.join(' ')).join(';'), plan, n, P.home); k.form.seed = sd; void sz; return k;
+}
+/** where the light has gone */
+export const DEEP = new Set([5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 21, 22, 23]);
+/** some parts go together */
+const TIE: Record<string, Record<string, string>> = { star: { foot: 'arm' } };
+/** what no line should be able to have by accident */
+const KEEP = new Set(['hat', 'garden', 'lodger', 'top', 'quill', 'mouth', 'float2', 'crack', 'jaw', 'pouch', 'square', 'saw', 'hammer', 'spine', 'lid', 'key', 'bag', 'shell', 'form', 'back', 'horn', 'stalk', 'claw']);
+/** fills in proportions and parts from the seed of a species */
+export function fill(m: PlanMeta, f: Form): Form {
+  if (f.seed === undefined) return f; const sd = f.seed, r = (k: number) => { const x = Math.sin((sd + k * .2713) * 311.7) * 24634.6345; return x - Math.floor(x); }; const o: Form = { ...f, wear: { ...(f.wear || {}) }, grp: { ...(f.grp || {}) } }, V: Record<string, string[]> = {}; m.parts.forEach(([g, v]) => { if (v) (V[g] ??= []).includes(v) || V[g].push(v); }); const bare = (m.bare as string[] | undefined) || []; let i = 0, extra = 0;
+  for (const g in V) { i++; if (g in o.wear!) continue; const L = V[g]; if (bare.includes(g)) { if (r(i * 3 + 1) < (KEEP.has(g) ? .035 : .15) && extra < 2) { extra++; o.wear![g] = L[Math.floor(r(i * 3 + 2) * L.length)]; } continue; } if (L.length > 1) o.wear![g] = L[Math.floor(Math.pow(r(i * 3 + 2), 1.15) * L.length)]; }
+  for (const g in TIE[m.name] || {}) o.wear![g] = o.wear![TIE[m.name][g]] ?? null; if (m.name === 'brolly' && o.wear!.silk === 'b') o.wear!.frill = null; const walk = !!m.legs?.length || m.gait === 'crawl' || m.gait === 'star' || m.gait === 'urchin' || m.gait === 'clap' || m.gait === 'rooted' || m.gait === 'tripod', w = walk ? .5 : 1, cu = (k: number, n: number, a: number) => { const b = 1 + (r(k) - .5) * a * .9; return Array.from({ length: n }, (_, q) => Math.max(.45, b + (r(k + 1 + q) - .5) * a)); };
+  if (!f.girth) o.girth = cu(40, 5, .62 * w); if (!f.tall) o.tall = cu(50, 5, .60 * w); if (!f.low) o.low = walk ? undefined : cu(60, 5, .56); if (!f.long && !walk) o.long = cu(70, 4, .5); if (!f.bow && !walk && r(80) > .6) { const b = (r(81) - .5) * .09; o.bow = [b, 0, -b * .4]; }
+  for (const g in V) if (!(g in o.grp!) && !['eye', 'eye2', 'tooth', 'leg', 'body', 'mouth'].includes(g)) { const s = .74 + .72 * Math.pow(r(90 + i++), 1.3); o.grp![g] = [s, s * (.85 + .3 * r(120 + i)), s]; } if (!('eye' in o.grp!)) o.grp!.eye = .85 + .45 * r(150); return o;
+}

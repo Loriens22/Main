@@ -12,6 +12,7 @@ def form(v,f,lo,hi,h,tr): b.sculpt(f'form@{v}:skin',f,lo,hi,h,tr,w=w,st=lambda p
 def cups(x,y,z):
     d=np.full_like(x,9.); 
     for i in range(5): c=A(.10*math.sin(i*2.3),.10*math.cos(i*1.9),.10+.36*i); R=.46-.05*i; q=smax(ell(x,y,z,tuple(c+A(0,0,.16)),(R,R,.20)),-ell(x,y,z,tuple(c+A(0,0,.26)),(R*.86,R*.86,.17)),.03); d=smin(d,q,.04); d=smin(d,rc(x,y,z,tuple(c+A(0,0,-.1)),tuple(c+A(0,0,.1)),.08,.10),.05)
+    d=smin(d,rc(x,y,z,(0,0,-.12),(0,0,1.62),.10,.05),.05)
     return d+.010*np.sin(np.arctan2(x,y)*30)
 form('b',cups,(-.6,-.6,-.12),(.6,.6,1.98),.022,9000)
 def cand(x,y,z):
