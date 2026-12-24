@@ -22,7 +22,7 @@ export interface Joint { b: THREE.Bone; /** rest: place in the parent, turn in t
 export interface Chain { name: string; j: Joint[]; /** points of a trailing chain, in the world */ p?: THREE.Vector3[]; q?: THREE.Vector3[]; rest?: THREE.Vector3[]; }
 /** A living body: a skinned mesh whose bones are turned by waves, reach and drag. Axes of the animal: -Z ahead, Y up, X right */
 export class Body {
-  root = new THREE.Group(); near!: THREE.SkinnedMesh; far: THREE.SkinnedMesh | null = null; j: Record<string, Joint> = {}; chains: Record<string, Chain> = {}; mat: THREE.MeshStandardMaterial; size = 1; private lod = 0; box = new THREE.Box3(); scale = 1;
+  root = new THREE.Group(); near!: THREE.SkinnedMesh; far: THREE.SkinnedMesh | null = null; j: Record<string, Joint> = {}; chains: Record<string, Chain> = {}; mat: THREE.MeshStandardMaterial; size = 1; private lod = 0; box = new THREE.Box3(); scale = 1; /** where the joints were built, for bodies bred here */ o0?: Record<string, THREE.Vector3>; gait = '';
   static async load(name: string, look: SkinLook = {}, scale = 1) { return new Body(name, cloneSkin(await raw('b_' + name)) as THREE.Group, look, scale); }
   /** `mk` makes the material when the skin was painted here and not in the workshop */
   constructor(public name: string, src: THREE.Group, look: SkinLook, scale: number, mk: (part: number, same: any) => THREE.MeshStandardMaterial = (part, same) => skinMat(name, look, part, same)) {

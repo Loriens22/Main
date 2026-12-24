@@ -9,5 +9,5 @@ export async function shape(k: Kind): Promise<Bred> { let s = shapes.get(k.id); 
 export const sheetSize = (m: number) => m > 9 ? 2048 : m > .5 ? 1024 : 512;
 /** a whole animal of the Census; its length on the model is `len`, scale it to size */
 export async function make(k: Kind, px = 0): Promise<Body> {
-  const b = await shape(k); b.near.userData.used = (b.near.userData.used || 0) + 1; const t: Cloth = wardrobe.get(k.id, b, k.coat, px || sheetSize(k.size[1])); const g = frame(b, null as unknown as THREE.Material); const B = new Body('kin.' + k.id, g as THREE.Group, { ...k.fell }, 1, (part, same) => coat(t, k.fell, part, same)); const d = B.dispose.bind(B); B.dispose = () => { d(); wardrobe.free(t); b.near.userData.used--; }; return B;
+  const b = await shape(k); b.near.userData.used = (b.near.userData.used || 0) + 1; const t: Cloth = wardrobe.get(k.id, b, k.coat, px || sheetSize(k.size[1])); const g = frame(b, null as unknown as THREE.Material); const B = new Body('kin.' + k.id, g as THREE.Group, { ...k.fell }, 1, (part, same) => coat(t, k.fell, part, same)); B.gait = (await plan(k.plan)).m.gait; B.o0 = b.at; const d = B.dispose.bind(B); B.dispose = () => { d(); wardrobe.free(t); b.near.userData.used--; }; return B;
 }
