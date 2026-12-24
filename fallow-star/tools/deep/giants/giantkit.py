@@ -32,7 +32,7 @@ def hand(b,name,R,t,s,parent,curl=(.25,.35,.3),part='skin',nail='nail',tris=2200
     for K,r in J+[(T,.050*fat)]: # nails
         e=K[-1]; d=unit(K[-1]-K[-2]); bk=A(0,1,0) if K is not T else A(.55,.75,0)
         for q in range(0 if K is not T else 2,3): dq=unit(K[q+1]-K[q]); bk=unit(bk-dq*dq.dot(bk)) # the back of the finger, carried round however far it is curled
-        sd=np.cross(d,bk); u=np.linspace(-1,1,9)[None]; v=np.linspace(0,1,9)[:,None]; L_=r*(1.55+3.2*claw); P=e+d*(v*L_-r*.62)[...,None]+sd*(u*r*.66*(1-.55*claw*v))[...,None]+bk*(r*(.86-.24*u*u-.10*v**3-.9*claw*v**2))[...,None]; b.sheet(nail,P,r*.10,None,1.6,np.stack(np.broadcast_arrays(np.abs(u),v),-1))
+        sd=np.cross(d,bk); u=np.linspace(-1,1,9)[None]; v=np.linspace(0,1,9)[:,None]; L_=r*(1.38+3.4*claw); P=e+d*(v*L_-r*.62)[...,None]+sd*(u*r*.66*(1-.55*claw*v))[...,None]+bk*(r*(.86-.24*u*u-.42*(1-claw)*v**2.4-.9*claw*v**2))[...,None]; b.sheet(nail,P,r*.10,None,1.6,np.stack(np.broadcast_arrays(np.abs(u),v),-1))
     hb=b.bone(name,t+R@A(0,0,.10)*s,t+R@A(0,0,-.40)*s,parent); rad={name:.13*s}
     for i,(K,r) in enumerate(J): b.chain(f'{name}f{i}',[tuple(t+R@k*s) for k in K],name); rad[f'{name}f{i}']=.05*s
     b.chain(f'{name}th',[tuple(t+R@k*s) for k in T],name); rad[f'{name}th']=.06*s; w=env(b,rad,7.)

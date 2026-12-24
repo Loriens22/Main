@@ -1,3 +1,4 @@
+import { SPOTS_TARN } from './spots_tarn';
 import { Realm, Col, Feature, Node3, clamp, lerp, smooth, hash, n2, n3, fbm2, fbm3, ridge2, cells, smin, smax } from './field';
 import { CPF, FAR, TOWER, BEDS, farBase, farCol, farFeats, farGrow, farMat, useCol } from './realm_far';
 export { FAR, TOWER, BEDS };
@@ -19,7 +20,7 @@ export const BRINE = { x: -1350, z: 900, y: -1221 };
 /** how thickly each region is planted */
 const BED = [.20, .17, .17, .13, .17, .13, .02, .07, .11, .09, .05, .05, .09, .10, 0, 0, 0, .3, .5, .2, .2, .2, .2, .08];
 export class TarnRealm extends Realm {
-  id = 'tarn'; half = 4200; top = 30; bottom = -4020; nl = 16;
+  id = 'tarn'; spots = { ...SPOTS_TARN }; half = 4200; top = 30; bottom = -4020; nl = 16;
   zones = [
     { name: 'Duckwalk', note: 'Flat stones, knee-deep to a giant. My grandmother walked her ducks on ground like this.', flora: {} }, { name: 'Stonerows', note: 'Dry-stone walls with nobody to blame. No mortar. No gate, either.', flora: {} }, { name: 'The Stalls', note: 'Organ pipes. They are not animals. I checked twice.', flora: {} }, { name: 'Kettle Row', note: 'Twenty kettles, always on. Do not park above one.', flora: {} }, { name: 'The Hayloft', note: 'An orchard on the ceiling. The fruit has weather in it.', flora: {} }, { name: 'The Long Drop', note: 'Nine hundred and sixty metres. There is a ledge. Something keeps it swept.', flora: {} }, { name: 'The Threshing Floor', note: 'Ploughed in rows. Straight ones. Ask me who.', flora: {} }, { name: 'Cold Pantry', note: 'A lake at the bottom of the sea. It has a beach. Do not get out.', flora: {} }, { name: "Grandfather's Rib", note: 'He was three hundred and eighty metres long and something inside him is still switched on.', flora: {} }, { name: 'Lost Property', note: 'If you have dropped it, it is here. Sorted by colour.', flora: {} }, { name: 'The Stair', note: 'Each step is twelve metres high. I would rather not meet the shoes.', flora: {} }, { name: 'The Well', note: 'I lowered a line. It came back shorter.', flora: {} }, { name: 'Open slope', note: 'Nothing written here yet.', flora: {} }, { name: 'The Undercroft', note: 'Keep your lamps on. I mean it.', flora: {} },
     { name: 'Open water', note: '', flora: {} }, { name: 'Dusk water', note: '', flora: {} }, { name: 'Lightless water', note: '', flora: {} },
