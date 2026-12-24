@@ -25,7 +25,7 @@ const garden = (p: THREE.Vector3) => { const q = inside_(GAR, p, V()); return Ma
   SHOW.warden = {
     at: [W(134, 78)], k: 5.6,
     begin(a, D) {
-      const o = local(a); o.s = o.s ?? 0; const w = o.w = new Walk(a, ROAD, o.s, { gap: 2.35, len: 9.5, dur: 2.7, lift: 8.6, y: GAR.y + 12 }); w.land = (p: THREE.Vector3) => { if (a.dist > 170) return; if (wet(p)) { voice.play('drip', .5, p, 130); D.fx.ring?.(_b.set(p.x, GAR.y + POND.y + .05, p.z), 7, 0xbfd8d0); } else voice.play('clink', .25, p, 90); };
+      const o = local(a); o.s = o.s ?? 0; const w = o.w = new Walk(a, ROAD, o.s, { gap: 2.35, len: 9.5, dur: 2.7, lift: 8.6, y: GAR.y + 12 }); w.land = (p: THREE.Vector3) => { if (a.dist > 170) return; if (wet(p)) { voice.play('drip', .5, p, 130); D.fx.ring(_b.set(p.x, GAR.y + POND.y + .05, p.z), 7, .9); } else voice.play('clink', .25, p, 90); };
       o.mode = 'stand'; o.t = 0; o.rest = 14; o.cool = 0; o.one = 1; o.k = 0; o.H = V(); o.dir = V(0, 0, -1); o.T = V(); o.hop = 0; o.lean = 0; o.back = 0; o.gape = 0; o.g = bulb(a, D, ['nez', 0, 2.2, 7.95], 0xffe6b0, 7, 26, .7); a.p.copy(w.mid); a.yaw = w.yaw; },
     live(a, Q, dt, D) {
       const o = local(a), F = a.F, w = o.w as Walk, c = D.craft, mode = (m: string) => { o.mode = m; o.t = 0; }; o.t += dt; o.cool -= dt; o.rest -= dt; const here = !Q.dead && !Q.safe && !D.inside_ && !!garden(Q.p); const mine = F.held(a);

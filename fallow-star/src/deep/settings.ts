@@ -16,6 +16,7 @@ import { COLOSSI_MARS } from './species/colossi_mars';
 import './colossi_mars';
 import './colossi_mars2';
 import './colossi_mars3';
+import './colossi_mars4';
 import './voice_colossi_mars';
 import { SHOW } from './colossi';
 import { giants } from './colossi';
