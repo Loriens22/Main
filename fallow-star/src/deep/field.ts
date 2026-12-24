@@ -56,7 +56,7 @@ export interface Mark { id: string; name: string; p: [number, number, number]; r
 export interface Zone { name: string; note: string; /** share of each scattered kind */ flora: Record<string, number>; }
 /** A whole underground or undersea region */
 export abstract class Realm {
-  abstract id: string; feats: Feature[] = []; nodes: Node3[] = []; links: Link[] = []; ways: { a: string; b: string; pts: [number, number, number][]; r: number }[] = []; marks: Mark[] = []; zones: Zone[] = []; half = 2200; top = 40; bottom = -2700; private grid = new Map<number, Feature[]>(); G = 96;
+  abstract id: string; /** places known by what has been put there */ spots: Record<string, [number, number, number]> = {}; feats: Feature[] = []; nodes: Node3[] = []; links: Link[] = []; ways: { a: string; b: string; pts: [number, number, number][]; r: number }[] = []; marks: Mark[] = []; zones: Zone[] = []; half = 2200; top = 40; bottom = -2700; private grid = new Map<number, Feature[]>(); G = 96;
   /** solid rock everywhere except where something was dug: distances away from the holes say nothing */ closed = false;
   /** the ground before anything was dug: height, how craggy, and the share of each region */
   abstract col(x: number, z: number, c: Col): void;
