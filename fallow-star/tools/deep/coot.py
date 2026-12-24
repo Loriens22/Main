@@ -1,5 +1,5 @@
 """COOT: Maren's two-seat submarine, built like the water bird: slate body, white forehead, red-rimmed eyes, green feet with lobes. +Y ahead, Z up, metres; origin in the middle of the cabin."""
-import sys,os; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'../blender'))
+import sys,os; sys.path[:0]=[os.path.join(os.path.dirname(os.path.abspath(__file__)),'../blender'),os.path.dirname(os.path.abspath(__file__))]
 from craftlib import *
 PARTS=[]; _i=Part.__init__
 def _reg(s,name,*a,**k): _i(s,name,*a,**k); (PARTS.append(s) if name!='tmp' else None)
@@ -95,16 +95,8 @@ for i in range(9): x=-.62+i*.075; H.tube([(x,1.50,-1.06),(x,1.52,-1.34),(x,1.86,
 for z,y0,y1 in((-1.08,1.50,1.90),(-1.22,1.51,1.88)): H.tube([(-.62,y0,z),(-.62,y1,z),(-.02,y1,z),(-.02,y0,z)],.010,ST,6,closed=True)
 [H.tube([(-.62,y,-1.35),(-.02,y,-1.35)],.006,ST,5) for y in(1.56,1.64,1.72,1.80)]
 H.cyl((0,1.02,1.40),.13,.20,DK,20,bev=.02); TU=Part('A_turret',origin=(0,1.02,1.52)); TU.cyl((0,0,.02),.16,.07,BK,24,bev=.02); [TU.box((s*.11,0,.12),(.035,.16,.18),BK,.012,2) for s in(-1,1)]; [TU.cyl((s*.135,0,.15),.032,.03,ST,12,'x') for s in(-1,1)]
-# seven heads for the mount; the game shows the fitted one. All sit on the same trunnion
-TO=(0,1.02,1.67)
-def head(n): return Part('T_'+n,origin=TO)
-t=head('flash'); t.lathe([(0,-.20),(.10,-.19),(.13,-.10),(.13,.04),(.21,.20),(.225,.22),(.225,.25),(.20,.25)],WH,28,'y',cap=False); t.lathe([(.20,.245),(.10,.14),(0,.12)],'steel',28,'y',cap=False); t.torus((0,.18,0),.075,.018,'EMIT_f4fbff_7',26,8,'y'); [t.lathe([(.13,-.09+.035*k),(.16,-.085+.035*k),(.16,-.075+.035*k),(.13,-.07+.035*k)],DK,28,'y',cap=False) for k in range(4)]
-t=head('thumper'); t.cyl((0,-.06,0),.10,.22,DK,24,'y',bev=.02); t.lathe([(.12,.02),(.26,.10),(.30,.20),(.305,.24),(.28,.24),(.10,.12),(0,.10)],CP,32,'y',cap=False); t.lathe([(0,.16),(.06,.155),(.10,.125)],WH,20,'y',cap=False); [t.tube([(.25*math.cos(a),.09,.25*math.sin(a)),(.11*math.cos(a),-.10,.11*math.sin(a))],.012,ST,6) for a in [2*pi*i/6 for i in range(6)]]
-t=head('arc'); t.cyl((0,-.08,0),.09,.26,YE,20,'y',bev=.02); [t.lathe([(.05,.08+.06*k),(.105-.012*k,.085+.06*k),(.105-.012*k,.115+.06*k),(.05,.12+.06*k)],'PLAIN_b8b0a0_.25_0',24,'y',cap=False) for k in range(5)]; t.cyl((0,.24,0),.035,.36,CP,14,'y'); [t.tube([(0,.38,0),(s*.05,.44,0),(s*.075,.58,0)],.012,CP,8,smoothn=4) for s in(-1,1)]; t.cyl((0,.6,0),.001,.001,CP,3) if False else None
-t=head('spike'); t.box((0,-.05,0),(.17,.36,.15),BK,.02,2); [t.cyl((x,.18,z),.036,.36,ST,14,'y',bev=.006) for x,z in((-.045,.03),(.045,.03),(0,-.045))]; [t.lathe([(.0,.50),(.022,.40),(.022,.34)],'steel',10,'y',(x,0,z),cap=False) for x,z in((-.045,.03),(.045,.03),(0,-.045))]; t.lathe([(.115,.0),(.125,.01),(.125,.05),(.115,.06)],RD,24,'y',cap=False)
-t=head('lance'); t.cyl((0,-.10,0),.115,.24,'PLAIN_c9dbe0_.3_.6',24,'y',bev=.03); t.cyl((-.0,.0,.13),.06,.36,WH,20,'y',bev=.03); t.lathe([(.05,.02),(.045,.42),(.075,.46),(.075,.52),(.03,.54),(.02,.50)],ST,20,'y',cap=False); [t.lathe([(.05,.08+.07*k),(.085,.085+.07*k),(.085,.10+.07*k),(.05,.105+.07*k)],'PLAIN_9fc4cf_.2_.7',20,'y',cap=False) for k in range(5)]; t.tube([(0,.05,.10),(.10,.10,.06),(.08,.22,.0),(.0,.30,.0)],.012,CP,8,smoothn=5)
-t=head('decoy'); t.box((0,-.02,0),(.30,.40,.22),YE,.02,2); [t.lathe([(.045,.18),(.055,.185),(.055,.215),(.045,.22)],DK,14,'y',(x,0,z),cap=False) for x in(-.09,0,.09) for z in(-.055,.055)]; [t.lathe([(0,.225),(.03,.21),(.044,.18)],'EMIT_ffd890_1.5',14,'y',(x,0,z),cap=False) for x in(-.09,0,.09) for z in(-.055,.055)]
-t=head('last'); t.cyl((0,-.14,0),.17,.30,BK,28,'y',bev=.04); t.lathe([(.17,.0),(.205,.02),(.205,.10),(.15,.13),(.12,.62),(.145,.65),(.145,.72),(.10,.72),(.085,.60)],BK,28,'y',cap=False); [t.box((.125*math.cos(a),.36,.125*math.sin(a)),(.03,.50,.05),RD,.008,1,rot=(0,-a,0)) for a in [2*pi*i/6 for i in range(6)]]; t.lathe([(.084,.40),(.05,.38),(0,.37)],'EMIT_ff5a20_2.5',18,'y',cap=False); t.torus((0,-.30,0),.10,.02,CP,20,8,'y')
+# seven heads for the mount; the game shows the fitted one
+from heads import heads; heads(Part,(0,1.02,1.67))
 # ---- hull frames II..V, added one set at a time
 for i,(m,ys) in enumerate(((ST,(-1.05,.45)),(CP,(-1.45,-.35,.62)),(WH,(-1.75,-1.05,.12,1.05)),(RD,(-2.05,-.75,.45)))):
     f=Part(f'U_frame{i+2}')

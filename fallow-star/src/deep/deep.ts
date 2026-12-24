@@ -10,6 +10,7 @@ export interface Glow { p: THREE.Vector3; c: THREE.Color; i: number; /** reach i
 export interface Medium { Kd: number[]; Kc: number[]; Kl: number[]; E0: number[]; sca: number[]; amb: number[]; caustic: number; surface: boolean; exposure: number; auto: number; minL: number; maxL: number; snow: number; snowCol: number; }
 export const PLACES: Record<string, { look: RockLook; med: Medium; sun: [number, number, number] }> = {
   tarn: { sun: [.34, .88, .30], look: { layers: ['silt', 'reef', 'basaltw', 'pillow', 'nodule', 'sulph', 'mat', 'shell'], scale: [5.2, 3.1, 7.5, 3.4, 2.3, 4.0, 3.2, 2.2], view: 420, near: 22 }, med: { Kd: [.080, .0175, .0140], Kc: [.024, .0140, .0130], Kl: [.011, .0070, .0072], E0: [2.5, 2.9, 3.0], sca: [.0013, .0033, .0040], amb: [.0004, .0007, .0010], caustic: 1, surface: true, exposure: 1.0, auto: .62, minL: .035, maxL: 1.4, snow: 1, snowCol: 0xd8e4e0 } },
+  mars: { sun: [.2, .97, .14], look: { layers: ['dust', 'clay', 'drip', 'salt', 'haem', 'frost', 'gyps', 'film'], scale: [4.2, 5.4, 6.2, 3.4, 4.4, 3.0, 4.6, 2.6], view: 460, near: 22 }, med: { Kd: [.02, .02, .02], Kc: [.0030, .0040, .0056], Kl: [.0012, .0018, .0028], E0: [0, 0, 0], sca: [0, 0, 0], amb: [.0011, .0008, .0006], caustic: 0, surface: false, exposure: 1.0, auto: .62, minL: .035, maxL: 1.4, snow: .45, snowCol: 0xe0b48c } },
 };
 const V3 = THREE.Vector3;
 /** Everything that can be seen below: rock, water, light, drifting specks. It knows nothing of the player */
