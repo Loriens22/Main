@@ -3,7 +3,7 @@ import type { Dive } from './dive';
 import type { Land } from './land';
 import type { Solid } from './ground';
 import { deepen } from './medium';
-import { LAKE, MIRROR } from './realm_mars';
+import { LAKE, MIRROR, waterAt } from './realm_mars';
 import { voice } from './voice';
 import { tex } from '../core/assets';
 import { clamp, damp, rnd } from '../core/globals';
@@ -23,7 +23,7 @@ export class Ice {
     /* the water itself, seen in the gaps and from below */ const w = new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2).scale(LAKE.ex * .97, 1, LAKE.ez * .97); this.water = new THREE.Mesh(w, deepen(new THREE.MeshStandardMaterial({ color: 0x06151a, roughness: .06, metalness: 0, transparent: true, opacity: .72, side: THREE.DoubleSide, depthWrite: false }), { key: 'lake', normal: '{vec2 q=vDP.xz;vec3 k=vec3(sin(q.x*1.3+uT*.8)+sin(q.y*2.1-uT*1.1),0.,cos(q.y*1.6+uT*.7)+sin(q.x*2.6+uT))*.012;normal=normalize(normal+mat3(viewMatrix)*k);}' })); this.water.position.set(LAKE.x, LAKE.y, LAKE.z); this.water.renderOrder = 1; d.view.scene.add(this.water); L.items.push({ o: this.water, p: this.water.position.clone(), r: 290, far: 260 });
   }
   /** how high the water stands here, if there is any */
-  level = (x: number, y: number, z: number) => { if (y > LAKE.y + 6 || y < LAKE.y - 64 || x > MIRROR.x + 1) return null; return Math.hypot((x - LAKE.x) / LAKE.ex, (z - LAKE.z) / LAKE.ez) < 1 ? LAKE.y : null; };
+  level = waterAt;
   /** the floe under a point */
   under(p: THREE.Vector3) { for (const f of this.floes) { if (Math.abs(f.c.x - p.x) > 22 || Math.abs(f.c.z - p.z) > 22) continue; let i = true; for (let k = 0; k < f.P.length && i; k++) { const a = f.P[k], b = f.P[(k + 1) % f.P.length]; if ((b[0] - a[0]) * (p.z - a[1]) - (b[1] - a[1]) * (p.x - a[0]) < 0) i = false; } if (i) return f; } return null; }
   crack(f: Floe, by: THREE.Vector3, hard = false) { if (f.sunk || !f.thin) return; f.sunk = 1e-3; f.stage = 3; this.broken++; if (f.s) f.s.on = false; f.spin.set((by.z - f.c.z) * .05, 0, -(by.x - f.c.x) * .05); f.v = hard ? -1.4 : -.3; voice.play('icebreak', 1.8, f.c, 200); const d = this.d; d.kick(.5); d.fx.puff({ n: 26, at: _a.copy(f.c).setY(LAKE.y + .4), r: 7, v: _b.set(0, 3, 0), s: 2, life: 1.6, size: .16, k: 1, a: .8 }); }

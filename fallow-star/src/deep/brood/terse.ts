@@ -14,7 +14,7 @@ const BY: Record<string, string[]> = { Drawers: ['crackle', 'moire', 'spot', 'ba
 /** parts that fit into one another and may not grow apart */
 const FIX: Record<string, string[]> = { clock: ['case', 'face', 'hand', 'bird', 'bell', 'finial', 'lamp'], chair: ['rail', 'seat', 'antim', 'skirt', 'back', 'lamp', 'spike'], boot: ['shaft', 'sole', 'tongue', 'lamp', 'spur', 'bow'], lantern: ['shade', 'rim', 'lamp', 'crown'], tortoise: ['dome', 'spur', 'lamp', 'moss', 'chimney'], geode: ['crystal', 'gut'], shroom: ['lamp', 'skirt'], fung: ['form'], spar: ['form'], frond: ['form'], pango: ['scale'], bear: ['plate', 'stud', 'fur'], mole: ['fur'], mop: ['coat', 'face'], hoover: ['fur', 'handle'], bird: ['coat'], centi: ['plate'], cricket: ['collar'] };
 const POOL = ['spot', 'rosette', 'band', 'line', 'net', 'marble', 'mackerel', 'eyes', 'tiger', 'maze', 'freckle', 'saddle', 'ring', 'streak', 'wood'], SOFT = ['streak', 'spot', 'freckle', 'ring', 'marble', 'line', 'barber'], CLOTH = ['gingham', 'lace', 'stitch', 'barber', 'patch', 'spot', 'ring', 'china'], LIGHT: Record<string, string[]> = { Glass: ['tips', 'lines', 'marks', 'rings', 'hem', 'stars', 'veins'], Rooted: ['tips', 'tips', 'marks', 'rings'], d: ['row', 'stars', 'belly', 'lines', 'marks', 'rings', 'veins', 'tips'] };
-export function terse(line: string, plan: string, n: number): Kind {
+export function terse(line: string, plan: string, n: number, DEEP = TARNS): Kind {
   const [name, body, note] = line.split('|').map(s => s.trim()), sd = seedOf(plan + '/' + slug(name)), P = PLANS[plan], r = (k: number) => { const x = Math.sin((sd + k * .1931) * 127.1) * 43758.5453; return x - Math.floor(x); }; const F: string[][] = Array.from({ length: 10 }, () => []); let col: string[] = [], pal = false; const KEY = 'fbumnel';
   for (const t of body.split(/\s+/)) {
     if (/^[\d.]+(-[\d.]+)?$/.test(t) && !F[1].length) { F[1].push(t); continue; } if (/^[A-Z]/.test(t)) { const p = PALS[t]; if (!p) bad.push(`${plan}/${name}: palette ${t}`); else { pal = true; const dh = (r(1) - .5) * .055, ds = .88 + .28 * r(2), dv = .90 + .22 * r(3); col = p.map((c, i) => i > 4 ? c : turn(c, dh, ds, dv)); } continue; } const ov = t.match(/^([fbumnel])=([0-9a-f]{3}|[0-9a-f]{6})$/); if (ov) { col[KEY.indexOf(ov[1])] = ov[2]; continue; }
@@ -29,7 +29,7 @@ export function terse(line: string, plan: string, n: number): Kind {
   const k = read(F.map((f, i) => i === 0 || i === 9 ? f[0] : f.join(' ')).join(';'), plan, n, P.home); k.form.seed = sd; void sz; return k;
 }
 /** where the light has gone */
-export const DEEP = new Set([5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 21, 22, 23, 24]);
+export const TARNS = new Set([5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 21, 22, 23, 24]);
 /** some parts go together */
 const TIE: Record<string, Record<string, string>> = { star: { foot: 'arm' }, lantern: { rim: 'shade', eye: 'shade' }, fung: { drop: 'form' }, spar: { lamp: 'form' }, frond: { drop: 'form' } };
 /** what no line should be able to have by accident */

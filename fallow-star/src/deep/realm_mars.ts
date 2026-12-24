@@ -1,5 +1,5 @@
 import { Realm, Col, Node3, F3, clamp, lerp, smooth, hash, n2, n3, cells, smin, room } from './field';
-import { MF, farAfter, farFeats, farGrow, farLinks, farMarks, farMat, farNodes, farZone, farZones, marsBed } from './realm_mars_far';
+import { GAR, MF, POND, farAfter, farFeats, farGrow, farLinks, farMarks, farMat, farNodes, farZone, farZones, marsBed } from './realm_mars_far';
 /** rooms of the House Underneath, in the order the first survey crew wrote them down */
 export const M = { door: 0, hall: 1, paper: 2, coal: 3, pantry: 4, glass: 5, nurse: 6, ball: 7, cath: 8, bath: 9, boil: 10, under: 11, grand: 12, way: 13, attic: 14, ...MF };
 type P3 = [number, number, number];
@@ -12,6 +12,10 @@ export const STAIRS = { x: 0, z: -902, R: 46, top: -126, bottom: -571, pitch: 84
 export const BALL = { x: -20, z: -1180, y: -570, R: 205, H: 236 };
 export const PANTRY = { x: -575, z: -40, y: -330, hx: 108, hy: 64, hz: 80, yaw: .22, pool: [34, 22] as const };
 export const NAVE = { x: -760, z: -1010, y: -690, hw: 58, hz: 165, yaw: .5 };
+/** where water stands: the lake, and the pond in the garden */
+export const waterAt = (x: number, y: number, z: number): number | null => { if (y < LAKE.y + 6 && y > LAKE.y - 64 && x < 1031 && Math.hypot((x - LAKE.x) / LAKE.ex, (z - LAKE.z) / LAKE.ez) < 1) return LAKE.y; const py = GAR.y + POND.y; return y < py + 5 && y > py - 12 && Math.hypot(x - GAR.x - POND.u, (z - GAR.z - POND.w) * 1.2) < POND.r * 1.02 ? py : null; };
+/** the same, for whoever keeps count of what lives in it */
+export const POOLS: [number, number, number, number, number, number, number][] = [[770, -868, 780, 215, 24, 175, 9], [GAR.x + POND.u, GAR.y + POND.y - 3.4, GAR.z + POND.w, 40, 2, 33, 24]];
 export const LAKE = { x: 770, z: 780, y: -840, ex: 285, ez: 235 };
 export const BOIL = { x: -270, z: 740, y: -1010, hx: 58, hz: 235, yaw: -.12, H: 150 };
 export const UNDER = { x: -840, z: 420, y: -1180, hx: 92, hz: 150, yaw: .35, step: 12, tread: 30 };
