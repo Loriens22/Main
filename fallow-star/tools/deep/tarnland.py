@@ -73,7 +73,7 @@ p=P('BACK',(1.2,-4.4,.95),(-.16,-.5,-.55)); half(p,-1); [p.lathe([(0,-1.98),(.30
 for s in(-1,1):
     with p.at(s*.62,-3.05,0): p.torus((0,0,0),.40,.045,'hull#dcd8cb@s3',26,8,'y'); p.cyl((0,0,0),.07,.22,DK,12,'y'); [p.box((.19*math.cos(b),0,.19*math.sin(b)),(.32,.03,.10),CP,.008,1,rot=(.5,-b,0)) for b in(.3,2.4,4.5)]
 p.box((0,-1.2,1.22),(.6,.7,.22),'hull#dcd8cb@s3',.06,3); p.tube([(0,-1.5,1.2),(.25,-1.55,1.7),(.75,-1.6,1.95)],.028,DK,8,smoothn=4)
-p=P('BITS'); [p.grid(lambda u,v,k=k:((u-.5)*.9*(1-.2*math.sin(v*9+k)),(v-.5)*.7*(1-.2*math.cos(u*8+k)),.10+.12*math.sin(u*4+k)),8,8,[TL,'cabin#6a6a60','hull#dcd8cb@s3'][k%3]) or p.grid(lambda u,v,k=k:((u-.5)*.9*(1-.2*math.sin(v*9+k)),(v-.5)*.7*(1-.2*math.cos(u*8+k)),.085+.12*math.sin(u*4+k)),8,8,DK,flip=True) for k in(0,)]
+p=P('BITS'); [(p.grid(lambda u,v,k=k:((u-.5)*.9*(1-.2*math.sin(v*9+k)),(v-.5)*.7*(1-.2*math.cos(u*8+k)),.10+.12*math.sin(u*4+k)),8,8,[TL,'cabin#6a6a60','hull#dcd8cb@s3'][k%3]), p.grid(lambda u,v,k=k:((u-.5)*.9*(1-.2*math.sin(v*9+k)),(v-.5)*.7*(1-.2*math.cos(u*8+k)),.085+.12*math.sin(u*4+k)),8,8,DK,flip=True)) for k in(0,)]
 for k,(x,y) in enumerate(((2.6,.8),(-1.6,-.5),(-2.4,3.8),(3.6,-1.8),(.4,-.2),(-3.4,-3.2))):
     with p.at(x,y,.0,rz=k*1.1,rx=.1*k-.2): p.grid(lambda u,v,k=k:((u-.5)*.9*(1-.2*math.sin(v*9+k)),(v-.5)*.7*(1-.2*math.cos(u*8+k)),.10+.12*math.sin(u*4+k)),8,8,[TL,'cabin#6a6a60','hull#dcd8cb@s3'][k%3]); p.grid(lambda u,v,k=k:((u-.5)*.9*(1-.2*math.sin(v*9+k)),(v-.5)*.7*(1-.2*math.cos(u*8+k)),.085+.12*math.sin(u*4+k)),8,8,DK,flip=True)
 # ---------------------------------------------------------------- the kettle with a mended spout. Enamel, nine metres

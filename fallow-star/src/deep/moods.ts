@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { W } from './medium';
 import type { Post } from '../core/post';
 /** The light of a region, painted on purpose: what the dark is made of overhead, straight ahead and underfoot; what daylight still gets here; how the picture is developed */
-export interface Mood { /** the dark at the horizon, overhead, underfoot */ h: V; u: V; n: V; /** daylight, scatter, clearness: times the place's own */ e?: V; s?: V; k?: V; sat?: number; con?: number; exp?: number; auto?: number; bloom?: number; vig?: number; tint?: V; lift?: V; /** how thick beams look */ haze?: number; /** specks */ snow?: V; }
+export interface Mood { /** the dark at the horizon, overhead, underfoot */ h: V; u: V; n: V; /** daylight, scatter, clearness: times the place's own */ e?: V; s?: V; k?: V; /** how fast daylight dies on the way down, times the place's own (small red = golden water) */ d?: V; sat?: number; con?: number; exp?: number; auto?: number; bloom?: number; vig?: number; tint?: V; lift?: V; /** how thick beams look */ haze?: number; /** specks */ snow?: V; }
 type V = [number, number, number];
 const T: Mood[] = [
   /* Duckwalk: the first morning of term. Jade, and a pale window overhead */ { h: [.0004, .0012, .0011], u: [.0008, .0018, .0016], n: [.0002, .0005, .0004], e: [1.25, 1.02, .80], s: [1.0, .62, .40], k: [1.0, .84, .92], sat: 1.06, con: 1.26, exp: .92, auto: .34, bloom: .14, haze: 1.0 },
@@ -20,25 +20,25 @@ const T: Mood[] = [
   /* open slope */ { h: [.0012, .0052, .0072], u: [.0014, .0074, .0125], n: [.0003, .0011, .0016], k: [.86, .80, .78], sat: 1.0, con: 1.18, auto: .48, bloom: .14 },
   /* The Undercroft: something here has been going off for a long time */ { h: [.0078, .0128, .0022], u: [.0010, .0018, .0010], n: [.0170, .0250, .0030], k: [.72, .66, .9], sat: 1.0, con: 1.22, auto: .42, bloom: .18 },
   /* open water, by day, at dusk and without light: never a region of its own */ { h: [.0012, .0052, .0072], u: [.0014, .0074, .0125], n: [.0003, .0011, .0016] }, { h: [.0008, .0030, .0052], u: [.0010, .0040, .0080], n: [.0002, .0006, .0010] }, { h: [.0004, .0009, .0020], u: [.0004, .0010, .0024], n: [.0001, .0002, .0004] },
-  /* The Long Grass: late June, lying on your back in it */ { h: [.0012, .0030, .0006], u: [.0050, .0085, .0016], n: [.0004, .0008, .0002], e: [3.0, 2.5, 1.0], s: [2.2, 1.0, .20], k: [.78, .72, 1.05], sat: 1.10, con: 1.24, exp: .96, auto: .36, bloom: .16, tint: [1.03, 1.01, .93], haze: 1.25 },
+  /* The Long Grass: late June, lying on your back in it */ { h: [.0012, .0030, .0006], u: [.0050, .0085, .0016], n: [.0004, .0008, .0002], e: [2.0, 1.55, .8], s: [3.4, .92, .20], k: [.42, .72, 1.05], d: [.215, .90, 1.3], sat: .98, con: 1.24, exp: .94, auto: .36, bloom: .16, tint: [1.03, 1.0, .93], haze: 1.25 },
   /* The Allotments: Sunday morning */ { h: [.0006, .0030, .0034], u: [.0010, .0040, .0046], n: [.0004, .0011, .0010], e: [1.55, 1.12, .98], s: [.62, .62, .46], k: [.60, .66, .70], sat: 1.14, con: 1.18, exp: .94, auto: .30, bloom: .14, haze: .8 },
-  /* The Candle Works: every wick lit */ { h: [.0200, .0088, .0022], u: [.0014, .0007, .0006], n: [.0440, .0205, .0050], k: [.55, .62, .80], sat: 1.04, con: 1.28, auto: .38, bloom: .24, tint: [1.03, .99, .93], haze: .9 },
-  /* The Tannery */ { h: [.0330, .0036, .0030], u: [.0030, .0004, .0008], n: [.0200, .0026, .0014], k: [.56, .78, .80], sat: 1.05, con: 1.30, auto: .38, bloom: .18, tint: [1.03, .98, .97] },
+  /* The Candle Works: every wick lit */ { h: [.0110, .0046, .0014], u: [.0010, .0005, .0006], n: [.0330, .0142, .0034], k: [.34, .62, .86], sat: 1.06, con: 1.32, auto: .38, bloom: .24, tint: [1.03, .99, .93], haze: .9 },
+  /* The Tannery */ { h: [.0170, .0018, .0018], u: [.0014, .0002, .0006], n: [.0110, .0014, .0010], k: [.34, .74, .80], sat: 1.04, con: 1.34, auto: .38, bloom: .18, tint: [1.03, .98, .97] },
   /* The Dovecote: dusk, and they are coming in */ { h: [.0074, .0050, .0165], u: [.0230, .0150, .0420], n: [.0008, .0006, .0020], k: [.54, .58, .50], sat: 1.0, con: 1.26, auto: .38, bloom: .20 },
   /* The Ice House: it keeps its own light */ { h: [.0105, .0215, .0280], u: [.0028, .0070, .0115], n: [.0190, .0350, .0420], k: [.62, .52, .48], sat: .90, con: 1.22, auto: .40, bloom: .18, tint: [.98, 1.0, 1.03] },
   /* Under the Bed: no */ { h: [.0007, .0006, .0008], u: [.0001, .0001, .0001], n: [.0010, .0008, .0007], k: [.62, .60, .60], sat: .74, con: 1.30, auto: .34, bloom: .2 },
-  /* The Fairground: closing time */ { h: [.0170, .0060, .0128], u: [.0018, .0014, .0062], n: [.0260, .0118, .0072], k: [.62, .64, .60], sat: 1.10, con: 1.24, auto: .40, bloom: .24, haze: .9 },
+  /* The Fairground: closing time */ { h: [.0098, .0034, .0088], u: [.0014, .0012, .0058], n: [.0150, .0066, .0050], k: [.35, .62, .64], sat: 1.10, con: 1.30, auto: .40, bloom: .24, haze: .9 },
 ];
 const M: Mood[] = [];
 export const MOODS: Record<string, Mood[]> = { tarn: T, mars: M };
 const v = () => new THREE.Vector3(1, 1, 1);
 /** goes from one region's light to the next at the speed eyes do */
 export class Moods {
-  private e = v(); private s = v(); private k = v(); private tint = v(); private lift = new THREE.Vector3(); private n = [1, 1.1, 1, .5, .12, .42, 1]; private first = true; private t = new THREE.Vector3();
+  private e = v(); private s = v(); private k = v(); private dd = v(); private tint = v(); private lift = new THREE.Vector3(); private n = [1, 1.1, 1, .5, .12, .42, 1]; private first = true; private t = new THREE.Vector3();
   constructor(public list: Mood[]) { }
   at(z: number) { return this.list[Math.max(0, z)] as Mood | undefined; }
-  tick(z: number, dt: number) { const m = this.at(z); if (!m) return; const a = this.first ? 1 : 1 - Math.exp(-dt * .65), t = this.t; this.first = false; const g = (o: THREE.Vector3, x: V | undefined, d: V) => { const q = x || d; o.lerp(t.set(q[0], q[1], q[2]), a); }; const one: V = [1, 1, 1]; g(W.uGlow.value, m.h, one); g(W.uGlowU.value, m.u, one); g(W.uGlowN.value, m.n, one); g(this.e, m.e, one); g(this.s, m.s, one); g(this.k, m.k, one); g(this.tint, m.tint, one); g(this.lift, m.lift, [0, 0, 0]); const N = [m.sat ?? 1.04, m.con ?? 1.12, m.exp ?? 1, m.auto ?? .5, m.bloom ?? .12, m.vig ?? .46, m.haze ?? 1]; N.forEach((x, i) => this.n[i] += (x - this.n[i]) * a); }
+  tick(z: number, dt: number) { const m = this.at(z); if (!m) return; const a = this.first ? 1 : 1 - Math.exp(-dt * .65), t = this.t; this.first = false; const g = (o: THREE.Vector3, x: V | undefined, d: V) => { const q = x || d; o.lerp(t.set(q[0], q[1], q[2]), a); }; const one: V = [1, 1, 1]; g(W.uGlow.value, m.h, one); g(W.uGlowU.value, m.u, one); g(W.uGlowN.value, m.n, one); g(this.e, m.e, one); g(this.s, m.s, one); g(this.k, m.k, one); g(this.dd, m.d, one); g(this.tint, m.tint, one); g(this.lift, m.lift, [0, 0, 0]); const N = [m.sat ?? 1.04, m.con ?? 1.12, m.exp ?? 1, m.auto ?? .5, m.bloom ?? .12, m.vig ?? .46, m.haze ?? 1]; N.forEach((x, i) => this.n[i] += (x - this.n[i]) * a); }
   /** after the view has set its own numbers */
   paint(look: Post['look'], day: number[]) { const n = this.n; Object.assign(look, { sat: n[0], contrast: n[1], exposure: n[2], auto: n[3], bloom: n[4], vignette: n[5] }); look.tint.setRGB(this.tint.x, this.tint.y, this.tint.z); look.lift.setRGB(this.lift.x, this.lift.y, this.lift.z); W.uE0.value.multiply(this.e); void day; }
-  get clear() { return this.k; } get scatter() { return this.s; } get haze() { return this.n[6]; }
+  get clear() { return this.k; } get fall() { return this.dd; } get scatter() { return this.s; } get haze() { return this.n[6]; }
 }

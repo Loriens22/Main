@@ -25,7 +25,7 @@ export function terse(line: string, plan: string, n: number): Kind {
   const k = read(F.map((f, i) => i === 0 || i === 9 ? f[0] : f.join(' ')).join(';'), plan, n, P.home); k.form.seed = sd; void sz; return k;
 }
 /** where the light has gone */
-export const DEEP = new Set([5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 21, 22, 23]);
+export const DEEP = new Set([5, 6, 7, 8, 9, 10, 11, 13, 15, 16, 21, 22, 23, 24]);
 /** some parts go together */
 const TIE: Record<string, Record<string, string>> = { star: { foot: 'arm' } };
 /** what no line should be able to have by accident */

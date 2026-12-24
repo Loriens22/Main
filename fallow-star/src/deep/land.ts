@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Dive } from './dive';
-import type { Glow } from './deep';
+import type { Glow, Wash } from './deep';
 import type { Solid } from './ground';
 import { deepMat, type Kit } from './parts';
 /** Setting built things down in a deep place: on the floor, tilted with it, solid, and gone from the picture when far away */
@@ -33,6 +33,7 @@ export class Land {
   /** a rope or chain between two points */
   line(a: THREE.Vector3, b: THREE.Vector3, r: number, mat = 'rustmetal@s2', far = 160, sag = 0) { const L = a.distanceTo(b), n = sag ? 14 : 1; const c = new THREE.CatmullRomCurve3(Array.from({ length: n + 1 }, (_, i) => { const t = i / n, p = a.clone().lerp(b, t); p.y -= sag * 4 * t * (1 - t); return p; })); const g = sag ? new THREE.TubeGeometry(c, 28, r, 6) : new THREE.CylinderGeometry(r, r, L, 7, 1, true); if (!sag) { g.translate(0, L / 2, 0); g.applyQuaternion(_q.setFromUnitVectors(UP, _n.copy(b).sub(a).normalize())); g.translate(a.x, a.y, a.z); } const U = g.attributes.uv; for (let i = 0; i < U.count; i++) U.setXY(i, sag ? U.getY(i) * .3 : U.getX(i) * .3, sag ? U.getX(i) * L : U.getY(i) * L); const m = new THREE.Mesh(g, deepMat(mat, false)); m.castShadow = true; this.d.view.scene.add(m); this.items.push({ o: m, p: a.clone().add(b).multiplyScalar(.5), r: L / 2, far }); return m; }
   glow(p: THREE.Vector3, c: number, i: number, d: number, pri = 1) { const g: Glow = { p: p.clone(), c: new THREE.Color(c), i, d, on: true, pri }; this.glows.push(g); this.d.view.glows.add(g); return g; }
+  /** a great soft light, for things too big to be lit by a lamp */ wash(p: THREE.Vector3, c: number, i: number, r: number, on = 1.6) { const w: Wash = { p: p.clone(), c: new THREE.Color(c), i, r, on }; this.d.view.washes.add(w); return w; }
   find(id: string, p: THREE.Vector3, r: number, name: string, say: string) { this.finds.push({ id, p: p.clone(), r, name, say }); }
   tick(frame: number) {
     const d = this.d, e = d.h.e.cam.position; if (frame % 12 === 0) for (const i of this.items) i.o.visible = !i.o.userData.off && e.distanceTo(i.p) - i.r < i.far; if (frame % 20 === 7 && !d.docked && !d.dead_) for (const f of this.finds) { const k = 'f:' + f.id; if (d.s.got.includes(k) || f.p.distanceTo(d.craft.p) > f.r) continue; d.s.got.push(k); d.hud.note(f.name, 'Found'); d.s.parts += 8; d.h.toast(`8 ${d.w.coin}, for the finding`); d.say(f.say); break; }

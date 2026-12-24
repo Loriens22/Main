@@ -19,6 +19,7 @@ def mat(name,tint=None,rough=None,metal=None,emit=None,es=1.0,alpha=None,col=Non
         h=name.split('_')[1]; s=float(name.split('_')[2]) if name.count('_')>1 else 4.; b.inputs['Base Color'].default_value=(0,0,0,1); b.inputs['Emission Color'].default_value=rgb(h); b.inputs['Emission Strength'].default_value=s
     elif name.startswith(('CARD','DECAL','HAIR','EYE','FACE')): b.inputs['Base Color'].default_value=(.2,.25,.08,1)
     elif name.startswith('GLASS'): b.inputs['Base Color'].default_value=(.02,.03,.035,1); b.inputs['Roughness'].default_value=.05; b.inputs['Alpha'].default_value=.25
+    elif name.startswith('ICE'): b.inputs['Base Color'].default_value=rgb(name.split('_')[1]); b.inputs['Roughness'].default_value=.12; b.inputs['Alpha'].default_value=.22
     elif base.startswith('SCR'): b.inputs['Base Color'].default_value=(.01,.015,.02,1); b.inputs['Roughness'].default_value=.2; b.inputs['Emission Color'].default_value=(.25,.5,.55,1); b.inputs['Emission Strength'].default_value=.35
     elif os.path.exists(f'{TEX}/{base}_a.webp'):
         t=nt.nodes.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(f'{TEX}/{base}_a.webp',check_existing=True)
