@@ -7,7 +7,7 @@ import type { Ground } from './ground';
 import type { Glow } from './deep';
 import type { Species, Tool } from './species/types';
 /** Needs, senses and memory. Animals notice, consider, warn, strike, miss, tire and leave; nothing is ever put where it was not */
-const V3 = THREE.Vector3, V = (x = 0, y = 0, z = 0) => new V3(x, y, z), _a = V(), _b = V(), _c = V(), _g = { x: 0, y: 1, z: 0 }, _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), UP = V(0, 1, 0);
+const V3 = THREE.Vector3, V = (x = 0, y = 0, z = 0) => new V3(x, y, z), _a = V(), _b = V(), _c = V(), _d = V(), _g = { x: 0, y: 1, z: 0 }, _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), UP = V(0, 1, 0);
 export type State = 'calm' | 'look' | 'warn' | 'stalk' | 'coil' | 'strike' | 'hold' | 'recover' | 'flee' | 'hide' | 'work' | 'gulp';
 /** what they can sense of the player */
 export interface Quarry { p: THREE.Vector3; v: THREE.Vector3; fwd: THREE.Vector3; q: THREE.Quaternion; r: number; loud: number; lamp: number; lampDir: THREE.Vector3; hidden: number; safe: boolean; dead: boolean; heat: number; mass: number; }
@@ -26,8 +26,10 @@ export class Animal implements Living {
   /** had enough: leaves for some minutes */
   rout(from: THREE.Vector3) { if (this.st === 'flee' && this.s.gone > this.F.now) return; this.set('flee'); this.goal.copy(this.p).sub(from).setY(0).normalize().multiplyScalar(140).add(this.p); this.s.gone = this.F.now + 150 + 120 * this.s.seed; this.nerve = this.sp.nerve * .6; this.F.release(this); this.F.emit('routed', this); this.F.say(this, 'flee'); }
   /* ---------------------------------------------------------------- senses */
+  /** where it looks from, and what must be in view for it to be seen: those that walk are placed by their feet */
+  mid(o = V()) { return this.sp.move === 'walk' || this.sp.move === 'sit' ? o.copy(this.p).addScaledVector(this.up, this.r * .8 + .5 * this.k) : o.copy(this.p); }
   private sense(Q: Quarry, dt: number) {
-    const sp = this.sp; this.dist = this.p.distanceTo(Q.p) - Q.r; if ((this.tick -= dt) <= 0) { this.tick = .22 + .1 * this.s.seed; this.seen = this.dist < Math.max(sp.sight, 30) * 1.2 && this.F.g.sees(this.p, Q.p); }
+    const sp = this.sp; this.dist = this.p.distanceTo(Q.p) - Q.r; if ((this.tick -= dt) <= 0) { this.tick = .22 + .1 * this.s.seed; this.seen = this.dist < Math.max(sp.sight, 30) * 1.2 && this.F.g.sees(this.mid(_d), Q.p); }
     let k = 0; if (!Q.dead && !Q.safe) { const d = Math.max(this.dist, .5); if (this.seen) { k += (.25 + .75 * Q.lamp) * clamp(1.25 - d / sp.sight) * (1 - Q.hidden); /* a lamp held on it */ const l = _a.copy(this.p).sub(Q.p).normalize().dot(Q.lampDir); if (Q.lamp > .1 && l > .9) k += .5 * clamp(1.4 - d / (sp.sight * 1.4)); } k += Q.loud * clamp(1.15 - d / sp.ears) * (this.seen ? 1.1 : .55) * (1 - .4 * Q.hidden); if (d < sp.feel) k += .8; } this.see = k; this.aware = k > this.aware ? damp(this.aware, Math.min(1, k * 1.4), 1.6, dt) : damp(this.aware, k, .16, dt); if (this.seen && k > .05) this.lost = 0; else this.lost += dt;
   }
   /* ---------------------------------------------------------------- moving */
@@ -138,7 +140,7 @@ export class Fauna {
   bite(a: Animal, Q: Quarry) { this.say(a, 'bite'); this.onBite?.(a, Q); } seize(a: Animal, how: string) { this.seized = { a, how }; } held(a: Animal) { return this.seized?.a === a; } letGo(a: Animal | null = null) { if (!a || this.seized?.a === a) this.seized = null; } get holder() { return this.seized?.a || null; }
   all(id: string, p: THREE.Vector3, r: number) { return this.live.filter(a => a.sp.id === id && a.p.distanceTo(p) < r); } of(id: string, p: THREE.Vector3, r: number) { let b: Animal | null = null, d = r; for (const a of this.live) if (a.sp.id === id) { const e = a.p.distanceTo(p); if (e < d) { d = e; b = a; } } return b; }
   threat(a: Animal) { const S = a.sp.id === 'shepherd' ? ['stalker', 'siren', 'crown'] : a.sp.shuns; if (!S) return null; for (const o of this.live) if (S.includes(o.sp.id) && o.st !== 'flee' && o.p.distanceTo(a.p) < 34 + o.r * 5) return o; return null; }
-  preyFor(a: Animal) { const E = a.sp.eats; if (!E || a.prey) return null; let b: Animal | null = null, d = 60; for (const o of this.live) if (E.includes(o.sp.id) && o !== a) { const e = o.p.distanceTo(a.p); if (e < d && this.g.sees(a.p, o.p)) { d = e; b = o; } } return b; }
+  preyFor(a: Animal) { const E = a.sp.eats; if (!E || a.prey) return null; let b: Animal | null = null, d = 60; for (const o of this.live) if (E.includes(o.sp.id) && o !== a) { const e = o.p.distanceTo(a.p); if (e < d && this.g.sees(a.mid(), o.mid())) { d = e; b = o; } } return b; }
   eaten(a: Animal, p: Animal) { p.s.gone = this.now + 400; this.emit('eaten', p); void a; this.drop(p); }
   toy(a: Animal) { let b = null as { p: THREE.Vector3; by: Animal | null } | null, d = a.sp.range; for (const t of this.toys) { if (t.by && t.by !== a) continue; const e = t.p.distanceTo(a.p); if (e < d) { d = e; b = t; } } if (b) b.by = a; return b?.p || null; }
   drop(a: Animal) { a.sleep(); this.live = this.live.filter(o => o !== a); this.release(a); }
