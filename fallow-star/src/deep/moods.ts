@@ -29,7 +29,33 @@ const T: Mood[] = [
   /* Under the Bed: no */ { h: [.0007, .0006, .0008], u: [.0001, .0001, .0001], n: [.0010, .0008, .0007], k: [.62, .60, .60], sat: .74, con: 1.30, auto: .34, bloom: .2 },
   /* The Fairground: closing time */ { h: [.0098, .0034, .0088], u: [.0014, .0012, .0058], n: [.0150, .0066, .0050], k: [.35, .62, .64], sat: 1.10, con: 1.30, auto: .40, bloom: .24, haze: .9 },
 ];
-const M: Mood[] = [];
+const M: Mood[] = [
+  /* The Doorstep: the day behind you, and a hall lamp ahead */ { h: [.0120, .0104, .0094], u: [.0100, .0088, .0084], n: [.0100, .0074, .0052], sat: 1.02, con: 1.14, auto: .5, bloom: .13 },
+  /* The Long Corridor: gaslight, turned down for the night */ { h: [.0122, .0082, .0050], u: [.0050, .0036, .0034], n: [.0136, .0088, .0046], sat: 1.04, con: 1.18, auto: .46, bloom: .15, tint: [1.02, 1.0, .96] },
+  /* The Wallpaper Room: arsenic green, and it was fashionable */ { h: [.0100, .0136, .0086], u: [.0046, .0072, .0052], n: [.0112, .0118, .0070], sat: 1.08, con: 1.16, auto: .5, bloom: .13 },
+  /* The Coal Hole: blue black, and glitter in it */ { h: [.0040, .0046, .0066], u: [.0016, .0020, .0034], n: [.0048, .0048, .0060], sat: .92, con: 1.26, auto: .40, bloom: .18 },
+  /* The Pantry: salt, and a pink of ham */ { h: [.0210, .0168, .0152], u: [.0120, .0104, .0110], n: [.0230, .0176, .0138], sat: 1.04, con: 1.10, auto: .56, bloom: .12 },
+  /* The Glasshouse: four in the afternoon, in green glass */ { h: [.0220, .0262, .0140], u: [.0330, .0350, .0220], n: [.0110, .0142, .0076], sat: 1.08, con: 1.10, auto: .58, bloom: .16, tint: [1.0, 1.01, .96] },
+  /* The Nursery: a night light */ { h: [.0092, .0128, .0250], u: [.0120, .0150, .0300], n: [.0130, .0110, .0140], sat: 1.04, con: 1.12, auto: .5, bloom: .18 },
+  /* The Ballroom: the candles have been out for some time */ { h: [.0190, .0132, .0100], u: [.0090, .0064, .0070], n: [.0236, .0164, .0106], sat: 1.04, con: 1.14, auto: .5, bloom: .17 },
+  /* The Cathedral: rust, and the red of a lamp that is never let go out */ { h: [.0230, .0070, .0044], u: [.0088, .0028, .0030], n: [.0270, .0092, .0048], sat: 1.06, con: 1.22, auto: .44, bloom: .17 },
+  /* The Bathroom: cold tap */ { h: [.0074, .0166, .0212], u: [.0050, .0120, .0170], n: [.0100, .0206, .0246], sat: 1.02, con: 1.14, auto: .5, bloom: .16 },
+  /* The Boiler Room: well, it is a boiler room */ { h: [.0340, .0112, .0032], u: [.0110, .0036, .0024], n: [.0460, .0160, .0036], sat: 1.08, con: 1.20, auto: .46, bloom: .20, tint: [1.03, .99, .94] },
+  /* Under the Stairs: shoe polish, and quiet */ { h: [.0074, .0062, .0056], u: [.0026, .0022, .0024], n: [.0092, .0076, .0058], sat: .90, con: 1.20, auto: .44, bloom: .14 },
+  /* Grandfather: brass by lamplight */ { h: [.0142, .0102, .0058], u: [.0190, .0140, .0080], n: [.0070, .0052, .0040], sat: 1.04, con: 1.18, auto: .46, bloom: .17 },
+  /* the ways between: no */ { h: [.0040, .0034, .0032], u: [.0020, .0018, .0018], n: [.0050, .0042, .0036], sat: .94, con: 1.22, auto: .44, bloom: .14 },
+  /* The Attic: dust, and a skylight somebody papered over */ { h: [.0220, .0156, .0104], u: [.0330, .0242, .0170], n: [.0110, .0080, .0062], sat: 1.0, con: 1.14, auto: .5, bloom: .16 },
+  /* The Library: leather, and one green lamp */ { h: [.0084, .0052, .0028], u: [.0026, .0018, .0020], n: [.0096, .0060, .0030], k: [.46, .50, .58], sat: 1.04, con: 1.22, auto: .42, bloom: .18, tint: [1.02, 1.0, .95] },
+  /* The Sewing Room: north light, through net */ { h: [.0128, .0104, .0128], u: [.0084, .0076, .0110], n: [.0136, .0100, .0098], k: [.60, .62, .66], sat: 1.06, con: 1.16, auto: .46, bloom: .15 },
+  /* The Mushroom Cellar: a warmth with something wrong in it */ { h: [.0062, .0074, .0050], u: [.0026, .0040, .0044], n: [.0110, .0082, .0036], k: [.62, .60, .66], sat: 1.06, con: 1.20, auto: .42, bloom: .20 },
+  /* The Wine Cellar: a candle, and the dark behind the cask */ { h: [.0076, .0036, .0022], u: [.0022, .0012, .0014], n: [.0088, .0042, .0022], k: [.60, .66, .74], sat: 1.04, con: 1.26, auto: .38, bloom: .20, tint: [1.02, .99, .95] },
+  /* Under the Floorboards: what is left over from a party */ { h: [.0056, .0038, .0024], u: [.0102, .0070, .0036], n: [.0036, .0026, .0022], k: [.80, .82, .86], sat: 1.0, con: 1.26, auto: .36, bloom: .20, tint: [1.02, 1.0, .95] },
+  /* The Hearth: firelight */ { h: [.0150, .0066, .0030], u: [.0056, .0026, .0024], n: [.0200, .0088, .0034], k: [.62, .70, .80], sat: 1.08, con: 1.22, auto: .42, bloom: .22, tint: [1.03, .99, .94] },
+  /* The Music Room: the lights are going down */ { h: [.0112, .0060, .0052], u: [.0050, .0030, .0040], n: [.0132, .0066, .0046], k: [.52, .58, .66], sat: 1.06, con: 1.24, auto: .40, bloom: .20 },
+  /* The Icebox: it is not the cold, it is the hum */ { h: [.0190, .0290, .0350], u: [.0150, .0250, .0330], n: [.0200, .0280, .0320], k: [.60, .56, .54], sat: .92, con: 1.12, auto: .56, bloom: .16, tint: [.98, 1.0, 1.03] },
+  /* The Toy Cupboard: a door left open a little */ { h: [.0118, .0092, .0104], u: [.0050, .0046, .0072], n: [.0140, .0104, .0082], k: [.60, .62, .66], sat: 1.08, con: 1.18, auto: .46, bloom: .16 },
+  /* The Back Garden: a quarter past nine, in June, and nobody has called you in */ { h: [.0090, .0140, .0224], u: [.0056, .0104, .0236], n: [.0056, .0086, .0072], k: [.36, .34, .34], sat: 1.04, con: 1.20, auto: .44, bloom: .20, tint: [.99, 1.0, 1.02] },
+];
 export const MOODS: Record<string, Mood[]> = { tarn: T, mars: M };
 const v = () => new THREE.Vector3(1, 1, 1);
 /** goes from one region's light to the next at the speed eyes do */

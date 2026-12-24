@@ -8,12 +8,12 @@ import { clamp, damp, rnd, smooth } from '../core/globals';
 /** What was set down in the eight fields beyond the Hedge, and what it does when somebody comes. Each field is fetched when one gets near it */
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, UP = new V3(0, 1, 0), _a = new V3(), _b = new V3(), _q = new THREE.Quaternion(), _m = new M4(), ONE = new V3(1, 1, 1), YA = (a: number) => new THREE.Quaternion().setFromAxisAngle(UP, a);
 const V = (x: number, y: number, z: number) => new V3(x, y, z);
-type Tick = (dt: number, t: number, near: number) => void;
-interface Field { id: string; kit: string; c: [number, number]; r: number; y: [number, number]; make: (F: Ctx) => void; }
-interface Ctx { d: Dive; L: Land; kit: Kit; tick: Tick[]; r: () => number; }
+export type Tick = (dt: number, t: number, near: number) => void;
+export interface Field { id: string; kit: string; c: [number, number]; r: number; y: [number, number]; make: (F: Ctx) => void; }
+export interface Ctx { d: Dive; L: Land; kit: Kit; tick: Tick[]; r: () => number; }
 /** cloth, hair and hide: what hangs, sways. `n` metres of travel at the free end, which is `h` metres below the top */
-const sway = (id: string, n: number, h: number, thru = 0, col = '#ffffff') => ({ id: `sw${id}`, key: 'sw' + (thru ? 't' : ''), vertPars: 'uniform vec3 uSw;', vert: 'float swK=clamp(-position.y/uSw.y,0.,1.);swK*=swK;transformed.x+=swK*uSw.x*(sin(uT*.41+position.z*.05+modelMatrix[3].x)*.6+sin(uT*.93+position.y*.11)*.25);transformed.z+=swK*uSw.x*(sin(uT*.53+position.x*.06+modelMatrix[3].z)+.35*sin(uT*1.27+position.x*.17+position.y*.08));', uniforms: { uSw: { value: new V3(n, h, 0) }, uThru: { value: new THREE.Color(col).multiplyScalar(thru) } }, ...(thru ? { fragPars: 'uniform vec3 uThru;', glow: 'outgoingLight+=diffuseColor.rgb*uThru*(.55+.45*abs(normal.z));' } : {}) });
-const dress = (o: THREE.Object3D, x: any, only?: RegExp) => o.traverse(q => { const m = q as THREE.Mesh; if (!m.isMesh) return; const n = (m.material as THREE.Material).name; if (only && !only.test(n)) return; m.material = deepMat(n, !!m.geometry.attributes.aBake, x); });
+export const sway = (id: string, n: number, h: number, thru = 0, col = '#ffffff') => ({ id: `sw${id}`, key: 'sw' + (thru ? 't' : ''), vertPars: 'uniform vec3 uSw;', vert: 'float swK=clamp(-position.y/uSw.y,0.,1.);swK*=swK;transformed.x+=swK*uSw.x*(sin(uT*.41+position.z*.05+modelMatrix[3].x)*.6+sin(uT*.93+position.y*.11)*.25);transformed.z+=swK*uSw.x*(sin(uT*.53+position.x*.06+modelMatrix[3].z)+.35*sin(uT*1.27+position.x*.17+position.y*.08));', uniforms: { uSw: { value: new V3(n, h, 0) }, uThru: { value: new THREE.Color(col).multiplyScalar(thru) } }, ...(thru ? { fragPars: 'uniform vec3 uThru;', glow: 'outgoingLight+=diffuseColor.rgb*uThru*(.55+.45*abs(normal.z));' } : {}) });
+export const dress = (o: THREE.Object3D, x: any, only?: RegExp) => o.traverse(q => { const m = q as THREE.Mesh; if (!m.isMesh) return; const n = (m.material as THREE.Material).name; if (only && !only.test(n)) return; m.material = deepMat(n, !!m.geometry.attributes.aBake, x); });
 /** a flame that is an animal: it leans to whoever comes, and ducks when he is too near */
 const SUB = { value: new V3() }; const flame = { id: 'flame', key: 'fl', vertPars: 'uniform vec3 uSub;', vert: `{
 #ifdef USE_INSTANCING
@@ -28,9 +28,9 @@ export function crowd(d: Dive, src: THREE.Object3D, n: number, parent?: THREE.Ob
   return { meshes: out.map(o => o.I), set(i: number, M: THREE.Matrix4) { for (const o of out) o.I.setMatrixAt(i, _m.multiplyMatrices(M, o.T)); }, done() { for (const o of out) o.I.instanceMatrix.needsUpdate = true; }, show(v: boolean) { for (const o of out) o.I.visible = v; } };
 }
 /** turns a head towards something, no faster than `sp`; the model looks along +z */
-const heed = (o: THREE.Object3D, p: THREE.Vector3, sp: number, dt: number, max = .7) => { const q0 = o.userData.q0 as THREE.Quaternion || (o.userData.q0 = o.quaternion.clone()); o.parent!.updateWorldMatrix(true, false); o.parent!.getWorldQuaternion(_q); const w = o.getWorldPosition(_a); const dir = _b.copy(p).sub(w).applyQuaternion(_q.invert()).normalize(); const y = clamp(Math.atan2(dir.x, dir.z), -max, max), x = clamp(-Math.asin(clamp(dir.y, -1, 1)), -max, max); const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, 0, 'YXZ')).multiply(q0); o.quaternion.rotateTowards(q, sp * dt); };
-const seen = (d: Dive, p: THREE.Vector3, w = .55) => { const c = d.h.e.cam; _a.copy(p).sub(c.position); const L = _a.length(); if (L > 330) return false; return _a.dot(c.getWorldDirection(_b)) / L > w; };
-const part = (o: THREE.Object3D, n: string) => { const q = o.getObjectByName(n); if (!q) throw new Error('no part ' + n); return q; };
+export const heed = (o: THREE.Object3D, p: THREE.Vector3, sp: number, dt: number, max = .7) => { const q0 = o.userData.q0 as THREE.Quaternion || (o.userData.q0 = o.quaternion.clone()); o.parent!.updateWorldMatrix(true, false); o.parent!.getWorldQuaternion(_q); const w = o.getWorldPosition(_a); const dir = _b.copy(p).sub(w).applyQuaternion(_q.invert()).normalize(); const y = clamp(Math.atan2(dir.x, dir.z), -max, max), x = clamp(-Math.asin(clamp(dir.y, -1, 1)), -max, max); const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, 0, 'YXZ')).multiply(q0); o.quaternion.rotateTowards(q, sp * dt); };
+export const seen = (d: Dive, p: THREE.Vector3, w = .55) => { const c = d.h.e.cam; _a.copy(p).sub(c.position); const L = _a.length(); if (L > 330) return false; return _a.dot(c.getWorldDirection(_b)) / L > w; };
+export const part = (o: THREE.Object3D, n: string) => { let q = o.getObjectByName(n); /* the same name in two things: the loader has put a number after it */ if (!q) o.traverse(c => { if (!q && c.name.startsWith(n) && /^_?\d+$/.test(c.name.slice(n.length))) q = c; }); if (!q) throw new Error('no part ' + n); return q; };
 /* the fairground organ: a waltz in sixteen bars that somebody has played too often. Notes in half steps from the A below middle C */
 const TUNE: [number, number, number[]][] = [[-7, 5, [8, 12, 17]], [-7, 5, [20, 17, 12]], [-2, 5, [10, 14, 17]], [-2, 5, [22, -99, 20]], [-9, 3, [19, 15, 12]], [-9, 3, [10, 12, 15]], [-4, 3, [12, -99, 8]], [-4, 3, [-99, 7, 8]], [-7, 5, [8, 12, 17]], [-7, 5, [24, 20, 17]], [-5, 1, [18, 22, 25]], [-5, 1, [24, -99, 22]], [-11, 1, [20, 17, 13]], [-9, 3, [15, 19, 22]], [-4, 0, [20, -99, 15]], [-4, 0, [8, -99, -99]]];
 TUNE.forEach(([b, c, m], i) => { SFX['organ' + i] = (T, B, v) => { const f = (n: number) => 220 * Math.pow(2, n / 12), q = .46; T(f(b - 12), .02, .5, v * .5, 'triangle', f(b - 12)); [1, 2].forEach(k => [c, c + (i % 4 < 2 ? 3 : 4), c + 7].forEach(n => T(f(n), .012, .16, v * .10, 'square', f(n), k * q))); m.forEach((n, k) => { if (n < -50) return; const g = f(n + 12) * (1 + (i * 7 + k * 3) % 5 * .0016); T(g, .03, .44, v * .20, 'triangle', g, k * q); T(g * 2.004, .03, .36, v * .07, 'square', g * 2.004, k * q); T(g * 1.006, .05, .40, v * .12, 'sine', g * 1.002, k * q); }); B(5200, 1, .002, .05, v * .20, 'highpass', false, 5200, q); B(5200, 1, .002, .05, v * .14, 'highpass', false, 5200, 2 * q); T(70, .002, .12, v * .5, 'sine', 44); }; });
@@ -114,17 +114,17 @@ export const FIELDS: Field[] = [
 /** fetches the field one is getting near to, and keeps the ones that are there moving */
 export class Fields {
   private on = new Map<string, { t: Tick[]; f: Field } | null>(); private kits = new Map<string, Promise<Kit>>(); private n = 0; busy = '';
-  constructor(public d: Dive, public main: Land) { }
+  constructor(public d: Dive, public main: Land, public list: Field[] = FIELDS) { }
   get up() { return [...this.on].filter(([, v]) => v).map(([k]) => k); }
   /** how far from a field, measured from its edge */
   far(f: Field) { const c = this.d.craft.p, y = c.y < f.y[0] ? f.y[0] - c.y : c.y > f.y[1] ? c.y - f.y[1] : 0; return Math.max(0, Math.hypot(c.x - f.c[0], c.z - f.c[1]) - f.r * .6) + y * .6; }
   tick(dt: number) {
-    if (this.n++ % 30 === 0 && !this.busy) { const f = FIELDS.find(q => !this.on.has(q.id) && this.far(q) < 420); if (f) void this.make(f); }
+    if (this.n++ % 30 === 0 && !this.busy) { const f = this.list.find(q => !this.on.has(q.id) && this.far(q) < 420); if (f) void this.make(f); }
     const c = this.d.craft.p, t = this.d.time; for (const v of this.on.values()) { if (!v) continue; const D = Math.hypot(c.x - v.f.c[0], c.z - v.f.c[1], Math.max(0, c.y - v.f.y[1], v.f.y[0] - c.y)); if (D > v.f.r + 500) continue; for (const k of v.t) k(dt, t, Math.max(0, D - 120)); }
   }
   async make(f: Field) {
     this.busy = f.id; this.on.set(f.id, null); try { if (!this.kits.has(f.kit)) this.kits.set(f.kit, deepModel(f.kit)); const kit = await this.kits.get(f.kit)!; if (this.d.gone) return; const L = new Land(this.d, kit); L.items = this.main.items; L.finds = this.main.finds; const tick: Tick[] = []; f.make({ d: this.d, L, kit, tick, r: rnd(f.id.length * 97 + 5) }); this.on.set(f.id, { t: tick, f }); } catch (e) { console.error('field', f.id, e); } finally { this.busy = ''; }
   }
   /** all of a field, now */
-  async want(id: string) { const f = FIELDS.find(q => q.id === id); if (!f || this.on.has(id)) return; await this.make(f); }
+  async want(id: string) { const f = this.list.find(q => q.id === id); if (!f || this.on.has(id)) return; await this.make(f); }
 }

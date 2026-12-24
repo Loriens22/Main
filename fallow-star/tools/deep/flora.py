@@ -2,7 +2,7 @@
 import os,sys; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from limbs import *
 import kit
-W=[a for a in sys.argv if a in('tarn','mars','far')][0]
+W=[a for a in sys.argv if a in('tarn','mars','far','house')][0]
 class Garden(Beast):
     def __init__(s,name): super().__init__(name); s.kinds=[]; s.kid=[]; s.cur=None; s.off={}
     def kind(s,k): s.cur=k; s.kinds.append(k); i=len(s.kinds)-1; s.off[k]=np.array([(i%5)*9.,(i//5)*9.,0.]); s.at=len(s.parts); return s
@@ -20,7 +20,7 @@ class Garden(Beast):
             if x not in objs: bpy.data.objects.remove(x)
         for m in bpy.data.materials: m.use_nodes=False
         p=f'{kit.MOD}/b_{s.name}.glb'; bpy.ops.export_scene.gltf(filepath=p,export_format='GLB',export_yup=True,export_materials='EXPORT',export_image_format='NONE',export_vertex_color='ACTIVE',export_all_vertex_colors=False,export_animations=False,export_normals=True); print('EXPORT',s.name,round(os.path.getsize(p)/1e6,2),'MB',len(s.f),'tris')
-b=Garden('flora_'+W); b.bone('root',(0,0,0),(0,0,1)); rg=np.random.default_rng({'tarn':77,'mars':99,'far':55}[W]); A2=lambda a:np.array([math.cos(a),math.sin(a),0.])
+b=Garden('flora_'+W); b.bone('root',(0,0,0),(0,0,1)); rg=np.random.default_rng({'tarn':77,'mars':99,'far':55,'house':31}[W]); A2=lambda a:np.array([math.cos(a),math.sin(a),0.])
 def leaf(part,p,d,up,L,Wd,curl=.3,rows=12,cols=5,wav=.1,th=.006,fr=3.,taper=.8,cup=.2): # a strap from p along d, bending towards up
     v=np.linspace(0,1,rows)[:,None]; q=np.linspace(-1,1,cols)[None]; d=unit(np.array(d,float)); up=unit(np.array(up,float)-d*np.dot(up,d)); sd=np.cross(d,up); sg=1. if curl>=0 else -1.; curl=max(abs(curl),1e-3); C=np.array(p,float)+d*L*(np.sin(v*curl)/curl)+sg*up*L*(1-np.cos(v*curl))/curl; curl*=sg; w=Wd*np.sin(np.clip(v*(1-.04)+.05,0,1)*pi*taper+.05*0)**.6*(1-.3*v); n=unit(up-d*v*curl*.5); P=C[:,None]+sd*(q*w)[...,None]+n[:,None]*((cup*w*q*q+wav*w*np.sin(v*fr*6.283+q*1.2))[...,None]); b.sheet(part,P,th*np.ones_like(w*q),'root',1.,np.stack(np.broadcast_arrays(np.abs(q),v),-1))
 def rock(part,c,r,seed,sq=(1,1,.7),h=.16,tris=420,rough=.18,cut=5):
@@ -30,7 +30,84 @@ def rock(part,c,r,seed,sq=(1,1,.7),h=.16,tris=420,rough=.18,cut=5):
         for i in range(cut): d=smax(d,X*Nn[i,0]+Y*Nn[i,1]+Z*Nn[i,2]-D[i],r*.10)
         return d+rough*r*.5*noise(x/r,y/r,z/r,1.6,seed)+rough*r*.18*noise(x/r,y/r,z/r,4.5,seed+1)
     R=r*1.25; b.sculpt(part,f,tuple(c-R*np.array(sq)-.02),tuple(c+R*np.array(sq)+.02),max(r*h,.012),tris,w='root')
-if W=='far':
+if W=='house':
+    ov=lambda part,c,d,up,L,Wd,cu=.5,r=4,k=3: leaf(part,c,d,up,L,Wd,cu,r,k,.04,.004,1.5,1.,.35)
+    b.kind('hedge') # a hand's breadth of privet
+    for i in range(8):
+        a=i*2.4; q=.09*math.sqrt(i); d=unit(A2(a)*rg.uniform(.2,1.1)+[0,0,1.]); h=rg.uniform(.42,.78); T=path([A2(a)*q-d*.12,A2(a)*q+d*h*.5+rg.normal(0,.03,3),A2(a)*q+d*h],7); b.tube('hedge.twig',T,np.linspace(.016,.006,7),5,'root')
+        for k in range(8):
+            f=.12+.12*k; c=T[0]+(T[-1]-T[0])*f; e=np.cross(d,A2(a+k*1.6)); e=unit(e if np.linalg.norm(e)>.1 else A2(a+k)); [ov('hedge',c,e*sg+d*(.35+.5*f),d,rg.uniform(.15,.23)*(1.1-.3*f),rg.uniform(.050,.072),rg.uniform(.2,.9)) for sg in(-1,1)]
+    b.close(); b.kind('hedge_far')
+    for i in range(20): a=i*2.4; q=.12*math.sqrt(i); d=unit(A2(a)*rg.uniform(.3,1.4)+[0,0,.8]); leaf('hedge',A2(a)*q+[0,0,rg.uniform(.0,.35)],d,[0,0,1],rg.uniform(.30,.46),.13,.5,3,2,.0,.004,1.,1.,.2)
+    b.close(); b.kind('lawn') # mown on Thursday
+    for i in range(24): a=i*2.4; leaf('lawn',A2(a)*.075*math.sqrt(i),A2(a)*rg.uniform(.05,.45)+[0,0,1],A2(a),rg.uniform(.30,.62),rg.uniform(.013,.021),rg.uniform(.1,.7),6,3,.05,.003,2.,.62)
+    b.close(); b.kind('lawn_far')
+    for i in range(12): a=i*2.4; leaf('lawn',A2(a)*.11*math.sqrt(i),A2(a)*rg.uniform(.05,.4)+[0,0,1],A2(a),rg.uniform(.35,.6),.030,.3,3,2,.0,.003,1.,.62)
+    b.close(); b.kind('daisy') # shut at night, mostly
+    for i in range(6): a=i*1.05; leaf('daisy.leaf',(0,0,.01),A2(a)+[0,0,.35],[0,0,1],rg.uniform(.18,.26),.045,.6,7,4,.08,.004,2.,1.,.3)
+    for j,(x,y,h,op) in enumerate([(.02,.0,.62,1.25),(-.13,.07,.40,.45),(.12,-.09,.30,.18)]):
+        T=path([(x*.2,y*.2,-.02),(x*.6,y*.6,h*.5),(x,y,h)],8); b.tube('daisy.stem',T,np.full(8,.0095),5,'root'); c=T[-1]; b.ball('daisy.eye',c+[0,0,.012],.042,14,8,'root',1.,(1,1,.62))
+        for r_ in(0,1): [leaf('daisy',c+A2(i*2*pi/17+r_*.18)*.026+[0,0,.004*r_],A2(i*2*pi/17+r_*.18)*op+[0,0,1.25-op],[0,0,1],.112-.012*r_,.0145,.35,5,3,.02,.0025,1.,1.,.3) for i in range(17)]
+    b.close(); b.kind('clover')
+    for i in range(7):
+        a=i*2.4; q=.07*math.sqrt(i); h=rg.uniform(.16,.34); T=path([A2(a)*q,A2(a)*q*1.8+[0,0,h*.6],A2(a)*q*2.4+[0,0,h]],6); b.tube('clover.stem',T,np.full(6,.007),4,'root'); n_=4 if i==3 else 3
+        for k in range(n_): g=a+k*2*pi/n_; leaf('clover',T[-1],A2(g)+[0,0,.25],[0,0,1],.115,.052,.35,6,5,.02,.004,1.,.72,.45)
+    b.close(); b.kind('page') # it has come out of something
+    def sheetp(part,c,a,w,h,cu,cv,lift):
+        U,V_=np.meshgrid(np.linspace(-1,1,9),np.linspace(-1,1,11)); X=U*w; Y=V_*h; Z=.012+lift*(np.clip(U*cu+V_*cv,0,3)**2.2)+.02*np.sin(U*3+V_*2)+.015*(1-np.cos(V_*4)); ca,sa=math.cos(a),math.sin(a); P=np.stack([c[0]+X*ca-Y*sa,c[1]+X*sa+Y*ca,c[2]+Z],-1); b.sheet(part,P,.0025*np.ones_like(X),'root',1.,np.stack([(U+1)/2,(V_+1)/2],-1))
+    sheetp('page',(0,0,0),.4,.30,.42,.8,.6,.13); sheetp('page',(.30,.22,.02),2.1,.30,.42,-.7,.7,.10); sheetp('page',(-.32,.20,.03),-.8,.30,.42,.2,-1.1,.12)
+    b.close(); b.kind('button') # odd ones
+    for i,(x,y,z,r,t1) in enumerate([(0,0,.03,.16,.1),(.24,.10,.03,.11,-.15),(-.20,.14,.05,.12,.5),(.02,-.24,.03,.09,.05),(-.10,-.02,.10,.10,.35),(.20,-.16,.03,.075,0)]):
+        th=np.linspace(0,2*pi,29)[None]; pr=[(0,.0),(.10,.0),(.62,-.02),(.74,.10),(.92,.12),(1.0,.02),(.90,-.14),(0,-.14)]; R=np.array([q[0] for q in pr])[:,None]*r; H=np.array([q[1] for q in pr])[:,None]*r; P=np.stack([R*np.cos(th),R*np.sin(th),H+0*th],-1); c_,s_=math.cos(t1),math.sin(t1); P=np.stack([P[...,0]*c_-P[...,2]*s_+x,P[...,1]+y,P[...,0]*s_+P[...,2]*c_+z],-1); b.sheet('button.'+'abc'[i%3],P,.001*np.ones_like(P[...,0]),'root',1.,np.stack(np.broadcast_arrays(R/r,th/6.283),-1))
+        for k in range(4 if i%2==0 else 2): g=k*(pi/2 if i%2==0 else pi)+.4; e=np.array([math.cos(g)*r*.24,math.sin(g)*r*.24,.012*r]); e=np.array([e[0]*c_-e[2]*s_+x,e[1]+y,e[0]*s_+e[2]*c_+z]); b.ball('button.hole',e,r*.085,8,5,'root',1.,(1,1,.4))
+    b.close(); b.kind('thread') # a tangle, and the needle is in it
+    t=np.linspace(0,26,240); b.tube('thread',np.stack([.26*np.sin(t*1.31+.4)*np.cos(t*.37),.24*np.cos(t*1.13)*np.cos(t*.29+1),.05+.05*np.sin(t*2.1)+.03*np.sin(t*.7)],1),np.full(240,.0085),5,'root'); b.tube('thread.pin',np.array([(-.42,-.10,.03),(-.1,-.02,.075),(.2,.05,.12),(.44,.11,.155),(.47,.118,.16)]),np.array([.002,.008,.010,.011,.004]),8,'root')
+    b.close(); b.kind('web') # nobody has been up here with a broom
+    for i in range(7):
+        a=i*.9; e=A2(a)*rg.uniform(.35,.6); d=-rg.uniform(.35,.8); U=np.linspace(0,1,13)[:,None]; q=np.linspace(-1,1,5)[None]; C=np.stack([e[0]*(2*U[:,0]-1),e[1]*(2*U[:,0]-1),d*4*U[:,0]*(1-U[:,0])*(.7+.3*np.sin(U[:,0]*9+i))],1); w=.10+.16*np.sin(U*pi)**.7; sd=unit(np.cross(unit(np.array([e[0],e[1],0.])),[0,0,1.])); b.sheet('web',C[:,None]+sd*(q*w)[...,None]+np.array([0,0,1.])*(-.10*q*q*np.sin(U*pi))[...,None],.0015*np.ones_like(q*w),'root',1.,np.stack(np.broadcast_arrays(np.abs(q),U),-1))
+    for i in range(9): a=i*2.4; q=.12*math.sqrt(i); h=rg.uniform(.4,1.1); b.tube('web.line',path([A2(a)*q,A2(a)*q+[.02,.03,-h*.5],A2(a)*q+[.05,.0,-h]],7),np.linspace(.004,.010,7),4,'root')
+    b.close(); b.kind('coal') # still thinking about it
+    for i,(x,y,r) in enumerate([(0,0,.21),(.28,.08,.13),(-.22,.17,.15),(-.10,-.26,.12),(.16,-.22,.10),(.36,-.12,.07),(-.34,-.06,.08)]): rock('coal',(x,y,r*.42),r,i+3,(1,.86,.8),.17,340 if r>.12 else 200,.12,9)
+    b.close(); b.kind('match') # used
+    for i,(x,y,a,L) in enumerate([(0,0,.3,.42),(.05,.12,1.9,.36)]): d=A2(a); t=np.linspace(-1,1,14)[:,None]; bn=np.clip(t-.1,0,1)**2*.22; Q=np.array([x,y,.024+.03*i])+d*t*L*(1-bn*.3)+np.array([0,0,1.])*bn*.6; b.tube('match',Q[:12],np.full(12,.020),4,'root'); b.ball('match.head',Q[-1],.036,10,7,'root',1.,(1,1,1.2)); b.tube('match.char',Q[9:],np.linspace(.019,.015,5),5,'root')
+    b.close(); b.kind('crumb') # somebody has had a biscuit
+    for i in range(11): a=i*2.4; q=.085*math.sqrt(i)*1.2; r=.13*rg.uniform(.35,1)*(1.35 if i==0 else 1); rock('crumb',(q*math.cos(a),q*math.sin(a),r*.5),r,i+40,(1,.9,.75),.2,260 if r>.09 else 130,.42,4)
+    b.close(); b.kind('pea') # loose, in the frost
+    for i,(x,y,z) in enumerate([(0,0,.09),(.19,.04,.08),(-.10,.17,.09),(-.17,-.08,.08),(.06,-.19,.09),(.02,.05,.25),(.30,-.14,.08),(-.30,.10,.08),(.14,.24,.08)]): r=.095*rg.uniform(.85,1.1); b.ball('pea',(x,y,z),r,16,10,'root',1.,(1,1,.96)); [b.spike('pea.frost',(x+r*math.cos(g)*.8,y+r*math.sin(g)*.8,z+r*.5),(x+r*math.cos(g)*1.35,y+r*math.sin(g)*1.35,z+r*rg.uniform(.7,1.3)),.014,(0,0,0),4,3,'root') for g in rg.uniform(0,6.28,5)]
+    b.close(); b.kind('root') # it has found its way in
+    for i in range(6):
+        a=i*2.4; h=rg.uniform(.5,1.15); q=A2(a)*.05*i**.5; T=path([q+[0,0,.05],q+A2(a+1)*.10+[0,0,-h*.35],q+A2(a+2.2)*.05+[0,0,-h*.7],q+A2(a+.6)*.13+[0,0,-h]],16); b.tube('root_',T,np.linspace(.045,.006,16)*rg.uniform(.5,1.),7,'root')
+        for k in range(7): f=3+int(k*1.7); c=T[f]; g=a+k*2.1; l=rg.uniform(.10,.28); b.tube('root_.hair',path([c,c+A2(g)*l*.5+[0,0,-l*.25],c+A2(g+.4)*l*.8+[0,0,-l]],6),np.linspace(.007,.002,6),4,'root')
+    b.close(); b.kind('grape') # trodden round, not on
+    for i in range(17): a=i*2.4; q=.055*math.sqrt(i)*1.25; z=.085+(.13 if i<5 else 0)+(.10 if i==0 else 0); b.ball('grape',(q*math.cos(a)*1.4-.03,q*math.sin(a),z),.078*rg.uniform(.85,1.1),14,9,'root',1.,(1,1,1.12))
+    b.tube('grape.stem',path([(-.02,0,.30),(-.18,.03,.36),(-.34,-.03,.28),(-.46,.04,.10)],10),np.linspace(.013,.020,10),6,'root'); [leaf('grape.leaf',(-.30,-.02,.31),A2(2.6+g)+[0,0,.1],[0,0,1],.26-.05*abs(g),.095,.5,7,5,.14,.004,2.5,.9,.2) for g in(-1.5,-.75,0,.75,1.5)]
+    b.close(); b.kind('milkcap') # a ring of them, each with its gills
+    for i in range(9):
+        a=i*2.4; q=.085*math.sqrt(i)*1.5; h=rg.uniform(.16,.42); r=rg.uniform(.055,.115); T=path([A2(a)*q-[0,0,.02],A2(a)*q*1.1+[.01,0,h*.6],A2(a)*q*1.25+[0,0,h]],8); b.tube('milkcap.stem',T,np.linspace(r*.24,r*.17,8),8,'root'); th=np.linspace(0,2*pi,17)[None]; v=np.linspace(0,1,6)[:,None]; wv=1+.05*np.sin(th*3+i); R=r*np.sin(v*1.75)*wv; H=r*(.62*np.cos(v*1.65)-.16*np.exp(-(v/.22)**2)); c=T[-1]; tl=A2(a)*.25; X=R*np.cos(th); Y=R*np.sin(th); P=np.stack([c[0]+X,c[1]+Y,c[2]+H-X*tl[0]-Y*tl[1]],-1); b.sheet('milkcap',P,.002*np.ones_like(X),'root',1.,np.stack(np.broadcast_arrays(v,th/6.283),-1))
+        [b.sheet('milkcap.gill',np.stack([np.array([[c[0]+math.cos(g)*r*f,c[1]+math.sin(g)*r*f,c[2]+r*(.36-.40*f**2)-r*f*(math.cos(g)*tl[0]+math.sin(g)*tl[1])-dz*r*.26*math.sin(f*2.9)] for f in(.18,.60,.95)]) for dz in(0,1)]),.0014*np.ones((2,3)),'root',1.) for g in np.linspace(0,2*pi,14)[:-1]]
+    b.close(); b.kind('coral') # a coral that has never seen the sea
+    def br(p,d,L,r,n):
+        q=p+d*L; b.tube('coral',path([p,p+d*L*.5+rg.normal(0,.012,3),q],5),np.linspace(r,r*.72,5),6,'root')
+        if n==0: b.ball('coral.tip',q,r*1.05,7,5,'root'); return
+        for k in range(2 if n<3 else 3): br(q,unit(d+rg.normal(0,.42,3)+[0,0,.25]),L*rg.uniform(.62,.85),r*.72,n-1)
+    for i in range(3): br(np.array([.05*math.cos(i*2.1),.05*math.sin(i*2.1),-.02]),unit(A2(i*2.1)*.5+[0,0,1]),.17,.034,3)
+    b.close(); b.kind('rose') # thrown, and it missed
+    T=path([(-.55,-.06,.03),(-.3,.02,.05),(-.05,.0,.06),(.16,0,.10)],14); b.tube('rose.stem',T,np.linspace(.013,.011,14),6,'root'); [b.spike('rose.stem',T[k],T[k]+np.array([.03,.045*(-1)**k,.02]),.008,(0,0,0),3,4,'root') for k in(2,4,6,8)]; [leaf('rose.leaf',T[5],[-.2*g,1.*g,.35],[0,0,1],.17,.055,.4,7,5,.1,.004,3.,1.,.3) for g in(-1,1)]; c=T[-1]; ax=unit(np.array([1.,0,.45])); e1=np.array([0,1.,0]); e2=np.cross(ax,e1)
+    for r_ in range(4):
+        for i in range(3+r_): a=i*2*pi/(3+r_)+r_*.7; o=e1*math.cos(a)+e2*math.sin(a); leaf('rose',c+o*(.008+.014*r_),ax*(1.1-.22*r_)+o*(.12+.34*r_),-o if r_<3 else o,.115+.016*r_,.050+.014*r_,.95 if r_<3 else .5,7,6,.05,.003,1.,.86,.5)
+    b.close(); b.kind('jacks') # and one of them is always underfoot
+    for i,(x,y,r) in enumerate([(0,0,.13),(.26,.12,.11),(-.18,.2,.12),(-.1,-.24,.11)]):
+        q=np.linalg.qr(rg.normal(0,1,(3,3)))[0]; q=q if np.linalg.det(q)>0 else -q; c=np.array([x,y,r*.72])
+        for k in range(3): b.tube('jacks',np.stack([c+q[k]*t*r for t in np.linspace(-1,1,7)]),np.array([.012,.016,.017,.019,.017,.016,.012]),7,'root'); [b.ball('jacks',c+q[k]*sg*r,.030,9,6,'root') for sg in(-1,1) if k<2]
+    b.ball('jacks.ball',(.12,-.12,.12),.12,18,12,'root')
+    b.close(); b.kind('feather') # out of a pillow, or off something
+    for i,(x,y,a,L) in enumerate([(0,0,.3,.46),(.12,.20,2.2,.30)]):
+        d=A2(a); sd=A2(a+pi/2); t=np.linspace(0,1,20); C=np.array([x,y,.02])+d*((t-.5)*2*L)[:,None]+np.array([0,0,1.])*(.16*L*np.sin(t*2.6)**2)[:,None]; b.tube('feather.quill',C,np.linspace(.010,.003,20),6,'root')
+        for sg in(-1,1): U=np.linspace(.12,1,24)[:,None]; q=np.linspace(0,1,6)[None]; w=L*.36*np.sin(np.clip(U*1.02,0,1)*pi*.93)**.62*(1-.12*(np.sin(U*31+i)>.9)); base=np.stack([np.interp(U[:,0],t,C[:,k]) for k in range(3)],1); P=base[:,None]+(sd*sg)*(q*w)[...,None]+d*(q*w*.55)[...,None]+np.array([0,0,1.])*(.16*w*q*q)[...,None]; b.sheet('feather',P,.0015*np.ones_like(q*w),'root',1.,np.stack(np.broadcast_arrays(q,U),-1))
+    b.close(); b.kind('fluff') # what collects
+    for i in range(34): a=rg.uniform(0,6.28); q=unit(rg.normal(0,1,3))*[1,1,.62]; r=rg.uniform(.14,.30); t=np.linspace(0,rg.uniform(3,6.5),13); e=unit(np.cross(q,rg.normal(0,1,3))); f=np.cross(unit(q),e); b.tube('fluff',np.array([0,0,.19])+r*(np.cos(t)[:,None]*unit(q)+np.sin(t)[:,None]*e)*[1,1,.66]+f*(.05*np.sin(t*2.3))[:,None]*[1,1,.6],np.full(13,.0052),3,'root')
+    b.close()
+elif W=='far':
     b.kind('tuft') # short grass, chewed
     for i in range(15): a=i*2.4; leaf('tuft',A2(a)*.03*math.sqrt(i),A2(a)*rg.uniform(.15,.7)+[0,0,1],A2(a),rg.uniform(.25,.62),rg.uniform(.012,.024),rg.uniform(.3,1.4),9,3,.05,.003,2.,.92)
     b.close(); b.kind('seed') # a grass seed with its awn, lying where it fell
@@ -246,6 +323,27 @@ def paint(T):
         bd=.5+.5*np.sin(s*38+med*2); x=mix(B('3a5a4a'),hx('c0a050'),bd); x=lay(x,'e8d8a0',ss(.88,1.,s)); x=lay(x,'8a3a2a',ss(.1,.5,big)*.4); K('shelf',x,.004*bd+.002*wr,.6,ss(.85,1.,s)*.22,.35)
         K('lantern',mix(B('5a3a3a'),hx('c08a7a'),s),None,.4,.05,.6); rb=.5+.5*np.cos(T.t*8*6.283); x=mix(B('d86a2a'),hx('ffd890'),ss(.1,.9,s+.2*med)); x=lay(x,'8a2a1a',rb*.5); K('lantern.bell',x,.002*rb,.12,(.35+.6*ss(.2,.9,s))*(1-.45*rb),.8)
         ly=.5+.5*np.sin(z*70+med*4); x=mix(B('8a5a34'),hx('e0b870'),ly); x=lay(x,'c8d0a0',ss(.45,.65,z)*.6); x=lay(x,'3a1e14',ss(.35,.1,wr)*.6); K('spout',x,.006*ly+.004*wr,.4)
+    if W=='house':
+        vein=np.maximum(np.exp(-(s/.06)**2),.6*np.exp(-((np.abs((t*7-s*1.4)%1-.5)-.5)/.10)**2)); x=mix(B('1f3a1c'),hx('4a7030'),ss(-.4,.6,med+.5*big)); x=lay(x,'86a050',vein*.45); x=lay(x,'8a6a2a',ss(.55,.9,big+.3*fine)*.5); K('hedge',x,.003*(1-vein)+.0006*fine,.34,None,.55); K('hedge.twig',mix(B('4a3a24'),hx('7a6a44'),ss(-.3,.4,med)),.003*wr,.7)
+        x=mix(B('2c4a1c'),hx('6a8a34'),ss(0.,.9,t)); x=lay(x,'c8b878',ss(.93,1.,t)*.9); x=lay(x,'1c3012',np.exp(-(s/.10)**2)*.4); K('lawn',x,.001*np.sin(s*30),.42,None,.6)
+        K('daisy.leaf',mix(B('2a4a20'),hx('5a7a34'),ss(-.3,.5,med)),.002*wr,.5,None,.4); K('daisy.stem',mix(B('4a6a34'),hx('8a7a5a'),t),None,.6,None,.3); x=mix(B('fbf6ee'),hx('ffffff'),t); x=lay(x,'d86a8a',ss(.72,1.,t)*.65); K('daisy',x,.0006*np.sin(s*22),.45,.02,.8); x=mix(B('d89a18'),hx('ffd84a'),ss(.2,.8,.5+.5*np.sin(P[:,0]*700)*np.sin(P[:,1]*700))); K('daisy.eye',x,.003*np.sin(P[:,0]*700)*np.sin(P[:,1]*700),.6)
+        x=mix(B('24502a'),hx('4a8040'),ss(-.4,.5,med)); x=lay(x,'b8d0a0',np.exp(-((t-.55-.12*s)/.07)**2)*.75); K('clover',x,.001*np.sin(s*20),.45,None,.55); K('clover.stem',mix(B('3a5a2c'),hx('7a6a4a'),t),None,.5,None,.3)
+        ln=(np.abs((t*22)%1-.5)<.20)*(np.abs(s-.5)<.38)*(np.abs(t-.5)<.42); ws=(np.sin(s*74+np.floor(t*22)*3.7)>-.72)*(np.sin(s*31+np.floor(t*22)*1.9)>-.93); last=((np.floor(t*22)%7==3)&(s<.45)); x=mix(B('c8b488'),hx('e6d8b4'),ss(-.4,.4,big+.4*med)); x=lay(x,'8a6a3a',np.maximum(ss(.90,1.,np.abs(s*2-1)),ss(.92,1.,np.abs(t*2-1)))*.5+.3*ss(.35,.6,big)); x=lay(x,'2a2018',ln*ws*(1-last)*.82); K('page',x,.0006*med,.75,None,.5)
+        for n,c1,c2 in(('a','b83a30','e06a50'),('b','2f5a8a','5a8ab8'),('c','e8dcc0','fff8e8')): x=mix(B(c1),hx(c2),ss(-.3,.5,big+.4*np.sin(s*40))); K('button.'+n,x,.0012*np.sin(s*60),.18,None,.2)
+        K('button.hole',B('0c0a0a'),None,.9); st_=.5+.5*np.sin(s*900+t*12.6); K('thread',mix(B('9a2430'),hx('d85a5a'),st_),.0012*st_,.65,None,.35); K('thread.pin',mix(B('b8bcc4'),hx('f0f4f8'),s),None,.16)
+        hl=(.5+.5*np.sin(s*60+med*6))*(.5+.5*np.sin(t*90+med*5)); K('web',mix(B('a8a49c'),hx('e8e4dc'),hl),.0004*hl,.8,.015,.85); K('web.line',mix(B('9a948a'),hx('d8d4cc'),med*.5+.5),None,.85,None,.6)
+        ck=ss(.10,.0,d1)*(ci>.25); x=mix(B('141010'),hx('342c28'),ss(-.3,.5,big+.4*med)); x=lay(x,'9a948c',ss(.2,.9,T.n[:,2])*ss(-.1,.4,med)*.75); x=lay(x,'ff8a30',ck*(T.n[:,2]<.45)); K('coal',x,.006*wr-.007*ck+.002*fine,.85,ck*(.35+.65*(T.n[:,2]<.35)))
+        x=mix(B('c8a468'),hx('e8cc94'),ss(-.4,.4,fbm(P*np.array([.3,.3,3],F),30,5))); K('match',x,.001*np.sin(t*60),.65,None,.2); K('match.char',mix(B('0e0c0a'),hx('3a3230'),ss(-.3,.4,med)),.004*wr,.9); K('match.head',mix(B('120c0c'),hx('4a2a24'),ss(-.2,.5,med)),.006*wr,.9)
+        x=mix(B('b87c3a'),hx('e8bc78'),ss(-.4,.4,big+.6*med)); x=lay(x,'6a3a18',ss(.10,.0,d1)*(ci>.6)*.9); K('crumb',x,-.009*(1-g1)+.003*wr,.9,None,.25)
+        x=mix(B('4a9a30'),hx('8ac850'),ss(-.3,.5,big+.3*med)); x=lay(x,'f0f8ff',ss(.0,.9,T.n[:,2]+.6*med)*.6); K('pea',x,.0025*wr,.3,None,.6); K('pea.frost',B('eaf4ff'),None,.3,.03,.9)
+        x=mix(B('5a4028'),hx('a88458'),ss(-.3,.4,fbm(P*np.array([1,1,.2],F),16,3))); x=lay(x,'2a1a10',ss(.3,.1,wr)*.6); K('root_',x,.006*wr+.003*np.sin(z*60),.8,None,.2); K('root_.hair',mix(B('8a6a44'),hx('d8c098'),s),None,.8,None,.5)
+        x=mix(B('2a0c24'),hx('6a1c3a'),ss(-.4,.5,big+.4*med)); x=lay(x,'a8a4c0',ss(-.1,.5,med+.3*fine)*.35); K('grape',x,.0006*fine,.22,None,.9); K('grape.stem',mix(B('5a5a2a'),hx('8a6a3a'),ss(-.3,.4,med)),.003*wr,.7); x=mix(B('5a3a18'),hx('9a5a24'),ss(-.4,.4,med)); x=lay(x,'3a5a24',ss(.0,.6,big)*.7); K('grape.leaf',x,.003*np.abs(np.sin(t*20+s*4)),.55,None,.5)
+        rg_=.5+.5*np.sin(s*34+med*2.5); x=mix(B('c86a34'),hx('f0a060'),rg_); x=lay(x,'8a3a1c',np.exp(-(s/.18)**2)*.7); x=lay(x,'fff0d0',ss(.93,1.,s)*.8); K('milkcap',x,.0015*rg_+.0008*fine,.30,ss(.80,1.,s)*.10,.5); K('milkcap.gill',B('f4dcc0'),None,.6,.10,.8); K('milkcap.stem',mix(B('e8d0b0'),hx('c89068'),ss(.6,.0,s)),.001*np.sin(t*60),.5,None,.5)
+        x=mix(B('b8a0c8'),hx('e8c8d8'),ss(0.,.5,z)); K('coral',x,.001*wr,.4,.04,.75); K('coral.tip',B('ffe8f0'),None,.3,.55,.9)
+        K('rose.stem',mix(B('34502a'),hx('6a4a34'),s),.001*wr,.5,None,.2); x=mix(B('24401f'),hx('4a6a34'),ss(-.3,.5,med)); K('rose.leaf',x,.002*vein,.4,None,.4); x=mix(B('4a0410'),hx('b81c2c'),ss(.1,.95,t)); x=lay(x,'2a0208',ss(.4,.0,t)*.5); K('rose',x,.001*np.sin(s*16)+.0005*fine,.55,None,.55)
+        K('jacks',mix(B('8a8e94'),hx('d8dce0'),ss(-.3,.4,med)),.001*wr,.22); x=mix(B('c03a34'),hx('e86a5a'),ss(-.3,.5,big)); x=lay(x,'f0e8d8',(np.abs(P[:,2]-T.o.kindz['jacks']-.12)<.02)*1. if hasattr(T,'o') and hasattr(T.o,'kindz') else 0*z); K('jacks.ball',x,.0008*fine,.55,None,.2)
+        bb=.5+.5*np.sin(t*150-s*26); x=mix(B('c8c4bc'),hx('fffaf0'),bb*.5+.5*ss(-.2,.4,med)); x=lay(x,'6a5a4a',ss(.75,1.,t)*(np.sin(t*18)>0)*.7); K('feather',x,.0008*bb,.7,None,.75); K('feather.quill',mix(B('e8dcc0'),hx('b8a488'),s),None,.4,None,.4)
+        K('fluff',mix(B('6a6460'),hx('b0a89c'),ss(-.4,.4,med)),None,.95,None,.4)
     return c,h,ro,em,tr
 R=1024 if 'look' in sys.argv else 2048
 _rig=b.rig
