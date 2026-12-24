@@ -10,10 +10,10 @@ def leaf(v,P,wd,cls='leaf',m=5,cup=.25,th=.007,prof=None,dens=.5):
 # a: fiddleheads
 for i in range(7):
     a=i/7*2*pi+.3; e=A(math.sin(a),math.cos(a),0); L=1.0+.45*rg.random(); n=46; g=1.45; p=e*.05; P=[]; 
-    for j in range(n): P.append(p); t=j/n; g-=(.004+.42*max(0,(t-.52)/.48)**1.7); p=p+(e*math.cos(g)+A(0,0,1)*math.sin(g))*(L*1.5/n)*(1-.62*t)
+    for j in range(n): P.append(p); t=j/n; g-=(.004+.62*max(0,(t-.50)/.50)**1.5); p=p+(e*math.cos(g)+A(0,0,1)*math.sin(g))*(L*1.5/n)*(1-.62*t)
     P=np.array(P); b.tube('form@a:skin',P,np.linspace(.030,.010,n),8,W,.5); own(b,len(b.parts)-1); T=unit(np.gradient(P,axis=0)); x=A(math.cos(a),-math.sin(a),0)
     for j in range(8,n-3,2):
-        for s in(1,-1): l=.17*math.sin(min(1,(j-6)/(n-8)*.96+.10)*pi)**.6+.02; leaf('a',[P[j]+x*s*l*q+T[j]*l*.25*q for q in np.linspace(0,1,5)],.026,'leaf',3,.0,.004,dens=.25)
+        for s in(1,-1): l=.17*math.sin(min(1,(j-6)/(n-8)*.96+.10)*pi)**.6+.02; leaf('a',[P[j]+x*s*l*q+T[j]*l*.25*q for q in np.linspace(0,1,5)],.046,'leaf',3,.1,.004,lambda q:np.interp(q,[0,.2,.7,1],[.5,1,.8,.05]),.25)
 # b: blades
 for i in range(11): a=i*2.4; e=A(math.sin(a),math.cos(a),0); L=1.25-.05*i; q=np.linspace(0,1,18); leaf('b',[e*(.05+.50*t*t*(.5+.08*i))+A(0,0,L*(t-.32*t*t*(.3+.09*i))) for t in q],.115,'leaf',7,.35,.007,None,.8)
 # c: pampas
@@ -27,5 +27,7 @@ for i in range(6):
 # e: pitchers
 for i in range(5):
     a=i/5*2*pi+.5; r=.12+.12*(i%2); H=[1.05,.8,.62,.9,.7][i]; e=A(math.sin(a),math.cos(a),0); C=[e*r*.5,e*(r+.10)+A(0,0,H*.35),e*(r+.10)+A(0,0,H*.75),e*(r+.12)+A(0,0,H)]; P=path(C,22); R=np.interp(np.linspace(0,1,22),[0,.2,.55,.85,.95,1],[.018,.05,.115,.090,.10,.135]); b.tube('form@e:skin',P,R,18,W,.8); own(b,len(b.parts)-1); d=unit(P[-1]-P[-3]); u=unit(np.cross(d,e)); b.tube('form@e:gum',np.array([P[-1]+d*.075+(e*math.cos(g)+u*math.sin(g))*.125 for g in np.linspace(0,2*pi,25)]),.020,8,W,.3); own(b,len(b.parts)-1); b.tube('form@e:gum',np.array([P[-1]+d*.083,P[-1]+d*.05,P[-3]]),np.array([.112,.095,.05]),16,W,.3); own(b,len(b.parts)-1); leaf('e',[P[-1]-e*.12+d*.08+(d*.75+e*.55)*.34*q-A(0,0,.10*q*q) for q in np.linspace(0,1,10)],.15,'leaf',7,.4,.010)
-for i in range(10): a=i*2.4; r=.2+.03*i; b.ball('drop@a:lamp',(math.sin(a)*r,math.cos(a)*r,.5+.07*i),.026,8,6,W,.2); own(b,len(b.parts)-1)
+for v in 'abcde':
+    V=np.concatenate([p['v'] for p in b.parts if b.pn[p['id']].startswith(f'form@{v}')]); V=V[V[:,2]>.35*V[:,2].max()]
+    for i in rg.choice(len(V),9,replace=False): b.ball(f'drop@{v}:lamp',tuple(V[i]-A(0,0,.012)),.024,9,6,W,.2,sq=(1,1,1.3)); own(b,len(b.parts)-1)
 b.breed(ao=.3)

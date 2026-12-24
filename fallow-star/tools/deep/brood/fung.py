@@ -25,6 +25,8 @@ for (x,y,H,r,l) in((0,0,1.15,.24,.0),(.26,.10,.80,.19,.18),(-.20,.20,.62,.16,-.1
 for (x,y,z,r,tx,ty) in((0,0,.30,.34,.1,.15),(.34,.18,.14,.20,.4,.2),(-.28,.24,.16,.22,-.35,.25),(-.20,-.30,.12,.18,-.2,-.4),(.26,-.26,.10,.16,.3,-.35)): rev('form@e:skin',(x*.8,y*.8,z-.30*r/.34),[(.03,-.04),(.07*r/.34,.06),(r*.62,.20*r/.34),(r*.96,.44*r/.34),(r,.50*r/.34),(r*.95,.49*r/.34),(r*.6,.29*r/.34),(r*.2,.19*r/.34)],36,.05,(tx,ty,1.4),dens=.9)
 # f: fingers
 for i in range(5): a=i/5*2*pi+.3; r=.16*(i>0); H=[1.15,.85,.70,.95,.60][i]; P=path([(math.sin(a)*r,math.cos(a)*r,-.05),(math.sin(a)*r*1.5,math.cos(a)*r*1.5,H*.5),(math.sin(a)*r*1.4,math.cos(a)*r*1.4+.03*i,H)],16); b.tube('form@f:skin',P,np.interp(np.linspace(0,1,16),[0,.35,.45,.62,.70,.92,1],[.085,.070,.080,.066,.076,.062,.03]),11,W,.6); own(b,len(b.parts)-1); d=unit(P[-1]-P[-3]); b.ball('form@f:horn',tuple(P[-1]+A(0,.035,-.02)),.045,10,7,W,.2,sq=(.9,.45,1.25)); own(b,len(b.parts)-1)
-for i in range(12): a=i*2.4; r=.10+.32*(i/12)**.5; b.ball('drop@a:lamp',(math.sin(a)*r,math.cos(a)*r,.30+.06*i),.030,9,6,W,.2); own(b,len(b.parts)-1)
+for v in 'abcdef':
+    V=np.concatenate([p['v'] for p in b.parts if b.pn[p['id']].startswith(f'form@{v}')]); V=V[V[:,2]>.35*V[:,2].max()]
+    for i in rg.choice(len(V),9,replace=False): b.ball(f'drop@{v}:lamp',tuple(V[i]-A(0,0,.012)),.024,9,6,W,.2,sq=(1,1,1.3)); own(b,len(b.parts)-1)
 for i in range(16): a=i*2.4+1; b.ball('spot@a:gem',(math.sin(a)*(.1+.02*i),math.cos(a)*(.1+.02*i),.02),.030+.015*(i%3),8,5,'root',.2); own(b,len(b.parts)-1)
 b.breed(ao=.3)

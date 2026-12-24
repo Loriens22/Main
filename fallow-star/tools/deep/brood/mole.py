@@ -15,4 +15,4 @@ P=path([(0,-.78,-.03),(0,-.92,.02),(0,-1.05,.08)],10); b.at=P[0]; b.chain('taila
 for i in range(10): a=-1.2+.27*i; b.ball('lamp@a:lamp',(math.sin(a)*.32,-.10,math.cos(a)*.29),.020,8,5,o.w,.3); own(b,len(b.parts)-1)
 half_=[half(b,'saddle@a:cloth',np.linspace(.24,-.42,14),lambda t:.335,lambda t:.312,-.005,s*.0,s*1.25,.014,o.w,skst(1.04,-.84),12) for s in(1,-1)]
 face=lambda c:np.clip((.94-c[:,1])/.16,0,1)
-b.fur('fur@a:fur',0,3600,lambda q:np.interp(q[:,1],[-.8,0,.5,.9],[.10,.11,.10,.05]),.0105,lay=(0,-1,-.2),stand=.42,where=face,clump=.05,wild=.25); b.fur('fur@b:fur',0,2600,lambda q:np.interp(q[:,1],[-.8,0,.5,.9],[.24,.26,.18,.06]),.0115,lay=(0,-.8,-.5),stand=.32,where=face,clump=.22,seed=2); b.meta['foot']=-.37; b.breed(ao=.25)
+b.fur('fur@a:fur',0,4600,lambda q:np.interp(q[:,1],[-.8,0,.5,.9],[.075,.080,.070,.04]),.0125,lay=(0,-1,-.2),stand=.20,where=face,clump=.05,wild=.10); b.fur('fur@b:fur',0,2600,lambda q:np.interp(q[:,1],[-.8,0,.5,.9],[.24,.26,.18,.06]),.0115,lay=(0,-.8,-.5),stand=.32,where=face,clump=.22,seed=2); b.meta['foot']=-.37; b.breed(ao=.25)

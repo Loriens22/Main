@@ -11,7 +11,7 @@ case('b',lambda x,y,z:smin(smax(smin(bx(x,y,z,(0,0,.06),(.34,.26,.44),.02),np.mi
 case('c',lambda x,y,z:smin(smax(np.maximum(np.hypot(x,z-.12)-.46,np.abs(y)-.22)-.02,-dish(x,y,z,.12,.38),.012),rm(x,y,z,.12,.40,.235),.015),.66)
 case('d',lambda x,y,z:smin(smax(smin(bx(x,y,z,(0,0,.0),(.36,.22,.40),.02),smax(np.abs(x)*.70+(z-.80)*.72,np.abs(y)-.33,.02),.03) if 1 else 0,-dish(x,y,z,.10,.26),.01),rm(x,y,z,.10,.27,.235),.012),.86)
 # the face
-b.at=A(0,.23,.14); b.tube('face:cloth',np.array([(0,.215,.145),(0,.232,.145)]),np.array([.345,.34]),48,'root',1.); n0=len(b.parts)
+b.at=A(0,.23,.14); b.sheet('face:cloth',np.array([[(-math.sin(a)*r,.233,.145+math.cos(a)*r) for a in np.linspace(0,2*pi,49)] for r in np.linspace(.004,.300,7)]),.014,'root',1.,np.stack(np.broadcast_arrays(np.linspace(0,1,7)[:,None],np.linspace(0,1,49)[None]),-1)); n0=len(b.parts)
 for i in range(12): a=i/12*2*pi; R_=.265; b.tube('face:iron',np.array([(math.sin(a)*(R_-.035),.240,.145+math.cos(a)*(R_-.035)),(math.sin(a)*(R_+.025),.240,.145+math.cos(a)*(R_+.025))]),.009 if i%3 else .016,5,'root',.2)
 b.bone('hourh',(0,.250,.145),(0,.250,.32),'root'); b.bone('minh',(0,.262,.145),(0,.262,.40),'root'); hd=lambda n,y,L,w:b.sheet('hand:iron',np.array([[(x*w*np.interp(q,[0,.15,.62,.74,.86,1],[.6,.5,.35,1.4,.8,.05]),y,.145-.05+(L+.05)*q) for x in np.linspace(-1,1,5)] for q in np.linspace(0,1,14)]),.008,n,.3); hd('hourh',.250,.17,.026); hd('minh',.262,.26,.018); b.ball('hand:gem',(0,.268,.145),.022,10,6,'root',.2); b.at=None; b.grow(['hourh','minh'],(0,.23,.14),'hand'); n0=len(b.parts)
 b.at=A(.13,.23,.22); eye(b,(.130,.250,.235),.060,(.10,1,.02),'root',.28,22,13); b.at=None
