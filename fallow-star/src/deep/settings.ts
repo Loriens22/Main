@@ -33,6 +33,11 @@ const tarn: Setting = {
     { sp: 'undertaker', n: 1, seed: 40, spread: 20, at: [['c', 'croft', 30, 20, 2]] }, { sp: 'undertaker', n: 2, seed: 41, spread: 20, at: [['g', 190, 1420, 2], ['g', -300, 1260, 2]] }, { sp: 'harvest', n: 1, seed: 42, spread: 10, at: [['p', 500, -2130, 1720]] },
   ],
 };
-const ALL: Record<string, Setting> = { tarn };
+const mars: Setting = {
+  /* doorstep, corridor, wallpaper, coal, pantry, glasshouse, nursery, ballroom, chapel, bathroom, boiler, under the stairs, Grandfather, passages, attic */
+  glow: [[.010, .0085, .0075], [.0085, .0060, .0042], [.0075, .0085, .0058], [.0030, .0032, .0040], [.0130, .0110, .0100], [.0150, .0150, .0110], [.0060, .0085, .0150], [.0100, .0072, .0052], [.0110, .0040, .0026], [.0050, .0095, .0125], [.0170, .0062, .0020], [.0046, .0040, .0034], [.0060, .0046, .0030], [.0040, .0034, .0032], [.0180, .0130, .0090]],
+  world: { ...TARN_WORLD, id: 'mars', jobs: [], tapes: [] }, species: [], dock: { p: [0, -115.6, 20], yaw: 0 }, build: async () => { }, tick: () => { }, dust: 0xa06a48, lampCol: 0xfff0d8, sonCol: [1.0, .62, .36], top: -14, open: false, crushWord: 'Cooked', topName: 'the lift', lossWord: '', pick: pickIn, wind: () => .1, herds: [],
+};
+const ALL: Record<string, Setting> = { tarn, mars };
 export const setting = (id: string) => { const s = ALL[id]; if (!s) throw new Error('no such place below: ' + id); return s; };
 void clamp; void smooth;

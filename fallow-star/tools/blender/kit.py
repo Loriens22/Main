@@ -5,7 +5,7 @@ from mathutils import Vector as V, Matrix as M, Euler
 ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'../..')); TEX=ROOT+'/public/tex'; MOD=ROOT+'/raw'; LM=ROOT+'/public/lm'
 pi=math.pi; rad=math.radians
 # tile size in metres for box projection
-TILE=dict(siding=2,barnwood=2,shingle=2,planks=1.8,wood=1.1,deck=1.8,plaster=2.5,wallpaper=1.2,corrugated=1.4,paint=2.2,rubber=.6,dirt=3,gravel=2,asphalt=5,drygrass=2.5,rock=6,basalt=5,concrete=4,confloor=5,walltile=1.5,rustmetal=2,steel=1.2,darkmetal=1.4,grate=.6,rubberfloor=.6,hull=6,tps=3,quilt=1.0,ribfab=.7,cabin=1.8,foil=1.6,radiator=2,canvas=.9,suitfab=.55,cloth=.28,denim=.24,boot=.35,skin=.16,hair=.22,plaid=.55,solar=1.5,console=2.0,corn=1,bark=1.2,ice=6,sand=5,enamel=6,drowned=5,verdigris=4,oldbone=5,slip=4,wicker=3,rubberold=5)
+TILE=dict(siding=2,barnwood=2,shingle=2,planks=1.8,wood=1.1,deck=1.8,plaster=2.5,wallpaper=1.2,corrugated=1.4,paint=2.2,rubber=.6,dirt=3,gravel=2,asphalt=5,drygrass=2.5,rock=6,basalt=5,concrete=4,confloor=5,walltile=1.5,rustmetal=2,steel=1.2,darkmetal=1.4,grate=.6,rubberfloor=.6,hull=6,tps=3,quilt=1.0,ribfab=.7,cabin=1.8,foil=1.6,radiator=2,canvas=.9,suitfab=.55,cloth=.28,denim=.24,boot=.35,skin=.16,hair=.22,plaid=.55,solar=1.5,console=2.0,corn=1,bark=1.2,ice=6,sand=5,enamel=6,drowned=5,verdigris=4,oldbone=5,slip=4,wicker=3,rubberold=5,coir=3.2,felt=5,damask=11,newsprint=9,castiron=5,brass=4,leather=4,soap=2.4,tileold=14,agate=5,selen=6,crust=3,slate=5)
 MATS={}; _ORI=[False]
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); _ORI[0]=False; ALLCOLS.clear() if "ALLCOLS" in globals() else None; random.seed(1)
