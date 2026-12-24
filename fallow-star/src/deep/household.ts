@@ -25,7 +25,6 @@ export function household(d: Dive, e: string, a: Animal) {
     case 'burst': d.fx.grit(_a.copy(a.p0).addScaledVector(UP, .3), 110, .9 * a.k, 7.5, .20); d.fx.puff({ n: 34, at: _a, r: 1.1 * a.k, v: _b.set(0, 7, 0), s: 4, life: 3.4, size: 1.1, k: 0, col: 0xa8754e, a: .55, rise: .1, drag: 1.5 }); d.fx.silt(a.p0, 26, 2 * a.k, 1); voice.play('rock', 1.6, a.p0, 160); d.quake = Math.max(d.quake, .45 * (1 - clamp(a.p0.distanceTo(c.p) / 60))); break;
     case 'exposed': d.line('exposed', 90); break; case 'windcome': d.line('windcome', 200); break;
     case 'turned': voice.play('winch', 1.4, a.hand || a.p, 260); voice.animal(a, 'tap', .8); d.quake = Math.max(d.quake, .06); break;
-    case 'wound': S.wound = Math.max(S.wound, .2); break;
     case 'missed': if (a.sp.id === 'wallpaper') voice.play('rustle', 1, a.p, 60); break;
   }
 }

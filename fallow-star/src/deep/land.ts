@@ -35,6 +35,6 @@ export class Land {
   glow(p: THREE.Vector3, c: number, i: number, d: number, pri = 1) { const g: Glow = { p: p.clone(), c: new THREE.Color(c), i, d, on: true, pri }; this.glows.push(g); this.d.view.glows.add(g); return g; }
   find(id: string, p: THREE.Vector3, r: number, name: string, say: string) { this.finds.push({ id, p: p.clone(), r, name, say }); }
   tick(frame: number) {
-    const d = this.d, e = d.h.e.cam.position; if (frame % 12 === 0) for (const i of this.items) i.o.visible = e.distanceTo(i.p) - i.r < i.far; if (frame % 20 === 7 && !d.docked && !d.dead_) for (const f of this.finds) { const k = 'f:' + f.id; if (d.s.got.includes(k) || f.p.distanceTo(d.craft.p) > f.r) continue; d.s.got.push(k); d.hud.note(f.name, 'Found'); d.s.parts += 8; d.h.toast(`8 ${d.w.coin}, for the finding`); d.say(f.say); break; }
+    const d = this.d, e = d.h.e.cam.position; if (frame % 12 === 0) for (const i of this.items) i.o.visible = !i.o.userData.off && e.distanceTo(i.p) - i.r < i.far; if (frame % 20 === 7 && !d.docked && !d.dead_) for (const f of this.finds) { const k = 'f:' + f.id; if (d.s.got.includes(k) || f.p.distanceTo(d.craft.p) > f.r) continue; d.s.got.push(k); d.hud.note(f.name, 'Found'); d.s.parts += 8; d.h.toast(`8 ${d.w.coin}, for the finding`); d.say(f.say); break; }
   }
 }
