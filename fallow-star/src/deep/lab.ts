@@ -31,5 +31,5 @@ const step = (dt: number) => { const Q = new THREE.Quaternion().setFromEuler(rot
 L.step = step; L.draw = (dt = .016) => { step(dt); e.render(dt); };
 /** wait until the rock near by is finished */
 L.wait = async (sec = 30) => { const t = performance.now(); for (;;) { step(.016); if (v.ready && v.rock.pending() < 2 || performance.now() - t > sec * 1000) break; await new Promise(r => setTimeout(r, 30)); } return Math.round(performance.now() - t) + ' ms, drawn ' + v.rock.drawn.length; };
-L.shot = async (sec = 30, n = 6) => { const w = await L.wait(sec); for (let i = 0; i < n; i++) L.draw(.12); return w; }; L.ok = true;
+L.shot = async (sec = 30, n = 6) => { const w = await L.wait(sec); for (let i = 0; i < n; i++) L.draw(.12); return w; }; if (q.get('p') === 'jupiter') { await v.brew(); v.enter(); } L.ok = true;
 if (q.has('live')) { let last = 0; const f = (t: number) => { requestAnimationFrame(f); L.draw(Math.min(.1, (t - last) / 1000)); last = t; }; requestAnimationFrame(f); }

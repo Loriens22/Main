@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { clone as cloneSkin } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { again, decal, gl, tex, track } from '../core/assets';
-import { deepen, W } from './medium';
+import { deepen as deepen0, W, type DeepOpt } from './medium';
 const base = import.meta.env.BASE_URL, cache = new Map<string, Promise<THREE.Group>>(), mats = new Map<string, THREE.Material>();
 export const deepScreens = new Map<string, THREE.Texture>();
 const AO = { vertPars: 'attribute vec4 aBake;varying float vBk;', vert: 'vBk=aBake.r;', fragPars: 'varying float vBk;' }, black = new THREE.DataTexture(new Uint8Array([2, 6, 6, 255]), 1, 1); black.needsUpdate = true;
 /** the same names as in the rest of the game ("hull#dcd8cb", "EMIT_fff0d6_6", "GLASS_clear"), lit by the water */
-export function deepMat(name: string, ao = true): THREE.Material {
-  const k = name + (ao ? '|ao' : ''); let m = mats.get(k) as THREE.MeshStandardMaterial; if (m) return m; const p = name.split('_'), c = (h: string) => new THREE.Color('#' + h.slice(0, 6)), a = ao ? AO : {}, f = ao ? 'dAO=vBk;' : '';
+export function deepMat(name: string, ao = true, /** something that also moves the points: its code, its numbers, and a name to tell its materials from others */ x?: { id: string; key: string; vertPars: string; vert: string; uniforms: Record<string, any> }): THREE.Material {
+  const k = name + (ao ? '|ao' : '') + (x ? '|' + x.id : ''); let m = mats.get(k) as THREE.MeshStandardMaterial; if (m) return m; const p = name.split('_'), c = (h: string) => new THREE.Color('#' + h.slice(0, 6)), a = ao ? AO : {}, f = ao ? 'dAO=vBk;' : ''; const deepen = <T extends THREE.MeshStandardMaterial>(M: T, o: DeepOpt = {}): T => deepen0(M, x ? { ...o, key: (o.key || '') + x.key, vertPars: (o.vertPars || '') + x.vertPars, vert: (o.vert || '') + x.vert, uniforms: { ...o.uniforms, ...x.uniforms } } : o);
   if (name.startsWith('EMIT')) m = deepen(new THREE.MeshStandardMaterial({ color: 0, emissive: c(p[1]), emissiveIntensity: +(p[2] || 4), roughness: 1 }), { key: 'em' });
   else if (name.startsWith('GLASS')) { m = new THREE.MeshStandardMaterial({ color: 0x0a1210, roughness: .04, metalness: 0, transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, premultipliedAlpha: true }); deepen(m, { key: 'gl', glow: `{vec3 gv=normalize(vViewPosition);float fr=pow(1.-abs(dot(gv,normalize(vNormal))),4.);diffuseColor.a=clamp(.03+.45*fr,0.,1.);vec3 r=reflect(rd,normalize(inverseTransformDirection(normal,viewMatrix)));outgoingLight+=murk(vDP,r,60.,uOpen)*(.05+fr*.8);}` }); }
   else if (name.startsWith('PLAIN')) m = deepen(new THREE.MeshStandardMaterial({ color: c(p[1]), roughness: +(p[2] ?? .5), metalness: +(p[3] ?? 0) * .85 }), { ...a, frag: f, key: 'pl' + ao });
@@ -18,6 +18,7 @@ export function deepMat(name: string, ao = true): THREE.Material {
     frag: (t ? 'diffuseColor.rgb=texture2D(map,vMapUv).rgb*mix(vec3(1.),uTint,texture2D(map,vMapUv).a);' : '') + f + (silt ? 'dSl=0.;{vec3 gn=normalize(cross(dFdx(vDP),dFdy(vDP)));float sq=texture2D(map,vDP.xz*.071).g*.6+texture2D(map,vDP.xz*.313).g*.5;dSl=smoothstep(.40,.86,gn.y+(sq-.35)*.55)*uSilt*1.25;dSl=clamp(dSl,0.,.94);diffuseColor.rgb=mix(diffuseColor.rgb,uSiltC*(.72+sq*.55),dSl);}' : ''), rough: silt ? 'roughnessFactor=mix(roughnessFactor,.96,dSl);metalnessFactor*=1.-dSl;' : '' }); }
   m.name = name; mats.set(k, m); return m;
 }
+export const dropMats = (id: string) => mats.forEach((m, k) => { if (k.endsWith('|' + id)) { m.dispose(); mats.delete(k); } });
 export function deepScreen(name: string, t: THREE.Texture) { deepScreens.set(name, t); mats.forEach(m => { if (m.name === name) { (m as THREE.MeshStandardMaterial).emissiveMap = t; m.needsUpdate = true; } }); }
 export const raw = (name: string) => { if (!cache.has(name)) cache.set(name, track(again(() => gl.loadAsync(`${base}models/${name}.glb`)).then(g => { const r = g.scene as unknown as THREE.Group; r.userData.clips = g.animations; return r; }).catch(e => { cache.delete(name); throw e; }))); return cache.get(name)!; };
 export interface Kit { root: THREE.Group; n: Record<string, THREE.Object3D>; }
