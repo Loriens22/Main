@@ -1,0 +1,21 @@
+"""Reader, 2.6 m: a silverfish the length of a table. Scales like leaves of tin; it lives on old print, and what it has read lately shows through the back of each plate, backwards. Three long bristles behind, two before, six quick legs, and a mouth like a small careful press."""
+import os,sys; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
+from limbs import *
+b=Beast('silverfish'); A=lambda *p:np.array(p,float); H=.20; D_=[(1.02,.10,.07,H-.03),(.95,.26,.13,H-.05),(.78,.37,.20,H-.07),(.55,.42,.235,H-.08),(.25,.41,.24,H-.08),(-.1,.36,.22,H-.07),(-.5,.27,.17,H-.05),(-.9,.16,.11,H-.02),(-1.25,.05,.05,H),(-1.30,.02,.02,H)]
+b.bone('root',(0,.35,H),(0,.6,H)); b.bone('head',(0,.78,H),(0,1.02,H),'root'); b.chain('spine',[(0,.35-.25*i,H) for i in range(8)],'root'); sw=b.along('spine'); w=lambda v:{**{a:c*ss(.42,.28,v[:,1]) for a,c in sw(v).items()},'root':ss(.28,.42,v[:,1])*(1-ss(.72,.82,v[:,1])),'head':ss(.72,.82,v[:,1])}; S=dome(D_)
+T_=[(1.02,.09,.06,.05,H),(.9,.27,.13,.09,H),(.6,.37,.19,.10,H-.01),(.2,.38,.20,.10,H-.01),(-.3,.30,.16,.09,H),(-.8,.17,.10,.07,H),(-1.25,.04,.03,.03,H)]; base=body(T_,2.2); b.sculpt('skin',lambda x,y,z:smax(base(x,y,z),-(np.abs(((y*8)%1)-.5)*0+9),.01)+.004*np.cos(y*50)+.003*noise(x,y,z,14.,3),(-.45,-1.35,0),(.45,1.1,.48),.0125,14000,True,w=w)
+for i in range(17): band(b,'scale',S,.93-.128*i,.185-.0025*i,.97,(0.,),.010,.35,.014,.030,.012,w,jag=.05,teeth=5+i%3,seed=i,rows=11,cols=41,point=.10,dens=1.25)
+n0=len(b.parts); b.ball('eye',(.17,.93,H+.045),.030,14,10,'head',ax=(.8,.5,.3),dens=1.3)
+for i in range(7): b.ball('eye',(.17+.030*math.cos(i*.9),.93+.030*math.sin(i*.9),H+.050),.011,8,6,'head',ax=(.8,.5,.3),dens=1.)
+for i,(y,dx,dy) in enumerate([(.72,.36,.26),(.42,.42,-.02),(.14,.40,-.34)]): c=A(.20,y,H-.07); K=[c,c+A(dx*.55,dy*.35,.03),c+A(dx*.9,dy*.8,-.03),A(.20+dx*1.08,y+dy*1.1,.008)]; seglimb(b,'leg',f'leg{i}_R',K,[.050,.036,.022,.010],'root',k=10,cuff=.2,neck=.65,seed=i,spikes=6,sp=.10,part2='hair')
+feeler(b,'hair','ant_R',[(.09,1.01,H),(.32,1.42,H+.10),(.72,1.78,H+.02),(1.05,1.92,-.12+H)],.015,.0025,'head',5,6,60,.8,26); feeler(b,'hair','tail_R',[(.03,-1.22,H),(.22,-1.62,H+.06),(.55,-1.98,H),(.85,-2.2,H-.10)],.016,.0025,'spine_06',4,6,54,.8,24)
+for i in range(2): feeler(b,'hair',f'palp{i}_R',[(.08+.05*i,1.0,H-.06),(.16+.06*i,1.10,H-.09),(.17+.08*i,1.20,H-.16)],.013,.006,'head',2,6,12,.7,3)
+b.spike('jaw',(.05,1.00,H-.07),(.015,1.08,H-.10),.026,(.02,0,0),8,5,'head',.8,1.)
+for i in range(46): q=i/46; y=.9-2.0*q; hw=float(np.interp(-y,[-r[0] for r in D_],[r[1] for r in D_])); b.spike('hair',(hw*.80,y,H-.045),(hw+.05+.02*math.sin(i*2),y-.05,H-.09),.006,k=4,n=3,w=w,dens=.4)
+mirror_bones(b); b.mirror(n0); feeler(b,'hair','tail_M',[(0,-1.25,H),(0,-1.65,H+.08),(.03,-2.05,H+.04),(0,-2.45,H-.08)],.018,.0025,'spine_06',4,6,54,.8,24)
+DM=np.asarray(Image.open(TEX+'/newsprint_a.webp').convert('L'),F)/255
+def paint(T):
+    P=T.p; s,t=T.s,T.t; med=fbm(P,5,5); fine=fbm(P,22,7,4); k=T.is_('scale'); c=mix(np.broadcast_to(hx('b8a890'),(len(P),3)),hx('e0d2ba'),np.clip(.5+med,0,1)); h=.0016*ridged(P,16,11,3); ro=.45+0*h; tr=.45+0*h; rid=np.abs(((s*26+.15*med)%1)-.5)*2; sc=mix(np.broadcast_to(hx('8e949c'),c.shape),hx('d6dbe0'),np.clip(.5+.7*med+.35*(rid-.5),0,1)); hue=.5*s+.7*t+.5*med+P[:,1]*.8; sc=sc+np.stack([.5+.5*np.cos(6.28*(hue+o)) for o in(0.,.33,.67)],1)*.10-.05
+    I=DM; hh,ww=I.shape; pr=1-I[((P[:,1]*.62)%1*hh).astype(int)%hh,((-P[:,0]*.62)%1*ww).astype(int)%ww]; pr=ss(.35,.75,pr)*ss(-.35,.25,fbm(P,1.7,31)); sc=lay(sc,'141218',pr*.85); sc=lay(sc,'4a4a52',ss(.93,1.,t)*.4+ss(.10,.0,t)*.5); sc=lay(sc,'f2f4f6',ss(.80,.92,t)*ss(1.,.95,t)*.5); c[k]=sc[k]; h=np.where(k,.0012*rid+.0006*fine,h); ro=np.where(k,.16+.12*pr+.08*fine,ro); tr=np.where(k,.2,tr)
+    g=T.is_('hair'); c[g]=mix(np.broadcast_to(hx('8a7a66'),c.shape),hx('e8dcc6'),s)[g]; ro=np.where(g,.5,ro); l=T.is_('leg'); c[l]=mix(np.broadcast_to(hx('a8987e'),c.shape),hx('dccdb2'),np.clip(.5+med,0,1))[l]; j=T.is_('jaw'); c[j]=mix(np.broadcast_to(hx('5a3a26'),c.shape),hx('120c0a'),s)[j]; ro=np.where(j,.2,ro); c,h,ro=eyepaint(T,c,h,ro,'eye'); return c,h,ro,None,tr
+run(b,paint,[((2.0,2.9,1.5),(0,-.1,.15),42),((.55,2.0,.55),(0,.75,.2),46),((-.01,-.2,3.6),(0,-.2,0),40),((1.4,-1.2,.7),(0,-.3,.2),44)],ao=.2,light=dict(sky=(.18,.15,.12),sky_e=1.5))
