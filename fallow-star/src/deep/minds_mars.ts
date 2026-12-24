@@ -69,6 +69,11 @@ const M: Record<string, Brain> = {
     }
   },
   /** swims in the floor. What you see of it is the floor being sorry */
+  /** follows whoever is in front. If something large lies still and says nothing, they come and go round it, one after another, and one of them always looks in at the lamp */
+  skein(a, Q, dt) {
+    const m = a.m, dull = Q.v.length() < 1.3 && Q.loud < .3 && !Q.dead && !Q.safe && a.dist < 70 && a.st !== 'flee' && !a.F.threat(a); m.cu = clamp((m.cu || 0) + (dull ? dt / 5 : -dt / 1.5), 0, 1); if (m.cu < .3) { BRAIN.graze(a, Q, dt); return; }
+    a.eye = Q.p; const n = (a.s.seed * 7.7) % 1, r = 3.4 + 3.8 * n + 2 * (1 - m.cu), w = m.or = (m.or ?? a.s.seed * 6.28) + dt * (.34 + .16 * n) * (a.s.seed > .5 ? 1 : -1); _a.set(Q.p.x + Math.cos(w) * r, Q.p.y + .5 + 1.5 * n + .8 * Math.sin(w * 2.3 + n * 9), Q.p.z + Math.sin(w) * r); if (n > .72 && Math.sin(a.t * .23 + n * 20) > .3) _a.copy(Q.p).addScaledVector(Q.fwd, 3.1 + .5 * Math.sin(a.t * .7)).y += .35; a.goal.copy(_a); a.want = clamp(a.p.distanceTo(a.goal) * .55, .35, a.vmax * .55); if (a.dist < 11) a.F.near(a, dt);
+  },
   bore(a, Q, dt) {
     const s = a.sp, m = a.m, H = 4.75 * a.k, R = a.realm; if (!m.set) { m.set = 1; a.own = true; m.sink = 1; a.p0.copy(a.p); a.up.set(0, 1, 0); a.goal.copy(a.p); m.vx = m.vz = 0; const f = R.floor(a.p.x, a.p.y + 3, a.p.z, 12); if (f !== null) a.p0.y = f; } const go = (x: number, z: number, v: number) => { const dx = x - a.p0.x, dz = z - a.p0.z, d = Math.hypot(dx, dz), w = Math.min(v, d * 1.5); m.vx = damp(m.vx!, d > .1 ? dx / d * w : 0, 2.2, dt); m.vz = damp(m.vz!, d > .1 ? dz / d * w : 0, 2.2, dt); const nx = a.p0.x + m.vx! * dt, nz = a.p0.z + m.vz! * dt, f = R.floor(nx, a.p0.y + 5, nz, 14); m.block = 0; if (f === null || Math.abs(f - a.p0.y) > .25 + 1.3 * Math.hypot(nx - a.p0.x, nz - a.p0.z) + dt || R.d(nx, f + 3, nz) < 2.2 || Math.hypot(nx - a.home.x, nz - a.home.z) > s.range) { m.vx! *= -.2; m.vz! *= -.2; m.block = 1; return; } a.p0.set(nx, f, nz); }; const flat = Math.hypot(Q.p.x - a.p0.x, Q.p.z - a.p0.z), h = Q.p.y - a.p0.y, sp = Math.hypot(m.vx!, m.vz!);
     m.solid = m.sink! < .5 ? 1 : 0; if (a.st === 'flee') { m.sink = damp(m.sink!, 1, 2.4, dt); if (a.stT > 20) a.set('calm'); } else if (a.st === 'gulp') { m.sink = damp(m.sink!, 1, 1.6, dt); a.gape = 0; }
