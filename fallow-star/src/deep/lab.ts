@@ -9,9 +9,10 @@ import { Flora } from './flora';
 import { Fauna, Animal } from './minds';
 import { Ground } from './ground';
 import { TARN, TARN_OWN } from './species/tarn';
+import { bench } from './brood/bench';
 
 const q = new URLSearchParams(location.search); settings.quality = (q.get('q') || 'high') as any; settings.adaptive = false; settings.scale = +(q.get('s') || 1); const e = new Engine(document.getElementById('c') as HTMLCanvasElement), v = new DeepView(e, q.get('p') || 'tarn'); v.enter(); const L: any = (window as any).L = { e, v, THREE, W: null };
-let lampK = 260; const eye = new THREE.Vector3(0, -12, 90), rot = new THREE.Euler(0, 0, 0, 'YXZ');
+bench(L, e, v); let lampK = 260; const eye = new THREE.Vector3(0, -12, 90), rot = new THREE.Euler(0, 0, 0, 'YXZ');
 L.lamp = (k: number) => lampK = k;
 /** place the camera: at, looking at */
 L.look = (x: number, y: number, z: number, a: number, b: number, c: number) => { eye.set(x, y, z); const d = new THREE.Vector3(a - x, b - y, c - z).normalize(); rot.set(Math.asin(d.y), Math.atan2(-d.x, -d.z), 0); };

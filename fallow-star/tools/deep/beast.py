@@ -148,7 +148,7 @@ class Beast:
     def rig(s,ao):
         o=s.o; me=o.data; mt=bpy.data.materials.new('SKIN_'+s.name); mt.use_nodes=True; me.materials.append(mt)
         kit._ORI[0]=True
-        try: kit.bake_ao([o],20,ao)
+        try: ao and kit.bake_ao([o],20,ao)
         except Exception as e: print('ao failed',e)
         ca=me.color_attributes.get('Col') or me.color_attributes.new('Col','BYTE_COLOR','CORNER'); c=np.ones(len(me.loops)*4,F); ca.data.foreach_get('color',c); c=c.reshape(-1,4); li=s.f.ravel(); av=np.zeros(len(s.v)); cn=np.zeros(len(s.v)); np.add.at(av,li,c[:,0]); np.add.at(cn,li,1); av/=np.maximum(cn,1); c[:,0]=av[li]; c[:,1]=np.clip(s.st[li,0],0,1); c[:,2]=np.clip(s.st[li,1],0,1); c[:,3]=1; ca.data.foreach_set('color',c.astype(F).ravel()); me.color_attributes.active_color=ca
         ar=bpy.data.armatures.new('RIG'); ao_=bpy.data.objects.new('RIG',ar); bpy.context.scene.collection.objects.link(ao_); bpy.context.view_layer.objects.active=ao_; bpy.ops.object.select_all(action='DESELECT'); ao_.select_set(True); bpy.ops.object.mode_set(mode='EDIT')

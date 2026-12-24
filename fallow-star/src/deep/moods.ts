@@ -1,0 +1,35 @@
+import * as THREE from 'three';
+import { W } from './medium';
+import type { Post } from '../core/post';
+/** The light of a region, painted on purpose: what the dark is made of overhead, straight ahead and underfoot; what daylight still gets here; how the picture is developed */
+export interface Mood { /** the dark at the horizon, overhead, underfoot */ h: V; u: V; n: V; /** daylight, scatter, clearness: times the place's own */ e?: V; s?: V; k?: V; sat?: number; con?: number; exp?: number; auto?: number; bloom?: number; vig?: number; tint?: V; lift?: V; /** how thick beams look */ haze?: number; /** specks */ snow?: V; }
+type V = [number, number, number];
+const T: Mood[] = [
+  /* Duckwalk: pewter. A day without a sun in it */ { h: [.0010, .0016, .0016], u: [.0010, .0016, .0018], n: [.0004, .0007, .0007], e: [.70, .64, .56], s: [2.6, 1.05, .84], k: [1.25, 1.12, 1.2], sat: .80, con: 1.2, exp: .66, auto: .3, bloom: .12, haze: 1.1 },
+  /* Stonerows: bottle glass */ { h: [.0004, .0022, .0020], u: [.0006, .0026, .0028], n: [.0002, .0008, .0007], e: [.52, .62, .52], s: [1.5, 1.04, .78], k: [1.2, 1.0, 1.08], sat: .94, con: 1.26, exp: .62, auto: .28, bloom: .12, haze: 1.15 },
+  /* The Stalls: indigo, with the light behind the pipes */ { h: [.0046, .0040, .0150], u: [.0030, .0044, .0185], n: [.0010, .0007, .0032], e: [.78, .56, 1.0], s: [2.0, .66, 1.12], k: [.9, .9, .82], sat: .96, con: 1.24, exp: .84, auto: .32, bloom: .14 },
+  /* Kettle Row: somebody has left the range on */ { h: [.0420, .0105, .0014], u: [.0050, .0011, .0008], n: [.0520, .0170, .0024], k: [.62, .74, .92], sat: 1.08, con: 1.24, auto: .40, bloom: .2, tint: [1.03, .99, .95], haze: .9 },
+  /* The Hayloft: honey, from above */ { h: [.0170, .0092, .0026], u: [.0400, .0235, .0066], n: [.0024, .0019, .0030], k: [.66, .72, .92], sat: 1.05, con: 1.16, auto: .46, bloom: .2, tint: [1.02, 1.0, .95], haze: .8 },
+  /* The Long Drop: a blue coin of day at the top */ { h: [.0009, .0030, .0085], u: [.0050, .0210, .0420], n: [.0001, .0003, .0010], k: [.8, .76, .70], sat: 1.05, con: 1.24, auto: .40, bloom: .16 },
+  /* The Threshing Floor: moonlight, and there is no moon */ { h: [.0098, .0122, .0112], u: [.0011, .0018, .0026], n: [.0048, .0058, .0048], k: [.66, .62, .60], sat: .72, con: 1.24, auto: .44, bloom: .16, tint: [.98, 1.0, 1.02] },
+  /* Cold Pantry: lit from under the shelf */ { h: [.0026, .0165, .0175], u: [.0007, .0022, .0040], n: [.0036, .0400, .0360], k: [.72, .58, .60], sat: 1.06, con: 1.2, auto: .42, bloom: .2 },
+  /* Grandfather's Rib: his heart is still in it */ { h: [.0190, .0050, .0042], u: [.0016, .0010, .0022], n: [.0100, .0026, .0016], k: [.62, .68, .72], sat: 1.0, con: 1.24, auto: .42, bloom: .18 },
+  /* Lost Property: a lamp somebody turned low */ { h: [.0190, .0118, .0048], u: [.0040, .0024, .0014], n: [.0110, .0070, .0030], k: [.7, .74, .9], sat: .96, con: 1.18, auto: .46, bloom: .16, tint: [1.02, 1.0, .96] },
+  /* The Stair: a door open at the top of it */ { h: [.0026, .0030, .0050], u: [.0165, .0178, .0215], n: [.0003, .0003, .0006], k: [.62, .56, .54], sat: .8, con: 1.28, auto: .36, bloom: .18 },
+  /* The Well */ { h: [.0007, .0010, .0030], u: [.0004, .0008, .0022], n: [.0000, .0000, .0001], k: [.6, .5, .46], sat: .9, con: 1.3, auto: .30, bloom: .22 },
+  /* open slope */ { h: [.0012, .0052, .0072], u: [.0014, .0074, .0125], n: [.0003, .0011, .0016], k: [.86, .80, .78], sat: 1.0, con: 1.18, auto: .48, bloom: .14 },
+  /* The Undercroft: something here has been going off for a long time */ { h: [.0078, .0128, .0022], u: [.0010, .0018, .0010], n: [.0170, .0250, .0030], k: [.72, .66, .9], sat: 1.0, con: 1.22, auto: .42, bloom: .18 },
+];
+const M: Mood[] = [];
+export const MOODS: Record<string, Mood[]> = { tarn: T, mars: M };
+const v = () => new THREE.Vector3(1, 1, 1);
+/** goes from one region's light to the next at the speed eyes do */
+export class Moods {
+  private e = v(); private s = v(); private k = v(); private tint = v(); private lift = new THREE.Vector3(); private n = [1, 1.1, 1, .5, .12, .42, 1]; private first = true; private t = new THREE.Vector3();
+  constructor(public list: Mood[]) { }
+  at(z: number) { return this.list[Math.max(0, z)] as Mood | undefined; }
+  tick(z: number, dt: number) { const m = this.at(z); if (!m) return; const a = this.first ? 1 : 1 - Math.exp(-dt * .65), t = this.t; this.first = false; const g = (o: THREE.Vector3, x: V | undefined, d: V) => { const q = x || d; o.lerp(t.set(q[0], q[1], q[2]), a); }; const one: V = [1, 1, 1]; g(W.uGlow.value, m.h, one); g(W.uGlowU.value, m.u, one); g(W.uGlowN.value, m.n, one); g(this.e, m.e, one); g(this.s, m.s, one); g(this.k, m.k, one); g(this.tint, m.tint, one); g(this.lift, m.lift, [0, 0, 0]); const N = [m.sat ?? 1.04, m.con ?? 1.12, m.exp ?? 1, m.auto ?? .5, m.bloom ?? .12, m.vig ?? .46, m.haze ?? 1]; N.forEach((x, i) => this.n[i] += (x - this.n[i]) * a); }
+  /** after the view has set its own numbers */
+  paint(look: Post['look'], day: number[]) { const n = this.n; Object.assign(look, { sat: n[0], contrast: n[1], exposure: n[2], auto: n[3], bloom: n[4], vignette: n[5] }); look.tint.setRGB(this.tint.x, this.tint.y, this.tint.z); look.lift.setRGB(this.lift.x, this.lift.y, this.lift.z); W.uE0.value.multiply(this.e); void day; }
+  get clear() { return this.k; } get scatter() { return this.s; } get haze() { return this.n[6]; }
+}
