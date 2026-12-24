@@ -68,7 +68,7 @@ export abstract class Realm {
   /** open (positive) or rock, about how many metres to the wall */
   d(x: number, y: number, z: number) { return this.at(x, y, z, this.column(x, z), this.bucket(x, y, z)); }
   /** which way is away from the rock; returns how far */
-  grad(x: number, y: number, z: number, o: { x: number; y: number; z: number }, e = .6) { const d = this.d(x, y, z), a = this.d(x + e, y, z) - this.d(x - e, y, z), b = this.d(x, y + e, z) - this.d(x, y - e, z), c = this.d(x, y, z + e) - this.d(x, y, z - e), l = Math.hypot(a, b, c) || 1; o.x = a / l; o.y = b / l; o.z = c / l; return d / Math.max(.45, l / (2 * e)); }
+  grad(x: number, y: number, z: number, o: { x: number; y: number; z: number }, e = .6) { const d = this.d(x, y, z), a = this.d(x + e, y, z) - this.d(x - e, y, z), b = this.d(x, y + e, z) - this.d(x, y - e, z), c = this.d(x, y, z + e) - this.d(x, y, z - e), l = Math.hypot(a, b, c) || 1; o.x = a / l; o.y = b / l; o.z = c / l; /* where the measure jumps the slope means nothing: never let it turn open water into a wall */ return d / Math.min(1.5, Math.max(.45, l / (2 * e))); }
   /** marches along a ray; returns the distance to the rock or -1 */
   ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, far: number, r = 0) { let t = 0; for (let i = 0; i < 160 && t < far; i++) { const d = this.d(x + dx * t, y + dy * t, z + dz * t) - r; if (d < .05) return t; t += Math.max(.12, d * .62); } return -1; }
   /** the floor under a point, or null */

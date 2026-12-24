@@ -27,3 +27,6 @@ body.touch .dv-son{width:118px;height:118px;right:auto;left:calc(50% - 59px);top
 body.diving #sub{bottom:calc(86px + var(--sab));max-width:min(660px,calc(100vw - 460px));z-index:3}body.diving.touch #sub{bottom:calc(74px + var(--sab));max-width:46vw}
 @media (max-width:1100px){.dv-keys{display:none}}
 @media (max-width:900px){body.diving:not(.touch) #sub{bottom:calc(200px + var(--sab));max-width:88vw}.dv-keys{display:none}}
+
+.dv-up button small{color:#3a2a10!important;font-size:15px}.dv-up button:disabled small{color:var(--ash)!important}body.dvopen .dv>*:not(.dv-pan):not(.dv-card){opacity:0!important}
+.dv-text .dv-sci{font-style:italic;color:var(--ash);margin:-4px 0 0!important;font-size:17px}
