@@ -32,3 +32,5 @@ body.diving #sub{bottom:calc(86px + var(--sab));max-width:min(660px,calc(100vw -
 .dv-text .dv-sci{font-style:italic;color:var(--ash);margin:-4px 0 0!important;font-size:17px}
 
 @media (orientation:portrait){body.diving.touch #sub{right:calc(20px + var(--sar));bottom:calc(316px*var(--ts) + var(--sab))}body.touch .dv-prompt:not(.at){left:50%;bottom:calc(262px*var(--ts) + var(--sab))}body.touch .dv-tool{left:calc(24px + var(--sal));transform:none;justify-content:start;text-align:left;bottom:calc(24px + var(--sab))}body.touch .dv-goal{max-width:62vw}body.touch .dv-son{left:calc(18px + var(--sal));top:calc(92px + var(--sat));width:104px;height:104px}}
+
+.dv.mirrored>*:not(.dv-pan):not(.dv-card){transform-origin:50vw 50%}.dv.mirrored{transform:scaleX(-1)}.dv.mirrored .dv-pan,.dv.mirrored .dv-card{transform:scaleX(-1)}

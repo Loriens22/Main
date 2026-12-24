@@ -6,6 +6,7 @@ import type { Species, Tool } from './species/types';
 import { TARN, TARN_OWN } from './species/tarn';
 import { TARN_WORLD } from './jobs_tarn';
 import { buildTarn, tickTarn } from './land_tarn';
+import { buildMars, tickMars } from './land_mars';
 import { BRINE } from './realm_tarn';
 import { clamp, smooth } from '../core/globals';
 export interface Herd { sp: string; n: number; seed: number; at?: At[]; zone?: number; spread?: number; lift?: number; }
@@ -35,8 +36,8 @@ const tarn: Setting = {
 };
 const mars: Setting = {
   /* doorstep, corridor, wallpaper, coal, pantry, glasshouse, nursery, ballroom, chapel, bathroom, boiler, under the stairs, Grandfather, passages, attic */
-  glow: [[.010, .0085, .0075], [.0085, .0060, .0042], [.0075, .0085, .0058], [.0030, .0032, .0040], [.0130, .0110, .0100], [.0150, .0150, .0110], [.0060, .0085, .0150], [.0100, .0072, .0052], [.0110, .0040, .0026], [.0050, .0095, .0125], [.0170, .0062, .0020], [.0046, .0040, .0034], [.0060, .0046, .0030], [.0040, .0034, .0032], [.0180, .0130, .0090]],
-  world: { ...TARN_WORLD, id: 'mars', jobs: [], tapes: [] }, species: [], dock: { p: [0, -115.6, 20], yaw: 0 }, build: async () => { }, tick: () => { }, dust: 0xa06a48, lampCol: 0xfff0d8, sonCol: [1.0, .62, .36], top: -14, open: false, crushWord: 'Cooked', topName: 'the lift', lossWord: '', pick: pickIn, wind: () => .1, herds: [],
+  glow: [[.0130, .0111, .0097], [.0128, .0090, .0063], [.0127, .0145, .0099], [.0060, .0064, .0080], [.0221, .0187, .0170], [.0285, .0285, .0209], [.0114, .0162, .0285], [.0240, .0173, .0125], [.0264, .0096, .0062], [.0100, .0190, .0250], [.0408, .0149, .0048], [.0110, .0096, .0082], [.0168, .0129, .0084], [.0056, .0048, .0045], [.0252, .0182, .0126]],
+  world: { ...TARN_WORLD, id: 'mars', jobs: [], tapes: [] }, species: [], dock: { p: [0, -116.86, 20], yaw: 0 }, build: buildMars, tick: tickMars, dust: 0xa06a48, lampCol: 0xfff0d8, sonCol: [1.0, .62, .36], top: -14, open: false, crushWord: 'Cooked', topName: 'the lift', lossWord: '', pick: pickIn, wind: () => .1, herds: [],
 };
 const ALL: Record<string, Setting> = { tarn, mars };
 export const setting = (id: string) => { const s = ALL[id]; if (!s) throw new Error('no such place below: ' + id); return s; };

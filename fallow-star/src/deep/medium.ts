@@ -5,6 +5,7 @@ import { profile } from '../core/globals';
  *  Kd: how fast daylight fades with depth. Kc: what a line of sight loses. Kl: what a lamp's light loses on its way to the wall. All per metre, red green blue. */
 export const W = {
   uKd: { value: new THREE.Vector3(.075, .0195, .0155) }, uKc: { value: new THREE.Vector3(.078, .031, .027) }, uKl: { value: new THREE.Vector3(.040, .012, .0105) }, uE0: { value: new THREE.Vector3(1, 1, 1) }, uSca: { value: new THREE.Vector3(.0065, .0098, .0108) }, uAmb: { value: new THREE.Vector3(.0006, .0009, .0012) }, uGlow: { value: new THREE.Vector3(0, 0, 0) }, /** how thick the lamp's own beam looks */ uHaze: { value: 1 },
+  /** what has settled on everything */ uSiltC: { value: new THREE.Vector3(.235, .225, .185) },
   uSurf: { value: 0 }, uOpen: { value: 1 }, uSunW: { value: new THREE.Vector3(.2, .95, .2).normalize() }, uT: { value: 0 }, uCaus: { value: 1 },
   /** last call of the sounder: where from and how far it has run; strength, spacing of the contour lines */
   uSon: { value: new THREE.Vector4(0, 0, 0, -1) }, uSonK: { value: new THREE.Vector4(0, 4, 0, 0) }, uSonC: { value: new THREE.Vector3(1.0, .78, .46) }, uFlow: { value: new THREE.Vector4(1, 0, .3, 0) },
