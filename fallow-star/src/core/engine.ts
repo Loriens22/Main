@@ -34,8 +34,11 @@ export class Engine {
     s.castShadow = this.shadowOn && m > .004;
   }
   lamps(near: THREE.Vector3) { const L = this.lampPos.map(l => ({ l, d: l.p.distanceTo(near) })).filter(e => e.l.i > 0 && e.d < 80).sort((a, b) => a.d - b.d); this.pts.forEach((p, i) => { const e = L[i]; if (e) { p.position.copy(e.l.p).sub(this.shift); p.color.setHex(e.l.c); p.intensity = e.l.i; p.distance = e.l.d; } else p.intensity = 0; }); }
+  /** another place altogether, drawn instead of the usual two layers (the deep) */
+  alt: THREE.Scene | null = null;
   render(dt: number) {
     const r = this.r, c = this.cam; r.info.reset(); const fov = settings.fov * this.fovMul; c.fov = innerHeight > innerWidth ? Math.min(92, fov * 1.22) : fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); r.setRenderTarget(this.post.main); r.setClearColor(0, 1); r.clear(true, true, false);
+    if (this.alt) { r.render(this.alt, c); this.stats.calls = r.info.render.calls; this.stats.tris = r.info.render.triangles; this.post.render(c, dt, null); return; }
     if (this.farOn) { const f = this.farCam; f.fov = c.fov; f.quaternion.copy(c.quaternion); f.position.set(0, 0, 0); f.updateProjectionMatrix(); f.updateMatrixWorld(); r.render(this.far, f); r.setRenderTarget(this.post.main); r.clearDepth(); }
     this.cull(); r.render(this.near, c); this.stats.calls = r.info.render.calls; this.stats.tris = r.info.render.triangles; let ss: THREE.Vector3 | null = null; const v = this.sdir.clone().multiplyScalar(1000).add(c.position).project(c); const fd = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion).dot(this.sdir); if (fd > 0 && Math.abs(v.x) < 1.4 && Math.abs(v.y) < 1.4) ss = new THREE.Vector3(v.x, v.y, clamp((1.4 - Math.max(Math.abs(v.x), Math.abs(v.y))) * 2)); this.post.render(c, dt, ss);
   }

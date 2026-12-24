@@ -1,0 +1,19 @@
+/** test bench for the deep places, not part of the published game: /deep.html?p=tarn */
+import * as THREE from 'three';
+import { Engine } from '../core/engine';
+import { settings } from '../core/globals';
+import { DeepView } from './deep';
+import { deepModel } from './parts';
+const q = new URLSearchParams(location.search); settings.quality = (q.get('q') || 'high') as any; settings.adaptive = false; settings.scale = +(q.get('s') || 1); const e = new Engine(document.getElementById('c') as HTMLCanvasElement), v = new DeepView(e, q.get('p') || 'tarn'); v.enter(); const L: any = (window as any).L = { e, v, THREE, W: null };
+let lampK = 260; const eye = new THREE.Vector3(0, -12, 90), rot = new THREE.Euler(0, 0, 0, 'YXZ');
+L.lamp = (k: number) => lampK = k;
+/** place the camera: at, looking at */
+L.look = (x: number, y: number, z: number, a: number, b: number, c: number) => { eye.set(x, y, z); const d = new THREE.Vector3(a - x, b - y, c - z).normalize(); rot.set(Math.asin(d.y), Math.atan2(-d.x, -d.z), 0); };
+const box = new THREE.Group(); v.scene.add(box); deepModel('coot').then(k => { box.add(k.root); L.k = k; for (const n in k.n) if (/^T_/.test(n) && n !== 'T_flash' || /^U_/.test(n)) k.n[n].visible = false; }); L.back = 13; L.side = 0; L.up = .28;
+/** eye is where the boat is; the camera hangs behind and above it */
+const step = (dt: number) => { const Q = new THREE.Quaternion().setFromEuler(rot); e.shift.set(0, 0, 0); const f = new THREE.Vector3(0, 0, -1).applyQuaternion(Q), r = new THREE.Vector3(1, 0, 0).applyQuaternion(Q), u = new THREE.Vector3(0, 1, 0).applyQuaternion(Q); const cp = eye.clone().addScaledVector(f, -L.back * Math.cos(L.side)).addScaledVector(r, -L.back * Math.sin(L.side)).addScaledVector(u, L.back * L.up); const cq = L.side ? new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(cp, eye, u)) : Q; e.setCam(cp, cq); e.cam.updateMatrixWorld(); box.position.copy(eye); box.quaternion.copy(Q); box.visible = L.back > 3; for (let i = 0; i < 2; i++) { const s = i ? 1 : -1, p = eye.clone().addScaledVector(r, s * 1.5).addScaledVector(u, -.6).addScaledVector(f, 2.6), d = f.clone().addScaledVector(r, s * .10).addScaledVector(u, -.06).normalize(); v.lamp(i, p, d, lampK); } v.update(dt); };
+L.step = step; L.draw = (dt = .016) => { step(dt); e.render(dt); };
+/** wait until the rock near by is finished */
+L.wait = async (sec = 30) => { const t = performance.now(); for (;;) { step(.016); if (v.ready && v.rock.pending() < 2 || performance.now() - t > sec * 1000) break; await new Promise(r => setTimeout(r, 30)); } return Math.round(performance.now() - t) + ' ms, drawn ' + v.rock.drawn.length; };
+L.shot = async (sec = 30, n = 6) => { const w = await L.wait(sec); for (let i = 0; i < n; i++) L.draw(.12); return w; }; L.ok = true;
+if (q.has('live')) { let last = 0; const f = (t: number) => { requestAnimationFrame(f); L.draw(Math.min(.1, (t - last) / 1000)); last = t; }; requestAnimationFrame(f); }
