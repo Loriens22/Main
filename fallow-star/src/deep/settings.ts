@@ -12,6 +12,11 @@ import { MARS, MARS_OWN } from './species/mars';
 import type { Species, Tool } from './species/types';
 import { TARN, TARN_OWN } from './species/tarn';
 import { COLOSSI } from './species/colossi';
+import { COLOSSI_MARS } from './species/colossi_mars';
+import './colossi_mars';
+import './colossi_mars2';
+import './voice_colossi_mars';
+import { SHOW } from './colossi';
 import { giants } from './colossi';
 import './colossi2';
 import './colossi3';
@@ -56,7 +61,7 @@ const tarn: Setting = {
 const mars: Setting = {
   /* doorstep, corridor, wallpaper, coal, pantry, glasshouse, nursery, ballroom, chapel, bathroom, boiler, under the stairs, Grandfather, passages, attic */
   glow: [[.0130, .0111, .0097], [.0128, .0090, .0063], [.0127, .0145, .0099], [.0060, .0064, .0080], [.0221, .0187, .0170], [.0285, .0285, .0209], [.0114, .0162, .0285], [.0240, .0173, .0125], [.0264, .0096, .0062], [.0100, .0190, .0250], [.0408, .0149, .0048], [.0110, .0096, .0082], [.0168, .0129, .0084], [.0056, .0048, .0045], [.0252, .0182, .0126]],
-  world: MARS_WORLD, census: MARS_CENSUS, deal: { grow: 1.7, deep: new Set([3, 8, 11, 13, 15, 17, 18, 19, 21, 24]), pools: POOLS }, day: [0, 5, 6, 7], species: [...MARS, ...MARS_OWN], dock: { p: [0, -116.86, 20], yaw: 0 }, build: buildMars, tick: tickMars, on: household, gave: gaveMars, stepBegun: layMars, downGoal: (_m, d) => lidMars(d), rock: (d, p, t) => { const S = d.set.state; if (t === 'thumper' && Math.abs(p.y - S.ice.y) < 3) S.ice.knock(p); }, dust: 0xa06a48, lampCol: 0xfff0d8, sonCol: [1.0, .62, .36], top: -14, open: false, crushWord: 'Cooked', topName: 'the lift', lossWord: '', pick: pickIn, wind: () => .1, herds: MARS_HERDS,
+  world: MARS_WORLD, census: MARS_CENSUS, deal: { grow: 1.7, deep: new Set([3, 8, 11, 13, 15, 17, 18, 19, 21, 24]), pools: POOLS }, day: [0, 5, 6, 7], species: [...MARS, ...MARS_OWN, ...COLOSSI_MARS.filter(s => SHOW[s.id])], giants, dock: { p: [0, -116.86, 20], yaw: 0 }, build: buildMars, tick: tickMars, on: household, gave: gaveMars, stepBegun: layMars, downGoal: (_m, d) => lidMars(d), rock: (d, p, t) => { const S = d.set.state; if (t === 'thumper' && Math.abs(p.y - S.ice.y) < 3) S.ice.knock(p); }, dust: 0xa06a48, lampCol: 0xfff0d8, sonCol: [1.0, .62, .36], top: -14, open: false, crushWord: 'Cooked', topName: 'the lift', lossWord: '', pick: pickIn, wind: () => .1, herds: MARS_HERDS,
 };
 const ALL: Record<string, Setting> = { tarn, mars, jupiter };
 export const setting = (id: string) => { const s = ALL[id]; if (!s) throw new Error('no such place below: ' + id); return s; };
