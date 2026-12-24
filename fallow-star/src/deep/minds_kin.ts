@@ -6,7 +6,11 @@ const V3 = THREE.Vector3, _a = new V3(), _b = new V3(), UP = new V3(0, 1, 0), R 
 const L = (a: Animal) => a.sp.len * a.k;
 /** stays with the one it came with */
 const company = (a: Animal, w: number) => { const l = a.s.lead?.a; if (!l || l === a) return false; const u = a.s.seed * 6.283 + a.t * .05, r = w * (.6 + .8 * ((a.s.seed * 7) % 1)); a.goal.set(l.p.x + Math.cos(u) * r, l.p.y + Math.sin(u * 1.7) * r * .4, l.p.z + Math.sin(u) * r); const d = a.p.distanceTo(a.goal); a.want = clamp(a.sp.v[0] * (.5 + d / Math.max(w, .5)), a.sp.v[0] * .4, a.vmax * .6); return true; };
-const chat = (a: Animal, k = .0007) => { if (R() < k) a.F.say(a, 'call', .6); };
+/** says something now and then; one of its own kind may answer, and the ones that sing take it up one after another */
+const chat = (a: Animal, k = .0007) => {
+  const every = .017 / k, sings = a.sp.kin?.habit.includes('sings'); a.m.ct ??= a.t + every * (.2 + R()); if (a.t < a.m.ct) return; const reply = a.m.re === 1; a.m.re = 0; a.m.ct = a.t + every * (.5 + R()) * (sings ? 1.4 : 1); a.F.say(a, 'call', reply ? .5 : .7); if (reply) return;
+  let i = 0; for (const o of a.F.live) { if (o === a || o.sp !== a.sp || o.st === 'flee' || o.p.distanceToSquared(a.p) > 3600 || !sings && R() > .4) continue; i++; o.m.re = 1; o.m.ct = o.t + (sings ? .55 * i : .7 + R() * 1.6); if (!sings || i > 7) break; }
+};
 const lit = (a: Animal, Q: Quarry, far = 40, w = .9) => a.seen && Q.lamp > .1 && a.dist < far && _a.copy(a.p).sub(Q.p).normalize().dot(Q.lampDir) > w;
 /** swimmers keep off the floor by as much as they are thick; these lie down on it */
 const floorAt = (a: Animal) => { const t = a.realm.ray(a.p.x, a.p.y, a.p.z, 0, -1, 0, 60); return t < 0 ? a.p.y : a.p.y - t; };

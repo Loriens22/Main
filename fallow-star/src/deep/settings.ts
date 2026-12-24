@@ -15,7 +15,7 @@ import { COLOSSI } from './species/colossi';
 import { giants } from './colossi';
 import './colossi2';
 import './colossi3';
-import './voice_colossi';
+import './voice_colossi'; import './voice_brood';
 import { TARN_WORLD } from './jobs_tarn';
 import { MARS_WORLD } from './jobs_mars';
 import { buildTarn, tickTarn } from './land_tarn';

@@ -268,6 +268,54 @@ p=K('fig5'); foot(p,'PLAIN_f0ead8_.12_0'); p.lathe([(0,.075),(.060,.078),(.066,.
 p.tube([(0,-.105,.150),(0,-.170,.165),(0,-.195,.225),(0,-.235,.262)],.019,'PLAIN_f0ead8_.12_0',12,smoothn=5); p.torus((0,-.238,.264),.017,.005,'PLAIN_d8a838_.2_1',18,6,rot=(.75,0,0)); p.tube([(0,.112,.225),(0,.185,.240),(0,.200,.175),(0,.115,.140)],.0125,'PLAIN_f0ead8_.12_0',10,smoothn=5)
 def cosy(u,v): a=u*2*pi; r=.133+.004*math.sin(a*30)*1.; z=.105+.135*v; k=.112+.022*math.sin((v*.86+.12)*pi); return((k+.0035*math.sin(a*44)+.010)*math.cos(a),(k+.0035*math.sin(a*44)+.010)*math.sin(a),z)
 p.grid(cosy,132,14,'knit#c8503a',closed_u=True,mfn=lambda u,v:['knit#c8503a','knit#e8c060','knit#4a8a8a'][int(v*6)%3],tile=.12); [p.torus((0,0,z),r,.007,'knit#c8503a',44,6) for z,r in((.106,.137),(.240,.128))]
+# ---- weather, bottled: rain, sun, and one that was put up in a temper
+def cloud(p,c,r,hue,sd,em=None):
+    rn=random.Random(sd)
+    for i in range(17):
+        a=rn.random()*2*pi; d=rn.random()**.6*r*.92; h=(1-(d/r)**2)*r*.42*rn.random(); q=r*(.30+.22*rn.random())*(1-.35*d/r); ball(p,(c[0]+d*math.cos(a),c[1]+d*math.sin(a)*.9,c[2]+h),q,f'PLAIN_{hue}_.95_0' if not em or i%5 else em,12,(1,1,.82))
+def bottle(n,name,tag,wx):
+    p=K(n); p.lathe([(0,.045),(.10,.030),(.150,.004),(.185,.0),(.205,.018),(.210,.05),(.210,.560),(.200,.615),(.165,.665),(.110,.705),(.078,.745),(.070,.80),(.070,.905),(.088,.912),(.090,.945),(.072,.955)],'GLASS_clear',48,cap=False); p.torus((0,0,.022),.196,.010,'GLASS_clear',48,6)
+    for z in(.14,.50): p.torus((0,0,z),.2125,.0045,'GLASS_clear',48,5) # the mould left two rings
+    p.lathe([(0,.870),(.060,.870),(.064,.93),(.068,1.000),(.060,1.012),(0,1.014)],'PLAIN_b08a5a_.9_0',26)
+    p.grid(lambda u,v:(lambda a,q:((.071+.013*math.sin(v*pi)*(.6+.4*math.sin(a*3+1)))*math.cos(a),(.071+.013*math.sin(v*pi)*(.6+.4*math.sin(a*3+1)))*math.sin(a),1.020-v*(.150+.045*math.sin(a*5)+.03*math.sin(a*9+2))))(u*2*pi,0),56,10,'PLAIN_%s_.3_0'%tag[1],closed_u=True); p.lathe([(0,1.022),(.055,1.021),(.074,1.012)],'PLAIN_%s_.3_0'%tag[1],30)
+    for i in range(3): p.torus((0,0,.822+.011*i),.0745,.0065,C_('c8b07a','.9'),30,6)
+    p.tube([(.074,-.01,.832),(.135,-.05,.800),(.185,-.105,.735),(.196,-.128,.690)],.0060,C_('c8b07a','.9'),6,smoothn=4)
+    with p.at(.196,-.150,.560,rx=-.05,rz=.72):
+        p.box((0,0,0),(.180,.005,.250),PAP); p.torus((0,-.002,.105),.014,.0035,BO,18,5,'y')
+        for i,(t,w,h) in enumerate(((name,.165,.050),(tag[0],.120,.034),('KEEP UPRIGHT~',.140,.026))): word(p,t,(0,-.0045,.050-.052*i),w,h)
+    wx(p)
+def rain(p):
+    cloud(p,(0,0,.470),.142,'aeb8c4',3); r=random.Random(8)
+    for i in range(46): a=r.random()*2*pi; d=.145*r.random()**.5; z=.10+.30*r.random(); L_=.035+.05*r.random(); p.tube([(d*math.cos(a)+.012,d*math.sin(a),z+L_),(d*math.cos(a),d*math.sin(a),z)],.0022,'EMIT_a8d4ff_1.2',4)
+    p.lathe([(0,.074),(.12,.072),(.188,.078),(.192,.060),(.150,.040),(0,.050)],'PLAIN_2a4a5a_.05_0',36); [p.torus((.09*math.cos(i*2.1),.09*math.sin(i*2.1),.0755),.012+.009*(i%3),.0016,'PLAIN_c8dce8_.1_0',16,4) for i in range(6)]
+def sun(p):
+    ball(p,(0,0,.385),.074,'EMIT_ffcc60_7',26); [p.tube([(.095*math.cos(a),-.004,.385+.095*math.sin(a)),((.128+.018*(i%2))*math.cos(a),-.004,.385+(.128+.018*(i%2))*math.sin(a))],.0055,'EMIT_ffd880_5',6) for i,a in enumerate([k*pi/8 for k in range(16)])]
+    cloud(p,(-.075,-.065,.255),.066,'fbf6ec',5); cloud(p,(.095,.035,.475),.052,'fbf6ec',6)
+    p.grid(lambda u,v:(lambda a,r:(r*math.cos(a),r*math.sin(a),.062+.030*math.sin(a*2+1)*(r/.19)**2+.034*(1-(r/.19)**2)))(u*2*pi,v*.19),44,10,'PLAIN_6a9a4a_.95_0',closed_u=True)
+    r=random.Random(4)
+    for i in range(70): a=r.random()*2*pi; d=.17*r.random()**.5; z=.090-.02*(d/.19)**2; p.tube([(d*math.cos(a),d*math.sin(a),z-.01),(d*math.cos(a)+.006*r.uniform(-1,1),d*math.sin(a)+.004,z+.018+.016*r.random())],.0015,'PLAIN_8ab85a_.9_0',3)
+def storm(p):
+    cloud(p,(0,0,.440),.150,'3a3c48',11,'EMIT_b8a8ff_2.4'); cloud(p,(.02,.02,.540),.100,'5a5a68',12)
+    for a0,sd in((.6,1),(3.4,7)):
+        r=random.Random(sd); P=[(.055*math.cos(a0),.055*math.sin(a0),.40)]
+        for i in range(6): P.append((P[-1][0]+r.uniform(-.040,.040),P[-1][1]+r.uniform(-.022,.022),P[-1][2]-.054))
+        for i in range(6): p.tube([P[i],P[i+1]],.0046-.0004*i,'EMIT_e0d4ff_16',5)
+        q=P[3]; p.tube([q,(q[0]+.035,q[1]-.01,q[2]-.045),(q[0]+.028,q[1]-.02,q[2]-.085)],.0022,'EMIT_e0d4ff_11',4)
+    p.grid(lambda u,v:(lambda a,r:(r*math.cos(a),r*math.sin(a),.062+.014*math.sin(a*3+r*50)+.012*math.sin(a*5-r*70)))(u*2*pi,v*.192),60,14,'PLAIN_1a2834_.08_0',closed_u=True)
+bottle('bottle0','RAIN~',('TUESDAY~','3a5a8a'),rain); bottle('bottle1','BRIGHT SPELLS~',('A SUNDAY~','c89a2a'),sun); bottle('bottle2','DO NOT OPEN~',('AUGUST~','5a1a2a'),storm)
+# ---- a storm lantern that stands where it is put
+p=K('lantern'); EN='enamel#2f5a4a'; EM='EMIT_ffc070_13'
+p.lathe([(0,0),(.215,0),(.232,.014),(.232,.036),(.205,.050),(.150,.058)],'castiron',48); [p.box((.205*math.cos(a),.205*math.sin(a),.012),(.085,.050,.024),'castiron',rot=(0,0,a)) for a in(.4,2.5,4.6)]
+p.lathe([(.150,.056),(.172,.066),(.180,.090),(.180,.150),(.166,.180),(.118,.200),(.098,.206),(.098,.232)],EN,48,cap=False); p.torus((0,0,.108),.1815,.0055,BO,48,6); p.cyl((.128,-.075,.196),.024,.030,BO,18,bev=.005)
+p.lathe([(.098,.228),(.116,.232),(.118,.252),(.100,.258),(.060,.262),(.050,.282),(.0,.284)],BO,40); p.cyl((.140,0,.244),.007,.070,ST,8,'x'); p.cyl((.180,0,.244),.021,.010,BO,20,'x',bev=.003)
+p.lathe([(.090,.256),(.110,.290),(.134,.350),(.138,.392),(.120,.460),(.096,.512),(.090,.530)],'GLASS_clear',44,cap=False); p.lathe([(0,.284),(.020,.290),(.036,.325),(.034,.360),(.018,.410),(.0,.452)],EM,20)
+for i in range(4):
+    a=pi/4+i*pi/2; p.tube([(.104*math.cos(a),.104*math.sin(a),.262),(.146*math.cos(a),.146*math.sin(a),.345),(.150*math.cos(a),.150*math.sin(a),.395),(.106*math.cos(a),.106*math.sin(a),.515)],.0040,ST,6,smoothn=4)
+for z,r in((.330,.146),(.395,.1525),(.455,.134)): p.torus((0,0,z),r,.0035,ST,44,5)
+p.lathe([(.086,.522),(.118,.530),(.122,.546),(.098,.560),(.084,.600),(.084,.640),(.112,.652),(.116,.668),(.070,.694),(.030,.702),(0,.704)],EN,44); [p.box((.0855*math.cos(a),.0855*math.sin(a),.622),(.004,.018,.022),'PLAIN_100c0a_.9_0',rot=(0,0,a)) for a in[i*pi/6 for i in range(12)]]
+for s in(-1,1): p.tube([(s*.168,0,.120),(s*.226,0,.150),(s*.236,0,.300),(s*.236,0,.500),(s*.205,0,.606),(s*.100,0,.628)],.0125,EN,10,smoothn=5); p.cyl((s*.236,0,.470),.017,.020,BO,12,'x',bev=.003)
+p.tube([(-.246,0,.470),(-.262,0,.600),(-.190,0,.800),(0,0,.868),(.190,0,.800),(.262,0,.600),(.246,0,.470)],.0055,ST,7,smoothn=6); p.cyl((0,0,.868),.018,.150,'wood#6a4428',18,'x',bev=.005)
+p.poly([(.03,-.183,.105),(.085,-.160,.105),(.085,-.160,.140),(.03,-.183,.140)],PAP,.002) if False else None
 for q in PARTS: q.build()
 if arg('look'):
     from PIL import Image; T='/tmp/claude-0/s/694743953794/scratchpad/'; Q=[]; only=[a for a in sys.argv if a.startswith('only=')]; only=only[0][5:].split(',') if only else None

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { audio } from '../core/audio';
 import { clamp, damp } from '../core/globals';
 import type { Animal } from './minds';
-import { mid } from './species/types';
+import { mid, type Species } from './species/types';
 /** Sound down there. Every animal has a voice of its own, made here from tones and noise; distance takes the edge off it, walls take more, and it comes from where the animal is */
 type T = (f: number, a: number, d: number, v: number, type?: OscillatorType, f2?: number, t?: number) => void; type B = (f: number, q: number, a: number, d: number, v: number, type?: BiquadFilterType, brown?: boolean, f2?: number, t?: number) => void;
 type Say = (T: T, B: B, v: number, r: () => number) => void; const R = Math.random;
@@ -30,12 +30,18 @@ export const VOX: Record<string, Record<string, Say>> = {
 };
 /** sounds that belong to one place only are added by that place */
 export const SFX: Record<string, Say> = {};
+/** bigger is lower, but never so low that a small loudspeaker leaves it out */
+export const throat = (voice: string, size: number) => ['growl', 'song', 'hum', 'grunt', 'wheeze', 'knock'].includes(voice) ? Math.pow(6 / clamp(size, .5, 60), .30) : Math.pow(1.5 / clamp(size, .12, 60), .34);
+/** the same numbers every time for one species and one thing it says */
+const own = (id: string, what: string) => { let h = 2166136261; for (const c of id + '/' + what) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = Math.imul(h ^ h >>> 15, 0x2c1b3c6d) + 0x9e3779b9 | 0; h ^= h >>> 12; return (h >>> 0) / 4294967296; }; };
 class Voice {
   private ch: { g: GainNode; f: BiquadFilterNode; p: StereoPannerNode | null; s: GainNode; t: number }[] = []; private i = 0; k = 1; /** 0 water, 1 thin air underground */ dry = 0; ear = new THREE.Vector3(); right = new THREE.Vector3(1, 0, 0); private cr = 5; private hb = 0;
   private setup() { if (this.ch.length || !audio.ready) return; const c = audio.c; for (let i = 0; i < 9; i++) { const g = c.createGain(), f = c.createBiquadFilter(), s = c.createGain(), p = c.createStereoPanner ? c.createStereoPanner() : null; f.type = 'lowpass'; g.connect(f); if (p) { f.connect(p); p.connect(audio.bus.sfx); p.connect(s); } else { f.connect(audio.bus.sfx); f.connect(s); } s.gain.value = .22; s.connect(audio.rev); audio.bus['dv' + i] = g; this.ch.push({ g, f, p, s, t: 0 }); } }
   /** a channel tuned to where a sound comes from */
   private at(p: THREE.Vector3 | null, far = 60, shut = false) { this.setup(); if (!this.ch.length) return null; this.i = (this.i + 1) % this.ch.length; const C = this.ch[this.i], t = audio.c.currentTime; const d = p ? p.distanceTo(this.ear) : 0; const v = 1 / (1 + Math.pow(d / (far * .28), 1.5)); C.g.gain.setValueAtTime(1, t); C.f.frequency.setValueAtTime(clamp((this.dry ? 14000 : 9000) * Math.exp(-d / (far * .8)) * (shut ? .35 : 1), 220, 16000), t); if (C.p) C.p.pan.setValueAtTime(p && d > .5 ? clamp(p.clone().sub(this.ear).normalize().dot(this.right) * .85, -.85, .85) : 0, t); C.s.gain.setValueAtTime(p ? clamp(.12 + d / 160, .12, .5) : .15, t); return { b: 'dv' + this.i, v }; }
-  animal(a: Animal, what: string, v = 1, shut = false) { const V = VOX[a.sp.id] || VOX['@' + a.sp.voice]; const f = V?.[what] || (what === 'notice' ? V?.call : what === 'coil' ? V?.warn : null); if (!f || !audio.ready) return; const big = clamp(a.b?.size || 3, a.sp.kin ? .3 : 1, 40), C = this.at(a.p, 30 + big * 9, shut); if (!C) return; const pk = a.sp.kin ? (.82 + .36 * a.s.seed) / Math.pow(clamp(a.sp.len * a.k, .12, 70), .42) : 1 / Math.pow(a.k / mid(a.sp), .6), w = v * C.v * .75; f((fr, at, d, vv, ty = 'sine', f2, t = 0) => audio.tone(fr * pk, at, d, vv, ty, (f2 ?? fr) * pk, t, C.b), (fr, q, at, d, vv, ty = 'bandpass', br = false, f2, t = 0) => audio.burst(fr * pk, q, at, d, vv, ty, br ? audio.brown : audio.noise, (f2 ?? fr) * pk, t, C.b), w, R); }
+  animal(a: Animal, what: string, v = 1, shut = false) { const V = VOX[a.sp.id] || VOX['@' + a.sp.voice]; const f = V?.[what] || (what === 'notice' ? V?.call : what === 'coil' ? V?.warn : null); if (!f || !audio.ready) return; const big = clamp(a.b?.size || 3, a.sp.kin ? .3 : 1, 40), C = this.at(a.p, 30 + big * 9, shut); if (!C) return; const pk = a.sp.kin ? (.88 + .24 * a.s.seed) * throat(a.sp.voice!, a.sp.len * a.k) : 1 / Math.pow(a.k / mid(a.sp), .6), w = v * C.v * .75; f((fr, at, d, vv, ty = 'sine', f2, t = 0) => audio.tone(fr * pk, at, d, vv, ty, (f2 ?? fr) * pk, t, C.b), (fr, q, at, d, vv, ty = 'bandpass', br = false, f2, t = 0) => audio.burst(fr * pk, q, at, d, vv, ty, br ? audio.brown : audio.noise, (f2 ?? fr) * pk, t, C.b), w, a.sp.kin ? own(a.sp.id, what) : R); }
+  /** one of a kind, right at the ear, as the Register plays it */
+  sample(sp: Species, what = 'call', v = .8) { const f = VOX['@' + sp.voice]?.[what]; if (!f || !audio.ready) return; const C = this.at(null); if (!C) return; const pk = throat(sp.voice!, sp.len * mid(sp)); f((fr, at, d, vv, ty = 'sine', f2, t = 0) => audio.tone(fr * pk, at, d, vv, ty, (f2 ?? fr) * pk, t, C.b), (fr, q, at, d, vv, ty = 'bandpass', br = false, f2, t = 0) => audio.burst(fr * pk, q, at, d, vv, ty, br ? audio.brown : audio.noise, (f2 ?? fr) * pk, t, C.b), v, own(sp.id, what)); }
   /** machines, water and tools */
   play(n: string, v = 1, p: THREE.Vector3 | null = null, far = 60) {
     if (!audio.ready) return; const C = this.at(p, far); if (!C) return; v *= C.v; const T: T = (f, a, d, vv, ty = 'sine', f2, t = 0) => audio.tone(f, a, d, vv, ty, f2 ?? f, t, C.b), B: B = (f, q, a, d, vv, ty = 'bandpass', br = false, f2, t = 0) => audio.burst(f, q, a, d, vv, ty, br ? audio.brown : audio.noise, f2 ?? f, t, C.b); const wet = !this.dry;

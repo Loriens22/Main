@@ -18,7 +18,7 @@ export const VENTS: [number, number, number, number][] = [[-1000, -1180, 44, 9],
 export const DROP = { x: 250, z: -900, top: -205, bottom: -1165, r0: 50, r1: 84 };
 export const BRINE = { x: -1350, z: 900, y: -1221 };
 /** how thickly each region is planted */
-const BED = [.20, .17, .17, .13, .17, .13, .02, .07, .11, .09, .05, .05, .09, .10, 0, 0, 0, .3, .5, .2, .2, .2, .2, .08];
+const BED = [.20, .17, .17, .13, .17, .13, .02, .07, .11, .09, .05, .05, .09, .10, 0, 0, 0, .3, .5, .2, .2, .2, .2, .08, .13];
 export class TarnRealm extends Realm {
   id = 'tarn'; spots = { ...SPOTS_TARN }; half = 4200; top = 30; bottom = -4020; nl = 16;
   zones = [
