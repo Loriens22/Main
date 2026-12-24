@@ -22,12 +22,12 @@ for row in range(17):
     y0=1.36-.225*row; w0=cu(y0,1); n=6 if row<11 else 4
     for k in range(n):
         a=(k+.5*(row%2)+.04)*(2.05/n)+.10
-        if a>2.15: continue
+        if a>2.15 or (abs(a-1.42)<.42 and 1.42<y0<2.0) or (a>1.15 and y0>1.30): continue
         W=.21*(w0/.74)**.7*(1.12-.10*k); L=.46*(w0/.74)**.4; scale(a+rg.uniform(-.03,.03),y0+rg.uniform(-.03,.03),W,L*rg.uniform(.9,1.15),.050+.035*rg.uniform(),.030,seed=i); i+=1
-for (a,y,W,L) in [(.32,1.98,.15,.42),(.80,1.86,.14,.40),(.28,1.68,.19,.48),(.95,1.62,.17,.44),(1.45,1.60,.13,.38)]: scale(a,y,W,L,.035,.030,seed=i); i+=1 # forehead shields
+for (a,y,W,L) in [(.32,1.98,.15,.42),(.72,2.02,.12,.34),(.28,1.68,.19,.48),(.86,1.50,.17,.44),(1.52,1.42,.15,.40)]: scale(a,y,W,L,.035,.030,seed=i); i+=1 # forehead shields
 b.ball('eye',(.415,1.735,.082),.036,14,10,'head',ax=(.8,.55,.15),dens=1.2)
-for i_,(x,y,z,A,L,ch) in enumerate([(.66,.78,-.12,(.62,-.78,-.12),1.75,.46),(.70,.42,-.20,(.55,-.80,-.34),1.45,.38),(.60,.08,-.30,(.42,-.84,-.42),1.15,.30)]): flipper(b,'blade',(x-.10,y,z),A,(-.30,-.95,-.05),L,lambda v:(ch*(1-v)**.8+.10*math.sin(pi*v)*ch*2)*math.sqrt(max(0,1-v**6))+.004,.095,f'fin{i_}_R',30,16,.40,-.12,lead=.22,nb=3,parent='root',dens=1.1)
-flipper(b,'blade',(.36,-1.25,-.06),(.50,-.86,-.10),(-.3,-.95,0),1.05,lambda v:(.28*(1-v)**.8)*math.sqrt(max(0,1-v**6))+.004,.05,'pel_R',20,12,.4,0,lead=.2,nb=2,parent='spine_02')
+for i_,(x,y,z,A,L,ch) in enumerate([(.66,.78,-.12,(.86,-.50,-.10),2.35,.74),(.70,.30,-.20,(.72,-.60,-.42),1.95,.60),(.60,-.12,-.30,(.50,-.72,-.62),1.45,.44)]): flipper(b,'blade',(x-.10,y,z),A,(-.30,-.95,-.05),L,lambda v:(ch*(1-v)**.8+.10*math.sin(pi*v)*ch*2)*math.sqrt(max(0,1-v**6))+.004,.095,f'fin{i_}_R',30,16,.40,-.12,lead=.22,nb=3,parent='root',dens=1.1)
+flipper(b,'blade',(.36,-1.25,-.06),(.50,-.86,-.10),(-.3,-.95,0),1.5,lambda v:(.42*(1-v)**.8)*math.sqrt(max(0,1-v**6))+.004,.05,'pel_R',20,12,.4,0,lead=.2,nb=2,parent='spine_02')
 for i_ in range(7): a=1.0+.32*i_; y=-.55-.28*i_; p=S(np.array(a),np.array(y)); e=unit(p*[1,0,1]); feeler(b,'stream',f'str{i_}_R',[p*.95,p+e*.16+[0,-.35,0],p+e*.24+[0,-1.0,-.05],p+e*.28+[0,-1.9-.4*rg.uniform(),-.12]],.017,.0020,f'spine_{min(5,1+int(i_*.75)):02d}',4,6,22,.6)
 mirror_bones(b); b.mirror(n0)
 for i_ in range(8): # torn sails along the back

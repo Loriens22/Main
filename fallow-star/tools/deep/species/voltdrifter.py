@@ -18,8 +18,8 @@ for i in range(3): # arms
     U=frames(Q)[1] if False else None
     for k in range(26): # hooked suckers, in a row beneath
         j=6+int(k*2.5); m=unit(Q[min(j+1,75)]-Q[j-1]); dn=unit(-e*.6+[0,0,-.8]-m*np.dot(m,-e*.6+[0,0,-.8])); q=Q[j]+dn*r[j]*.62; b.spike('hook',q,q+dn*(.030*(1-k/34))+m*-.010,.013*(1-k/34),k=6,n=3,w=w,dens=.6)
-for i,(y,A,L,be,sw) in enumerate([(-.15,1.15,2.05,.85,.30),(-.55,2.0,1.7,.92,-.22)]): # four fins, long knives of skin
-    e=np.array([math.sin(A),0,math.cos(A)]); rr=.19; flipper(b,'fin',np.array([0,y,.01])+e*rr,e*(1-be*.55)+np.array([0,-be,0]),(0,-1,0) if False else tuple(-e*.55+np.array([0,-.75,0])),L,lambda v:(.46*(1-v)**.85+.02)*(1-.25*math.sin(v*pi))*math.sqrt(max(0,1-v**7))+.003,.050,f'fin{i}_R',44,16,.35,sw*.5,lead=.14,nb=4,parent='spine_00' if i<1 else 'spine_01')
+for i,(y,A,L,be,sw) in enumerate([(-.12,1.12,2.35,.62,.30),(-.55,2.05,1.9,.70,-.22)]): # four fins, long knives of skin
+    e=np.array([math.sin(A),0,math.cos(A)]); rr=.19; flipper(b,'fin',np.array([0,y,.01])+e*rr,e*(1-be*.55)+np.array([0,-be,0]),(0,-1,0) if False else tuple(-e*.55+np.array([0,-.75,0])),L,lambda v:(.62*(1-v)**.85+.02)*(1-.25*math.sin(v*pi))*math.sqrt(max(0,1-v**7))+.003,.050,f'fin{i}_R',44,16,.35,sw*.5,lead=.14,nb=4,parent='spine_00' if i<1 else 'spine_01')
 for i in range(9): A=.3+i*.32; e=np.array([math.sin(A),0,math.cos(A)]); p=np.array([0,.50-.05*(i%3),.02])+e*[.20,0,.185]; L=1.5+.9*rg.uniform(); feeler(b,'thread',f'thr{i}_R',[p,p+e*.16+[0,-.10,0],p+e*(.38+.1*rg.uniform())+[0,-L*.45,-.05],p+e*(.42+.2*rg.uniform())+[0,-L,-.15*rg.uniform()]],.0062,.0011,'head',4,5,26,.6)
 mirror_bones(b); b.mirror(n0)
 def paint(T_):
