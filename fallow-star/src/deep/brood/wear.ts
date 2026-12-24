@@ -37,8 +37,8 @@ export function coat(t: Cloth, o: Fell = {}, part = 0, same: any = null, wag = f
 /** the skins on the hangers: as many as the card has room for, the longest unused goes first */
 export class Wardrobe {
   private m = new Map<string, Cloth>(); bytes = 0;
-  limit() { return (settings.quality === 'performance' ? 60 : settings.quality === 'medium' ? 130 : settings.quality === 'high' ? 260 : 420) * 1e6; }
-  get(id: string, b: Bred, c: Coat, size: number) { const q = settings.quality, s = q === 'performance' ? Math.max(256, size / 2) : size; const k = id + '@' + s; let t = this.m.get(k); if (!t) { t = dress(b, c, s); this.m.set(k, t); this.bytes += s * s * 8 * 1.34; if (this.bytes > this.limit()) this.trim(); } t.at = performance.now(); t.users++; return t; }
+  limit() { return (settings.quality === 'performance' ? 70 : settings.quality === 'medium' ? 160 : settings.quality === 'high' ? 320 : 520) * 1e6; }
+  get(id: string, b: Bred, c: Coat, size: number) { const q = settings.quality, s = q === 'performance' ? Math.max(256, size / 2) : size; const k = id + '@' + s; let t = this.m.get(k); if (!t) { t = dress(b, c, s); this.m.set(k, t); this.bytes += s * s * 8 * 1.34; t.users++; /* only now: or it would be the first to go */ if (this.bytes > this.limit()) this.trim(); t.users--; } t.at = performance.now(); t.users++; return t; }
   free(t: Cloth) { t.users = Math.max(0, t.users - 1); t.at = performance.now(); }
   private trim() { const L = [...this.m].filter(([, t]) => !t.users).sort((a, b) => a[1].at - b[1].at); for (const [k, t] of L) { if (this.bytes < this.limit() * .8) break; t.rt.dispose(); this.m.delete(k); this.bytes -= t.size * t.size * 8 * 1.34; } }
   clear() { for (const [, t] of this.m) t.rt.dispose(); this.m.clear(); this.bytes = 0; }

@@ -12,6 +12,8 @@ const STACKS: [number, number, number][] = [[210, -160, 24], [-240, -90, 30], [-
 export const VENTS: [number, number, number, number][] = [[-1000, -1180, 44, 9], [-972, -1160, 26, 6], [-1030, -1206, 31, 7], [-955, -1200, 18, 5], [-1080, -1150, 37, 8], [-1120, -1190, 22, 6], [-850, -1240, 39, 8], [-826, -1262, 21, 5], [-880, -1270, 28, 6], [-760, -1300, 33, 7], [-1230, -1080, 41, 9], [-1262, -1100, 24, 6], [-1200, -1050, 19, 5], [-1330, -980, 35, 8], [-1400, -960, 27, 6], [-640, -1380, 30, 7], [-600, -1410, 42, 9], [-1500, -880, 36, 8], [-1530, -905, 20, 5], [-900, -1130, 24, 6]];
 export const DROP = { x: 250, z: -900, top: -205, bottom: -1165, r0: 50, r1: 84 };
 export const BRINE = { x: -1350, z: 900, y: -1221 };
+/** how thickly each region is planted */
+const BED = [.20, .17, .17, .13, .17, .13, .02, .07, .11, .09, .05, .05, .09, .10, 0, 0, 0, .3, .5, .2, .2, .2, .2, .08];
 export class TarnRealm extends Realm {
   id = 'tarn'; half = 2200; top = 30; bottom = -2680;
   zones = [
@@ -62,7 +64,14 @@ export class TarnRealm extends Realm {
     const shallow = smooth(260, 60, dep) * (1 - cave), deep = smooth(700, 1300, dep), rock = 1 - up; o[2] = rock * (1 - shallow * .75) * (1 - deep * .55) + .02; o[1] = (rock + .55 * smooth(-.1, .5, n)) * shallow; o[3] = rock * (deep * .55 + smooth(.1, .5, n) * .45 * (1 - shallow)) + up * smooth(.25, .6, m) * smooth(300, 600, dep) * .7; o[0] = up * (1 - .5 * shallow * smooth(0, .5, m)) + smooth(.2, .75, ny) * .3; o[7] = up * (shallow * smooth(0, .45, m) + (W[8] > .4 ? .5 * smooth(0, .4, n) : 0)); o[4] = up * clamp(W[6] * 1.3) * smooth(-.35, .25, n2(x / 34, z / 34)) * (1 - cave); o[5] = vent * (.55 + rock); o[6] = vent * smooth(.1, .5, m + n * .5) * .9 + cave * up * smooth(.42, .7, n) * .5; if (vent > 0) { o[0] *= 1 - vent * .8; o[2] *= 1 - vent * .7; }
     if (W[10] > .4 && !cave) { o[2] += rock * 1.2; }
   }
+  /** gardens: patches of what is rooted in the Census, ten sorts to a region, each keeping mostly to its own ground (see brood/beds.ts) */
+  private bed(zn: number, x: number, z: number, ny: number, r: number, q: number, k: number): [string, number] | null {
+    const u = (r * 7.137 + q * 3.713) % 1, a = n2(x / 15 + zn * 9, z / 15) + .6 * n2(x / 44 + 3, z / 44 + zn * 5), g = k * smooth(-.30, .42, a) * (.35 + .65 * smooth(.2, .8, Math.abs(ny))); if (u > g) return null; const v = u / g, C = cells(x / 13 + zn * 3, z / 13, .9); const s = v < .72 ? Math.floor(C.id * 9.999) : Math.floor(((v - .72) / .28) * 9.999); return ['y' + zn + '_' + s, .62 + .75 * q * q + (v > .97 ? .7 : 0)];
+  }
   grow(x: number, y: number, z: number, ny: number, c: Col, r: number, q: number, ao: number): [string, number] | null {
+    const cave = y < c.h - 9; if (-y > 3 && ny > -.35) { let zn = 0, k = 0; if (cave) { zn = this.caveZone(x, y, z); k = zn === Z.pantry && y < BRINE.y + 1 ? 0 : BED[zn] * .8; } else { for (let i = 1; i < c.w.length; i++) if (c.w[i] > c.w[zn]) zn = i; k = BED[zn] * smooth(.25, .5, c.w[zn]); if (c.w[3] > .3) for (const v of VENTS) if (Math.hypot(x - v[0], z - v[1]) < v[3] + 3) k = 0; if (Math.hypot(x, z - 66) < 46) k = 0; } if (k > 0) { const b = this.bed(zn, x, z, ny, r, q, k); if (b) return b; } } return this.wild(x, y, z, ny, c, r, q, ao);
+  }
+  private wild(x: number, y: number, z: number, ny: number, c: Col, r: number, q: number, ao: number): [string, number] | null {
     const W = c.w, cave = y < c.h - 9, dep = -y, p = n2(x / 26, z / 26), p2 = n2(x / 41 + 9, z / 41), s = .7 + q * .7, up = ny > .72, wall = Math.abs(ny) < .55, ceil = ny < -.55; if (dep < 3) return null; const zn = cave ? this.caveZone(x, y, z) : -1;
     if (!cave && W[3] > .3) for (const v of VENTS) { const d = Math.hypot(x - v[0], z - v[1]); if (d < 30) { if (d > v[3] + 1 && r < .10) return ['worms', s * 1.1]; if (r < .13 && ny > .3) return ['stones', s * .8]; if (d < 26 && r > .97) return ['shells', s]; return null; } }
     if (cave) {
