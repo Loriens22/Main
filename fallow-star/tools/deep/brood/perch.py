@@ -1,6 +1,6 @@
 """PERCH: the plain fish everything else is measured against. Deep head, gill cover, true lips; five tails, three backs, two kinds of belly fin, spines, barbels, a horn, a lamp."""
 from kin import *
-b=Brood('perch','fish',len=2.3,mouth=[1.0,-.03],jaw=1)
+b=Brood('perch','fish',len=2.3,mouth=[1.0,-.03],jaw=1,bare=['lure','horn','beard'])
 T=[(1.06,.030,.030,.030,-.03),(1.02,.075,.060,.055,-.02),(.92,.125,.120,.105,.0),(.78,.165,.190,.165,.012),(.60,.190,.262,.225,.02),(.38,.200,.318,.270,.02),(.12,.188,.325,.268,.015),(-.16,.156,.280,.215,.012),(-.44,.112,.200,.145,.01),(-.70,.066,.118,.090,.008),(-.90,.036,.076,.066,.006),(-1.02,.018,.070,.062,.006),(-1.08,.006,.056,.050,.006)]; base=body(T,2.15)
 def head(x,y,z):
     a=np.abs(x); d=base(x,y,z); d=smin(d,ell(a,y,z,(.115,.74,.085),(.075,.115,.085)),.05) # the bone round the eye

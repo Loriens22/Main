@@ -1,0 +1,14 @@
+"""FLAT: a fish that lay down once and stayed. Both eyes on the upper side, a fringe all the way round, a crooked mouth. Lies on the bottom and is the bottom."""
+from kin import *
+b=Brood('flat','flat',len=2.4,mouth=[1.0,.0],bare=['thorn','leaf','crest'])
+T=[(1.12,.06,.03,.03,.0),(1.04,.16,.062,.045,.0),(.90,.29,.085,.055,.0),(.66,.45,.105,.062,0),(.36,.58,.115,.066,0),(.02,.62,.115,.066,0),(-.34,.53,.100,.060,0),(-.66,.35,.080,.052,0),(-.90,.17,.060,.044,0),(-1.04,.10,.048,.038,0),(-1.12,.055,.040,.032,0)]
+def ex(d,x,y,z): a=np.abs(x); d=smin(d,ell(x,y,z,(.10,.86,.085),(.065,.08,.055)),.05); d=smin(d,ell(x,y,z,(-.07,.92,.080),(.060,.075,.055)),.05); d=smax(d,-ell(x,y,z,(-.02,1.10,-.002),(.055,.10,.009)),.012); d=d-.006*np.exp(-((x-.05*np.sin(y*3))/.012)**2)*(z>0); r=np.hypot((y-.62)/.8,x-.02); return d-.012*ss(.235,.215,np.abs(r))*(z>0)*ss(.50,.56,y+0*x)
+o=fish(b,T,2.0,extra=ex,neck=(.55,.72),root=.42,nsp=6,h=.0118,tris=13000,sym=False,pad=.05); eye(b,(.10,.875,.118),.040,(.25,.15,1),'head',.34); eye(b,(-.07,.935,.112),.036,(-.2,.2,1),'head',.34)
+n0=len(b.parts); Y=np.linspace(.98,-.98,30); R=[(o.wid(y)*.975,y,0) for y in Y]; O=[]; 
+for i,y in enumerate(Y): t=A(0,-1,0); e=(o.wid(y-.02)-o.wid(y+.02))/.04; O.append(unit(A(1,e*.9-.12,0)))
+rayfin(b,'rim@a:fin',R,O,lambda u:.21*(.35+.65*math.sin(min(1,u*1.15+.03)*pi)**.6),.009,None,o.w,10,110,wave=.16,ripple=6.,spiny=.18); rayfin(b,'rim@b:fin',R,O,lambda u:.40*(.25+.75*math.sin(min(1,u*1.05+.02)*pi)**.8),.008,None,o.w,14,110,wave=.26,ripple=5.,edge=.10); own(b,n0) if False else None; lr(b,n0)
+paired(b,'pec@a:fin',(.18,.42,.095),(.35,-.25,.85),(0,-1,.1),.30,lambda v:.07+.08*math.sin(v*pi)-.05*v**3,.008,'pec_R','root',rows=12,cols=12,nb=1); auto(b,{'pec_R':'pec'}); tails(b,o,.62,'c'); y0=o.y0; rayfin(b,'tail@a:fin',[(x,y0+.02,0) for x in(-.05,-.025,0,.025,.05)],[(-.55,-.8,0),(-.3,-.95,0),(0,-1,0),(.3,-.95,0),(.55,-.8,0)],lambda u:.36*(.8+.2*math.sin(u*pi)),.010,'taila','spine_05',14,32,wave=.04); rayfin(b,'tail@b:fin',[(x,y0+.02,0) for x in(-.05,-.025,0,.025,.05)],[(-.8,-.5,0),(-.6,-.8,0),(0,-1,0),(.6,-.8,0),(.8,-.5,0)],lambda u:.62*(.2+.8*abs(2*u-1)),.010,'tailb','spine_05',16,34,wave=.04); auto(b,{'taila':'tail','tailb':'tail'}); b.meta['first']=dict(tail='a')
+rg=np.random.default_rng(5); Z=lambda x,y:max(.03,o.top(y)*(1-(abs(x)/max(.05,o.wid(y)))**2.)**.5)
+for i in range(34): a=rg.uniform(0,6.28); r=rg.uniform(0,.85)**.6; y=-.02+r*.8*math.sin(a); x=r*o.wid(y)*.9*math.cos(a); b.spike('thorn@a:horn',(x,y,Z(x,y)-.01),(x+rg.normal()*.02,y-.05,Z(x,y)+.05+.09*rg.random()),.016,(0,0,.01),6,4,o.w,.7)
+pts=[(o.wid(y)*.97*s,y,.01) for y in np.linspace(.8,-.8,11) for s in(1,-1)]; leaves(b,'leaf@a:leaf',pts,o.w,8,.16,3,(1,.6,.3),(0,-.2,.15)); back(b,o,'crest@a:fin',.95,-.9,lambda u:.26*(.4+.6*math.sin(u*pi)),(0,1),(-.6,.8),14,.007,10,50,spiny=.3)
+b.breed(ao=.15)

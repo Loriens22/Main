@@ -1,0 +1,22 @@
+"""COEL: the fish that began to walk and thought better of it. Fins on fleshy arms, a tail in three parts, scales like roof tiles; the old family wears an iron helmet with shears for teeth."""
+from kin import *
+b=Brood('coel','fish',len=2.9,mouth=[1.2,-.05],jaw=1,bare=['helm','horn','lure'])
+T=[(1.24,.05,.05,.05,.0),(1.17,.13,.12,.11,.0),(1.02,.20,.20,.175,.0),(.80,.245,.275,.235,.005),(.50,.262,.335,.285,.005),(.10,.255,.345,.29,0),(-.34,.215,.305,.255,0),(-.74,.150,.245,.215,0),(-1.05,.090,.185,.175,0),(-1.30,.045,.11,.105,0),(-1.46,.015,.05,.05,0)]
+zm=lambda y:-.005-.10*np.clip((1.24-y)/.34,0,1)**1.3
+def ex(d,x,y,z): a=np.abs(x); d=smin(d,ell(a,y,z,(.155,.93,.12),(.075,.10,.075)),.05); d=smin(d,ell(a,y,z,(.22,.40,-.17),(.07,.10,.08)),.06); return d-.010*np.exp(-((z-.02-.05*(y-.5))/.02)**2)*ss(.62,.8,y)
+o=fish(b,T,2.15,dict(y=.90,z=-.10,ang=.34,zm=zm,wall=.035,deep=.06,tongue=(0,1.02,-.11,.06,.12,.018)),gill=(.56,.0,.21,.014),nose=(.055,1.185,.045,.012),extra=ex,neck=(.60,.74),root=.42,end=-1.40,nsp=6,h=.0125,tris=15000)
+n0=len(b.parts); eye(b,(.212,.955,.125),.052,(.95,.25,.12),'head',.28); dent(b,o,12,1.215,.30,.15,.038,.10,ra=.19,rb=.10)
+def lobe(name,P,d,back_,L,g,par,k=1.):
+    P=A(*P); d=unit(A(*d)); arm=[P-d*.05,P+d*L*.22,P+d*L*.45]; b.chain(name,[P,P+d*L*.45,P+d*L],par); w_=b.along(name); b.at=P; b.tube(g+'@a:skin',path(arm+[P+d*L*.62],12),np.interp(np.linspace(0,1,12),[0,.4,1],[.085,.070,.035])*k,14,w_,.9,flat=np.interp(np.linspace(0,1,12),[0,.4,1],[.050,.042,.02])*k); bk=unit(A(*back_)); q=[]; dr=[]
+    for i in range(13): t=i/12; ang=(t-.5)*3.6; q.append(P+d*L*(.30+.30*math.cos(ang))+bk*L*.15*math.sin(ang)*(1+.3*math.cos(ang))); dr.append(d*(math.cos(ang)*.8+.5)+bk*math.sin(ang))
+    rayfin(b,g+'@a:fin',q,dr,lambda u:L*.42*(.6+.4*math.sin(u*pi)),.012,None,w_,10,36,.04,1.4); b.at=None; auto(b,{name:g})
+lobe('pec_R',(.235,.42,-.15),(.72,-.30,-.55),(-.1,-.9,-.2),.62,'pec','root'); lobe('bel_R',(.13,-.30,-.22),(.50,-.40,-.72),(0,-.9,.2),.46,'belly','spine_01',.8); b.grow('bel_R_00',(.13,-.30,-.22),'belly'); b.grow('bel_R_01',(.13,-.30,-.22),'belly')
+# the helmet: plates with a rolled edge, and a pair of shears
+St=np.array([[(math.sin(a)*(.20+.10*t)*1.05,1.10-.62*t-.06*math.cos(a*3),.02+math.cos(a)*(.20+.14*t)*(1.07 if math.cos(a)>0 else .8)) for a in np.linspace(.03,2.45,18)] for t in np.linspace(0,1,14)]); b.sheet('helm@a:shell',St,.030,'head',1.); own(b,len(b.parts)-1); Sx=np.array([[(math.sin(a)*(.285+.035*t)*1.05,.62-.34*t,.02+math.cos(a)*(.345+.03*t)*(1.05 if math.cos(a)>0 else .86)) for a in np.linspace(.03,2.7,20)] for t in np.linspace(0,1,9)]); b.sheet('helm@a:shell',Sx,.032,'root',1.); own(b,len(b.parts)-1)
+for i in range(7): b.ball('helm@a:iron',(math.sin(.25+.33*i)*.355,.45,.02+math.cos(.25+.33*i)*.385),.017,8,6,'root',.7)
+own(b,len(b.parts)-7); b.spike('helm@a:tooth',(.075,1.15,-.02),(.06,1.19,-.26),.050,(0,.03,0),8,7,'head',.6,flat=.35); q=o.low((.07,1.13,-.05)); b.spike('helm@a:tooth',tuple(q),tuple(q+A(0,.05,.22)),.050,(0,.03,0),8,7,'jaw',.6,flat=.35); lr(b,n0)
+back(b,o,'dorsal@a:fin',.44,.22,lambda u:.34*(1-.45*u),(-.1,1),(-.7,.8),6,.012,14,18,spiny=.2); spikes(b,o,'dorsal@b:horn',[.42-.15*i for i in range(8)],lambda t:.24*(1-.4*t),.020)
+def sail(part,y,z,s): b.at=A(0,y,z); b.chain(part[:3]+'x'+('u' if s>0 else 'd'),[(0,y,z),(0,y-.12,z+s*.17),(0,y-.30,z+s*.30)],'spine_02'); w_=b.along(part[:3]+'x'+('u' if s>0 else 'd')); b.tube(part+':skin',path([(0,y+.02,z-s*.05),(0,y-.08,z+s*.12),(0,y-.17,z+s*.21)],9),np.linspace(.045,.02,9),10,w_,.8,flat=np.linspace(.09,.04,9)); rayfin(b,part+':fin',[(0,y-.02+(-.17*i/10),z+s*(.10+.11*i/10)) for i in range(11)],[(0,.25-1.2*i/10,s*(1-.55*i/10)) for i in range(11)],lambda u:.24,.010,None,w_,10,30); b.at=None; b.grow([x[0] for x in b.bones if x[0].startswith(part[:3]+'x'+('u' if s>0 else 'd'))],(0,y,z),part.split('@')[0])
+sail('sail@a',-.36,o.top(-.36)-.02,1); sail('sail@a',-.52,o.bot(-.52)+.02,-1)
+back(b,o,'tail@a:fin',-.92,-1.44,lambda u:.26*(.5+.5*math.sin(u*pi)),(-.35,1),(-1,.35),9,.012,12,34); back(b,o,'tail@a:fin',-.92,-1.44,lambda u:.26*(.5+.5*math.sin(u*pi)),(-.35,1),(-1,.35),9,.012,12,34,side=-1); y=-1.42; rayfin(b,'tail@a:fin',[(0,y,.035),(0,y-.02,0),(0,y,-.035)],[(0,-.9,.35),(0,-1,0),(0,-.9,-.35)],lambda u:.24,.010,'taila','spine_05',10,16); auto(b,{'taila':'tail'}); tails(b,o,1.05,'bfd'); lure(b,(0,.98,.20),1.1); b.spike('horn@a:horn',(0,1.10,.13),(0,1.62,.34),.045,(0,.05,-.05),10,12,'head',.9)
+b.breed(ao=.35)

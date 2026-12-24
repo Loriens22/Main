@@ -71,3 +71,73 @@ def auto(b,groups):
     for ch,g in groups.items():
         L=[x for x in b.bones if x[0]==ch or (x[0].startswith(ch+'_') and x[0][len(ch)+1:].isdigit())]
         for x in L: b.grow(x[0],L[0][1],g)
+# ---- fish and things built like fish
+class NS: pass
+def fish(b,T,q=2.15,jaw=None,brow=None,gill=None,nose=None,extra=None,neck=(.50,.62),root=.35,end=None,nsp=6,h=.0125,tris=15000,pad=.06,part='body:skin',sym=True,wfix=None,nk=None):
+    """T: (y, half width, up, down, middle) from the nose to the tail. jaw: y,z,ang,zm,wall,deep,tongue; brow: (x,y,z,rx,ry,rz); gill: (y,z,r,step). Gives back what the fins need"""
+    o=NS(); base=body(T,q); Y=[t[0] for t in T[::-1]]; o.top=lambda y:float(np.interp(y,Y,[t[2]+t[4] for t in T[::-1]])); o.bot=lambda y:float(np.interp(y,Y,[t[4]-t[3] for t in T[::-1]])); o.wid=lambda y:float(np.interp(y,Y,[t[1] for t in T[::-1]])); o.mid=lambda y:float(np.interp(y,Y,[t[4] for t in T[::-1]]))
+    def hd(x,y,z):
+        a=np.abs(x); d=base(x,y,z)
+        if brow: d=smin(d,ell(a,y,z,brow[:3],brow[3:]),.045)
+        if gill: r=np.hypot((y-gill[0])/.80,(z-gill[1])/1.25); d=d-gill[3]*ss(gill[2]+.02,gill[2],r)*ss(gill[0]-.6*gill[2]-.03,gill[0]-.6*gill[2]+.03,y)-gill[3]*.45*np.exp(-((r-gill[2]*.78)/.02)**2)
+        if nose: d=smax(d,-ell(a,y,z,nose[:3],(nose[3],nose[3]*1.2,nose[3]*.8)),.006)
+        return extra(d,x,y,z) if extra else d
+    y0=T[-1][0] if end is None else end; o.low=lambda p:np.asarray(p,float); jf=None; f=hd
+    if jaw:
+        tg=jaw.get('tongue'); f,o.low,jf=mouth(hd,jaw['y'],jaw['z'],jaw['ang'],jaw['zm'],wall=jaw.get('wall',.03),deep=jaw.get('deep',.055),k=.02,tongue=(lambda x,y,z:ell(x,y,z,tg[:3],tg[3:])) if tg else None); o.zm=jaw['zm']
+    ys=np.linspace(root,y0,nsp+1); b.bone('root',(0,root,o.mid(root)),(0,neck[1] if not nk else nk[1],o.mid(neck[1] if not nk else nk[1])))
+    if nk: b.chain('neck',[(0,y,o.mid(y)) for y in np.linspace(nk[1],(neck[0]+neck[1])/2,nk[0]+1)],'root'); nw=b.along('neck')
+    b.bone('head',(0,(neck[0]+neck[1])/2,o.mid(neck[0])),(0,T[0][0]-.04,T[0][4]),f'neck_{nk[0]-1:02d}' if nk else 'root')
+    if jaw: b.bone('jaw',(0,jaw['y'],jaw['z']),tuple(o.low((0,T[0][0]-.02,jaw['zm'](T[0][0]-.02)-.04))),'head'); b.grow('jaw',(0,jaw['y'],jaw['z']),'jaw_')
+    b.chain('spine',[(0,y,o.mid(y)) for y in ys],'root'); o.sw=b.along('spine'); dl=(root-y0)/nsp
+    def w(v):
+        y=v[:,1]; k=ss(root+.10,root-.06,y); hh=ss(neck[0],neck[1],y); r={a:c*k for a,c in o.sw(v).items()}; j=jf(v)*hh if jf else 0; r['root']=(1-k)*(1-hh); r['head']=hh*(1-j)
+        if jf: r['jaw']=j
+        if nk: g=ss(nk[1]-.08,nk[1]+.08,y); [r.__setitem__(a,c*g*r['root']) for a,c in nw(v).items()]; r['root']=r['root']*(1-g)
+        return wfix(v,r) if wfix else r
+    o.w=w; mx=max(t[1] for t in T)+pad; up=max(t[2]+t[4] for t in T)+pad; dn=min(t[4]-t[3] for t in T)-pad
+    if jaw: dn=min(dn,float(o.low((0,T[0][0],jaw['zm'](T[0][0])-.1))[2])-pad)
+    L=T[0][0]-T[-1][0]; b.sculpt(part,f,(-mx,T[-1][0]-pad,dn),(mx,T[0][0]+pad,up),h,tris,sym,w=w,st=lambda v:np.stack([np.clip((T[0][0]-v[:,1])/L,0,1),np.arctan2(v[:,2]-np.interp(v[:,1],Y,[t[4] for t in T[::-1]]),np.abs(v[:,0]))/pi+.5],1)); o.y0=y0; return o
+def back(b,o,part,y0,y1,L,d0=(-.25,1),d1=(-.95,.6),n=9,th=.012,rows=14,cols=40,side=1,**k):
+    """a fin along the ridge of the back (side=-1: the keel), directions as (ahead, away)"""
+    Y=np.linspace(y0,y1,n); f=o.top if side>0 else o.bot; R=[(0,y,f(y)*1. if abs(f(y))<.02 else f(y)*.985) for y in Y]; O=[(0,d0[0]+(d1[0]-d0[0])*i/(n-1),side*(d0[1]+(d1[1]-d0[1])*i/(n-1))) for i in range(n)]; return rayfin(b,part,R,O,L,th,None,o.w,rows,cols,**k)
+def spikes(b,o,part,ys,L,r,lean=-.13,side=1,k=7,off=0.):
+    for i,y in enumerate(ys): l=L(i/(max(1,len(ys)-1))) if callable(L) else L; z=o.top(y) if side>0 else o.bot(y); b.spike(part,(off,y,z-side*.02),(off,y+lean*l/.24,z+side*l),r,(0,-.03*side,.02),k,6,o.w,.8)
+def tails(b,o,k=1.,vs='abcde',up=0.,parent=None,rows=1.):
+    """the usual five tails on the stump at the end of the body: fan, crescent, round, veil, whip"""
+    y=o.y0; z=o.mid(y)+up; h=(o.top(y)-o.bot(y))*.42; P=parent or [x[0] for x in b.bones if x[0].startswith('spine_')][-1]; s=[(0,y+.02*k,z+h),(0,y-.01*k,z+h*.5),(0,y-.02*k,z),(0,y-.01*k,z-h*.5),(0,y+.02*k,z-h)]; R=lambda n:max(8,int(n*rows))
+    if 'a' in vs: rayfin(b,'tail@a:fin',s,[(0,-.62,.80),(0,-.9,.38),(0,-1,.0),(0,-.9,-.38),(0,-.62,-.80)],lambda u:.40*k*(.62+.38*abs(2*u-1)**1.3),.012*k,'taila',P,R(20),R(36),.03,1.,2)
+    if 'b' in vs: rayfin(b,'tail@b:fin',s,[(0,-.34,.95),(0,-.72,.62),(0,-1,.0),(0,-.72,-.62),(0,-.34,-.95)],lambda u:.62*k*(.16+.84*abs(2*u-1)**1.7),.012*k,'tailb',P,R(24),R(40),.02,1.,2,sweep=(0,-.30,0))
+    if 'c' in vs: rayfin(b,'tail@c:fin',s,[(0,-.70,.72),(0,-.93,.34),(0,-1,.0),(0,-.93,-.34),(0,-.70,-.72)],lambda u:.34*k*(.80+.20*math.sin(u*pi)),.012*k,'tailc',P,R(18),R(34),.02,1.,2)
+    if 'd' in vs: rayfin(b,'tail@d:fin',s,[(0,-.60,.55),(0,-.86,.30),(0,-1,.0),(0,-.86,-.30),(0,-.60,-.55)],lambda u:1.05*k*(.55+.45*math.sin(u*pi*3+.4)),.010*k,'taild',P,R(34),R(44),.09,2.2,4,edge=.05,sweep=(0,-.2,-.12))
+    if 'e' in vs: rayfin(b,'tail@e:fin',s,[(0,-.90,.30),(0,-.96,.18),(0,-1,.0),(0,-.96,-.18),(0,-.90,-.30)],lambda u:.95*k*(.10+.90*math.exp(-((u-.5)/.13)**2)),.012*k,'taile',P,R(30),R(34),.02,1.,3)
+    if 'f' in vs: rayfin(b,'tail@f:fin',s,[(0,-.30,1.),(0,-.80,.55),(0,-1,.0),(0,-.92,-.36),(0,-.80,-.6)],lambda u:.70*k*(1-.72*u**.7+.10*math.sin(u*pi)),.016*k,'tailf',P,R(22),R(36),.02,1.,2,sweep=(0,-.25,.05))
+    for v in vs: auto(b,{'tail'+v:'tail'})
+def dent(b,o,n,tip,run,x1,La,Lb=None,lift=.004,ra=.17,rb=.085,low_=True,skipb=2,hw='head',jw='jaw'):
+    """teeth along the edge of both jaws: variant a short, variant b long"""
+    U=[];D=[]
+    for i in range(n): t=i/(n-1); y=tip-run*t; x=x1*max(t,.02)**.55; z=float(o.zm(y)); U.append((x*.92,y-.006,z+lift)); D.append(tuple(o.low((x*.88,y-.012,z-lift))))
+    d=[(.12,.18,-1)]*n; e=[(.1,.35,1)]*n; teeth(b,'tooth@a:tooth',U,d,lambda t:La*(1-.45*t),ra,hw); teeth(b,'tooth@a:tooth',D,e,lambda t:La*.9*(1-.4*t),ra,jw)
+    if Lb: teeth(b,'tooth@b:tooth',U[::skipb],d[::skipb],lambda t:Lb*(1-.35*t),rb,hw,bend=.22); teeth(b,'tooth@b:tooth',D[1::skipb+1],e[1::skipb+1],lambda t:Lb*1.15*(1-.3*t),rb,jw,bend=.2)
+def lure(b,p,k=1.,parent='head',pts=((0,.0,0),(0,.16,.24),(0,.42,.30),(0,.62,.18)),part='lure@a',ball=.040):
+    P=[A(*p)+A(*q)*k for q in pts]; feel(b,part+':string','lure',P,.011*k,.005*k,parent,3); b.at=A(*p); d=unit(P[-1]-P[-2]); b.ball(part+':lamp',tuple(P[-1]+d*ball*.6*k),ball*k,16,10,'lure_02',1.2,sq=(1,1,1.25)); b.at=None; auto(b,{'lure':'lure'})
+
+def rope(P,R,k=.03):
+    """a skin round a line with changing thickness"""
+    P=[tuple(map(float,p)) for p in P]
+    def f(x,y,z):
+        d=rc(x,y,z,P[0],P[1],R[0],R[1])
+        for i in range(1,len(P)-1): d=smin(d,rc(x,y,z,P[i],P[i+1],R[i],R[i+1]),k)
+        return d
+    return f
+def own(b,n0,n1=None):
+    """these parts belong to the body and are stretched with it"""
+    for p in b.parts[n0:n1]: p['b']=p['v'].copy()
+def fluke(b,part,o,k,name='fluke',parent=None):
+    """a tail that lies flat, as whales have it"""
+    P=parent or [x[0] for x in b.bones if x[0].startswith('spine_')][-1]; y,z=o.y0,o.mid(o.y0); X=np.linspace(-1,1,13); rayfin(b,part,[(x*.045*k,y+.02*k-.03*k*(1-abs(x)),z) for x in X],[(x*1.1,-.42-.5*(1-abs(x)),0) for x in X],lambda u:.62*k*(.30+.70*abs(2*u-1)**.9),.030*k,name,P,20,44,wave=.0,nb=2,sweep=(0,-.30,0),edge=.015); auto(b,{name:'tail'})
+def leaves(b,part,at,w,n,L,seed=0,spread=(1.,1.,1.),bias=(0,0,0),wide=.35):
+    """loose lappets, like torn weed, on points of the body"""
+    rg=np.random.default_rng(seed)
+    for q in at:
+        d=unit(rg.normal(size=3)*np.array(spread)+np.array(bias)); l=L*(.6+.8*rg.random()); s=unit(np.cross(d,rg.normal(size=3))); r=np.linspace(0,1,n)[:,None]; c=np.linspace(-1,1,5)[None]; nn=np.cross(d,s); W=wide*l*np.sin(np.clip(r*1.05+.06,0,1)*pi)**.7*(1+.18*np.sin(r*21+rg.random()*6)); P=A(*q)+d*(l*r)[...,None]+s*(W*c*.5)[...,None]+nn*(.12*l*np.sin(r*5+rg.random()*6)*r+.05*l*c*c)[...,None]; b.at=A(*q); b.sheet(part,P,.05*l/n,w,.7); b.at=None
