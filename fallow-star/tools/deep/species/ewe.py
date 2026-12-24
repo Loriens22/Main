@@ -1,0 +1,28 @@
+"""Ewe, 1.6 m from crown to hoof: a jelly that keeps sheep's habits. An amber bell with a fleece of ringlets, one dark lobe hung in front with two soft flaps, four dark arms with thickened ends, a few hairs of thread."""
+import os,sys; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
+from limbs import *
+b=Beast('ewe'); b.bone('root',(0,0,.10),(0,0,.32)); NB=8; Rb=.52
+for i in range(NB): a=2*pi*i/NB; e=np.array([math.cos(a),math.sin(a),0]); b.bone(f'bell_{i}_00',e*.06+[0,0,.30],e*.38+[0,0,.20],'root'); b.bone(f'bell_{i}_01',e*.38+[0,0,.20],e*.54+[0,0,-.03],f'bell_{i}_00')
+def bw(v):
+    r=np.hypot(v[:,0],v[:,1])/Rb; a=(np.arctan2(v[:,1],v[:,0])/(2*pi)*NB)%NB; i=np.floor(a).astype(int); t=a-i; t=t*t*(3-2*t); k=ss(.12,.5,r); m=ss(.62,.92,r)*ss(.28,.08,v[:,2]); o={'root':1-k}
+    for j in range(NB): g=(i==j)*(1-t)+(((i+1)%NB)==j)*t; o[f'bell_{j}_00']=k*g*(1-m); o[f'bell_{j}_01']=k*g*m
+    return o
+def bell(v,A,s_):
+    th=v*1.70; r=Rb*np.sin(np.minimum(th,pi/2))**.88*(1-.10*np.maximum(th-1.45,0)*4)*s_; z=np.where(th>pi/2,-(th-pi/2)*.55,.36*np.cos(np.minimum(th,pi/2))**.8)*s_; r=r*(1+.020*np.cos(A*8)*ss(.3,1,v)); return np.stack([r*np.cos(A),r*np.sin(A),z*np.ones_like(A)],-1)
+A=np.linspace(0,2*pi,97)[None]; v=np.linspace(0,1,24)[:,None]; b.sheet('bell',bell(v,A,1.),.022*(1-.6*v**2)*np.ones_like(A),bw,1.2,np.stack(np.broadcast_arrays(v,A/(2*pi)),-1)); Q=bell(.12+.82*v,A,.88); Q[...,2]-=.03; b.sheet('under',Q,.010,bw,.7,np.stack(np.broadcast_arrays(v,A/(2*pi)),-1))
+rg=np.random.default_rng(5); n=0
+NC=400
+for i in range(NC): # the fleece: ringlets laid like shingles, longer towards the hem
+    vv=.34+.70*(i+.5)/NC; an=i*2.39996+rg.uniform(-.1,.1); vv=min(vv+rg.uniform(-.02,.02),1.03); p=bell(np.array(vv),np.array(an),1.0); q=bell(np.array(vv+.02),np.array(an),1.0); dn=unit(q-p); e=np.array([math.cos(an),math.sin(an),0]); nr=unit(np.cross(np.cross(dn,e+[0,0,.3]),dn)); nr=nr if nr@(p-[0,0,-.1])>0 else -nr; sd=np.cross(nr,dn); L=.075+.060*ss(.4,1.,vv)+.02*rg.uniform(); R0=.024+.014*rg.uniform(); t=np.linspace(0,1,14)[:,None]; tw=(3.0+1.6*rg.uniform())*pi*rg.choice([-1,1]); c=p+nr*(.012+.034*np.sin(t*pi*.8)+R0*.6)+dn*(L*t); r_=R0*(.35+.65*np.sin(np.clip(t*.9+.1,0,1)*pi)); P=c+(sd*np.cos(t*tw)+nr*np.sin(t*tw))*r_; b.tube('wool',P,(.0125*(1-.55*t[:,0])+.002)*(.8+.5*rg.uniform()),5,bw,.55,st0=vv*.5,st1=vv*.5+.5)
+def fc(x,y,z): d=ell(x,y,z,(0,.60,-.07),(.080,.085,.125)); d=smin(d,ell(x,y,z,(0,.645,-.145),(.050,.055,.055)),.04); d=smin(d,rc(np.abs(x),y,z,(0,.52,.05),(0,.60,.0),.075,.07),.05); return d+.003*noise(x,y,z,20.,3)
+b.bone('head',(0,.50,.02),(0,.66,-.16),'bell_2_01'); b.sculpt('face',fc,(-.2,.40,-.30),(.2,.80,.16),.0085,3600,True,w='head',dens=1.2); n0=len(b.parts)
+b.ball('eye',(.068,.632,-.055),.013,12,8,'head',ax=(.8,.6,0)); Q=path([(.060,.575,.030),(.115,.590,.028),(.170,.585,-.010),(.200,.570,-.070),(.205,.560,-.120)],16); t=np.linspace(0,1,16); b.chain('ear_R',path([(.060,.575,.030),(.115,.590,.028),(.170,.585,-.010),(.205,.560,-.120)],4),'head'); lw=.010+.034*np.sin(np.clip(t*.9+.08,0,1)*pi)**.8; b.tube('ear',Q,lw*.22+.002,10,b.along('ear_R'),1.2,flat=lw,up=(0,.25,1))
+for i,(x,y) in enumerate(((.15,.20),(.16,-.16))): K=[(x,y,.12),(x*1.15,y*1.15,-.10),(x*1.22,y*1.25,-.34),(x*1.16,y*1.25,-.58),(x*1.2,y*1.35,-.80),(x*1.22,y*1.45,-.90)]; Q=path(K,40); t=np.linspace(0,1,40); b.chain(f'arm{i}_R',path(K,6),'root'); b.tube('leg',Q,(.050*(1-t)**.5*.6+.020+.020*ss(.82,.92,t)*ss(1.02,.97,t)+.004*np.sin(t*50)*(1-t))*ss(1.03,.985,t)**.5,10,b.along(f'arm{i}_R'),1.1)
+mirror_bones(b); b.mirror(n0)
+for i in range(14): a=2*pi*(i+.5)/14; e=np.array([math.cos(a),math.sin(a),0]); L=.95*(1+.3*rg.uniform(-1,1)); K=[e*.50+[0,0,-.05],e*(.54+.04*rg.uniform())+[0,0,-L*.4],e*(.48+.1*rg.uniform())+[0,0,-L*.75],e*(.50+.1*rg.uniform())+[0,0,-L]]; b.chain(f'ten{i}',path(K,5),f'bell_{int(round(a/(2*pi)*NB))%NB}_01'); t=np.linspace(0,1,26); b.tube('thread',path(K,26),.0042*(1-t)**.7+.0012,4,b.along(f'ten{i}'),.5)
+def paint(T):
+    P=T.p; s,t=T.s,T.t; med=fbm(P,9,5); big=fbm(P,3,3); fine=fbm(P,42,7,4); an=np.arctan2(P[:,1],P[:,0]); k=np.exp(-(((an/(2*pi)*24+.4*med)%1-.5)/.10)**2)*ss(.1,.3,s); c=irid(T,np.clip(s+.2*med,0,1),['f6dca0','e8b878','d89a78','e6c9a8']); c=lay(c,'fff4d8',k*.6); h=.0014*k+.0006*fine; ro=np.full(len(h),.14,F); tr=np.clip(.90-.3*k,0,1); em=.10+.16*k+.10*ss(.5,.0,s)
+    u=T.is_('under'); c[u]=lay(np.broadcast_to(hx('e89a78'),c.shape),'ffd8a8',ss(.3,.9,med+.5))[u]; em=np.where(u,.26,em); tr=np.where(u,.8,tr)
+    w=T.is_('wool'); wc=mix(np.broadcast_to(hx('a99a80'),c.shape),hx('f7f0df'),np.clip(ss(-.5,.7,med+.6*fine)+.25,0,1)); wc=lay(wc,'cdb48c',ss(.2,.7,big)*.5); wc=lay(wc,'6d6658',ss(.25,.6,fbm(P,6,31))*.35); c[w]=wc[w]; h=np.where(w,.0016*np.sin(t*2*pi*3+s*50)+.0008*fine,h); ro=np.where(w,.55,ro); tr=np.where(w,.75,tr); em=np.where(w,.035,em)
+    d=T.is_('face')|T.is_('leg')|T.is_('ear'); wr=ridged(P*np.array([1,1,2.2],F),16,11,4); dc=mix(np.broadcast_to(hx('17110f'),c.shape),hx('4a3a34'),np.clip(ss(-.3,.7,med)+.3*wr,0,1)); hf=T.is_('leg')*ss(.80,.88,s); dc=lay(dc,'9a8a70',hf*.55); dc=lay(dc,'7a5a50',T.is_('ear')*.5*ss(.2,1,t)); c[d]=dc[d]; h=np.where(d,.0022*wr+.0008*fine,h); ro=np.where(d,.38,ro); tr=np.where(d,.15+.5*T.is_('ear'),tr); em=np.where(d,0,em); q=T.is_('thread'); c[q]=hx('f0d8b0'); em=np.where(q,.12,em); tr=np.where(q,.7,tr); c,h,ro=eyepaint(T,c,h,ro,'eye','d8b060',.35,True); e=T.is_('eye'); tr=np.where(e,0,tr); em=np.where(e,0,em); return c,h,ro,em,tr
+run(b,paint,[((1.5,2.2,.35),(0,.05,-.18),40),((2.4,.1,-.2),(0,0,-.22),40),((.55,1.35,.05),(0,.4,-.02),42),((0,.3,2.6),(0,0,0),36)],ao=.4,angle=60,light=dict(sky=(.05,.13,.15),sky_e=1.4))

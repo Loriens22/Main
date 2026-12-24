@@ -1,0 +1,36 @@
+"""Scarecrow, 6.4 m: hangs behind two warm round lights carried on a bar of bone, level, as far apart as COOT's own. Behind them a long lean body in a torn coat of fins, wisps like straw at the cuffs and throat, and a mouth that goes from one light to the other."""
+import os,sys; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
+from limbs import *
+b=Beast('scarecrow'); T=[(1.42,.42,.30,.42,-.18),(1.25,.64,.46,.60,-.16),(.95,.78,.60,.72,-.12),(.55,.76,.62,.70,-.06),(.10,.60,.56,.56,.0),(-.45,.46,.50,.44,.04),(-1.1,.35,.40,.34,.05),(-1.8,.24,.30,.25,.05),(-2.5,.13,.18,.15,.04),(-3.1,.05,.08,.07,.03)]; ax=lambda y:float(curve(T,np.array([y]),4)[0]); hg=lambda y:float(curve(T,np.array([y]),2)[0]); wd=lambda y:float(curve(T,np.array([y]),1)[0]); base=body(T,2.3)
+BAR=[(0,.62,.58),(.30,.86,.86),(.62,1.20,1.06),(.92,1.50,1.10)]
+def full(x,y,z):
+    a=np.abs(x); d=base(x,y,z); d=smin(d,rc(a,y,z,(.24,1.18,.22),(.52,.70,.34),.085,.13),.09); d=smax(d,-ell(a,y,z,(.47,1.05,.20),(.095,.11,.075)),.04); d=smin(d,ell(a,y,z,(.43,1.03,.185),(.07,.08,.055)),.03); d=smin(d,ell(a,y,z,(0,.60,.50),(.20,.34,.18)),.12)
+    for i in range(3): d=smin(d,rc(a,y,z,BAR[i],BAR[i+1],.105-.022*i,.083-.018*i),.05)
+    for p,r in((BAR[1],.098),(BAR[2],.075)): d=smin(d,ell(a,y,z,p,(r,r,r)),.03)
+    for k in range(6): d=smax(d,-ell(a,y,z,(.62-.02*k,.40-k*.10,-.02),(.10,.016,.30-.03*k)),.03)
+    for k in range(9): yy=-.30-k*.24; d=d-.018*np.exp(-((y-yy-.10*np.abs(z))/.035)**2)*ss(.02,.25,a) # the ribs show
+    return d
+zm=lambda y:-.36+.16*ss(.75,1.35,y)
+g,low,jaw=mouth(full,.30,-.40,.24,zm,wall=.07,deep=.14,k=.06,fr=1.30); b.bone('root',(0,.1,0),(0,.55,.0)); b.bone('head',(0,.55,0),(0,1.35,.05),'root'); b.bone('jaw',(0,.30,-.40),(0,1.35,-.62),'head'); b.chain('spine',[(0,y,ax(y)) for y in(.1,-.45,-1.0,-1.55,-2.1,-2.65,-3.1)],'root'); b.chain('bar_#',[np.array(p,float) for p in BAR],'head',True); sw=b.along('spine'); brw=b.along('bar_R')
+def w(v):
+    k=ss(.45,.75,v[:,1]); j=jaw(v)*ss(.25,.5,v[:,1]); o={a:c*(1-k) for a,c in sw(v).items()}; o['head']=k-j*k; o['jaw']=j*k; m=np.abs(v[:,0]); q=ss(.12,.30,m)*ss(.55,.72,v[:,2]+.30*ss(.3,.6,m)); vv=v.copy(); vv[:,0]=m; B=brw(vv); R=v[:,0]>=0
+    for a in list(o): o[a]=o[a]*(1-q)
+    for a,c in B.items(): o[a]=c*q*R; o[a.replace('_R','_L')]=c*q*(~R)
+    return o
+b.sculpt('skin',lambda x,y,z:g(x,y,z)+.010*noise(x,y,z,5.,3)-.010*np.abs(noise(x,y,z,9.,4)),(-1.10,-3.2,-1.05),(1.10,1.55,1.30),.0215,44000,True,w=w); n0=len(b.parts); rg=np.random.default_rng(8)
+for i in range(19): # needles, crooked, no two alike
+    y=1.40-.052*i; x=max(wd(min(y,1.36))*.93-.02,.03)*(1-.65*ss(1.30,1.42,y)); l=(.10+.20*rg.uniform()**1.6)*(1-.02*i); q=np.array((x,y,float(zm(np.array(y)))+.035)); b.spike('tooth',q,q+[-.10*l,.18*l,-l],.0135,(0,-.10*l,0),6,6,'head',.9,.6); l*=.95; q=np.array((x*.92,y-.022,float(zm(np.array(y)))-.045)); b.spike('tooth',low(q),low(q+[-.06*l,.15*l,l]),.0125,(0,-.10*l,0),6,6,'jaw',.9,.6)
+b.ball('eye',(.462,1.075,.196),.034,16,10,'head',ax=(.55,.80,.05)); L_=np.array(BAR[3]); b.ball('lamp',L_+[0,.05,0],.165,30,20,'bar_R_02',1.0,sq=(1,.80,1),ax=(0,1,0))
+for i in range(12): a=2*pi*i/12; e=np.array([math.cos(a),0,math.sin(a)]); p=L_+e*.150+[0,-.03,0]; b.spike('lash',p,p+e*.09+[0,.15,0],.013,e*.05,6,5,'bar_R_02',.8,.7) # lashes round the light, so that it has a rim like a lamp
+def straw(c,r,out,n,L,par):
+    for i in range(n): u=unit(np.array(out,float)+rg.normal(0,.42,3)); p=np.array(c,float)+rg.normal(0,1,3)*r; l=L*rg.uniform(.5,1.25); sd=unit(rg.normal(0,1,3)); t=np.linspace(0,1,7)[:,None]; b.tube('straw',p+u*l*t+sd*l*.22*t*t+np.array([0,0,-.10*l])*t*t,.0058*(1-t[:,0])**.6+.0014,4,par,.45)
+straw(BAR[2],.045,(.15,-.55,-.7),30,.40,'bar_R_02'); straw(BAR[1],.06,(.2,-.5,-.55),20,.36,'bar_R_01'); straw((.40,.15,-.42),.12,(.35,-.2,-.9),34,.46,'root')
+def ragged(nm,part,root,out,L,th,par,seed,**k): veil(b,part,root,out,lambda u:L*(.62+.20*math.sin(u*31+seed)+.16*math.sin(u*73+seed*2)+.18*math.sin(u*9+seed)),th,nm,par,24,40,k.get('wave',.07),2.4,nb=4,phase=seed,edge=.03,sweep=k.get('sweep',(0,-.5,-.15)))
+ragged('coat0_R','coat',[(.62,.30,.30),(.60,-.05,.20),(.48,-.45,.08)],[(.75,-.55,.10),(.70,-.75,-.2),(.45,-.9,-.35)],1.25,.018,'root',1.); ragged('coat1_R','coat',[(.45,-.40,-.10),(.38,-.85,-.10),(.28,-1.35,-.08)],[(.55,-.6,-.7),(.45,-.8,-.55),(.3,-.95,-.4)],1.05,.015,'spine_01',2.3); ragged('coat2_R','coat',[(.50,.20,-.35),(.36,-.05,-.48),(.22,-.35,-.46)],[(.35,-.25,-.95),(.25,-.5,-.85),(.15,-.75,-.75)],1.15,.016,'root',4.1)
+mirror_bones(b); b.mirror(n0); ragged('tat0','coat',[(0,.42,.60),(0,.0,.52),(0,-.5,.46),(0,-1.0,.42)],[(0,-.45,.9),(0,-.6,.8),(0,-.75,.65),(0,-.9,.45)],.95,.016,'root',.6); ragged('tat1','coat',[(0,-1.1,.41),(0,-1.7,.34),(0,-2.3,.22)],[(0,-.6,.75),(0,-.75,.6),(0,-.9,.4)],.80,.014,'spine_02',3.); ragged('tat2','coat',[(0,-2.2,.21),(0,-2.75,.11),(0,-3.08,.03),(0,-2.75,-.10),(0,-2.2,-.16)],[(0,-.65,.75),(0,-.9,.45),(0,-1,0),(0,-.9,-.45),(0,-.6,-.8)],1.20,.014,'spine_05',5.); ragged('tat3','coat',[(0,-.9,-.33),(0,-1.5,-.25),(0,-2.05,-.17)],[(0,-.5,-.85),(0,-.7,-.7),(0,-.85,-.5)],.85,.014,'spine_01',6.)
+def paint(T_):
+    P=T_.p; s,t=T_.s,T_.t; big=fbm(P,1.2,3); med=fbm(P,5,5); fine=fbm(P,22,7,4); mic=fbm(P,60,9,2); wr=ridged(P*np.array([1,.6,1],F),6,11,5); d1,d2,ci=cell(P,17,3); c=mix(np.broadcast_to(hx('1d1916'),(len(P),3)),hx('4b3d30'),np.clip(ss(-.4,.5,big)+.3*med,0,1)); c=lay(c,'7a6247',ss(.55,.95,wr)*.45); c=lay(c,'0b0a0a',ss(.4,.1,wr)*.6); c=lay(c,'8a4526',ss(.2,.6,fbm(P,3.4,21)+.3*fine)*.45); un=ss(.0,-.7,T_.n[:,2]); c=lay(c,'8d8069',un*.30*T_.is_('skin')); br=T_.is_('skin')&(P[:,2]>.62)&(np.abs(P[:,0])>.10); bk=ss(.60,.80,P[:,2])*ss(.08,.22,np.abs(P[:,0]))*T_.is_('skin'); c=lay(c,'b9a784',bk*(.55+.4*ss(-.2,.5,med))); h=.008*wr+.003*fine+.001*mic; ro=.42+.12*fine-.10*bk; tr=np.full(len(h),.0,F); em=0*h
+    ins=T_.is_('skin')&(P[:,1]>.25)&(full(*P.T.astype(F))<-.030); c[ins]=(hx('4a1a16')*(.5+.8*np.clip(.5+med,0,1))[:,None])[ins]; ro=np.where(ins,.18,ro)
+    f=T_.is_('coat'); q=veilpaint(T_,'2a2320','6b563e','8a6a44',12,.6,3,True,0); hole=ss(.22,.40,fbm(P,5.5,31)+.25*fine)*ss(.35,.8,t); fc=lay(q[0],'12100f',hole*.55); fc=lay(fc,'7a3a20',ss(.1,.5,big+.3*fine)*.35); c[f]=fc[f]; h=np.where(f,q[1],h); ro=np.where(f,.35,ro); tr=np.where(f,np.clip(q[3]*.75+.25*hole,0,1),tr)
+    k=T_.is_('tooth'); tc=mix(np.broadcast_to(hx('6a5a40'),c.shape),hx('e6dcc0'),ss(.05,.7,s)); c[k]=tc[k]; ro=np.where(k,.18,ro); tr=np.where(k,.5,tr); k=T_.is_('straw'); sc=mix(np.broadcast_to(hx('8a7444'),c.shape),hx('dcc48a'),np.clip(.5+med+.3*fine,0,1)); c[k]=sc[k]; ro=np.where(k,.6,ro); tr=np.where(k,.45,tr); k=T_.is_('lash'); c[k]=hx('4a4034'); l=T_.is_('lamp'); r=T_.s; lc=mix(np.broadcast_to(hx('fff0cc'),c.shape),hx('ffcf86'),ss(.1,.45,r)); lc=lay(lc,'6a4a28',ss(.45,.55,r)); c[l]=lc[l]; em=np.where(l,ss(.50,.34,r)*(.85+.15*ss(.30,.0,r)),em); ro=np.where(l,.08,ro); h=np.where(l,.0012*np.sin(r*70),h); c,h,ro=eyepaint(T_,c,h,ro,'eye','c8c0a8',.06,False); return c,h,ro,em,tr
+run(b,paint,[((3.4,4.4,1.4),(0,.1,.05),42),((4.6,-2.6,1.6),(0,-.8,.0),42),((.0,4.6,.75),(0,1.0,.25),42),((1.4,2.9,.25),(.1,.9,-.02),46)],ao=.5,light=dict(sky=(.05,.11,.14),sky_e=1.6))

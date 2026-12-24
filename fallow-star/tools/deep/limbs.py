@@ -95,3 +95,25 @@ def veilpaint(T,base,ray,edge_,n=18,f=1.,seed=0,fork=True,iri=0.):
 def irid(T,hue,pal):
     """a colour that runs through a palette, hue 0..1"""
     q=np.clip(hue*(len(pal)-1.0001),0,len(pal)-1.0002); i=np.floor(q).astype(int); A=np.array([hx(p) for p in pal],F); return (A[i]*(1-(q-i))[:,None]+A[i+1]*(q-i)[:,None]).astype(F)
+def drape(b,part,name,parent,z0,z1,r0,r1,ng=8,nb=5,pleats=13,deep=.20,seed=0,th=.010,rows=40,cols=193,cy=0.,sq=(1,1),fall=1.6,dens=1.,gap=0.,hem=.05,rot=0.):
+    """cloth that is skin: hangs all the way round from a ring at z0 down to z1, in folds that deepen on the way. ng columns of bones by nb"""
+    A=np.linspace(gap,2*pi-gap,cols)[None]+rot; v=np.linspace(0,1,rows)[:,None]; Ph=pleats*A+.9*np.sin(A*3+seed)+.5*np.sin(A*5+seed*2); r=r0+(r1-r0)*v**fall; fd=deep*ss(0,.55,v)*(.75+.25*np.sin(A*2+seed)); r=r*(1+fd*np.cos(Ph)+.25*fd*np.cos(Ph*2.03+v*3+seed)); A_=A+.035*np.sin(Ph*.5+v*4+seed)*v; z=z0+(z1-z0)*v+hem*np.sin(Ph*.5+seed)*v**4+hem*.8*np.sin(A*17+seed)*v**6+hem*1.3*np.sin(A*2.0+seed*3)*v**3
+    P=np.stack([r*np.cos(A_)*sq[0],cy+r*np.sin(A_)*sq[1],z],-1); G=[2*pi*(g+.5)/ng for g in range(ng)]
+    ok=lambda a:abs((a-rot-pi+3*pi)%(2*pi)-pi)<pi-gap+2.05*pi/ng
+    G=[(g,a) for g,a in enumerate(G) if gap==0 or ok(a)]; used=[g for g,_ in G]
+    for g,a in G:
+        C=[np.array([(r0+(r1-r0)*(k/nb)**fall)*math.cos(a)*sq[0],cy+(r0+(r1-r0)*(k/nb)**fall)*math.sin(a)*sq[1],z0+(z1-z0)*k/nb]) for k in range(nb+1)]; b.chain(f'{name}{g}',C,parent)
+    def w(x):
+        a=(np.arctan2((x[:,1]-cy)/sq[1],x[:,0]/sq[0])/(2*pi)*ng-.5)%ng; i=np.floor(a).astype(int); f=a-i; f=f*f*(3-2*f); q=np.clip((x[:,2]-z0)/(z1-z0),0,.9999)*nb; k=np.floor(q).astype(int); h=q-k; o={}; top=ss(.02,.35,q)
+        for g in used:
+            c=(i==g)*(1-f)+(((i+1)%ng)==g)*f
+            for j in range(nb):
+                e=(k==j)*(1-.5*ss(.5,1,h)*(j<nb-1)-.5*ss(.5,0,h)*(j>0))+(k==j-1)*.5*ss(.5,1,h)+(k==j+1)*.5*ss(.5,0,h)
+                if (c*e).any(): o[f'{name}{g}_{j:02d}']=c*e*top
+        o[parent]=1-top; return o
+    return b.sheet(part,P,th*(1-.6*v)*np.ones_like(A),w,dens,np.stack(np.broadcast_arrays(A/(2*pi),v),-1))
+def loft(b,part,S,w=None,dens=1.,st=None,cap=True):
+    """a skin over a row of closed cross-sections S[n,k,3]"""
+    n,k=S.shape[:2]; q=np.arange(n*k).reshape(n,k); q2=np.roll(q,-1,1); f=np.concatenate([np.stack([q[:-1],q2[:-1],q2[1:]],-1).reshape(-1,3),np.stack([q[:-1],q2[1:],q[1:]],-1).reshape(-1,3)]); v=S.reshape(-1,3); x,y=np.meshgrid(np.arange(k)/k,np.linspace(0,1,n)); sv=np.stack([y,x],-1).reshape(-1,2) if st is None else st
+    if cap: v=np.vstack([v,S[0].mean(0),S[-1].mean(0)]); c0,c1=n*k,n*k+1; f=np.vstack([f,np.stack([np.full(k,c0),q2[0],q[0]],1),np.stack([np.full(k,c1),q[-1],q2[-1]],1)]); sv=np.vstack([sv,sv[:k].mean(0),sv[(n-1)*k:].mean(0)])
+    vol=np.einsum('ij,ij->i',v[f[:,0]],np.cross(v[f[:,1]],v[f[:,2]])).sum(); f=f[:,::-1] if vol<0 else f; return b.add(part,v,f,None,sv,w,dens)

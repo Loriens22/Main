@@ -130,7 +130,7 @@ W=Part('A_charm',origin=(.0,1.36,.86)); W.tube([(0,0,0),(0,0,-.16)],.0025,ST,4);
 I.box((-.98,.18,-.30),(.10,.30,.22),'wood',.01); I.box((-.98,.18,-.17),(.11,.20,.03),'PLAIN_5a3a22_.7_0',.008)
 for s in(-1,1):
     n=Part('DECAL_COOT_'+('l' if s<0 else 'r')); a0,a1=(.62,.98)
-    with n.look(lambda c:(c[0]*5,c[1],c[2]*5)): n.grid(lambda u,v:((1.272+.0)*math.cos(a0+(a1-a0)*v)*s,-.72+((u-.5)*1.15)*(-s),1.272*math.sin(a0+(a1-a0)*v)),12,6,'DECAL_COOT',uvfn=lambda u,v:(u,v))
+    with n.look(lambda c:(c[0]*5,c[1],c[2]*5)): n.grid(lambda u,v:((1.272+.0)*math.cos(a0+(a1-a0)*v)*s,-.72+((u-.5)*1.15)*s,1.272*math.sin(a0+(a1-a0)*v)),12,6,'DECAL_COOT',uvfn=lambda u,v:(u,v))
 empty('P_eye',(0,.52,.30)); empty('P_tool',(0,1.6,1.67)); empty('P_bill',(0,2.55,-1.25)); empty('P_claw',(.62,2.8,-1.10)); empty('P_bub_l',(-1.36,-2.2,-.4)); empty('P_bub_r',(1.36,-2.2,-.4))
 for q in PARTS:
     if len(q.bm.faces): q.build(34)
