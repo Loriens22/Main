@@ -61,6 +61,7 @@ export class Dive {
     const I = this.h.input, c = this.craft, T = c.ctl; if (I.mode !== 'walk') I.mode = 'walk'; this.yaw -= I.lx; this.pitch = clamp(this.pitch - I.ly, -1.35, 1.25); this.yaw += I.tRight.x * -dt * 1.9; this.pitch = clamp(this.pitch + I.tRight.y * dt * 1.4, -1.35, 1.25); if (this.dead) this.dying(dt); else this.controls(dt);
     T.yaw = this.yaw; T.pitch = this.cam === 'chase' ? clamp(this.pitch + .10, -1.05, 1.05) : this.pitch; this.doTide(dt); if (this.belly) this.inBelly(dt); this.set.tick(this, dt); if (!this.docked) c.step(dt, this.g); else { c.t += dt; this.moor(dt); } this.sense(dt); c.aim.copy(this.look(_a)); this.aimAt(); c.animate(dt, this.g); c.show(this.tools.sel, this.s.frame); this.camera(dt); this.lights(dt); this.view.update(dt); this.fauna.maxTokens = this.depth > 1000 ? 2 : 1; this.fauna.update(dt, this.Q, this.h.e.cam.position); this.fx.update(dt); this.tools.update(dt); this.flora.update(this.h.e.cam.position, c.p, c.v, c.radius); this.son.step(dt); this.sonar(dt); this.scanning(dt); this.jobs.update(dt); this.place(); this.body(dt); this.hud.tick(dt);
   }
+  /** just pinged: 1, fading */ get pingK() { return this.pingT; }
   get dead_() { return !!this.dead; } get inside_() { return this.belly > 0; }
   get depth() { return this.w.id === 'mars' ? Math.max(0, this.set.top - this.craft.p.y) : Math.max(0, this.view.surf - this.craft.p.y); }
   look(o = V()) { return o.set(0, 0, -1).applyEuler(EU.set(this.pitch, this.yaw, 0, 'YXZ')); }
