@@ -53,12 +53,17 @@ for s in(-1,1):
             for f in(1,-1): p.tube([rel(foil(q,u,f,.003),s,o) for u in(.02,.06,.13,.24,.38,.54,.70,.84,.95,.995)],.0085,SD if f>0 else 'canvas#7c6b56',5)
         p.tube([rel(foil(a+(b-a)*i/20,.004,0),s,o) for i in range(21)],.030,CP,8); p.tube([rel(foil(a+(b-a)*i/20,.992,0),s,o) for i in range(21)],.010,DK,5)
         for i in range(5 if p is W1 else 7): q=a+(b-a)*(i+.6)/(5 if p is W1 else 7); e=foil(q,.99,0); p.tube([rel(e,s,o),rel(e+V((0,-.16,-.02)),s,o)],.004,DK,4); p.tube([rel(e+V((0,-.16,-.02)),s,o),rel(e+V((.01,-.22,-.02)),s,o)],.009,ST,4) # wicks for the static
+    # the wrist: gathered cloth that slides out of the inner wing as the tip goes down
+    for f in(1,-1):
+        with W2.look(lambda c:(c[0]*60,c[1],c[2]*60)): W2.grid(lambda u,v,f=f:(lambda q,a:(-s*abs(q.z-o1.z)*math.sin(a)*(1-.018*min(1,a*5)-.03*abs(math.sin(a*9))),q.y-o1.y,(q.z-o1.z)*math.cos(a)*(1-.018*min(1,a*5)-.03*abs(math.sin(a*9)))))(foil(SPL,.012+.976*(u*u*.7+u*.3),f),v*(1.35 if f>0 else .45)),20,28 if f>0 else 8,'canvas#b8a588' if f<0 else SO)
     W2.box(rel(foil(.965,.3,0),s,o1),(.05,.10,.04),'EMIT_ff2a1a_3' if s<0 else 'EMIT_1aff5a_3',.01,2)
     F=Part('A_flap_'+k,origin=(s*foil(.30,.80,0).x,foil(.30,.80,0).y,foil(.30,.80,0).z)); of=foil(.30,.80,0)
     for f in(1,-1):
         with F.look(lambda c,f=f:(c[0],c[1],200*f)): F.grid(lambda u,v,f=f:rel(foil(.14+.32*v,.80+.23*u,f,.014-.010*u) if u<.95 else foil(.14+.32*v,1.02,0),s,of),6,10,CR if f>0 else 'canvas#ab987d',flip=(s*f>0))
     # shoulder fairing, spar and bracing wire
-    H.grid(lambda u,v:(s*(.82+.34*v),.98-1.72*u*(1-.02*v)+.02,.62+(.30*(1-v)**1.5+.055)*math.sin(pi*u**.75)*1.0-.02),16,6,SO,flip=(s<0)); H.tube([(s*.98,.45,.60),(s*1.4,.42,.66)],.06,WD,10); H.tube([body(s*2.0,.35),tuple((lambda q:(s*q.x,q.y,q.z))(foil(.30,.22,-1)))],.012,ST,6); H.tube([body(s*2.0,-.35),tuple((lambda q:(s*q.x,q.y,q.z))(foil(.30,.62,-1)))],.012,ST,6)
+    H.grid(lambda u,v:(s*(.82+.34*v),.98-1.72*u*(1-.02*v)+.02,.62+(.30*(1-v)**1.5+.055)*math.sin(pi*u**.75)*1.0-.02),16,6,SO,flip=(s<0)); H.tube([(s*.98,.45,.60),(s*1.4,.42,.66)],.06,WD,10)
+    # the two bracing wires: one metre long each and standing up; src/deep/rigging.ts stretches them from the belly to wherever the wing is
+    for i,(y,u) in enumerate(((.35,.22),(-.35,.62))): h_=body(s*2.0,y); e_=foil(.30,u,-1); BW=Part('A_wire_'+k+str(i),origin=tuple(h_)); BW.tube([(0,0,0),(0,0,1)],.011,ST,6); BW.lathe([(.0,-.02),(.034,-.012),(.034,.012),(.014,.03)],CP,12); print('  WIRE',k,i,[round(q,3) for q in(h_[0],h_[2],-h_[1],s*e_.x,e_.z,-e_.y)])
 # ---- two shrouded fans that can turn to push down
 for s in(-1,1):
     k='l' if s<0 else 'r'; c=(s*1.72,-1.15,-.18); D=Part('A_duct_'+k,origin=c); D.lathe([(.60,.30),(.64,.36),(.70,.345),(.73,.22),(.715,-.05),(.66,-.34),(.628,-.355),(.605,-.28),(.595,0),(.60,.30)],HU,44,'y',cap=False); D.lathe([(.700,.345),(.712,.335),(.722,.29),(.735,.22),(.74,.20),(.745,.12),(.735,.10)],CP,44,'y',cap=False); D.lathe([(0,-.42),(.05,-.40),(.10,-.28),(.13,-.12),(.13,.02)],HU,22,'y',cap=False)
@@ -152,4 +157,10 @@ for q in h_.polygons:
     x,y,z=q.center; r=math.hypot(x,z)
     if q.material_index in ok_ and r>.05 and (q.normal.x*x+q.normal.z*z)/r>.25:
         for l in q.loop_indices: k=.60+.40*cl_[l].color[0]; cl_[l].color=(k,k,k,1)
+# and the wrist was measured shut inside the wing, where it is always night
+for s in(-1,1):
+    m_=bpy.data.objects['A_tip_'+('l' if s<0 else 'r')].data; cl_=m_.color_attributes[0].data
+    for q in m_.polygons:
+        if q.center.x*s<-.004:
+            for l in q.loop_indices: k=.62+.38*cl_[l].color[0]; cl_[l].color=(k,k,k,1)
 export('swift')
