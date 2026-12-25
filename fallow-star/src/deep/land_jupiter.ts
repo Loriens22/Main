@@ -16,6 +16,7 @@ import { burden } from './minds_jupiter';
 import { dressJupiter, stageJupiter, type JStage } from './stage_jupiter';
 import type { Animal } from './minds';
 import { voice } from './voice';
+import { audio } from '../core/audio';
 import { clamp, damp, lerp, rnd, settings, smooth } from '../core/globals';
 /** What hangs in the air of Jupiter: a station, seven forked poles, a line, the washing on it, and the things one does washing with */
 const V3 = THREE.Vector3, V = (x = 0, y = 0, z = 0) => new V3(x, y, z), _a = V(), _b = V(), _c = V(), UP = V(0, 1, 0), TAU = Math.PI * 2;
@@ -74,7 +75,7 @@ const ROUND = [210, 45, 60, 80, 40];
 export function weatherJupiter(d: Dive, dt: number) { const W = st(d).wx; if (d.docked && W.st === 0 && W.t > ROUND[0] - 12) return 0; W.t += dt; if (W.t > ROUND[W.st]) { W.t = 0; W.st = (W.st + 1) % 5; if (W.st === 1 || W.st === 3 || W.st === 4) d.line('wx' + W.st, 60); } return W.st; }
 const _v4 = V();
 export function tickJupiter(d: Dive, dt: number) {
-  const S = st(d); if (!S?.wx) return; const c = d.craft, E = d.h.e.cam.position, W = S.wx, t = d.time, h = Math.min(dt, .05), cl = d.view.clouds!; S.L.tick(d.h.e.frames);
+  const S = st(d); if (!S?.wx) return; const c = d.craft, E = d.h.e.cam.position; audio.mood = E.y < (audio.mood === 'sheets' ? -3350 : -3450) ? 'sheets' : 'drying'; const W = S.wx, t = d.time, h = Math.min(dt, .05), cl = d.view.clouds!; S.L.tick(d.h.e.frames);
   /* ---- weather */ const dk = [0, .62, .85, 1, .25][W.st]; W.dark = damp(W.dark, dk, .22, dt); W.rain = damp(W.rain, W.st === 3 ? 1 : 0, W.st === 3 ? .35 : .8, dt); const shade = smooth(-2900, -2300, E.y) * W.dark; d.view.day = damp(d.view.day, 1 - .80 * shade, 1.5, dt); d.view.gloom = damp(d.view.gloom, W.dark, 1.5, dt); { const m = S.rainM, u = (m.material as THREE.ShaderMaterial).uniforms, below = smooth(-3150, -3300, E.y) * smooth(-3900, -3700, E.y), k = Math.max(W.rain * smooth(-2700, -2300, E.y) * smooth(-200, -500, E.y), below * .7); m.visible = k > .01; if (m.visible) { u.k.value = k; const f = u.v.value as THREE.Vector3; f.set(c.flow.x * 1.2, below > .4 ? lerp(-26, 9, smooth(-3500, -3750, E.y)) : -38, c.flow.z * 1.2); (u.o.value as THREE.Vector3).addScaledVector(f, dt); const s = .20 + .8 * d.view.day; (u.c.value as THREE.Vector3).set(.62 * s, .66 * s, .72 * s); } }
   lightning(d, S, dt); S.wash.wind = 1 + 1.6 * W.dark * .5 + 1.2 * W.rain; S.wash.update(dt, E);
   /* ---- the station: a sock that shows the wind, a hook that swings */ if (S.sockm) { S.sockm.rotation.y = Math.sin(t * .41) * .25 + Math.PI * (c.flow.x < 0 ? 0 : 0); S.sockm.rotation.z = -.35 + .12 * Math.sin(t * 1.7) + .06 * Math.sin(t * 4.1); } S.small.forEach((o, i) => { o.rotation.z = .10 * Math.sin(t * 1.9 + i * 1.3); o.rotation.x = .16 * Math.sin(t * 1.3 + i * 2.1); }); { const k = S.hook; k.v += (-9.6 * k.a - k.v * .7 + (d.docked ? -k.a * 40 : .5 * Math.sin(t * .7))) * h; k.a += k.v * h; k.o.rotation.x = k.a; k.o.rotation.z = k.a * .4; }
