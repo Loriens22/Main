@@ -11,7 +11,7 @@ The runner needs Playwright with Chromium (`npx playwright install chromium`). I
 
 Most playthroughs drive the real game with drawing switched off, so minutes of play take seconds. They press the game's own controls and buttons. `visit`, `phone` and `phone-layout` draw everything and use real clicks, keys and touches.
 
-**Last full run: all 49 passed on the files as published.** Eight of them, and one new one, were run again after the last change to the animals' code.
+**Last full run: all 82 passed**, in three parts. The game code was the same for all of them; only the paint of the hypersleep pods changed in between, and the pod tests, the phone tests and the visits were run after that. The pod voyage and both phone runs were also made on the compressed copy that is published.
 
 ## The fourteen acceptance paths
 
