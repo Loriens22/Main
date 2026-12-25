@@ -13,7 +13,7 @@ def rock(p,c,s,m='rock#8a8578@s5',seed=0,n=18,e=3.2,rot=(0,0,0),amp=.10): # a ha
     c=V(c); s=V(s); Q=Euler(rot).to_matrix()
     def f(u,v):
         a=u*2*pi; b=(v-.5)*pi; q=V((math.cos(b)*math.cos(a),math.cos(b)*math.sin(a),math.sin(b))); L_=(abs(q.x)**e+abs(q.y)**e+abs(q.z)**e)**(1/e); q=q/L_; q=q*(1+amp*nz(q.x,q.y,q.z,1.6,seed*3.1)+amp*.4*nz(q.x,q.y,q.z,5.,seed)); return tuple(c+Q@V((q.x*s.x,q.y*s.y,q.z*s.z)))
-    with p.look(tuple(c)): p.grid(f,n,max(6,n//2+2),m,closed_u=True,flip=False)
+    p.grid(f,n,max(6,n//2+2),m,closed_u=True)
 import numpy as np; from sculpt import march,to_mesh,co,faces,smin,smax,ell,rc,ss as sst,noise as sn
 def flesh(p,f,lo,hi,h,m,tris,tile=None,mirror=False,mfn=None): # a sculpted surface, mapped from six sides
     v,t=march(f,lo,hi,h,mirror); ob=to_mesh("tmpf",v,t,tris); C=co(ob.data).copy(); T_=faces(ob.data).copy(); bpy.data.objects.remove(ob); base=m.split('#')[0].split('@')[0]; tl=tile or TILE.get(base,1.); M=p.stack[-1]; vs=[p.bm.verts.new(M@V(c)) for c in C.tolist()]; a,b,c=C[T_[:,0]],C[T_[:,1]],C[T_[:,2]]; n=np.cross(b-a,c-a); ax=np.abs(n).argmax(1); mid=(a+b+c)/3

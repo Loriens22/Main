@@ -53,7 +53,7 @@ for sx in(-1,1): p.box((sx*.62,1.25,Z+.32),(.14,.42,.46),DK,.04,2); p.cyl((sx*.6
 p.colbox((0,1.9,Z+1.2),(1.5,1.4,1.6))
 # head: two sheaves between cheek plates, lamp, wind vane somebody made out of a spoon
 [p.box((sx*.17,TIP.y-.12,TIP.z+.05),(.05,.95,.62),DK,.05,2) for sx in(-1,1)]; [p.lathe([(.08,-.06),(.27,-.06),(.33,-.05),(.30,0),(.33,.05),(.27,.06),(.08,.06)],YE,36,'x',c=(0,TIP.y-.30+.0,TIP.z+.02),cap=False)]; p.cyl((0,TIP.y-.30,TIP.z+.02),.06,.46,ST,16,'x')
-s=Part('A_sheave',None,(0,TIP.y-.33,TIP.z)); s.lathe([(.07,-.055),(.29,-.055),(.36,-.05),(.325,0),(.36,.05),(.29,.055),(.07,.055)],ST,40,'x',cap=False); [s.cyl((0,.17*math.cos(a),.17*math.sin(a)),.055,.13,DK,12,'x') for a in[2*pi*i/5 for i in range(5)]]
+s=Part('A_sheave',None,(0,TIP.y-.33,TIP.z)); s.lathe([(.07,-.055),(.29,-.055),(.36,-.05),(.325,0),(.36,.05),(.29,.055),(.07,.055),(.07,-.055)],ST,40,'x',cap=False); [s.cyl((0,.17*math.cos(a),.17*math.sin(a)),.055,.13,DK,12,'x') for a in[2*pi*i/5 for i in range(5)]]
 tb((0,TIP.y-.1,TIP.z+.3),(0,TIP.y-.1,TIP.z+1.05),.02,ST); p.lathe([(0,.0),(.07,.02),(.075,.10),(.05,.16),(0,.17)],'EMIT_ff4a26_10',16,c=(0,TIP.y-.1,TIP.z+1.03))
 va=Part('A_vane',None,(.16,TIP.y-.1,TIP.z+.36)); va.tube([(0,-.30,0),(0,.26,0)],.010,ST,6); va.lathe([(.0,.0),(.055,.03),(.07,.08),(.05,.14),(0,.17)],ST,14,'y',c=(0,-.46,0),cap=False); va.box((0,.32,0),(.006,.16,.11),'PLAIN_c8c4b8_.3_1',.002)
 # mast and pendants

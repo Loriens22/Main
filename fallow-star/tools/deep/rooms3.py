@@ -79,10 +79,12 @@ def shroom(p,c,h,R_,cap,mc,ms=CS,mg=GI,rs=.12,bend=(0,0),tilt=(0,0),ng=48,ring=F
     def ct(a,q,z): x,y=q*R_*wb(a,q)*math.cos(a),q*R_*wb(a,q)*math.sin(a); zz=z*R_+hz(a,q); return V((x,y,zz-(-x*tilt[0]-y*tilt[1])))+Tp
     p.grid(lambda u,v:(lambda q:tuple(ct(u*2*pi,max(0,q[0]),q[1])))(pf(v)),int(56*det),int(22*det),mc,closed_u=True,flip=True)
     ez,ei=P_[-1][1],P_[-1][0]; ue=lambda q:(ez+(0.02-ez)*(1-((q-rs)/(ei-rs)))**.8 if True else 0) # underside, rim to stalk
-    p.grid(lambda u,v:(lambda q:tuple(ct(u*2*pi,q,min(ue(q)+.055,pf(1)[1]+2))))(ei+(rs*.6-ei)*v),int(56*det),max(3,int(6*det)),mg,closed_u=True,flip=True)
+    _q=[pf(x/160) for x in range(161)]; _k=max(range(161),key=lambda i:_q[i][0]); _x=[max(0,e[0]) for e in _q[:_k+1]]; _x=list(np.maximum.accumulate(_x)); _y=[e[1] for e in _q[:_k+1]]
+    top=lambda q:float(np.interp(q,_x,_y)); un=lambda q,o:min(ue(q)+o,top(q)-.004-.030*min(1,max(0,(ei-q)/.12))) # nothing that hangs under the hat comes out through it
+    p.grid(lambda u,v:(lambda q:tuple(ct(u*2*pi,q,un(q,.055))))(ei+(rs*.6-ei)*v),int(56*det),max(3,int(6*det)),mg,closed_u=True,flip=True)
     if ng:
         for i in range(ng):
-            a=i*2*pi/ng+r.uniform(-.02,.02); lo=.0 if i%2==0 else .42; g=lambda u,v,s:ct(a+s*.006,ei*.985+(rs*.9-ei*.985)*(1-lo)*u,ue(ei*.985+(rs*.9-ei*.985)*(1-lo)*u)+.05-v*(.13*math.sin(max(.0,min(1,u*1.02))*pi*.9+.12)+.01)); [p.grid(lambda u,v:tuple(g(u,v,s)),max(3,int(6*det)),1,mg,flip=s>0) for s in(-1,1)]
+            a=i*2*pi/ng+r.uniform(-.02,.02); lo=.0 if i%2==0 else .42; g=lambda u,v,s:(lambda q:ct(a+s*.006,q,un(q,.05)-v*(.13*math.sin(max(.0,min(1,u*1.02))*pi*.9+.12)*min(1,u*5)+.004)))(ei*.975+(rs*.9-ei*.975)*(1-lo)*u); [p.grid(lambda u,v:tuple(g(u,v,s)),max(3,int(6*det)),1,mg,flip=s>0) for s in(-1,1)]
     if ring: sheet2(p,lambda u,v:(lambda a,b,q:tuple(b+V((q*math.cos(a),q*math.sin(a),0))))(u*2*pi,st(.72)+V((0,0,-R_*.17*v**1.4+.02*R_*math.sin(u*2*pi*6)*v)),sr(.72)*(1.0+1.5*v)),32,5,ms,None,.12,closed_u=True)
     for _ in range(warts): a=r.uniform(0,6.28); v=r.uniform(.06,.86); q=pf(v); k=R_*r.uniform(.035,.075); C=ct(a,q[0],q[1]); p.lathe([(0,k*.55),(k*.6,k*.45),(k,0),(k*.8,-k*.3)],'slip#e8dcc4@s0',7,c=tuple(C),rot=(math.sin(a)*-q[0]*.7,math.cos(a)*q[0]*.7,0),cap=False)
     return Tp
@@ -129,11 +131,20 @@ for i in range(11):
 L('knife'); p=P('KNIFE'); p.grid(lambda u,v:(-1.7+3.4*u*(1-max(0,v-.75)**2*14) if v<.99 else -1.7,-30*v,.95),6,14,ST) ; [p.grid(lambda u,v:(lambda x:(x,-30*v,.6+s*.42*(1-u)**1.0))(-1.8+(3.7*(1-max(0,(v-.70)/.30)**2.2))*u),5,18,ST,flip=s<0) for s in(-1,1)]; p.tube([(0,0,.6),(0,10,.9),(-.6,20,.6)],1.7,WR,12,smoothn=3); [p.lathe([(1.85,y-.3),(2.0,y),(1.85,y+.3)],BR,16,'y',c=(0,0,.75),cap=False) for y in(.6,2.4)]
 # tea has been laid. The chairs are the wrong height for you
 L('tea'); p=P('TEA'); shroom(p,(0,0,-1),13,20,FLA,'slip#b87a5a@s0',ng=40,rs=.18,seed=9,wob=.02,warts=0); r=random.Random(7)
-p.grid(lambda u,v:(lambda a,q:(q*math.cos(a),q*math.sin(a),16.7-2.0*max(0,(q-14)/6)**2*1.2-.25*math.sin(a*12)*max(0,q-15)*.4))(u*2*pi,v*18.6),72,12,'linen#e8e0d0@s0',closed_u=True)
+from mathutils.bvhtree import BVHTree as _B; capT=_B.FromBMesh(p.bm)
+def capz(x,y,e=0.): # the top of the cap under a point: the highest within `e` round it
+    return max((lambda h:h[0].z if h[0] is not None else 12.)(capT.ray_cast(V((x+e*c_,y+e*s_,40)),V((0,0,-1)))) for c_,s_ in((0,0),(1,0),(-1,0),(0,1),(0,-1)))
+TZ=max(capz(q*math.cos(a),q*math.sin(a)) for q in(0,2.5,5) for a in np.linspace(0,6.28,9))+.30 # the pot stands level
+from scipy.ndimage import gaussian_filter as _gf, map_coordinates as _mc
+_C=np.array([[capz(q*math.cos(a),q*math.sin(a),.35) for a in np.linspace(0,2*pi,72,endpoint=False)] for q in np.linspace(0,19.2,40)]); _S=_gf(_C,(2.2,4.0),mode=('nearest','wrap')); _S=np.maximum(_S,_S+_gf(np.maximum(_C-_S,0),(1.6,3.0),mode=('nearest','wrap'))*3) # linen lies over the bumps, it does not follow them
+def cloth(x,y): q=math.hypot(x,y); a=math.atan2(y,x)%(2*pi); k=min(1,max(0,(q-5.2)/6)); k=k*k*(3-2*k); s_=float(_mc(_S,[[q/19.2*39],[a/(2*pi)*72]],order=1,mode='grid-wrap')[0]) if q<19.2 else float(_S[-1].mean()); h=max(0,(q-13)/5.6); return TZ*(1-k)+k*(s_+.26+.26*h*h*(1+math.sin(a*9)))
+cl=lambda u,v:(lambda a,q:(q*math.cos(a),q*math.sin(a),cloth(q*math.cos(a),q*math.sin(a))))(u*2*pi,v*18.6)
+p.grid(cl,120,34,'linen#e8e0d0@s0',closed_u=True,tile=8); p.tube([(lambda c:(c[0],c[1],c[2]-.02))(cl(i/96,1)) for i in range(96)]+[(lambda c:(c[0],c[1],c[2]-.02))(cl(0,1))],.10,'linen#d8c8a8@s0',5)
+[p.grid(lambda u,v,w=w:(lambda c:(c[0],c[1],c[2]+.03))(cl(u,(w+(v-.5)*.55)/18.6)),120,1,'felt#a83a34@s0',closed_u=True,tile=8) for w in(16.2,17.4)]
 def cup(c,k,rz): 
     with p.at(*c,rz=rz,sc=k): p.lathe([(0,0),(3.2,0),(4.4,.7),(4.3,.9),(3,.4),(0,.4)],'slip#e8e4dc@s0',24,cap=False); p.lathe([(0,.5),(1.4,.5),(1.4,.8),(2.6,2.2),(3.0,4.4),(2.85,4.4),(2.4,2.3),(0,1.2)],'slip#6a8ab0@s0',24,cap=False); p.lathe([(0,3.6),(2.7,3.6)],'PLAIN_6a3a1a_.05_0',20,cap=False); p.tube([(2.8,0,3.8),(4.4,0,3.6),(4.0,0,2.0),(2.5,0,1.9)],.28,'slip#6a8ab0@s0',6,smoothn=3)
-[cup((10.6*math.cos(a),10.6*math.sin(a),16.7),.72,a+1) for a in np.linspace(.4,2*pi+.4,6)[:-1]]
-with p.at(0,0,16.7): p.lathe([(0,0),(2.6,0),(2.8,.5),(4.6,2.4),(5.0,4.6),(4.0,7),(2.4,8),(2.5,8.3),(0,8.8)],'slip#6a8ab0@s0',28); p.lathe([(0,0),(.7,.3),(.6,1),(0,1.3)],'slip#6a8ab0@s0',12,c=(0,0,8.8)); p.tube([(-4.4,0,3),(-7,0,4.2),(-7.8,0,7),(-9,0,7.8)],.9,'slip#6a8ab0@s0',10,smoothn=3); p.tube([(4.4,0,6.4),(7.6,0,7),(7.6,0,3),(4.8,0,2.6)],.55,'slip#6a8ab0@s0',8,smoothn=3); p.lathe([(0,0),(3.0,0),(3.2,.3),(0,.3)],'slip#e8e4dc@s0',22,c=(1,7.6,0)); [p.lathe([(0,0),(1.3,0),(1.4,.8),(0,1.1)],'soap#c89a5a@s0',12,c=(1+1.4*math.cos(a),7.6+1.4*math.sin(a),.3+(.9 if a>4 else 0))) for a in(0,2,4,5)]
+[cup((10.6*math.cos(a),10.6*math.sin(a),max(cloth(10.6*math.cos(a)+2*c_,10.6*math.sin(a)+2*s_) for c_,s_ in((1,0),(-1,0),(0,1),(0,-1),(0,0)))+.02),.72,a+1) for a in np.linspace(.4,2*pi+.4,6)[:-1]]
+with p.at(0,0,TZ+.02): p.lathe([(0,0),(2.6,0),(2.8,.5),(4.6,2.4),(5.0,4.6),(4.0,7),(2.4,8),(2.5,8.3),(0,8.8)],'slip#6a8ab0@s0',28); p.lathe([(0,0),(.7,.3),(.6,1),(0,1.3)],'slip#6a8ab0@s0',12,c=(0,0,8.8)); p.tube([(-4.4,0,3),(-7,0,4.2),(-7.8,0,7),(-9,0,7.8)],.9,'slip#6a8ab0@s0',10,smoothn=3); p.tube([(4.4,0,6.4),(7.6,0,7),(7.6,0,3),(4.8,0,2.6)],.55,'slip#6a8ab0@s0',8,smoothn=3); p.lathe([(0,0),(3.0,0),(3.2,.3),(0,.3)],'slip#e8e4dc@s0',22,c=(1,7.6,0)); [p.lathe([(0,0),(1.3,0),(1.4,.8),(0,1.1)],'soap#c89a5a@s0',12,c=(1+1.4*math.cos(a),7.6+1.4*math.sin(a),.3+(.9 if a>4 else 0))) for a in(0,2,4,5)]
 L('seatcap'); p=P('CAP'); shroom(p,(0,0,-1),6.2,5.4,BUN,'slip#8a3a4a@s0',ng=20,rs=.24,seed=6,wob=.02)
 L('cottage'); p=P('HOUSE'); p.lathe([(4.6,0),(5.0,2),(4.2,6),(3.8,9)],'slip#e0d4bc@s1',28,cap=False); shroom(p,(0,0,0),8.6,8.6,DOM,'slip#7a4a8a@s0',ng=36,rs=.42,seed=11,wob=.02,warts=26); p.grid(lambda u,v:(lambda a:(5.05*math.sin(a),-5.05*math.cos(a),4.4*v))((u-.5)*.62),6,1,WR); p.tube([(5.1*math.sin(a),-5.1*math.cos(a),z) for a,z in((-.33,0),(-.33,3.6),(-.2,4.6),(0,5),(.2,4.6),(.33,3.6),(.33,0))],.22,WDK,5); [(p.lathe([(0,0),(.9,0)],'EMIT_ffce80_3',16,'y',c=(4.55*math.sin(a),-4.75*math.cos(a),5.4),rot=(0,0,a),cap=False),p.torus((4.5*math.sin(a),-4.7*math.cos(a),5.4),.95,.16,WDK,18,5,'y',rot=(0,0,a))) for a in(-.95,.95)] if False else [(p.lathe([(0,.0),(.95,.0)],'EMIT_ffce80_3',16,'y',c=(4.9*math.sin(a),-4.9*math.cos(a),4.6),rot=(0,0,a+pi),cap=False)) for a in(-.95,.95)]; p.tube([(4.4,1.6,11),(4.8,1.8,16.4)],.8,'slip#b87a5a@s1',10); p.lathe([(0,0),(.2,.4),(0,.6)],BR,8,c=(1.0,-5.2,2.2))
 # what hangs from the roof of it: threads, with wet on them
@@ -169,7 +180,7 @@ for s in(-1,1):
     q=[(s*9,-20,0),(s*44,-20,0),(s*48,-17,0),(s*48,0,0)]; p.tube([(x,y,8.6) for x,y,_ in q],1.0,BR,10,smoothn=2); p.tube([(x,y,1.2) for x,y,_ in q],1.1,BR,10,smoothn=2); [p.lathe([(.5,1),(.8,2),(.4,3),(.35,6),(.7,7.4),(.5,8.4)],BR,8,c=(s*(9+35*i/12),-20,0),cap=False) for i in range(13)]; [p.lathe([(.5,1),(.8,2),(.4,3),(.35,6),(.7,7.4),(.5,8.4)],BR,8,c=(s*48,-17+17*i/5,0),cap=False) for i in range(5)]; p.lathe([(0,0),(2,0),(2,1),(1.2,2),(1.2,9),(1.9,10),(2.4,12),(1.6,14),(0,14.6)],BR,18,c=(s*9,-20,0)); p.box((s*46,-18.5,10.6),(9,9,2.4),'leather#7a2a20@s0',.8,3)
 L('firedog'); p=P('IRON'); p.tube([(-9,-2,0),(-7,-2,5),(0,-2,8),(7,-2,5),(9,-2,0)],1.3,CI,10,smoothn=4); p.lathe([(1.4,7),(2.2,8),(1.3,10),(1.2,20),(2.0,21.4),(1.4,23)],CI,14,c=(0,-2,0)); p.tube([(0,-2,8),(0,34,8),(0,38,0)],1.4,CI,8,smoothn=2)
 flesh(p,lambda x,y,z:(lambda a:smin(smax(smin(smin(ell(x,y,z,(0,-3,27),(2.9,3.4,3.0)),ell(x,y,z,(0,-7,25.8),(1.7,3.4,1.5)),.9),sg(a,y,z,(2.0,-2,28.6),(3.4,-.6,33),1.1,.3),.4),-sg(x,y,z,(0,-12,25.0),(0,-7,24.9),.5,.3),.2),sg(x,y,z,(0,-2,22),(0,-2.6,26),1.8,2.2),.8))(np.abs(x)),(-5,-12,20),(5,2,35),.28,CI,4000); [p.lathe([(0,0),(.5,.0),(0,.35)],'EMIT_ff7a20_3',8,'y',c=(s*1.4,-5.4,28.2),rot=(pi,0,0)) for s in(-1,1)]
-CH='basalt#1c1816@s0'; EM='EMIT_ff5a18_4'; EM2='EMIT_ffa040_6'
+CH='basalt#1c1816@s0'; EM=EM2='PLAIN_3a2a22_.9_0_ember2'; CO='PLAIN_3a2a22_.9_0_ember1'
 def burnlog(p,a,b,r0,seed): # charred, cracked across, hot in the cracks
     a,b=V(a),V(b); d=(b-a); l=d.length; d.normalize(); w=d.cross(V((0,0,1))).normalized(); up=w.cross(d); n_=8
     for sh,m in((.94,EM),(1.,CH)):
@@ -178,10 +189,10 @@ def burnlog(p,a,b,r0,seed): # charred, cracked across, hot in the cracks
         for i in range(nu):
             for j in range(nv):
                 h=R(0,.10); o=R(-.05,.05)+(j%2)*.5; e=.86+.07*R(0,1); p.grid(lambda u,v:(lambda A,t,k:tuple(a+d*l*t+(w*math.cos(A)+up*math.sin(A))*r0*(1.0+h-k*.12)))((i+o+.5+(u-.5)*e)*2*pi/nu,(j+.5+(v-.5)*e)/nv,max(abs(2*u-1),abs(2*v-1))**4*1.2),3,3,CH)
-    [p.grid(lambda u,v:tuple(q+(w*math.cos(u*2*pi)+up*math.sin(u*2*pi))*r0*v),18,3,EM2 if s<0 else CH,closed_u=True,flip=s<0) for q,s in((a,-1),(b,1))]
+    [p.grid(lambda u,v:tuple(q+(w*math.cos(u*2*pi)+up*math.sin(u*2*pi))*r0*v*(1+.05*math.sin(u*2*pi*5+s)*v)+d*s*r0*(.10*nz(v*math.cos(u*2*pi),v*math.sin(u*2*pi),0,2.4,s)-.10*(1-v))),30,7,EM2 if s<0 else CH,closed_u=True,flip=s<0) for q,s in((a,-1),(b,1))]
 L('logs'); p=P('LOGS'); burnlog(p,(-26,2,13),(27,-1,13),6.4,1); burnlog(p,(-24,15,13.6),(25,18,12.8),7.0,2); burnlog(p,(-18,-3,24),(22,17,26),5.0,3); burnlog(p,(24,5,24),(-16,14,29),4.4,4)
-L('embers'); p=P('EMBERS'); r=random.Random(21); p.grid(lambda u,v:(lambda a,q:(26*q*math.cos(a)*1.0,31*q*math.sin(a),9.2*max(0,1-q*q)**.8-.6+.7*nz(q*30*math.cos(a),q*30*math.sin(a),0,.2)))(u*2*pi,v),40,12,'EMIT_ff4a10_3',closed_u=True)
-for i in range(130): a=r.uniform(0,6.28); q=r.random()**.55; k=r.uniform(1.2,3.6); rock(p,(26*q*math.cos(a),31*q*math.sin(a),9.2*max(0,1-q*q)**.8+.2),(k,k*r.uniform(.7,1.1),k*r.uniform(.6,.9)),CH if r.random()<.86 else 'EMIT_ff7a28_4',i,6)
+L('embers'); p=P('EMBERS'); r=random.Random(21); p.grid(lambda u,v:(lambda a,q:(26*q*math.cos(a)*1.0,31*q*math.sin(a),9.2*max(0,1-q*q)**.8-.6+.7*nz(q*30*math.cos(a),q*30*math.sin(a),0,.2)))(u*2*pi,v),64,20,EM,closed_u=True)
+for i in range(130): a=r.uniform(0,6.28); q=r.random()**.55; k=r.uniform(1.2,3.6); rock(p,(26*q*math.cos(a),31*q*math.sin(a),9.2*max(0,1-q*q)**.8+.2),(k,k*r.uniform(.7,1.1),k*r.uniform(.6,.9)),CO if r.random()<.72 else CH,i,18)
 L('irons'); p=P('STAND'); p.box((0,0,1),(16,16,2),BR,.4,2); p.lathe([(1.2,2),(.8,4),(.8,38),(1.6,39),(1.8,41),(0,42.6)],BR,14); [p.tube([(0,0,35),(5*math.cos(a),5*math.sin(a),36),(6.4*math.cos(a),6.4*math.sin(a),34.6)],.4,BR,6,smoothn=3) for a in(.4,2.0,3.5,5.1)]; p.torus((0,0,12),6.4,.4,BR,28,6)
 for k,a in enumerate((.4,2.0,3.5,5.1)):
     x,y=6.4*math.cos(a),6.4*math.sin(a); p.tube([(x,y,37),(x,y,8)],.42,CI,7); p.lathe([(0,0),(.9,.4),(1.0,2),(.5,3.4),(0,4)],BR,12,c=(x,y,36.4))

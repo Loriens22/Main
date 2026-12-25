@@ -270,39 +270,56 @@ def build_cols(name='COL'):
     me=bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(o); ALLCOLS.clear(); o.hide_render=True; return o
 _ORI=[False]
 def orient_all(skip=()):
-    """The game culls back faces, Cycles does not: make every primitive face the open side. Closed islands by signed volume, open sheets by ray voting."""
+    """The game culls back faces, Cycles does not: make every primitive face the open side. Closed islands by signed volume, open sheets by looking out from both sides, at the island's own scale: a pole of four hundred metres is judged like a pencil."""
     if _ORI[0]: return
     _ORI[0]=True; from mathutils.bvhtree import BVHTree; from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
-    t=time.time(); bpy.context.view_layer.update(); ob=[o for o in bpy.data.objects if o.type=='MESH' and len(o.data.polygons) and not o.name.startswith('COL')]; VV=[]; PP=[]; k=0
+    t=time.time(); bpy.context.view_layer.update(); ob=[o for o in bpy.data.objects if o.type=='MESH' and len(o.data.polygons) and not o.name.startswith('COL')]; VV=[]; TT=[]; k=0; keepT={}
     for o in ob:
+        me=o.data; me.calc_loop_triangles(); W=np.array(o.matrix_world); a=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',a); a=a.reshape(-1,3)@W[:3,:3].T+W[:3,3]; T=np.empty(len(me.loop_triangles)*3,np.int64); me.loop_triangles.foreach_get('vertices',T); T=T.reshape(-1,3); pi_=np.empty(len(T),np.int64); me.loop_triangles.foreach_get('polygon_index',pi_); keepT[o.name]=(a,T,pi_)
         if 'GLASS' in o.name: continue
-        me=o.data; W=np.array(o.matrix_world); a=np.empty(len(me.vertices)*3); me.vertices.foreach_get('co',a); a=a.reshape(-1,3)@W[:3,:3].T+W[:3,3]; VV.append(a); PP+=[[i+k for i in p.vertices] for p in me.polygons]; k+=len(a)
-    bv=BVHTree.FromPolygons(np.concatenate(VV).tolist(),PP); rn=random.Random(5); rep={}
-    dirs=[]
-    for i in range(10): z=math.sqrt((i+.5)/10); a=i*2.39996; r=math.sqrt(1-z*z); dirs.append((r*math.cos(a),r*math.sin(a),z))
+        thin=np.array([bool(m) and m.name.startswith(('DECAL','GLASS','CARD')) for m in me.materials] or [False]); mq=np.empty(len(me.polygons),np.int64); me.polygons.foreach_get('material_index',mq); VV.append(a); TT.append(T[~thin[np.minimum(mq[pi_],len(thin)-1)]]+k); k+=len(a)
+    bv=BVHTree.FromPolygons(np.concatenate(VV).tolist(),np.concatenate(TT).tolist(),all_triangles=True); rn=random.Random(5); rep={}; dirs=[]
+    for i in range(12): z=math.sqrt((i+.5)/12); a=i*2.39996; r=math.sqrt(1-z*z); dirs.append((r*math.cos(a),r*math.sin(a),z))
     for o in ob:
         if o.name in skip: continue
-        me=o.data; nf=len(me.polygons); inner=o.name[:2] in('R_','F_') or o.name[:2]=='G_'; W=o.matrix_world; N3=W.to_3x3().inverted().transposed()
-        ed=np.empty(len(me.edges)*2,np.int64); me.edges.foreach_get('vertices',ed); ed=ed.reshape(-1,2); nv=len(me.vertices); _,lab=connected_components(coo_matrix((np.ones(len(ed)),(ed[:,0],ed[:,1])),shape=(nv,nv)),directed=False)
-        ls=np.empty(nf,np.int64); me.polygons.foreach_get('loop_start',ls); lt=np.empty(nf,np.int64); me.polygons.foreach_get('loop_total',lt); lv=np.empty(len(me.loops),np.int64); me.loops.foreach_get('vertex_index',lv); le=np.empty(len(me.loops),np.int64); me.loops.foreach_get('edge_index',le); fl=lab[lv[ls]]; ec=np.bincount(le,minlength=len(ed)); el=lab[ed[:,0]]; opn=np.zeros(lab.max()+1,bool); opn[el[ec!=2]]=True
-        ar=np.empty(nf); me.polygons.foreach_get('area',ar); ce=np.empty(nf*3); me.polygons.foreach_get('center',ce); ce=ce.reshape(-1,3); no=np.empty(nf*3); me.polygons.foreach_get('normal',no); no=no.reshape(-1,3); mi=np.empty(nf,np.int64); me.polygons.foreach_get('material_index',mi)
-        cnt=np.maximum(np.bincount(fl,minlength=len(opn)),1); cen=np.stack([np.bincount(fl,ce[:,i],minlength=len(opn))/cnt for i in range(3)],1); fx=np.zeros(nf,np.int32); at=me.attributes.get('fix'); at and at.data.foreach_get('value',fx); keep=np.bincount(fl,fx,minlength=len(opn))>0; vol=np.bincount(fl,ar*((ce-cen[fl])*no).sum(1)/3,minlength=len(opn)); flip=np.zeros(len(opn),bool); od=np.argsort(fl,kind='stable'); st=np.searchsorted(fl[od],np.arange(len(opn)+1))
-        for i in range(len(opn)):
-            F=od[st[i]:st[i+1]]
-            if not len(F) or keep[i]: continue
-            if not opn[i]: flip[i]=vol[i]<-1e-9; continue
-            A=ar[F]; n=min(len(F),14 if A.sum()>.2 else 5); pick=F if len(F)<=n else rn.choices(list(F),weights=list(A+1e-12),k=n); sc=[0.,0.]
+        me=o.data; nf=len(me.polygons); inner=o.name[:2] in('R_','F_') or o.name[:2]=='G_'; P,T,pi_=keepT[o.name]; turned=np.linalg.det(np.array(o.matrix_world)[:3,:3])<0
+        nv=len(P); e=np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]); _,lab=connected_components(coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),shape=(nv,nv)),directed=False); nl=lab.max()+1; tl=lab[T[:,0]]
+        lo=np.full((nl,3),1e18); hi=np.full((nl,3),-1e18); np.minimum.at(lo,lab,P); np.maximum.at(hi,lab,P); size=np.maximum((hi-lo).max(1),1e-9)
+        # an island whose edges meet again at the same places is closed, whatever its seams say
+        key=np.concatenate([lab[:,None],np.round((P-lo[lab])/size[lab][:,None]*1e5).astype(np.int64)],1); _,w=np.unique(key,axis=0,return_inverse=True); w=w.reshape(-1); wt=w[T]; ok=(wt[:,0]!=wt[:,1])&(wt[:,1]!=wt[:,2])&(wt[:,0]!=wt[:,2]); we=np.sort(np.concatenate([wt[ok][:,[0,1]],wt[ok][:,[1,2]],wt[ok][:,[2,0]]]),1); wl=np.concatenate([tl[ok]]*3); _,inv,ct=np.unique(we[:,0]*(w.max()+1)+we[:,1],return_inverse=True,return_counts=True); ctt=ct[inv.reshape(-1)]; opn=np.zeros(nl,bool); opn[wl[ctt!=2]]=True; vp=np.zeros((w.max()+1,3)); vp[w]=P; rim=np.bincount(wl[ctt==1],np.linalg.norm(vp[we[ctt==1][:,0]]-vp[we[ctt==1][:,1]],axis=1),minlength=nl)
+        a,b,c=P[T[:,0]],P[T[:,1]],P[T[:,2]]; cr=np.cross(b-a,c-a)*(-1 if turned else 1); ar=np.linalg.norm(cr,axis=1)/2; ce=(a+b+c)/3; A=np.bincount(tl,ar,minlength=nl); cen=np.stack([np.bincount(tl,ce[:,i]*ar,minlength=nl)/np.maximum(A,1e-15) for i in range(3)],1); vol=np.bincount(tl,((ce-cen[tl])*cr).sum(1)/6,minlength=nl)
+        fx=np.zeros(nf,np.int32); at=me.attributes.get('fix'); at and at.data.foreach_get('value',fx); keep=np.bincount(tl,fx[pi_],minlength=nl)>0; flip=np.zeros(nl,bool); od=np.argsort(tl,kind='stable'); st=np.searchsorted(tl[od],np.arange(nl+1)); mi=np.empty(nf,np.int64); me.polygons.foreach_get('material_index',mi); tw={}; nq=np.bincount(tl,minlength=nl); nvl=np.bincount(lab,minlength=nl); vo=np.argsort(lab,kind='stable'); vs=np.searchsorted(lab[vo],np.arange(nl+1)); [tw.setdefault((int(nq[i]),int(nvl[i])),[]).append(i) for i in range(nl) if opn[i] and nq[i]]
+        for g in tw.values(): # two sheets on the very same points: back to back, as drawn
+            if len(g)<2: continue
+            pr={}
+            for i in g: pr.setdefault(tuple(int(round(float(x)*20)) for x in (lo[i]+hi[i])/size[i]),[]).append(i)
+            for h in pr.values():
+                for x in range(len(h)):
+                    for y in range(x+1,len(h)):
+                        a_,b_=P[vo[vs[h[x]]:vs[h[x]+1]]],P[vo[vs[h[y]]:vs[h[y]+1]]]; q=lambda w_:w_[np.lexsort(np.round((w_-lo[h[x]])/size[h[x]]*1e4).T)]
+                        if np.abs(q(a_)-q(b_)).max()<3e-4*size[h[x]]: keep[h[x]]=keep[h[y]]=True
+        for i in range(nl):
+            if st[i]==st[i+1] or keep[i]: continue
+            if not opn[i]:
+                flip[i]=vol[i]<-1e-6*size[i]**3*.01
+                if os.environ.get('ORI_D') and o.name in os.environ['ORI_D'].split(','): print('  LM closed',o.name,round(vol[i]/size[i]/A[i],4),'flip' if flip[i] else '',round(size[i],2),flush=True)
+                continue
+            g=od[st[i]:st[i+1]]; g=g[ar[g]>0]
+            if not len(g): continue
+            n=min(len(g),14 if len(g)>8 else 6); pick=g if len(g)<=n else rn.choices(list(g),weights=list(ar[g]),k=n); L=size[i]*.6 if not inner else max(size[i]*.6,8.); eps=max(2e-5,L*2e-4); sc=[0.,0.]; win=[0,0]; ds=[]
             for f in pick:
-                c=W@V(ce[f]); nn=(N3@V(no[f])); 
-                if nn.length<1e-9: continue
-                nn.normalize(); q=nn.to_track_quat('Z','Y').to_matrix()
+                p=V(ce[f]); nn=V(cr[f]/(2*ar[f])); q=nn.to_track_quat('Z','Y').to_matrix(); s0=tuple(sc)
                 for s,sg in((0,1),(1,-1)):
-                    for d in dirs:
-                        w=q@V(d)*sg; h=bv.ray_cast(c+w*.004+nn*sg*.002,w,40.); D=h[3]; sc[s]+=(min(D,8.) if D is not None else (0. if inner else 12.))
-            flip[i]=sc[1]>sc[0]*1.3+.02
-        bad=np.nonzero(flip[fl])[0]
+                    for d in dirs: v=q@V(d)*sg; h=bv.ray_cast(p+nn*sg*eps+v*eps,v,L*4)[3]; sc[s]+=min(h,L)/L if h is not None else (0. if inner else 1.5)
+                d0,d1=sc[0]-s0[0],sc[1]-s0[1]; win[0]+=d0>d1*1.25+.02; win[1]+=d1>d0*1.25+.02; ds.append((d0,d1))
+            m0,m1=[sorted(x[k] for x in ds)[len(ds)//2]+.03 for k in(0,1)]; a0,a1=[x/len(pick)/12+.1 for x in sc]; flip[i]=sc[1]>sc[0]*1.25+.02*len(pick)
+            if rim[i]**2/12.6<.2*A[i] and abs(vol[i])>1e-3*size[i]*A[i]: # all but closed. A lining looks inwards nearly everywhere, a tube in the open outwards; what is buried on both sides goes by its volume
+                flip[i]=m1>m0 if max(m0,m1)>3*min(m0,m1) else a1>a0 if max(a0,a1)>1.6*min(a0,a1) else vol[i]<0
+            if os.environ.get('ORI_D') and o.name in os.environ['ORI_D'].split(','): print('  LM vote',o.name,'vol',round(vol[i]/size[i]/A[i],4),'rim',round(rim[i]**2/12.6/A[i],3),'win',*win,me.materials[mi[pi_[g[0]]]].name,len(g),round(sc[0]/len(pick)/12,2),round(sc[1]/len(pick)/12,2),'flip' if flip[i] else '','size',round(size[i],2),flush=True)
+        fl=np.zeros(nf,np.int64); fl[pi_]=tl; bad=np.nonzero(flip[fl])[0]
         if len(bad):
-            for f in bad: q=(o.name,me.materials[mi[f]].name if len(me.materials) else '-'); rep[q]=rep.get(q,0)+ar[f]
+            fa=np.bincount(pi_,ar,minlength=nf)
+            for f in bad: q=(o.name,me.materials[mi[f]].name if len(me.materials) else '-'); rep[q]=rep.get(q,0)+fa[f]
             bm=bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.reverse_faces(bm,faces=[bm.faces[int(f)] for f in bad]); bm.to_mesh(me); bm.free(); me.update()
     R=sorted(rep.items(),key=lambda e:-e[1]); print('  LM ORIENT',len(R),'groups',round(sum(rep.values()),1),'m2',round(time.time()-t,1),'s',flush=True)
     for q,a in R[:int(os.environ.get('ORI_N',12))]: print('  LM   flip',*q,round(a,2),flush=True)
@@ -310,6 +327,7 @@ def orient_all(skip=()):
 def bake_ao(objs,samples=24,dist=1.2,ground=None):
     """Cycles AO into vertex colours (needs reasonably dense verts)"""
     orient_all()
+    if os.environ.get('NOBAKE'): return # only the shapes, for checks: NOBAKE=directory
     sc=bpy.context.scene; sc.cycles.samples=samples; sc.cycles.use_denoising=False
     if sc.world is None: sc.world=bpy.data.worlds.new('w')
     sc.world.light_settings.distance=dist; sc.render.bake.target='VERTEX_COLORS'; t=time.time(); g=None
@@ -384,7 +402,7 @@ def light(loc,energy,color=(1,.9,.75),size=.5,kind='AREA',rot=(0,0,0),sy=None):
     o=bpy.data.objects.new('L',l); bpy.context.scene.collection.objects.link(o); o.location=loc; o.rotation_euler=rot; return o
 def export(name,objs=None,ao=True):
     orient_all()
-    os.makedirs(MOD,exist_ok=True)
+    MOD=os.environ.get('NOBAKE') or globals()['MOD']; os.makedirs(MOD,exist_ok=True)
     for o in list(bpy.data.objects):
         if o.type=='LIGHT': bpy.data.objects.remove(o)
     # strip shader graphs down to names so the GLB carries no textures
