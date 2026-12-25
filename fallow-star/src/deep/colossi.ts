@@ -49,6 +49,7 @@ export class Road {
   /** which way one looks, going along it */ yaw(s: number, d = 6) { this.p(s - d, _c); this.p(s + d, _d); return Math.atan2(-(_d.x - _c.x), -(_d.z - _c.z)); }
   /** the nearest place on it */ near(q: THREE.Vector3, s0: number, w: number) { let b = s0, e = 1e18; for (let i = -10; i <= 10; i++) { const s = s0 + i / 10 * w, d = this.p(s, _c).distanceToSquared(q); if (d < e) { e = d; b = s; } } return b; }
 }
+/** somebody large turns: gathers way, has a fastest, and stops without a jerk */ export const veer = (o: { vy?: number }, y: number, w: number, dt: number, r: number, max: number) => { o.vy = damp(o.vy || 0, clamp(Math.atan2(sin(w - y), cos(w - y)) * r, -max, max), 5, dt); return y + o.vy * dt; };
 export const turnTo = (y: number, w: number, k: number) => y + Math.atan2(sin(w - y), cos(w - y)) * k;
 export const floorAt = (a: Animal, x: number, z: number, y: number, far = 90) => a.realm.floor(x, y, z, far) ?? y - far * .5;
 /** two feet of somebody very heavy: one stands while the other goes. Feet are kept in the world; the body goes along between them */
