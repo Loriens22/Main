@@ -34,7 +34,7 @@ p.lathe([(0,0),(.072,0),(.076,.012),(.070,.018),(0,.018)],BS,28,'y',c=(0,-.236,.
 B=2.34; BR=.80
 def bal(u,v): # rubber, pulled down to a neck: fat above, and the seam shows
     t=v*pi; r=math.sin(t); z=-math.cos(t); k=max(0,-z); return(BR*r*(1-.34*k**1.6)*(1+.004*math.cos(u*2*pi*2))*math.cos(u*2*pi),BR*r*(1-.34*k**1.6)*math.sin(u*2*pi),B+BR*(z*1.10-.20*k**4))
-p.grid(bal,44,30,'rubber#e8d8b4',closed_u=True,mfn=lambda u,v:'rubber#e8d8b4' if not(.60<v<.67) else 'rubber#c8402e'); p.lathe([(.052,-.02),(.036,.03),(.050,.075),(.095,.12)],'rubber#d8c49c',18,c=(0,0,B-BR*1.30-.08)); p.torus((0,0,B-BR*1.30-.06),.046,.012,'hemp#d8c8a0',18,6)
+p.grid(bal,44,30,'x',closed_u=True,mfn=lambda u,v:C_('ecdcb8','.42') if not(.60<v<.67) else C_('c8402e','.42')); p.lathe([(.052,-.02),(.036,.03),(.050,.075),(.095,.12)],C_('d8c49c','.5'),18,c=(0,0,B-BR*1.30-.08)); p.torus((0,0,B-BR*1.30-.06),.046,.012,'hemp#d8c8a0',18,6)
 for x,y in((-.2,-.17),(.2,-.17),(.2,.17),(-.2,.17)): string(p,[(x,y,.24),(x*.5,y*.5,.56),(0,0,.84)],.006)
 string(p,[(0,0,.84),(.012,0,1.0),(0,.01,B-BR*1.30-.06)],.009); bowknot(p,(0,-.01,.84),.55)
 # ---- six eggs, for somebody who has asked for them every evening for eleven years
@@ -59,7 +59,7 @@ p.tube([(.10,.12,.14),(.26,.30,.19),(.44,.38,.20),(.60,.52,.10),(.80,.56,.04)],.
 p=K('button1'); disc(p,[(0,0),(.50,.0),(.585,.03),(.60,.07),(.57,.115),(.48,.125),(.38,.098),(.20,.092),(0,.092)],C_('e4e8e4','.12'),2,.12,None); [p.tube([(-.12,o,.07),(-.05,o*1.1,.125),(.05,o*1.1,.125),(.12,o,.07)],.015,'hemp#f0ece0',6,smoothn=3) for o in(-.03,.0,.03)]; [p.torus((0,0,z),r,.006,C_(h,'.1'),44,5) for r,z,h in((.44,.114,'c0d8d0'),(.40,.103,'e0c8d8'),(.30,.096,'d8e4c0'))]; p.tube([(.12,.03,.09),(.2,.14,.13),(.34,.16,.16),(.46,.30,.13),(.52,.46,.04),(.66,.52,.015)],.012,'hemp#f0ece0',5,smoothn=4)
 p=K('button2')
 def cov(u,v): a=u*2*pi; t=v*pi/2; r=.55*math.sin(t); z=.02+.22*math.cos(t)**.8; k=.010*math.sin(a*16)*ss(.55,1.,np.array([v]))[0]; return(r*(1+k*1.6)*math.cos(a),r*(1+k*1.6)*math.sin(a),z+k*.5)
-p.grid(cov,72,18,'plaid#c84a3a',closed_u=True,flip=True,uvfn=lambda u,v:(.5+.5*v*math.cos(u*2*pi),.5+.5*v*math.sin(u*2*pi))); p.lathe([(0,.0),(.44,.0),(.53,.012),(.555,.035),(.545,.06)],ST,48); p.torus((0,0,-.06),.075,.018,ST,18,7,'x')
+p.grid(cov,72,18,'plaid#c84a3a',closed_u=True,flip=True,uvfn=lambda u,v:(.5+.5*v*math.cos(u*2*pi),.5+.5*v*math.sin(u*2*pi))); p.lathe([(0,.0),(.44,.0),(.535,.006),(.572,.022),(.570,.040),(.545,.046)],ST,48); p.torus((0,0,-.06),.075,.018,ST,18,7,'x')
 # ================================================================ a handkerchief, before and after
 p=K('crease')
 def crmp(u,v): t=(v-.5)*pi; a=u*2*pi; d=(math.cos(t)*math.cos(a),math.cos(t)*math.sin(a),math.sin(t)); r=.62+.17*(abs(nzz(d[0],d[1],d[2],2.1,3))*2-.6)+.085*(abs(nzz(d[0],d[1],d[2],5.2,9))*2-.6); return(d[0]*r*1.12,d[1]*r,.52+d[2]*r*.86)
@@ -73,7 +73,7 @@ p.grid(lambda u,v:(.26+(u-.5)*.30,-.26+(v-.5)*.30,.1715),4,4,'DECAL_T~',uvfn=lam
 # ================================================================ thread
 p=K('reel'); p.lathe([(0,0),(.36,0),(.38,.03),(.36,.07),(.24,.11),(.17,.15),(.17,.89),(.24,.93),(.36,.97),(.38,1.01),(.36,1.04),(.07,1.04),(.07,.98),(0,.98)],WDL,40)
 def wnd(u,v): z=.16+.72*v; r=.285+.012*math.sin(v*pi*46)+.028*math.sin(v*pi)+.010*nzz(math.cos(u*6.28),math.sin(u*6.28),v*3,2.2); return(r*math.cos(u*2*pi),r*math.sin(u*2*pi),z)
-p.grid(wnd,56,150,'hemp#c23a30',closed_u=True); p.tube([(.29,.05,.80),(.36,-.10,.66),(.42,-.22,.40),(.40,-.30,.10),(.55,-.42,.012),(.80,-.40,.012),(.92,-.22,.012)],.013,'hemp#c23a30',6,smoothn=4); p.lathe([(.235,1.041),(.08,1.041)],C_('f0e4c0','.8'),30); lay(p,lambda x,y:(x,y,1.042),(0,.155),.24,.06,'No.7~',.002)
+p.grid(wnd,56,150,'hemp#c23a30',closed_u=True); p.tube([(.29,.05,.80),(.36,-.10,.66),(.42,-.22,.40),(.40,-.30,.10),(.55,-.42,.012),(.80,-.40,.012),(.92,-.22,.012)],.013,'hemp#c23a30',6,smoothn=4); p.lathe([(.245,1.034),(.240,1.044),(0,1.044)],C_('f0e4c0','.8'),30); lay(p,lambda x,y:(x,y,1.046),(0,.08),.30,.09,'No.7~',.002)
 # ---- a darning needle
 p=K('needle'); [p.lathe([(0,0),(.010,.05),(.030,.50),(.040,1.2),(.040,1.62),(.030,1.70)],ST,16) , p.torus((0,0,1.80),.055,.022,ST,26,8,'y')]; p.grid(lambda u,v:tuple(V((0,0,1.80))+V((.055*math.cos(u*2*pi),(v-.5)*.03,.115*math.sin(u*2*pi)))),24,2,ST,closed_u=True); p.tube([(0,.02,1.80),(.10,-.02,1.70),(.18,.04,1.35),(.10,.08,.95),(.24,.02,.60),(.30,.06,.20),(.52,.02,.03)],.016,'hemp#c23a30',6,smoothn=4); p.tube([(0,-.02,1.80),(-.10,-.05,1.66),(-.12,-.06,1.40)],.016,'hemp#c23a30',6,smoothn=3)
 # ================================================================ a wireless: walnut, a lit dial, cloth over the speaker, and somebody has mended the handle
@@ -104,7 +104,7 @@ def capf(u,v): a=u*2*pi; r=.40*(1-v)**.85+.02; bx=.10*v+.62*v*v; bz=.05+.86*math
 p.grid(capf,54,46,'ticking#b8c4d8',closed_u=True); p.torus((0,0,.055),.405,.055,'knit#e8e4d8',48,10); q=capf(0,.98); [ball(p,(q[0]+.10*math.cos(i*2.4)*((i*7%10)/10),q[1]+.10*math.sin(i*2.4)*((i*7%10)/10),max(.09,q[2]-.02+.06*math.sin(i*1.7))),.062,'felt#c23a30',7) for i in range(16)]
 p=K('airing1')
 def hw(x,y,z): d=rc(x,y,z,(0,0,.34),(0,0,.78),.34,.31); d=np.maximum(d,np.abs(y)-.13-.02*np.cos(x*6)); d=smin(d,rc(x,y,z,(0,0,1.02),(0,0,1.22),.105,.095),.10); return d
-flesh(p,hw,(-.45,-.25,-.06),(.45,.25,1.24),.022,'knit#3f6a8a',9000); p.lathe([(.095,1.20),(.125,1.24),(.120,1.30),(.085,1.31),(.080,1.36),(.095,1.38),(.090,1.44),(0,1.45)],'rubber#8a2a20',26); p.lathe([(0,0),(.05,0),(.05,.02),(0,.02)],BS,14,c=(0,0,1.45)); p.torus((0,0,1.06),.125,.028,'knit#e8d8b0',28,8); bowknot(p,(0,-.135,1.05),1.5,'knit#e8d8b0'); front(p,(0,-.158,.56),.30,.26,'A.P.'); 
+flesh(p,hw,(-.45,-.25,-.06),(.45,.25,1.24),.022,'knit#3f6a8a',9000); p.lathe([(.095,1.20),(.125,1.24),(.120,1.30),(.085,1.31),(.080,1.36),(.095,1.38),(.090,1.44),(0,1.45)],C_('8a2a20','.5'),26); p.lathe([(0,0),(.05,0),(.05,.02),(0,.02)],BS,14,c=(0,0,1.45)); p.torus((0,0,1.06),.125,.028,'knit#e8d8b0',28,8); bowknot(p,(0,-.135,1.05),1.5,'knit#e8d8b0'); front(p,(0,-.158,.56),.30,.26,'A.P.'); 
 p=K('airing2')
 for i in range(3): z=.05+.062*i; p.grid(lambda u,v,z=z,i=i:((u-.5)*(1.14-.02*i)+.006*math.sin(v*17+i),(v-.5)*(1.02-.02*i)+.006*math.sin(u*13+i),z+.028+.006*math.sin(u*9+v*7+i)),20,20,'ticking#d8c0c0'); p.grid(lambda u,v,z=z,i=i:(lambda a:((.57-.01*i)*(abs(math.cos(a))**.25)*(1 if math.cos(a)>0 else -1)+.022*math.sin(v*pi)*math.cos(a),(.51-.01*i)*(abs(math.sin(a))**.25)*(1 if math.sin(a)>0 else -1)+.022*math.sin(v*pi)*math.sin(a),z-.030+.060*v))(u*2*pi),80,6,'ticking#d8c0c0',closed_u=True)
 for s in(-1,1): f=lambda u,v,s=s:(s*(.03+.21*u+.02*v),.50-.34*v-.05*u,.222+.030*math.sin(u*pi)*(1-v)); p.grid(f,8,10,'ticking#e4d0d0',flip=s<0); p.tube([f(0,k/8) for k in range(9)]+[f(1,1-k/8) for k in range(9)],.010,C_('a04a50','.7'),5)

@@ -26,13 +26,13 @@ def fw(q):
             if e.any(): o[f'film{a}_R_{d:02d}']=e
     return o
 b.sheet('film',P,.010,fw,1.,np.stack(np.broadcast_arrays(u,v),-1))
-P2=P+np.stack([.05*np.sin(v*17)*np.ones_like(u),-.35*u,-.16-.12*np.sin(u*5+v*11)],-1); b.sheet('film',P2,.010,fw,.7,np.stack(np.broadcast_arrays(u,v),-1))
+P2=P+np.stack(np.broadcast_arrays(.05*np.sin(v*17),-.35*u,-.16-.12*np.sin(u*5+v*11)),-1); b.sheet('film',P2,.010,fw,.7,np.stack(np.broadcast_arrays(u,v),-1))
 mirror_bones(b); b.mirror(n0); b.tube('wire',np.array(TW),r0*.93,9,'root',.9)
 # the paper cape, folded over both shoulders with print on it
 U=np.linspace(-1,1,61)[None]; Vv=np.linspace(-1,1,31)[:,None]; xs=3.35*U; crest=-np.abs(xs)*.455-.02; fold=np.abs(Vv); yy=crest-1.62*fold*(1+.02*np.sin(U*19))-.0*fold; zz=(.135+.10*np.sin(np.clip(fold*2.2,0,1)*pi*.5)+.05*np.sin(U*7+2)*fold)*np.sign(Vv+1e-9)*np.minimum(1,fold*14)+.02*np.sin(U*31)*fold; CP=np.stack([xs*np.ones_like(Vv),yy,zz],-1)
 def cw(q): a=np.abs(q[:,0]); o=wx(np.stack([a,q[:,1],q[:,2]],1)); r=q[:,0]>=0; z={'root':o.pop('root')}; [z.update({k:c*r,b.other(k):c*~r}) for k,c in o.items()]; return z
 b.sheet('cape',CP,.016,cw,1.5,np.stack(np.broadcast_arrays((U+1)/2,(Vv+1)/2),-1))
-S_=[A(0,-.10,-.16),A(.10,-.55,-.5),A(.03,-1.0,-.82)]; b.chain('tag',[tuple(p) for p in S_]+[(.0,-1.9,-1.35)],'root'); b.tube('string',path(S_,20),.018,5,b.along('tag'),.5); g=np.linspace(0,1,14)[:,None]; q=np.linspace(-1,1,9)[None]; TG=np.stack([.34*q*np.minimum(1,.35+g*3),-1.0-.95*g,-.82-.55*g+.03*np.sin(q*2+g*3)],-1); b.sheet('tag',TG,.018,'tag_02',1.6,np.stack(np.broadcast_arrays((q+1)/2,g),-1))
+S_=[A(0,-.10,-.16),A(.10,-.55,-.5),A(.03,-1.0,-.82)]; b.chain('tag',[tuple(p) for p in S_]+[(.0,-1.9,-1.35)],'root'); b.tube('string',path(S_,20),.018,5,b.along('tag'),.5); g=np.linspace(0,1,14)[:,None]; q=np.linspace(-1,1,9)[None]; TG=np.stack(np.broadcast_arrays(.34*q*np.minimum(1,.35+g*3),-1.0-.95*g,-.82-.55*g+.03*np.sin(q*2+g*3)),-1); b.sheet('tag',TG,.018,'tag_02',1.6,np.stack(np.broadcast_arrays((q+1)/2,g),-1))
 def text(L,W_,H_,fs):
     I=Image.new('L',(W_,H_)); d=ImageDraw.Draw(I); ft=ImageFont.load_default(size=fs); n=len(L)
     for i,t in enumerate(L): q=d.textbbox((0,0),t,font=ft); d.text(((W_-q[2]+q[0])/2-q[0],(i+.5)*H_/n-(q[3]+q[1])/2),t,255,font=ft)
