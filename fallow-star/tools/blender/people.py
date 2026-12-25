@@ -48,16 +48,17 @@ PEOPLE=dict(
  ada=dict(h=dict(fem=1.,wide=.96,jaw=.86,nose=.90,brow=.62,lips=1.05,eye=1.06,neck=.93),c=dict(skin='d8a283',lip='ae6a5c',eye='5a6a3a',hair='8a5a34',style='tail'),b=dict(top='8a4a3a',bot='4a5a70',boot='5a4030',sex='f',plaid=True),s=.97),
  joss=dict(h=dict(wide=1.05,jaw=1.08,nose=1.18,brow=1.1,lips=.85,age=.9,fat=.7,neck=1.06),c=dict(skin='cf9a78',lip='a06052',eye='4a3322',hair='6a5a4c',style='short',stub=.85),beard=.0050,b=dict(top='5a7060',bot='4f5b6c',boot='4a3626',plaid=True,belly=.035,build=1.05),hat='7a6a4a',s=1.02),
  pell=dict(h=dict(fem=.45,wide=1.0,jaw=.94,nose=1.08,nlen=1.04,brow=.85,cheek=1.1,lips=.95,age=.8,fat=.25,neck=.97),c=dict(skin='b98362',lip='98605a',eye='3a5a5a',hair='8d857b',style='tail'),b=dict(top='7a2f2a',bot='46546a',boot='6a4a30',acc='d8b060',belly=.012),s=1.0),
+ aldous=dict(h=dict(wide=1.0,jaw=.97,nose=1.22,nlen=1.10,brow=1.05,lips=.85,age=1.,cheek=1.22,fat=.30,neck=.98),c=dict(skin='e0b49c',lip='b4736a',eye='5b7d98',hair='d8d2c6',style='short',stub=.92),beard=.0078,b=dict(top='e6e8e6',bot='e6e8e6',boot='@b8483c',acc='4a6078',belly=.018),fab='ticking',s=1.01),
  brandt=dict(h=dict(fem=1.,wide=.985,jaw=.92,nose=1.02,brow=.75,lips=.95,age=.7,neck=.95),c=dict(skin='a8704e',lip='85483c',eye='2a1a10',hair='5a524c',style='bun'),glasses=True,b=dict(top='6a6a62',bot='3a3d42',boot='2a2622',sex='f',coat='d9d4c6'),s=.99))
 def person(w):
     import figure as G; t0=time.time(); c=PEOPLE[w]; b=dict(c['b']); G.OUT.clear(); H=G.Head(**c['h'],beard=c.get('beard',0),crop=.0016 if c['c']['style']=='buzz' else 0); fem=c['h'].get('fem',0)>0; top,bot,boot=b.pop('top'),b.pop('bot'),b.pop('boot'); acc=b.pop('acc','c08a3a'); plaid=b.pop('plaid',False); coat=b.pop('coat',None); over=b.pop('over',False)
-    B=G.Body(over=over,coat=bool(coat),seed=sum(map(ord,w))%50,**b); tm=('plaid#' if plaid else 'cloth#')+top
-    P=Part('torso_trim'); G.trim(P,B,top,acc,over,plaid,coat,fem,tm); L=Part('torso_lace'); [G.laces(L,s) for s in(-1,1)]; ps=[(P,vw(w_torso)),(L,vw(lambda co:(15 if co.x>0 else 12,16 if co.x>0 else 13,1-ss(.085,.150,co.z))))]
+    B=G.Body(over=over,coat=bool(coat),seed=sum(map(ord,w))%50,**b); tm=(c.get('fab') or ('plaid' if plaid else 'cloth'))+'#'+top
+    P=Part('torso_trim'); G.trim(P,B,top,acc,over,plaid,coat,fem,tm); L=Part('torso_lace'); [G.laces(L,s) for s in(-1,1) if boot[0]!='@']; ps=[(P,vw(w_torso)),(L,vw(lambda co:(15 if co.x>0 else 12,16 if co.x>0 else 13,1-ss(.085,.150,co.z))))][:1 if boot[0]=='@' else 2]
     if c.get('glasses'): E=Part('HEAD_specs'); G.glasses(E,H); ps.append((E,vw(w_head)))
     parts=[(p.build(50),f) for p,f in ps]; orient_all()
     G.head(H,**c['c']); G.hair(H,c['c']['style'],c['c']['hair'],sum(map(ord,w)),bool(c.get('hat')))
     if c.get('hat'): G.hat(c['hat'])
-    G.garment(B,top,bot,acc,over,plaid,coat); G.boots(boot); G.hands(c['c']['skin'],fem); G.finish(w,c['s'],parts); print('BUILT',w,round(time.time()-t0,1),flush=True)
+    G.garment(B,top,bot,acc,over,plaid,coat,c.get('fab')); G.boots(boot); G.hands(c['c']['skin'],fem); G.finish(w,c['s'],parts); print('BUILT',w,round(time.time()-t0,1),flush=True)
 def sock():
     """grey wool socks, for the minute between boots and pressure suit"""
     L=Part('leg'); M_='cloth#8d8a84'; R_='cloth#6f6c68'

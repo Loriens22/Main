@@ -10,6 +10,7 @@ import { giants } from './colossi';
 import './colossi_jupiter';
 import { JUPITER_WORLD } from './jobs_jupiter';
 import { buildJupiter, flowJupiter, spotJupiter, tickJupiter, weatherJupiter, DOCK, RAIL, type JupiterState } from './land_jupiter';
+import { gaveJupiter, heardJupiter, layJupiter, struckJupiter } from './stage_jupiter';
 import { AIRER, BASKET, COLONY, COPPER, HALF, IRON, MANGLE, PROPS, lineAt, weather } from './realm_jupiter';
 /** Loose buttons drift where the wind drops them: round the line, over the airer, in the lee of the towers, along the deck */
 function loose(d: Dive, r: () => number) { const k = r(), q = () => r() - .5; if (k < .46) { const s = r() * (PROPS.length - 1), p = lineAt(s); return new THREE.Vector3(p[0] + q() * 60, p[1] - 30 - r() * 420, p[2] + (r() < .5 ? -1 : 1) * (24 + r() * 150)); } const P = k < .56 ? AIRER : k < .66 ? BASKET : k < .76 ? [(RAIL.x0 + RAIL.x1) / 2, RAIL.y - 40, RAIL.z] : k < .84 ? COLONY : k < .93 ? [IRON.x0 + r() * (IRON.x1 - IRON.x0), IRON.y + 90, IRON.z] : [COPPER.x, COPPER.y + 520, COPPER.z]; void d; return new THREE.Vector3(P[0] + q() * 620, P[1] + q() * 150, P[2] + q() * 620); }
@@ -28,5 +29,5 @@ function chart(d: Dive, g: CanvasRenderingContext2D, X: (x: number) => number, Z
   if (see(0, IRON.z)) { g.setLineDash([9, 7]); g.strokeStyle = ink(.5); g.beginPath(); g.moveTo(X(IRON.x0), Z(IRON.z)); g.lineTo(X(IRON.x1), Z(IRON.z)); g.stroke(); g.setLineDash([]); }
 }
 export const jupiter: Setting = {
-  world: JUPITER_WORLD, species: [...JUPITER, ...JUPITER_OWN], herds: JUPITER_HERDS, giants: d => { giants(d); settle(d); }, dock: { p: DOCK, yaw: -Math.PI / 2 }, build: buildJupiter, tick: tickJupiter, tide: weatherJupiter, flow: flowJupiter, wind: d => { const S = d.set.state as JupiterState; return .25 + .3 * S.wx.dark + .45 * S.wx.rain; }, dust: 0xf0eadc, lampCol: 0xfff2dc, sonCol: [.72, .86, 1.0], top: -40, open: true, crushWord: 'Pressed flat', topName: 'the gangway, under a quilt', lossWord: 'SWIFT came back in a paper bag. What you were carrying did not.', pick: () => null, chart, loose, live: spotJupiter,
+  world: JUPITER_WORLD, species: [...JUPITER, ...JUPITER_OWN], herds: JUPITER_HERDS, giants: d => { giants(d); settle(d); }, dock: { p: DOCK, yaw: -Math.PI / 2 }, build: buildJupiter, tick: tickJupiter, tide: weatherJupiter, flow: flowJupiter, wind: d => { const S = d.set.state as JupiterState; return .25 + .3 * S.wx.dark + .45 * S.wx.rain; }, dust: 0xf0eadc, lampCol: 0xfff2dc, sonCol: [.72, .86, 1.0], top: -40, open: true, crushWord: 'Pressed flat', topName: 'the gangway, under a quilt', lossWord: 'SWIFT came back in a paper bag. What you were carrying did not.', pick: () => null, chart, loose, live: spotJupiter, stepBegun: layJupiter, gave: gaveJupiter, on: heardJupiter, rock: struckJupiter,
 };

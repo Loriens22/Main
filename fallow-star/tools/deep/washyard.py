@@ -68,6 +68,14 @@ for a in(0,pi): # handles you could moor a ship to
 p.lathe([(352,-60),(392,-66),(396,-96),(372,-104),(340,-98),(336,-64)],CI,96,cap=False)
 for i in range(3): a=2*pi*i/3+.9; p.tube([(376*math.cos(a),376*math.sin(a),-84),(410*math.cos(a),410*math.sin(a),-220),(392*math.cos(a),392*math.sin(a),-420),(450*math.cos(a),450*math.sin(a),-640)],26,CI,14,smoothn=5)
 for i in range(44): a=2*pi*i/44+R(-.05,.05); r=R(60,240); p.box((r*math.cos(a),r*math.sin(a),R(-420,-380)),(R(30,80),R(20,40),R(16,34)),'EMIT_ff5a18_3' if i%3 else CI,4,1,rot=(R(-.4,.4),R(-.4,.4),R(0,3)))
+# a brass fender between two of the legs, with a plate on it, for whatever is to be kept warm
+FA0,FA1=1.22,2.67; fz=lambda a,r,z:(r*math.cos(a),r*math.sin(a),z)
+for z,fl_ in((-478,False),(-486,True)): p.grid(lambda u,v:fz(FA0+(FA1-FA0)*u,296+94*v*(1-.16*math.sin(u*pi)),z),64,8,CI,flip=not fl_,tile=20)
+for r0 in(296,): p.grid(lambda u,v:fz(FA0+(FA1-FA0)*u,r0,-478-8*v),64,1,CI,flip=True,tile=20)
+p.grid(lambda u,v:fz(FA0+(FA1-FA0)*u,296+94*(1-.16*math.sin(u*pi)),-478-8*v),64,1,CI,tile=20)
+for z,q in((-448,3.6),(-478,4.6)): p.tube([fz(FA0+(FA1-FA0)*i/40,300+94*(1-.16*math.sin(i/40*pi)),z) for i in range(41)],q,BR,14)
+for i in range(13): a=FA0+(FA1-FA0)*(i+.5)/13; r=300+94*(1-.16*math.sin((i+.5)/13*pi)); p.lathe([(0,-478),(3.4,-477),(2.2,-470),(3.6,-463),(2.2,-456),(3.4,-450),(0,-444)],BR,16,c=fz(a,r,0),cap=False)
+for a in(FA0,FA1): p.lathe([(0,-490),(9,-489),(10,-478),(6,-470),(7,-452),(10.5,-442),(9,-430),(0,-424)],BR,28,c=fz(a,396,0),cap=False)
 L('posser'); p=P('POSSER') # the dolly: stirs, unattended
 p.lathe([(0,430),(9,428),(12,420),(10.5,400),(10,60),(13,40),(20,22),(24,10)],PW,28,cap=False); p.tube([(-74,0,392),(74,0,392)],8.5,PW,16); [p.lathe([(0,6),(9,4),(9.5,-4),(0,-6)],PW,16,'x',(s*76,0,392),cap=False) for s in(-1,1)]
 p.lathe([(24,12),(44,2),(72,-24),(84,-58),(86,-70),(80,-70),(68,-30),(40,-6),(20,0)],CO,48,cap=False); [p.cyl((58*math.cos(a),58*math.sin(a),-15),9,14,'PLAIN_20120a_.8_0',16,rot=(.75*math.sin(a),-.75*math.cos(a),0)) for a in [2*pi*i/7 for i in range(7)]]

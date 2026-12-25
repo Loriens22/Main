@@ -97,12 +97,13 @@ def tail_w(v): W=wh(v); m=(v[:,2]<1.56)&(v[:,1]<-.115); k=ss(1.36,1.56,v[:,2]); 
 def beard_w(H,v):
     h=v-np.array((0,Y0,Z0)); a=np.abs(h[:,0]); y,z=h[:,1],h[:,2]; jaw=ss(.052,.034,z)*ss(-.036,-.004,z+np.minimum(y-.055,0)*.35)*ss(-.004,.034,y)*ss(.066,.050,a); return wh(v,jaw)
 # ---------- garment ----------
-def garment(B,top,bot,acc,over,plaid,coat):
+TILE['ticking']=.23
+def garment(B,top,bot,acc,over,plaid,coat,fab=None):
     v,t=march(B.field,(-.345,-.235,.095),(.345,.245,1.51),.0032); v,t=components(v,t,2 if coat else 1); o=to_mesh('torso',v,t,19000 if coat else 14500,B.field,[((0,0,1.4055),(0,0,1))] if over else ()); me=o.data; c=co(me); T=faces(me); W,arm=human.weights(B,c); x,y,z=c.T; fc=c[T].mean(1); fa=arm[T].sum(1)>1; X,Y,Z=fc.T; A=np.abs(X); leg=(Z<.84)&~fa; cm=np.zeros(len(T),bool)
     if coat: d=B.coatd(x,y,z); cv=np.abs(d)<.0016; cm=cv[T].sum(1)>1; lo=cv&(z<.96)&~arm; W[lo]=np.stack([0*z,np.where(x>0,14,11),ss(1.0,.62,z)*.42],1)[lo]
     TA,LA=.052,.066; uv=np.zeros((len(T),3,2)); a=np.abs(x); A0,B0,C0=human.AR; cx=np.interp(z,[.895,1.145,1.415],[.262,.232,.178]); cy=np.interp(z,[.895,1.145,1.415],[.005,-.035,-.02]); ua=np.arctan2((a-cx),(y-cy)); ub=np.arctan2(x,y+.01); lx=np.interp(z,[.09,.5,.92],[.105,.10,.09]); ul=np.arctan2(a-lx,y)
     for m,an,r_ in((~fa&~leg,ub,.150),(fa,ua,TA),(leg,ul,LA)): uv[m,:,0]=wrap(an[T[m]])*r_
-    uv[:,:,1]=z[T]; tm=('plaid#' if plaid else 'cloth#')+top; mats=[tm,('denim#' if plaid else 'cloth#')+bot,'cloth#'+acc]; idx=np.zeros(len(T),int)
+    uv[:,:,1]=z[T]; tm=(fab or ('plaid' if plaid else 'cloth'))+'#'+top; mats=[tm,(fab or ('denim' if plaid else 'cloth'))+'#'+bot,'cloth#'+acc]; idx=np.zeros(len(T),int)
     if not over: idx[(Z<.985)&~fa]=1
     if coat: idx[(Z<.985)&~fa]=1; mats.append('cloth#'+coat); idx[cm]=3
     if over: idx[Z>1.4055]=2
@@ -126,7 +127,10 @@ def trim(P,B,top,acc,over,plaid,coat,fem,tm):
     elif not coat or 1:
         P.grid(lambda u,v:((u-.5)*.032,float(np.interp(v,np.linspace(0,1,26),fy))+.0022*math.sin(u*pi)**.3,zs[0]+(zs[-1]-zs[0])*v),6,30,tm,flip=True)
         for z_ in np.arange(1.03,1.43,.074): P.cyl((0,float(np.interp(z_,zs,fy))+.0034,z_),.0055,.0022,'PLAIN_d8cfbd_.35_0',12,'y')
-    if not over: # belt with loops and buckle
+    if tm.startswith('ticking'): # night things: a cord, tied in a bow a long time ago
+        fy_=lambda x,z:front(B,x,z)+.004
+        for s in(-1,1): P.tube([(0,fy_(0,.982)+.003,.982),(s*.012,fy_(s*.012,.988)+.008,.990),(s*.026,fy_(s*.026,.984)+.008,.982),(s*.018,fy_(s*.018,.972)+.007,.970),(0,fy_(0,.980)+.004,.980)],.0022,'hemp#efe8d8',6,smoothn=4); P.tube([(0,fy_(0,.980)+.003,.980),(s*.010,fy_(s*.010,.962)+.005,.962),(s*.017,fy_(s*.017,.930)+.004,.930),(s*.015,fy_(s*.015,.892)+.004,.890)],.0020,'hemp#efe8d8',6,smoothn=4)
+    elif not over: # belt with loops and buckle
         ring=[]; 
         for i in range(44):
             a=i/44*2*pi; c_,s_=math.cos(a),math.sin(a); rr=np.linspace(.07,.24,160); d=np.minimum(B.torso((rr*c_).astype(F),(rr*s_-.006).astype(F),np.full(160,.985,F)),1); k=np.nonzero(d>0)[0][0]; ring.append((rr[k]+.0035)); 
@@ -136,7 +140,7 @@ def trim(P,B,top,acc,over,plaid,coat,fem,tm):
 def boots(col,W=None):
     f=human.boot; v,t=march(f,(.03,-.10,-.003),(.18,.18,.18),.0026)
     for s in(-1,1):
-        o=to_mesh('leg',v*np.array((s,1,1)),t[:,::s],2300,lambda x,y,z:f(x*s,y,z),[((0,0,.0235),(0,0,1))]); c=co(o.data); T=faces(o.data); fc=c[T].mean(1); uv=np.stack([c[:,1][T],c[:,2][T]],2)/.35; dress(o,[f'boot#{col}','rubber'],(fc[:,2]<.0235).astype(int),uv); z,y=c[:,2],c[:,1]; W=np.stack([0*z+(15 if s>0 else 12),0*z+(16 if s>0 else 13),1-ss(.085,.150,z),0*z+1],1); reg('torso',o,W)
+        o=to_mesh('leg',v*np.array((s,1,1)),t[:,::s],2300,lambda x,y,z:f(x*s,y,z),[((0,0,.0235),(0,0,1))]); c=co(o.data); T=faces(o.data); fc=c[T].mean(1); uv=np.stack([c[:,1][T],c[:,2][T]],2)/.35; dress(o,[f'knit#{col[1:]}']*2 if col[0]=='@' else [f'boot#{col}','rubber'],(fc[:,2]<.0235).astype(int),uv); z,y=c[:,2],c[:,1]; W=np.stack([0*z+(15 if s>0 else 12),0*z+(16 if s>0 else 13),1-ss(.085,.150,z),0*z+1],1); reg('torso',o,W)
 def laces(P,s):
     for i in range(5):
         z0=.152-.018*i; y0=.030+.0165*i+(.004 if i>1 else 0)
