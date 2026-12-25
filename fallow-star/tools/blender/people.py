@@ -55,7 +55,8 @@ def person(w):
     B=G.Body(over=over,coat=bool(coat),seed=sum(map(ord,w))%50,**b); tm=(c.get('fab') or ('plaid' if plaid else 'cloth'))+'#'+top
     P=Part('torso_trim'); G.trim(P,B,top,acc,over,plaid,coat,fem,tm); L=Part('torso_lace'); [G.laces(L,s) for s in(-1,1) if boot[0]!='@']; ps=[(P,vw(w_torso)),(L,vw(lambda co:(15 if co.x>0 else 12,16 if co.x>0 else 13,1-ss(.085,.150,co.z))))][:1 if boot[0]=='@' else 2]
     if c.get('glasses'): E=Part('HEAD_specs'); G.glasses(E,H); ps.append((E,vw(w_head)))
-    parts=[(p.build(50),f) for p,f in ps]; orient_all()
+    if over: Q=Part('torso_badge'); G.badges(Q,B,acc); ps.append((Q,G.sleeve(B)))
+    parts=[(p.build(50),f) for p,f in ps]; orient_all(); [G.outward(o) for o,_ in parts if o.name.startswith('torso_badge')]
     G.head(H,**c['c']); G.hair(H,c['c']['style'],c['c']['hair'],sum(map(ord,w)),bool(c.get('hat')))
     if c.get('hat'): G.hat(c['hat'])
     G.garment(B,top,bot,acc,over,plaid,coat,c.get('fab')); G.boots(boot); G.hands(c['c']['skin'],fem); G.finish(w,c['s'],parts); print('BUILT',w,round(time.time()-t0,1),flush=True)

@@ -46,7 +46,7 @@ export const skins = () => { let on = 0, n = 0; for (const p of plates.values())
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 export interface MatOpt { bake?: 'ao' | 'vert' | 'lm' | 'none'; lm?: string; group?: { value: number }; side?: THREE.Side; wind?: number; leaf?: boolean; glass?: number; probe?: Probe; /** radius of a cable or rod: it is never drawn thinner than about a pixel, so it cannot break into dots */ wire?: number; }
 /** room light for things that move: colour of the lamps around them and which way is up. One per person, one per set of doors. */
-export class Probe { static n = 0; key = ++Probe.n; v = { value: new THREE.Vector3() }; up = { value: new THREE.Vector3(0, 1, 0) }; /** the inside of a box: what it reflects goes dark with the light in it */ shut = false; constructor(r = 0, g = r, b = r) { this.v.value.set(r, g, b); } }
+export class Probe { static n = 0; key = ++Probe.n; v = { value: new THREE.Vector3() }; up = { value: new THREE.Vector3(0, 1, 0) }; /** 1 in the open, 0 within walls that the lamps outside do not shine through */ out = { value: 1 }; /** the inside of a box: what it reflects goes dark with the light in it */ shut = false; constructor(r = 0, g = r, b = r) { this.v.value.set(r, g, b); } }
 const NOTEX = /^(EMIT|GLASS|PLAIN|SCR|CARD|DECAL)/;
 /* ---- living faces: aFw is painted in Blender (upper lids above the nose, jaw and lower lip below). uFace = blink, jaw, gaze x, gaze y ---- */
 const FACE_VP = `attribute float aFw;uniform vec4 uFace;uniform vec3 uEye;varying vec2 vEy;`;
@@ -69,12 +69,13 @@ export const hooks = { screen: null as null | ((n: string) => THREE.Texture | nu
 export const FOG_PARS = /*glsl*/`uniform vec3 uFogCol,uFogSun,uSunDir,uOrg;uniform vec4 uFog;uniform float uMist,uIn;varying vec3 vWPos;
 vec3 applyFog(vec3 c,vec3 wp){vec3 d=wp-cameraPosition;float L=length(d);d/=max(L,1e-3);float hf=uFog.y;float y0=cameraPosition.y+uOrg.y-uFog.z;float k=hf*d.y*L;float I=abs(k)>1e-3?(1.-exp(-k))/k:1.;float a=1.-exp(-uFog.x*mix(1.,.42,smoothstep(3000.,26000.,cameraPosition.y+uOrg.y))*L*exp(-hf*max(y0,0.))*I);a=min(a,uFog.w);a=1.-(1.-a)*exp(-uMist*L);float s=pow(max(dot(d,uSunDir),0.),6.);return mix(c,mix(uFogCol,uFogSun,s*.75),a);}`;
 const INDOOR = THREE.ShaderChunk.lights_fragment_begin.replace('for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ )', 'for ( int i = 3; i < NUM_POINT_LIGHTS; i ++ )');
+/* the same for whoever walks in and out of them: Probe.out says which */ const EITHER = THREE.ShaderChunk.lights_fragment_begin.replace('getPointLightInfo( pointLight, geometryPosition, directLight );', 'getPointLightInfo( pointLight, geometryPosition, directLight ); if ( UNROLLED_LOOP_INDEX < 3 ) directLight.color *= uOut;'); if (!EITHER.includes('uOut') || !INDOOR.includes('i = 3')) console.warn('lamp loop changed');
 export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.Color | null; frag?: string; fragPars?: string; vert?: string; vertPars?: string; uniforms?: any; dust?: boolean } = {}) {
   if (o.wire) o = { ...o, vertPars: (o.vertPars || '') + 'uniform float uPx;', vert: (o.vert || '') + `{float wz=-(modelViewMatrix*vec4(transformed,1.)).z*uPx/projectionMatrix[1][1]*.62;transformed+=normalize(objectNormal)*clamp(wz-${o.wire.toFixed(4)},0.,${(o.wire * 3).toFixed(4)});}` };
   const indoor = (o as any).indoor ? 'in' : ''; m.fog = false; const key = [indoor, (o.bake || '') + (o.lm === 'houseext' ? 'x' : ''), o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : '', o.leaf ? 'lf' : '', o.glass || '', (o as any).live || '', o.probe ? o.probe.shut ? 'ps' : 'pb' : '', o.wire || ''].join('|');
-  m.customProgramCacheKey = () => key;
+  m.customProgramCacheKey = () => key; m.userData.within = indoor ? 'in' : o.probe ? 'probe' : '';
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: G.uTime, uPx: G.uPx, uWind: G.uWind, uFogCol: G.uFogCol, uFogSun: G.uFogSun, uFog: G.uFog, uMist: G.uMist, uIn: G.uIn, uSunDir: G.uSunDir, uSunCol: G.uSunCol, uDay: G.uDay, uDust: G.uDust, uCurve: G.uCurve, uOrg: G.uOrg, uTint: { value: o.tint || new THREE.Color(1, 1, 1) }, uGrp: o.group || { value: 1 }, ...(o.probe ? { uProbe: o.probe.v, uProbeUp: o.probe.up } : {}), ...(o.uniforms || {}) });
+    Object.assign(s.uniforms, { uTime: G.uTime, uPx: G.uPx, uWind: G.uWind, uFogCol: G.uFogCol, uFogSun: G.uFogSun, uFog: G.uFog, uMist: G.uMist, uIn: G.uIn, uSunDir: G.uSunDir, uSunCol: G.uSunCol, uDay: G.uDay, uDust: G.uDust, uCurve: G.uCurve, uOrg: G.uOrg, uTint: { value: o.tint || new THREE.Color(1, 1, 1) }, uGrp: o.group || { value: 1 }, ...(o.probe ? { uProbe: o.probe.v, uProbeUp: o.probe.up, uOut: o.probe.out } : {}), ...(o.uniforms || {}) });
     const bk = o.bake || 'none'; if (bk === 'lm') { s.uniforms.lmDay = { value: tex(`lm/${o.lm}_day.webp`, false, false) }; s.uniforms.lmLamp = { value: tex(`lm/${o.lm}_lamp.webp`, false, false) }; }
     const def = `#define BK_${bk.toUpperCase()}\n`;
     s.vertexShader = def + s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;uniform float uTime,uCurve;uniform vec4 uWind;varying vec3 vWN;
@@ -133,7 +134,7 @@ export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.
       #ifdef BK_LM
       varying vec2 vLm;uniform sampler2D lmDay,lmLamp;
       #endif
-      ${o.probe ? 'uniform vec3 uProbe,uProbeUp;' : ''}
+      ${o.probe ? 'uniform vec3 uProbe,uProbeUp;uniform float uOut;' : ''}
       ${o.fragPars || ''}`)
       .replace('#include <map_fragment>', o.tint ? `#ifdef USE_MAP
         vec4 tx=texture2D(map,vMapUv); diffuseColor.rgb*=tx.rgb*mix(vec3(1.),uTint,tx.a);
@@ -161,7 +162,7 @@ export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.
 tl*=.35+.65*vBk.r;
 #endif
 outgoingLight+=diffuseColor.rgb*vec3(1.3,1.18,.66)*uSunCol*tl+diffuseColor.rgb*uDay*.5;}` : ''}${o.glass ? `{vec3 gv=normalize(cameraPosition-vWPos);float gc=clamp(abs(dot(gv,normalize(vWN))),0.,1.);diffuseColor.a=clamp(${o.glass.toFixed(3)}+.06+.94*pow(1.-gc,5.),0.,1.);/* seen from indoors the pane mirrors the dim room behind you, not the sky */ outgoingLight*=mix(1.,.16,uIn);outgoingLight=max(applyFog(outgoingLight,vWPos)-applyFog(vec3(0.),vWPos),vec3(0.));}` : 'outgoingLight=applyFog(outgoingLight,vWPos);'}if(!(dot(outgoingLight,vec3(1.))<4e3))outgoingLight=vec3(0.);\n#include <opaque_fragment>`);
-    /* rooms do not see the lamps outside: those three are always the first in the list and cast no shadows, so they would shine through walls */ if (indoor) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', INDOOR).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    /* rooms do not see the lamps outside: those three are always the first in the list and cast no shadows, so they would shine through walls */ if (!indoor && o.probe) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', EITHER); if (indoor) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', INDOOR).replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 /* raw sunlight glancing off a thin bevel is hundreds of times brighter than the room, and a line of that thinner than a dot breaks up into glittering dots: the glint is kept, its excess is not */{vec3 ds=reflectedLight.directSpecular;float dl=max(max(ds.r,ds.g),ds.b);if(dl>1.2)reflectedLight.directSpecular=ds*((1.2+(dl-1.2)/(1.+(dl-1.2)/1.2))/dl);}`);
     if (o.glass) s.fragmentShader = s.fragmentShader.replace('#include <premultiplied_alpha_fragment>', '');
     if ((o as any).live === 'hair') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace(/gl_FrontFacing \? 1\.0 : - 1\.0/, '1.0'));
@@ -178,7 +179,7 @@ export function material(name: string, o: MatOpt = {}): THREE.MeshStandardMateri
   if (name.startsWith('EMIT')) { m = new THREE.MeshStandardMaterial({ color: 0x000000, emissive: c(p[1]), emissiveIntensity: +(p[2] || 4), roughness: 1 }); patch(m, { group: o.group, dust: false, frag: '', }); if (o.group) { m.userData.e0 = m.emissiveIntensity; m.userData.grp = o.group; } }
   else if (name.startsWith('GLASS')) { if (p[1] === 'water') { m = new THREE.MeshPhysicalMaterial({ color: 0x223330, roughness: .04, metalness: 0, transparent: true, opacity: .8, envMapIntensity: 1.4, side: THREE.DoubleSide, depthWrite: false }); patch(m, { dust: false }); } else { m = new THREE.MeshStandardMaterial({ color: 0x050707, roughness: .05, metalness: 0, transparent: true, premultipliedAlpha: true, envMapIntensity: 1.25, side: THREE.DoubleSide, depthWrite: false }); patch(m, { dust: false, glass: p[1] === 'dark' ? .5 : .02 }); } }
   else if (name.startsWith('PLAIN')) { m = new THREE.MeshStandardMaterial({ color: c(p[1]), roughness: +(p[2] ?? .5), metalness: +(p[3] ?? 0) }); patch(m, { ...o, leaf: !!o.wind, ...(p[4] === 'live' ? { dust: false } : {}) }); }
-  else if (name.startsWith('DECAL')) { m = new THREE.MeshStandardMaterial({ map: decal(name.slice(6)), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: .7 }); patch(m, { dust: false }); }
+  else if (name.startsWith('DECAL')) { m = new THREE.MeshStandardMaterial({ map: decal(name.slice(6)), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: .7 }); patch(m, { dust: false, indoor: (o as any).indoor } as any); }
   else if (name.startsWith('SCR')) { if (!screens.has(name)) { const t = hooks.screen?.(name); if (t) screens.set(name, t); } m = new THREE.MeshStandardMaterial({ color: 0x050709, /* coated glass: glare spreads instead of blinding */ roughness: .46, envMapIntensity: .1, emissive: 0xffffff, emissiveIntensity: 1.5, emissiveMap: screens.get(name) || blackTex }); m.name = name; patch(m, { dust: false, indoor: true } as any); }
   else if (/^(FACE|EYE|HAIR)_/.test(name)) {
     const face = { value: new THREE.Vector4() }, eye = { value: new THREE.Vector3(.0315, 1.6345, -.0765) }, u: any = { uFace: face, uEye: eye }, L: any = { ...o, bake: 'ao', dust: false, vertPars: FACE_VP, vert: FACE_V, uniforms: u };

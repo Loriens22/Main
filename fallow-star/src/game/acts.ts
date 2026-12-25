@@ -18,7 +18,7 @@ export class Acts {
   /** true while the player's own hands can be seen */
   get seen() { const g = this.g; return g.arms.ok && g.arms.on && !g.freeCam && !((g.pilot || g.drive) && g.cam !== 'cockpit') && !(g.p.third && !g.p.tight && !g.p.seated); }
   update(dt: number) {
-    heldLight.v.value.copy(this.g.arms.probe.v.value); heldLight.up.value.copy(this.g.arms.probe.up.value); if (this.held) this.held(dt); for (const c of cups) { const near = c.s === this.g.p.space && c.o.position.distanceToSquared(this.g.p.pos) < 49; c.v.visible = near && c.o.visible; if (c.v.visible) c.v.userData.tick(dt, 1); }
+    heldLight.v.value.copy(this.g.arms.probe.v.value); heldLight.up.value.copy(this.g.arms.probe.up.value); heldLight.out.value = this.g.arms.probe.out.value; if (this.held) this.held(dt); for (const c of cups) { const near = c.s === this.g.p.space && c.o.position.distanceToSquared(this.g.p.pos) < 49; c.v.visible = near && c.o.visible; if (c.v.visible) c.v.userData.tick(dt, 1); }
     for (const q of [...this.timers]) if ((q.t -= dt) <= 0) { this.timers.splice(this.timers.indexOf(q), 1); q.f(); }
     const w = this.walk; if (w) { w.t += dt; const p = this.g.p, a = w.th.at(V()), d = a.clone().sub(p.eye), up = p.up, h = d.dot(up); if (!p.zeroG) d.addScaledVector(up, -h); const l = d.length(), near = l < (w.th.take ? .46 : .74); if (near || w.t > 1.5 || p.seated || p.frozen || this.g.input.mx || this.g.input.my || !this.g.things.list.includes(w.th)) { this.walk = null; p.auto = null; if (p.zeroG) p.vel.multiplyScalar(.12); w.go(); } else p.auto = d.multiplyScalar(1 / Math.max(l, .01)); }
   }

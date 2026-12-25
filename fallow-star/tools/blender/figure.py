@@ -111,16 +111,23 @@ def garment(B,top,bot,acc,over,plaid,coat,fab=None):
 def front(B,x,z,s=1,off=0.):
     """point on the garment front (s=1) or back at x,z"""
     y=np.linspace(.02,.24,220)*s; d=B.field(np.full(220,x,F),y.astype(F),np.full(220,z,F)); i=np.nonzero(d>off)[0]; return float(y[i[0]]) if len(i) else .1*s
+def badges(P,B,acc):
+    """round mission patches on both sleeves. They are sewn to the sleeve, so they bend with the arm (sleeve() below), and look away from it"""
+    for s in(-1,1):
+        ring=lambda u,v,k=0.:(lambda a,r:tuple(project(B.field,[[s*.245,-.022+r*math.cos(a),1.318+r*math.sin(a)]],.0010+.0012*ss(1.,.86,v)+.0014,6)[0]))(u*2*pi*s,v*.034)
+        P.grid(ring,26,5,None,closed_u=True,flip=False,mfn=lambda u,v:'cloth#'+(acc if v>.80 else '2f3a44' if v>.34 else 'd8cfb8'))
+def outward(o):
+    """a patch built before its sleeve cannot know which side is out"""
+    me=o.data; me.update(); bad=[p.index for p in me.polygons if p.normal.x*p.center.x<0]
+    if bad: bm=bmesh.new(); bm.from_mesh(me); bm.faces.ensure_lookup_table(); bmesh.ops.reverse_faces(bm,faces=[bm.faces[i] for i in bad]); bm.to_mesh(me); bm.free()
+sleeve=lambda B:lambda c:human.weights(B,c.astype(F))[0]
 def trim(P,B,top,acc,over,plaid,coat,fem,tm):
     """sewn-on parts: collar, zip, belt, buttons"""
     ct='cloth#'+coat if coat else tm; nx,ny=(.0600,.0640) if not fem else(.0545,.0590); cy=-.022; gap=.78 if not coat else 1.05; hs=.006 if coat else 0
     def col(u,v,k):
         a=pi/2+gap*.5+(2*pi-gap)*u; w=min(u,1-u); pt=ss(.13,.0,w); prof=[(-.001,1.452),(.0015,1.480),(.0035,1.503),(.0085,1.511),(.0150,1.506),(.0225,1.486-.010*pt),(.0285+.006*pt,1.468-.026*pt)]; pr=np.array(prof); q=np.linspace(0,1,len(prof)); r=float(np.interp(v,q,pr[:,0])*.5+(np.interp(max(v-.07,0),q,pr[:,0])+np.interp(min(v+.07,1),q,pr[:,0]))*.25)+k+hs; z=float(np.interp(v,q,pr[:,1])*.5+(np.interp(max(v-.07,0),q,pr[:,1])+np.interp(min(v+.07,1),q,pr[:,1]))*.25); bk=ss(.0,-.9,math.sin(a)); return((nx+r)*math.cos(a)*(1+.0*pt),cy+(ny+r)*math.sin(a)+.004*pt,z+.010*bk-.012*(1-bk)*ss(.25,.0,w))
     P.grid(lambda u,v:col(u,v,.0),56,16,ct,flip=False); P.grid(lambda u,v:col(u,v,-.0022),56,16,ct,flip=True)
-    if over: # round mission patches, flag strip and name tape follow the cloth
-        for s in(-1,1):
-            ring=lambda u,v,k=0.:(lambda a,r:tuple(project(B.field,[[s*.245,-.022+r*math.cos(a),1.318+r*math.sin(a)]],.0010+.0012*ss(1.,.86,v)+.0014,6)[0]))(u*2*pi*s,v*.034)
-            P.grid(ring,26,5,None,closed_u=True,flip=False,mfn=lambda u,v:'cloth#'+(acc if v>.80 else '2f3a44' if v>.34 else 'd8cfb8'))
+    if over: # flag strip and name tape follow the cloth
         P.grid(lambda u,v:tuple(project(B.field,[[.048+.068*(1-u),.15,1.3835+.017*v]],.0034,6)[0]),12,3,'cloth#d8cfb8'); P.grid(lambda u,v:tuple(project(B.field,[[.053+.050*(1-u),.15,1.3895+.005*v]],.0040,6)[0]),10,1,'cloth#2f3a44')
     zs=np.linspace(.965 if over else 1.0,1.437 if over else 1.430,26); fy=[front(B,0,z_)+.0006 for z_ in zs]; fy=np.convolve(np.pad(fy,2,'edge'),np.ones(5)/5,'valid')
     if over: P.grid(lambda u,v:((u-.5)*.022,float(np.interp(v,np.linspace(0,1,26),fy))+.0014*math.sin(u*pi)+.0004,zs[0]+(zs[-1]-zs[0])*v),4,30,ct,flip=True); P.grid(lambda u,v:((u-.5)*.0075,float(np.interp(v,np.linspace(0,1,26),fy))+.0026+.0008*math.sin(u*pi),zs[0]+(zs[-1]-zs[0])*v),3,30,'steel',flip=True); P.box((0,fy[-3]+.006,1.396),(.006,.003,.024),'steel',.001)
