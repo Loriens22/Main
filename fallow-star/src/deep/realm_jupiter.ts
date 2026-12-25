@@ -12,7 +12,7 @@ export const SAG = 150;
 export const lineAt = (s: number): P3 => { const n = PROPS.length - 1, u = clamp(s, 0, n - 1e-6), i = Math.floor(u), t = u - i, a = PROPS[i], b = PROPS[i + 1]; return [lerp(a[0], b[0], t), lerp(a[1], b[1], t) - SAG * 4 * t * (1 - t), lerp(a[2], b[2], t)]; };
 /** nearest place on the line, as poles and a fraction */
 export const lineNear = (x: number) => { for (let i = 0; i < PROPS.length - 1; i++) if (x < PROPS[i + 1][0] || i === PROPS.length - 2) return i + clamp((x - PROPS[i][0]) / (PROPS[i + 1][0] - PROPS[i][0])); return 0; };
-export const STATION: P3 = [-1240, -1010, 470], MANGLE = { x: 3060, y: -1480, z: -80, r: 122, gap: 46, half: 420 }, COPPER = { x: -380, y: -4640, z: 1500, r: 330 }, COLONY: P3 = [-2300, -900, -2300], BASKET: P3 = [640, -2350, 1250], WRECK: P3 = [1500, -2560, -1750], IRON = { y: -2905, x0: -2600, x1: 2300, z: -520 }, AIRER: P3 = [-2900, -2150, 1900];
+export const STATION: P3 = [-1240, -1010, 470], MANGLE = { x: 3060, y: -1480, z: -80, r: 122, gap: 46, half: 420 }, COPPER = { x: -380, y: -4640, z: 1500, r: 330 }, COLONY: P3 = [-2300, -900, -2300], BASKET: P3 = [640, -2350, 1250], WRECK: P3 = [1500, -2560, -1750], IRON = { y: -2942, x0: -2600, x1: 2300, z: -520 }, AIRER: P3 = [-2900, -2150, 1900];
 /** the middle of the room in the steam */
 export const NOBODY: P3 = [-380, -3890, 1500];
 /** bar, kelvin: what the instruments say at a height */

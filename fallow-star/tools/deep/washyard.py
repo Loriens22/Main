@@ -47,9 +47,16 @@ for nm,sg_ in(('a',1),('b',-1)):
 for s in(-1,1): # two side frames, and nobody spared the ornament
     y=s*(HL+96); T=44
     for sx in(-1,1):
-        p.tube([(sx*172,y,330),(sx*178,y,150),(sx*170,y,0),(sx*184,y,-170),(sx*236,y,-380),(sx*300,y,-640),(sx*330,y,-980),(sx*322,y,-1330)],20,CI,14,smoothn=5); p.tube([(sx*150,y-14*s,320),(sx*154,y-14*s,150),(sx*148,y-14*s,0),(sx*160,y-14*s,-170),(sx*212,y-14*s,-380)],7,CI,8,smoothn=5)
+        p.tube([(sx*172,y,330),(sx*178,y,150),(sx*170,y,0),(sx*184,y,-170),(sx*236,y,-380),(sx*300,y,-640),(sx*330,y,-990),(sx*322,y,-1372)],20,CI,14,smoothn=5); p.tube([(sx*150,y-14*s,320),(sx*154,y-14*s,150),(sx*148,y-14*s,0),(sx*160,y-14*s,-170),(sx*212,y-14*s,-380)],7,CI,8,smoothn=5)
         scroll(p,(sx*236,y,250),62,8,CI,sx,1.5,pi/2+ (0 if sx>0 else 0)); scroll(p,(sx*110,y,-330),58,8,CI,-sx,1.6,pi/2); scroll(p,(sx*250,y,-470),50,7,CI,sx,1.5,0 if sx<0 else pi); scroll(p,(sx*96,y,-520),46,7,CI,sx,1.5,pi/2)
         p.lathe([(26,-10),(34,-4),(34,6),(26,12)],CI,24,c=(sx*184,y,-172),cap=False); p.lathe([(24,-10),(32,-4),(32,6),(24,12)],CI,24,c=(sx*174,y,150),cap=False)
+    for sx in(-1,1): # it stands on castors, and no two of them ever pointed the same way
+        with p.at(sx*322,y,-1372,0,0,{(-1,-1):.5,(1,-1):-2.2,(-1,1):2.7,(1,1):-.35}[(sx,s)]):
+            p.lathe([(19,34),(24,30),(24,14),(31,8),(36,0),(36,-14),(30,-20),(0,-20)],CI,36,cap=False); [p.cyl((28*math.cos(k*pi/2+.4),28*math.sin(k*pi/2+.4),7),4,5,CI,6,bev=.8) for k in range(4)]; p.lathe([(26,-20),(31,-23),(31,-29),(26,-32),(20,-32)],BR,36,cap=False)
+            p.box((10,0,-39),(62,74,16),CI,6,3); [p.tube([(16,q*31,-38),(26,q*33,-54),(38,q*33,-74),(40,q*33,-88)],9.5,CI,14,smoothn=4) for q in(-1,1)]; [p.lathe([(17,-6),(19,0),(17,6),(7,8)],CI,24,'y',(40,q*33,-86),cap=False) for q in(-1,1)]
+            p.cyl((40,0,-86),7,88,ST,18,'y',bev=2); [p.cyl((40,q*44,-86),11,7,ST,6,'y',bev=1.2) for q in(-1,1)]
+            p.lathe([(60,-19),(61,-17),(61,17),(60,19),(45,19),(42,14),(42,-14),(45,-19),(60,-19)],PW,64,'y',(40,0,-86),cap=False,tile=42); p.lathe([(61,-20),(64,-19),(65,-15),(65,15),(64,19),(61,20)],CI,64,'y',(40,0,-86),cap=False)
+            p.lathe([(8,-25),(17,-25),(20,-20),(20,20),(17,25),(8,25)],BR,32,'y',(40,0,-86),cap=False); [p.tube([(40+18*math.cos(k*pi/4),0,-86+18*math.sin(k*pi/4)),(40+44*math.cos(k*pi/4),0,-86+44*math.sin(k*pi/4))],6.5,CI,10) for k in range(8)]
     for z,h,x in((-236,34,190),(-640,30,300),(318,48,182)): p.box((0,y,z),(x*2,30,h),CI,7,2)
     p.box((0,y,-(RR+GAP/2)),(300,34,52),CI,8,2); p.lathe([(52,-20),(56,-14),(56,14),(52,20),(27,20),(27,-20),(52,-20)],BR,32,'y',(0,y,-(RR+GAP/2)),cap=False); p.box((0,y,RR+GAP/2),(300,34,46),CI,8,2); p.lathe([(52,-20),(56,-14),(56,14),(52,20),(27,20),(27,-20),(52,-20)],BR,32,'y',(0,y,RR+GAP/2),cap=False) # bearings
     p.cyl((0,y,268),15,150,ST,18); [p.torus((0,y,200+k*7),17,2.2,ST,22,6) for k in range(9)]; p.cyl((0,y,352),34,14,BR,28,bev=3); [p.tube([(0,y,360),(44*math.cos(a),y+44*math.sin(a),366)],5,BR,8) for a in(0,pi/2,pi,3*pi/2)]; [p.lathe([(0,8),(7,5),(8,0),(6,-6),(0,-8)],BR,14,c=(44*math.cos(a),y+44*math.sin(a),366),cap=False) for a in(0,pi/2,pi,3*pi/2)]

@@ -47,7 +47,7 @@ def paint(T):
     c=lay(c,'8a6a4c',ss(-2.2,-4.4,y)*ss(-.1,.5,med+.3*fine)*.5)
     tips=ss(4.2,5.8,y)+ss(2.4,3.3,y)*(X_<-1.6); c=lay(c,'4f857b',np.clip(tips,0,1)*.35*ss(-.4,.3,med)); h=.020*med*.3+.010*fine+.0024*mic; ro=.42+.12*fine+.10*med
     grip=ss(-.15,-.55,nz)*ss(-.1,.6,y); u=(X_+y)*2.35; v=(X_-y)*2.35; du=np.abs((u%1)-.5)*2; dv=np.abs((v%1)-.5)*2; dia=ss(.94,.78,np.maximum(du,dv)); h=h+grip*dia*.050; c=lay(c,'6aa79a',grip*(1-dia)*.55); c=lay(c,'b9dccb',grip*dia*ss(-.2,.6,med+fine*.5)*.35); ro=ro+grip*dia*.12
-    a=np.arctan2(X_*np.sign(x)*0+X_,z); U=(a/1.05*.5+.5)*1023; V=(1-((y+2.95)/1.05+.5))*255; ok=(U>=0)&(U<1023)&(V>=0)&(V<255)&(z>0); t=np.zeros(len(P),F); t[ok]=SM[V[ok].astype(int),np.where(x[ok]>0,U[ok],U[ok]).astype(int)]; h=h+t*.060; c=lay(c,'9fd0bf',t*.5)
+    a=np.arctan2(X_*np.sign(x)*0+X_,z); U=(a/1.05*.5+.5)*1023; V=(1-((y+2.95)/1.05+.5))*255; ok=(U>=0)&(U<1023)&(V>=0)&(V<255)&(z>0); t=np.zeros(len(P),F); t[ok]=SM[V[ok].astype(int),np.where(x[ok]>0,U[ok],1023-U[ok]).astype(int)]; h=h+t*.060; c=lay(c,'9fd0bf',t*.5)
     ptch=np.maximum(ss(.62,.54,np.hypot(X_+1.0,(y-1.5)))*(nz>.2)*(x>0),0); edge=ptch*ss(.44,.54,np.hypot(X_+1.0,(y-1.5))); c=lay(c,'33383a',ptch*.92); c=lay(c,'c65a3c',edge*.85); h=h+ptch*.035; ro=ro+ptch*.2 # a bicycle patch
     dr=ss(.55,.85,ridged(np.stack([X_*2.2,y*.30,z*2.2],1),1.,17,4)); c=lay(c,'e8efe2',dr*.22*ss(-.5,.8,-nz)); ro=ro-dr*.10
     flk=fbm(P,24,21,3); ic=mix(np.broadcast_to(hx('d9cdb0'),c.shape),hx('efe6cf'),np.clip(.5+flk,0,1)); ic=lay(ic,'9a8466',ss(-1.,-3.8,y)*.4+ss(.1,.6,med)*.3); c[inner]=ic[inner]; h=np.where(inner,.018*flk,h); ro=np.where(inner,.95,ro); tr=np.where(inner,.12,.34+.10*ss(.2,-.4,med)); return c,h,np.clip(ro,.18,1),None,tr

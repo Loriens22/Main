@@ -1,0 +1,11 @@
+// A game kept by the first published version of the worlds below - before letters, albums, coats and most missions - goes on in this one
+const before = { v: 1, parts: 140, frame: 2, cell: 2, screw: 1, lamp: 2, sonar: 2, plate: 1, arm: 1, tools: { flash: 1, harpoon: 1 }, sel: 'harpoon', done: [], job: '', step: 0, n: 0, got: [], seen: '', zones: [0, 1], reached: [], tapes: [0], lost: 2, dives: 5, maxd: 160, hull: .7, charge: .8, bag: [], wild: true, spec: true, gone: {}, first: false, odd: 1, prog: {}, due: [] };
+await g.jump('land:tarn'); await run(1); const o = JSON.parse(JSON.stringify(g.save()));
+for (const [w, step] of [['tarn', 0], ['mars', 99]]) {
+  const deep = { ...before, guide: {}, prog: {}, got: [], bag: [] }; if (w === 'mars') { deep.job = 'nothing-of-the-kind'; deep.step = step; } o.deep = { [w]: deep }; localStorage.setItem('fallow.3', JSON.stringify(o)); await g.ui.loadSlot('3'); await run(1.5); ok(g.deep[w] && g.deep[w].parts === 140, w + ': the old book is read', g.deep[w] && g.deep[w].parts);
+  await g.jump('dive:' + w); await run(1); g.run('hoist', g.entry.board()); await run(.5); g.entry.skip = true; const t0 = performance.now(); while (!g.dive && performance.now() - t0 < 90000) { await run(.5); await new Promise(r => setTimeout(r, 30)); } const d = g.dive; ok(!!d, w + ': below'); if (!d) return; await run(3);
+  ok(d.s.parts >= 140 && d.s.frame === 2 && d.s.tools.flash === 1 && !d.s.tools.harpoon, w + ': money, parts and tools kept, a tool that there is not left out', d.s.parts + ' ' + d.s.frame); ok(Array.isArray(d.s.mail) && Array.isArray(d.s.album) && d.s.wear && d.s.pages && d.s.firms && Array.isArray(d.s.own) && Array.isArray(d.s.tick), w + ': what is new since is there'); ok(d.jobs.job && d.jobs.step, w + ': there is something to do', d.jobs.job && d.jobs.job.name);
+  for (const p of ['chart', 'jobs', 'guide', 'register', 'album', 'shop', 'rules']) { let e = ''; try { d.hud.show(p); await run(.2); d.hud.close(); } catch (x) { e = String(x); } ok(!e, w + ': the page ' + p + ' opens', e); }
+  const k = JSON.parse(JSON.stringify(d.save())); ok(k.parts >= 140 && k.lost === 2 && Array.isArray(k.mail), w + ': and it is kept in the new way'); if (d.stop) d.stop(); await g.jump('land:tarn'); await run(1); ok(!g.dive, w + ': up again');
+}
+localStorage.removeItem('fallow.3');
