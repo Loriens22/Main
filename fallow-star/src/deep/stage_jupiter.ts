@@ -48,7 +48,7 @@ const between = (m: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3) => { _e.copy
 export async function dressJupiter(d: Dive, S: JupiterState) {
   const R = d.view.realm, scene = d.view.scene, P = R.spots, live = S.live, hemp = deepMat('hemp#e8dcc0', false); const sp = (k: string, p: THREE.Vector3) => { P[k] = [p.x, p.y, p.z]; };
   /* ---- places */ { const yaw = .55, at = (x: number, y: number, z: number) => V(x, y, z).applyAxisAngle(UP, yaw).add(_a.set(...AIRER)); sp('air0', at(28, 12.1, 48.2)); sp('air1', at(-28, -53.8, 66.6)); sp('air2', at(84, -53.8, 66.6)); }
-  sp('nipin', V(MANGLE.x + 400, MANGLE.y + 14, MANGLE.z + 60)); sp('nipout', V(MANGLE.x - 330, MANGLE.y - 6, MANGLE.z + 60)); { const p = lineAt(3.02); sp('peg0', V(p[0], p[1] - 4, p[2])); } sp('fender', V(COPPER.x - 118, COPPER.y - 476.9, COPPER.z - 317));
+  sp('nipin', V(MANGLE.x + 400, MANGLE.y + 14, MANGLE.z + 60)); sp('nipout', V(MANGLE.x - 330, MANGLE.y - 6, MANGLE.z + 60)); { const p = lineAt(3.037); sp('peg0', V(p[0], p[1] - 4, p[2])); } sp('fender', V(COPPER.x - 118, COPPER.y - 476.9, COPPER.z - 317));
   live.bskt = o => o.set(0, -1500, 0).applyMatrix4(S.basket.g.matrixWorld); live.switch = o => o.set(0, 38, 35).applyMatrix4(S.iron.o.matrixWorld); live.wreck = o => o.set(-55, -74, 0).applyMatrix4(S.hangers[4].o.matrixWorld);
   live.gown = o => { const a = lady(d); a ? o.copy(a.p) : o.set(...NOBODY); }; live.seventh = o => { const a = lady(d); if (a) held(a, 'root', 0, 1.42, 3.18, o); else o.set(NOBODY[0], NOBODY[1] + 66, NOBODY[2] + 40); };
   for (const k of ['bskt', 'switch', 'gown', 'seventh', 'wreck']) { live[k](_b); sp(k, _b); }
@@ -62,7 +62,7 @@ export async function dressJupiter(d: Dive, S: JupiterState) {
 }
 const done = (d: Dive, id: string) => d.s.done.includes(id);
 const lady = (d: Dive) => d.fauna?.live.find(a => a.sp.id === 'nobody' && a.b) || null;
-function sock(S: JupiterState) { if (!S.sock) S.sock = S.wash.hang('sock', 3.02, [], { hollow: true, amp: .05, drop: 1.5 }); return S.sock; }
+function sock(S: JupiterState) { if (!S.sock) S.sock = S.wash.hang('sock', 3.037, [], { hollow: true, amp: .05, drop: 1.5 }); return S.sock; }
 /** where it hangs in the pillowcase, half way between the two cloths, whatever the wind does with them */
 function hang(d: Dive, S: JupiterState, T: JStage, dt: number) {
   const G = T.case; if (!G) return; const s = S.wash.skins(G, CX, CY), mid = s ? (s[0] + s[1]) / 2 : 0; T.z = dt ? damp(T.z, mid, .7, dt) : mid; const w = T.sway, c = d.craft, h = Math.min(dt, .04);
