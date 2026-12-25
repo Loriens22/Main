@@ -159,6 +159,70 @@ for k in range(3):
                 p.grid(pet,12,6,f'EMIT_{hue[ring]}_1.1'); p.grid(pet,12,6,f'EMIT_{hue[1]}_.7',flip=True)
         ball(p,(0,0,.16),.20,'EMIT_fff0c0_3',14); [p.tube([(0,0,.15),(.20*math.cos(a),.20*math.sin(a),.55),(.30*math.cos(a),.30*math.sin(a),.85)],.016,'EMIT_fff0c0_1.6',5,smoothn=3) for a in[i*2*pi/9 for i in range(9)]]; [ball(p,(.30*math.cos(a),.30*math.sin(a),.87),.045,'EMIT_ffd890_2.4',8) for a in[i*2*pi/9 for i in range(9)]]
 
+# ================================================================ what the post asks for
+# ---- a bottle, laid down in some year that nobody can read any more, and got up again
+p=K('wine'); BG='PLAIN_12261a_.10_0'; br=.205
+prof=[(0,-.66),(.10,-.655),(.165,-.665),(.195,-.655),(br,-.62),(br,.10),(br*.985,.20),(br*.86,.30),(br*.62,.385),(br*.42,.455),(.071,.53),(.066,.66),(.066,.72),(.084,.725),(.088,.75),(.084,.775),(.070,.78)]
+with p.at(0,0,br+.035,rx=.5):
+    p.lathe(prof,BG,40,axis='x',cap=False); p.lathe([(.070,.60),(.0715,.62),(.0715,.70),(.0895,.722),(.0925,.75),(.0885,.782),(.062,.80),(0,.804)],'PLAIN_5c1620_.38_0',28,axis='x') # wax, run a little
+    for a,l in((.4,.09),(1.5,.05),(2.7,.13),(4.1,.07),(5.2,.11)): p.tube([(.60-l*t,(.0745+.0035*math.sin(t*pi))*math.cos(a+.1*t),(.0745+.0035*math.sin(t*pi))*math.sin(a+.1*t)) for t in(0,.4,.75,1)],.0095,'PLAIN_5c1620_.38_0',7,smoothn=3)
+    lab=lambda u,v,r=br+.003,h=.30,w=2.2:(-.13+(u-.5)*.40+.004*math.sin(v*31)*(abs(u-.5)>.45),r*math.cos(pi/2+(v-.5)*w),r*math.sin(pi/2+(v-.5)*w))
+    p.grid(lambda u,v:lab(1-u,v),20,30,PAP); p.grid(lambda u,v:lab(1-(.06+u*.88),.05+v*.90,br+.0036),16,24,C_('d8c698','.85'))
+    for vv,t,h in((.66,'BIN 41~',.24),(.46,'NOT TO BE MOVED~',.10),(.30,'(MOVED)~',.10)): p.grid(lambda u,v:lab(.10+.80*(1-u) if 0 else .10+.80*u,vv+(v-.5)*h,br+.0055),14,4,'DECAL_'+t,uvfn=lambda u,v:(u,v),flip=True)
+    # nine years of dust on the side that was up, with four finger marks in it
+    dm=lambda u,v: nz((-.60+u*.84)*9,v*8,8)+.55*math.sin(v*pi)-.25 if not any((u-ux)**2*9+(v-vy)**2*1.4<.0042 for ux,vy in((.70,.24),(.78,.23),(.86,.25),(.94,.30))) and not(.29<u<.83 and .03<v<.97) else -1
+    def du(u,v):
+        x=-.60+u*.84; a=pi/2+(v-.5)*2.5; r=br+(.0015+.0045*max(0,nz(x*22,a*7,3)+.35) if dm(u,v)>0 else -.010); return(x,r*math.cos(a),r*math.sin(a))
+    fm=lambda u,v:'felt#8d8778' if dm(u,v)>-.25 else BG
+    p.grid(du,60,34,'x',mfn=fm,flip=True)
+for x,w in((-.44,.40),(.05,.40)): # what it lies on
+    p.box((x,0,.045),(.10,w+.10,.05),WD,.008,2); [p.box((x,s*(w/2+.0),.10),(.09,.09,.09),WDK,.010,2,rot=(s*.5,0,0)) for s in(-1,1)]
+# ---- a shilling, for the meter, and what is on the back of it one cannot say, it has always come down heads
+p=K('shilling'); cr=.46; ct=.075; SV='PLAIN_c9c4b6_.24_1'; n_=120
+def head(x,y): # somebody, looking left, as they do
+    e=lambda cx,cy,rx,ry,a=0:(lambda dx,dy:math.hypot((dx*math.cos(a)+dy*math.sin(a))/rx,(-dx*math.sin(a)+dy*math.cos(a))/ry)-1)(x-cx,y-cy)
+    k=lambda a,b,s=.18:(lambda h:b+(a-b)*h-s*h*(1-h))(max(0,min(1,.5+.5*(b-a)/s)))
+    d=k(e(.02,.09,.165,.180),e(-.055,-.02,.115,.150,.2)); d=k(d,e(-.172,.030,.030,.060,-.45),.30); d=k(d,e(-.115,-.135,.060,.048),.25); d=k(d,e(.045,-.17,.085,.16,.25),.22); d=k(d,e(.03,-.285,.215,.085),.25); b=e(.155,.045,.055,.045); d=k(d,b,.12)
+    h=max(0,min(1,-d*1.7)); h=math.sqrt(h)*.030; 
+    if h>0: h+=.0035*math.sin((x*2+y)*95)*max(0,1-abs(e(.05,.14,.17,.13))*1.6)*(y>.04) ; h-=.010*math.exp(-((x+.118)**2+(y-.052)**2)/.00035); h+=.006*math.exp(-((x-.015)**2/.0009+(y-.02)**2/.0022)); h-=.006*math.exp(-((x+.145)**2/.002+(y+.075)**2/.00006))
+    return h
+def coin(u,v): r=(cr-.045)*u; a=v*2*pi; return(r*math.cos(a),r*math.sin(a),ct*.5-.010+head(r*math.cos(a),r*math.sin(a)))
+with p.at(0,0,ct*.5+.075,ry=.17,rz=.5):
+    p.grid(coin,64,110,SV,closed_u=False,smooth=True); p.lathe([(cr-.045,ct*.5-.010),(cr-.036,ct*.5+.002),(cr-.012,ct*.5+.002),(cr,ct*.5-.010),(cr,-ct*.5+.010),(cr-.012,-ct*.5),(0,-ct*.5)],SV,n_)
+    for i in range(n_): a=i*2*pi/n_; p.box(((cr+.002)*math.cos(a),(cr+.002)*math.sin(a),0),(.008,.011,ct-.022),SV,0,1,rot=(0,0,a))
+    for i in range(64): a=i*2*pi/64; ball(p,((cr-.062)*math.cos(a),(cr-.062)*math.sin(a),ct*.5-.008),.0085,SV,6)
+p.box((-.34,.05,.055),(.20,.26,.11),WDK,.012,2,rot=(0,0,.4)) # it lies propped on a chip of wood
+# ---- a soap dish, and the soap: it says LILY, and there is a hair on it
+p=K('dish'); CE='slip#dfe8e6'
+def dsh(u,v,o=0): a=u*2*pi; rx,ry=.62,.43; q=v; wv=1+.030*math.cos(a*12)*q**4; r=q*wv; return(rx*r*math.cos(a),ry*r*math.sin(a),.050+o+.150*q**3.2+.010*(math.cos(q*3)*0))
+p.grid(lambda u,v:dsh(u,v),72,18,CE,closed_u=True); p.grid(lambda u,v:dsh(u,v,-.026),72,18,CE,closed_u=True,flip=True); p.grid(lambda u,v:(lambda q:(q[0]*(1+.012*math.sin(v*pi)),q[1]*(1+.012*math.sin(v*pi)),q[2]-.026*v))(dsh(u,1)),72,4,CE,closed_u=True,flip=True); p.lathe([(.26,0),(.29,.004),(.30,.030),(.27,.045)],CE,40)
+for x in(-.24,-.12,0,.12,.24): p.tube([(x,-.20*math.sqrt(max(0,1-(x/.42)**2)),.066),(x,0,.074),(x,.20*math.sqrt(max(0,1-(x/.42)**2)),.066)],.016,CE,8,smoothn=4)
+SO='PLAIN_e9c4c0_.34_0'; sp=lambda c,e:math.copysign(abs(c)**e,c)
+def soap(u,v): a=u*2*pi; b=(v-.5)*pi; cx=.365*sp(math.cos(b),.55)*sp(math.cos(a),.8); cy=.215*sp(math.cos(b),.55)*sp(math.sin(a),.8); z=.088*sp(math.sin(b),.7); return(cx,cy,.180+z-.020*max(0,1-(cx/.27)**2-(cy/.14)**2)*(z>0))
+with p.at(.01,0,0,rz=.12): p.grid(soap,56,30,SO,closed_u=True); word(p,'LILY',(0,0,.2525),.34,.145,'z'); p.tube([(-.30,-.10,.250),(-.16,.05,.262),(-.02,.12,.258),(.10,.08,.262),(.16,-.03,.260),(.27,-.06,.252),(.37,-.14,.18),(.41,-.20,.13)],.0035,'PLAIN_2a1c14_.5_0',5,smoothn=5)
+[ball(p,(x,y,.20*((x/.62)**2+(y/.43)**2)**1.6*.75+.055+r),r,'GLASS_dff2ff',12) for x,y,r in((-.44,.12,.034),(-.40,.19,.022),(-.475,.05,.020),(.42,.16,.028),(.46,.10,.018),(-.36,.235,.013))]
+# ---- a handbell; there is a name cast round it, and it has been polished until the name went
+p=K('bell'); bz=.030
+p.lathe([(.265,bz),(.300,bz-.012),(.312,bz+.004),(.304,bz+.030),(.262,bz+.095),(.225,bz+.175),(.204,bz+.265),(.190,bz+.345),(.168,bz+.395),(.120,bz+.428),(.062,bz+.440),(.050,bz+.455)],BS,48); p.lathe([(.265,bz),(.240,bz+.060),(.205,bz+.170),(.182,bz+.300),(.150,bz+.375),(0,bz+.405)],BO,40)
+for z,r in((.118,.2525),(.135,.2445),(.300,.1995),(.315,.1975)): p.torus((0,0,bz+z),r,.0052,BS,48,6)
+[p.box(((.2325-(i%2)*.0)*math.cos(i*2*pi/26),.2325*math.sin(i*2*pi/26),bz+.205-.02),(.010,.020+(i%3)*.012,.036),BS,.003,1,rot=(0,-.22,i*2*pi/26)) for i in range(26)]
+p.tube([(0,0,bz+.40),(.03,0,bz+.25),(.085,0,bz+.10)],.012,ST,8,smoothn=3); ball(p,(.098,0,bz+.060),.046,ST,16)
+p.lathe([(.040,bz+.450),(.046,bz+.470),(.034,bz+.485),(.030,bz+.500),(.046,bz+.560),(.058,bz+.640),(.054,bz+.720),(.038,bz+.790),(.030,bz+.812),(.044,bz+.830),(.050,bz+.855),(.040,bz+.882),(0,bz+.892)],'soap#6a2a1c',28); p.torus((0,0,bz+.503),.034,.006,BS,24,6)
+bow(p,(0,-.060,bz+.50),.15,C_('b8322a','.7'))
+# ---- notices, enamelled, on two feet. One is for people who come in and one is for people who go on
+def sign(n,t,col,ink,small):
+    p=K(n); w,h=1.04,.50; z0=.42
+    def pl(u,v,o=0): x=(u-.5)*w; z=(v-.5)*h; k=min(1,(1-max(abs(u-.5)*2,abs(v-.5)*2))*7); return(x,-.022*k*(2-k)-o,z0+z)
+    with p.at(0,0,0,rx=.0):
+        p.grid(lambda u,v:pl(u,v),52,26,col); p.box((0,.012,z0),(w,.022,h),'PLAIN_1c1e22_.4_0',.004,1)
+        for sx in(-1,1): p.box((sx*w/2,-.004,z0),(.026,.044,h+.026),'darkmetal',.006,2); p.tube([(sx*.36,.02,z0-h/2-.01),(sx*.36,.02,.08),(sx*.36,-.02,.018),(sx*.36,-.18,.016)],.015,'darkmetal',8,smoothn=4); p.tube([(sx*.36,.02,.10),(sx*.36,.07,.03),(sx*.36,.20,.016)],.015,'darkmetal',8,smoothn=4); ball(p,(sx*.36,-.18,.020),.022,BS,10); ball(p,(sx*.36,.20,.020),.022,BS,10)
+        for sz in(-1,1): p.box((0,-.004,z0+sz*h/2),(w+.026,.044,.026),'darkmetal',.006,2)
+        for sx in(-1,1):
+            for sz in(-1,1): p.cyl((sx*(w/2-.055),-.020,z0+sz*(h/2-.055)),.013,.014,BS,10,axis='y')
+        word(p,t+ink,(0,-.0265,z0+.045),.84,.235); word(p,small+ink,(0,-.0265,z0-.135),.70,.075)
+        for cx,cz,r in((.36,-.17,.045),(-.42,.12,.030),(-.20,-.20,.018)): # where it has been knocked, down to the iron
+            p.poly([(cx+r*(.75+.35*nz(i*1.3,cx*9,cz))*math.cos(-i*2*pi/11),cz+z0+r*(.75+.35*nz(i*1.3,cx*9,cz))*math.sin(-i*2*pi/11)) for i in range(11)],'PLAIN_3a2018_.8_0',.004,axis='y') if 0 else p.lathe([(0,-.0262),(r*.8,-.0262),(r,-.0240)],'PLAIN_3a2018_.8_0',9,axis='y',c=(cx,0,cz+z0))
+sign('wipe','WIPE','PLAIN_1f3f78_.16_0','','YOUR FEET. THANK YOU'); sign('quiet','QUIET','PLAIN_efe9d8_.18_0','~','THIS MEANS THE BOOKS ALSO~')
 # ================================================================ for the bonnet: fig6 .. fig11
 # 6 a tin drummer (the small one)
 p=K('fig6'); foot(p,'paint#3f6a42'); k=.30
