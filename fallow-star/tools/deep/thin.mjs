@@ -1,0 +1,34 @@
+// making the coarser skins of an animal without losing any of it
+import { MeshoptSimplifier } from 'meshoptimizer'; await MeshoptSimplifier.ready;
+/** the pieces a part consists of, with the area and the length of each */
+export function split(F, P) {
+  const pr = new Map(), key = new Map(), find = v => { while (pr.get(v) !== v) { pr.set(v, pr.get(pr.get(v))); v = pr.get(v); } return v; }, id = v => { const k = Math.round(P[v * 3] * 4e3) + ',' + Math.round(P[v * 3 + 1] * 4e3) + ',' + Math.round(P[v * 3 + 2] * 4e3); let q = key.get(k); if (q === undefined) { q = v; key.set(k, v); pr.set(v, v); } return q; };
+  const W = Array.from(F, id); for (let i = 0; i < W.length; i += 3) { const a = find(W[i]); pr.set(find(W[i + 1]), a); pr.set(find(W[i + 2]), find(a)); }
+  const by = new Map(); for (let i = 0; i < W.length; i += 3) { const r = find(W[i]); let q = by.get(r); if (!q) by.set(r, q = { f: [], a: 0, lo: [1e9, 1e9, 1e9], hi: [-1e9, -1e9, -1e9] }); const [A, B, C] = [F[i] * 3, F[i + 1] * 3, F[i + 2] * 3]; q.f.push(F[i], F[i + 1], F[i + 2]); const e = [0, 1, 2].map(c => P[B + c] - P[A + c]), h = [0, 1, 2].map(c => P[C + c] - P[A + c]); q.a += Math.hypot(e[1] * h[2] - e[2] * h[1], e[2] * h[0] - e[0] * h[2], e[0] * h[1] - e[1] * h[0]); for (const v of [A, B, C]) for (let c = 0; c < 3; c++) { q.lo[c] = Math.min(q.lo[c], P[v + c]); q.hi[c] = Math.max(q.hi[c], P[v + c]); } }
+  return [...by.values()].map(q => ({ f: q.f, a: q.a, l: Math.hypot(...q.hi.map((h, c) => h - q.lo[c])) }));
+}
+/** one skin, thinned to about `t` corners. The library measures its error by everything it is shown and takes corners from wherever it likes, so it is shown nothing but this one piece. `gone`: small loose bits may be dropped; `far`: 1 for the middle distance, 2 for the coarsest */
+export function rough(F, t, P, U, gone, far) {
+  if (F.length <= t) return F; const to = new Map(), back = [], G = new Uint32Array(F.length); F.forEach((v, i) => { let q = to.get(v); if (q === undefined) { q = back.length; to.set(v, q); back.push(v); } G[i] = q; }); const p = new Float32Array(back.length * 3), u = new Float32Array(back.length * 2); back.forEach((v, i) => { for (let c = 0; c < 3; c++) p[i * 3 + c] = P[v * 3 + c]; for (let c = 0; c < 2; c++) u[i * 2 + c] = U[v * 2 + c]; });
+  /* first with the seams of the skin held fast; only what is still far too heavy may be drawn together over a seam */
+  let g = G; const how = gone ? ['Prune'] : [], go = (list, stop, fl) => { for (const [w, e] of list) { if (g.length < t * stop) return; const q = MeshoptSimplifier.simplifyWithAttributes(G, p, 3, u, 2, [w, w], null, t, e, fl)[0]; if (q.length < t * .35) return; if (q.length < g.length) g = q; } };
+  if (far === 1) { go([[.3, .04], [.3, .12], [.2, .25]], 1.3, how); go([[.3, .15], [.15, .3]], 2.2, [...how, 'Permissive']); } else { go([[.4, .08], [.3, .2], [.15, .4], [.05, .8]], 1.4, how); go([[.4, .15], [.2, .3], [.08, .5], [.03, .9]], gone ? 2.6 : t > 600 ? 2.4 : 1.4, [...how, 'Permissive']); }
+  if (gone && g.length > t * 2.6) for (let e = .015; e < .5; e *= 1.5) { const q = MeshoptSimplifier.simplifySloppy(G, p, 3, null, Math.min(G.length, Math.floor(t * 1.7 / 3) * 3), e)[0]; if (q.length > t * .4 && q.length < t * 2.2) { g = q; break; } }
+  return g === G ? F : mend(G, g, p, u).map(q => back[q]);
+}
+/** corners were drawn together over the seams of the skin; a face with corners in two places of the sheet would show everything that lies between them. So the way over the sheet is held against the way over the body. Where it is far too long, one corner stays and the others take the same point on this side of the seam, or the nearest one that fits */
+function mend(G, g, p, u) {
+  const n = p.length / 3, D = (a, b) => Math.hypot(p[a * 3] - p[b * 3], p[a * 3 + 1] - p[b * 3 + 1], p[a * 3 + 2] - p[b * 3 + 2]), E = (a, b) => Math.hypot(u[a * 2] - u[b * 2], u[a * 2 + 1] - u[b * 2 + 1]); const q = []; for (let i = 0; i < G.length; i += 3 * Math.max(1, G.length / 3000 | 0)) for (const [a, b] of [[0, 1], [1, 2]]) { const d = D(G[i + a], G[i + b]); if (d > 1e-7) q.push(E(G[i + a], G[i + b]) / d); } if (!q.length) return g; q.sort((a, b) => a - b); const k = q[q.length >> 1] || 1e-9, slack = 1.9 * k;
+  const pr = Int32Array.from({ length: n }, (_, i) => i), find = v => { while (pr[v] !== v) v = pr[v] = pr[pr[v]]; return v; }; for (let i = 0; i < G.length; i += 3) { const a = find(G[i]); pr[find(G[i + 1])] = a; pr[find(G[i + 2])] = find(a); } const patch = new Map(); for (let v = 0; v < n; v++) { const r = find(v); let L = patch.get(r); if (!L) patch.set(r, L = []); L.push(v); }
+  const eps = Math.sqrt(p.reduce((s, x) => s + x * x, 0) / n) * 2e-3, o = Uint32Array.from(g), off = (a, b) => Math.max(0, E(a, b) - slack * D(a, b) - eps * k) / k, wrong = V => find(V[0]) !== find(V[1]) || find(V[1]) !== find(V[2]) || off(V[0], V[1]) + off(V[1], V[2]) + off(V[2], V[0]) > 0;
+  for (let i = 0; i < o.length; i += 3) { const V = [o[i], o[i + 1], o[i + 2]]; if (!wrong(V)) continue; let best = null; for (let a = 0; a < 3; a++) { const A = V[a], L = patch.get(find(A)), W = [...V]; let s = 0; for (const c of [(a + 1) % 3, (a + 2) % 3]) { let m = 1e30, w = -1; for (const x of L) { let d = D(x, V[c]); if (d >= m) continue; d += 3 * Math.max(0, E(x, A) - slack * D(V[c], A) - eps * k) / k; if (d < m) { m = d; w = x; } } W[c] = w; s += m; } if (new Set(W).size === 3 && (!best || s < best.s)) best = { s, W }; }
+    if (best && best.s < Math.max(D(V[0], V[1]), D(V[1], V[2]), D(V[2], V[0])) * .9) best.W.forEach((x, j) => o[i + j] = x); }
+  return o;
+}
+/** a part thinned piece by piece: fins, legs, feelers and stalks all stay, however few faces they are left with. `span` is the length of the whole animal */
+export function thin(F, t, P, U, span, far) {
+  if (F.length <= t) return F; const L = split(F, P), all = L.reduce((s, q) => s + q.a, 0); let long = L.filter(q => q.l > span * (far === 1 ? .02 : .04)); if (!long.length) return rough(F, t, P, U, true, far); const rest = L.filter(q => !long.includes(q)), sa = rest.reduce((s, q) => s + q.a, 0) / all;
+  /* hundreds of them, like the feet of a star: the coarsest skin has every second or fifth */ if (far === 2 && long.length > 90) { /* but the big ones always: they carry the rest */ const size = [...long].sort((a, b) => b.a - a.a), big = new Set(size.slice(0, 40)), m = Math.ceil((long.length - 40) / 45); let i = 0; long = long.filter(q => big.has(q) || i++ % m === 0); }
+  const n = long.length, least = (far === 1 ? n > 150 ? 6 : n > 40 ? 10 : 24 : n > 30 ? 6 : 9) * 3, o = []; for (const q of long) for (const v of rough(new Uint32Array(q.f), Math.max(least, Math.round(t * q.a / all / 3) * 3), P, U, false, far)) o.push(v);
+  if (sa > (far === 1 ? .04 : .2)) for (const v of rough(new Uint32Array(rest.flatMap(q => q.f)), Math.max(24, Math.round(t * sa / 3) * 3), P, U, true, far)) o.push(v); return new Uint32Array(o);
+}
