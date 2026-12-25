@@ -1,6 +1,7 @@
 import { Unseen } from './unseen';
 import * as THREE from 'three';
-import { clamp, damp, lerp, profile, rnd, smooth } from '../core/globals';
+import { clamp, damp, lerp, profile, rnd, settings, smooth } from '../core/globals';
+import { shed, wear } from '../core/assets';
 import { Body } from './beast';
 import { Legs } from './legs';
 import { POSE, type Living } from './gaits';
@@ -130,11 +131,13 @@ export const BRAIN: Record<string, Brain> = {
   plough(a, Q, dt) { const m = a.m; m.dir = m.dir ?? 1; if (!m.x0) { m.x0 = a.home.x || 1; m.z0 = a.home.z; m.row = 0; } const x = a.p.x, z = m.z0 + m.row! * 8.5 * 3, gz = z - 60 * (Math.sin((x + m.dir * 25) / 420) - Math.sin(m.x0! / 420)); a.goal.set(x + m.dir * 25, a.p.y, gz); a.want = a.sp.v[0]; if (Math.abs(x - m.x0!) > a.sp.range * .5 && Math.sign(x - m.x0!) === m.dir) { m.dir *= -1; m.row!++; if (m.row! > 6) m.row = 0; } if (a.dist < 9) { _a.copy(a.p).sub(Q.p); a.goal.z += Math.sign(_a.z || 1) * 14; a.eye = Q.p; } else a.eye = null; if ((m.gr = (m.gr ?? 4) - dt) < 0) { m.gr = 7 + 4 * Math.random(); a.F.say(a, 'call'); } },
 };
 /* -------------------------------------------------------------------- the lot of them */
+/** how much of the graphics card the skins of the great animals may keep, bytes */
+const SKINS: Record<string, number> = { performance: 1.6e8, medium: 4e8, high: 7e8, ultra: 1.1e9, cinematic: 1.6e9 };
 export class Fauna {
   spots: Spot[] = []; live: Animal[] = []; walls = new Unseen(); now = 0; cam = V(); surf = 0; tide = 0; surge = V(1, 0, 0); lure: { p: THREE.Vector3; t: number } | null = null; private pool = new Map<string, Body[]>(); private tokens: Animal[] = []; maxTokens = 1; private seized: { a: Animal; how: string } | null = null; /** where water stands in a place full of air */ level: ((x: number, y: number, z: number) => number | null) | null = null; /** a clock that has stopped has to be wound here */ arbor: THREE.Vector3 | null = null; /** music, and how many moths are at the lamp */ music = 0; moths = 0; private mc = 0; on: ((e: string, a: Animal) => void) | null = null; voice: Say | null = null; onBite: ((a: Animal, Q: Quarry) => void) | null = null; onFoot: ((a: Animal, p: THREE.Vector3) => void) | null = null; toys: { p: THREE.Vector3; by: Animal | null }[] = []; damage = true; limit = 0; private ck = 0; reach = 210; ban = new Set<string>(); close: Record<string, number> = {};
   constructor(public scene: THREE.Object3D, public g: Ground, public glows: Set<Glow>) { this.limit = { performance: 7, medium: 10, high: 15, ultra: 20, cinematic: 24 }[({ 0: 'performance', 2: 'medium', 4: 'high' } as any)[profile().msaa]] || 12; }
-  async body(sp: Species, k: number) { const P = this.pool.get(sp.id); const b = P?.pop() || (sp.kin ? await makeKin(sp.kin) : await Body.load(sp.id, sp.look, 1)); b.scale = k; b.root.scale.setScalar(k); b.size = b.box.getSize(V()).length() * .5 * k; for (const n in b.chains) { b.chains[n].p = undefined; b.chains[n].q = undefined; } b.root.visible = true; return b; }
-  give(sp: Species, b: Body) { b.root.removeFromParent(); if (!this.pool.has(sp.id)) this.pool.set(sp.id, []); const P = this.pool.get(sp.id)!; if (P.length < 4) P.push(b); else b.dispose(); if (sp.kin) { /* of a thousand kinds only the last few are kept warm */ this.kept = this.kept.filter(q => q !== sp.id); this.kept.push(sp.id); while (this.kept.length > 10) { const q = this.kept.shift()!; this.pool.get(q)?.forEach(o => o.dispose()); this.pool.delete(q); } } } private kept: string[] = [];
+  async body(sp: Species, k: number) { const P = this.pool.get(sp.id); const b = P?.pop() || (sp.kin ? await makeKin(sp.kin) : await Body.load(sp.id, sp.look, 1)); if (!sp.kin) await wear('b_' + sp.id); b.scale = k; b.root.scale.setScalar(k); b.size = b.box.getSize(V()).length() * .5 * k; for (const n in b.chains) { b.chains[n].p = undefined; b.chains[n].q = undefined; } b.root.visible = true; return b; }
+  give(sp: Species, b: Body) { b.root.removeFromParent(); if (!sp.kin) shed('b_' + sp.id, SKINS[settings.quality] ?? 8e8); if (!this.pool.has(sp.id)) this.pool.set(sp.id, []); const P = this.pool.get(sp.id)!; if (P.length < 4) P.push(b); else b.dispose(); if (sp.kin) { /* of a thousand kinds only the last few are kept warm */ this.kept = this.kept.filter(q => q !== sp.id); this.kept.push(sp.id); while (this.kept.length > 10) { const q = this.kept.shift()!; this.pool.get(q)?.forEach(o => o.dispose()); this.pool.delete(q); } } } private kept: string[] = [];
   emit(e: string, a: Animal) { this.on?.(e, a); } say: Say = (a, w, v = 1) => { a.vox = 1; this.voice?.(a, w, v); }; foot(a: Animal, p: THREE.Vector3) { this.onFoot?.(a, p); }
   /** the great ones have a place to be whether anybody looks or not; and lights to put out */ way: ((now: number, s: Spot) => void) | null = null; curtain: ((a: Animal, F: Fauna) => void) | null = null; dive: any = null;
   /** time spent close to an animal that minds nothing */

@@ -13,19 +13,33 @@ export async function glb(name: string) {
 const tl = new THREE.TextureLoader();
 export const load = { total: 0, done: 0, on: (_: number) => { } };
 export const track = <T>(p: Promise<T>) => { load.total++; return p.finally(() => { load.done++; load.on(load.done / load.total); }); };
-const texCache = new Map<string, THREE.Texture>();
 /** a dropped connection or a busy server must not leave a blank wall: try again after .5, 1.5 and 4 s */
 const WAIT = [500, 1500, 4000]; const nap = (ms: number) => new Promise(r => setTimeout(r, ms));
 export async function again<T>(f: () => Promise<T>): Promise<T> { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= WAIT.length) throw e; await nap(WAIT[i]); } }
+/** the published copy keeps its pictures in a tighter format (tools/slim.mjs says so in a <meta>); only those whose names end like this */
+const TIGHT = typeof document !== 'undefined' && document.querySelector('meta[name="pictures"]')?.getAttribute('content') === 'avif', real = (p: string) => TIGHT && /_[amp]\.webp$/.test(p) ? p.slice(0, -4) + 'avif' : p;
 /** an image, decoded; asks for the full version when the small one does not exist */
-export const image = (path: string, full = path) => again(() => tl.loadAsync(base + path)).catch(e => { console.warn('texture missing', path); if (full === path) throw e; return again(() => tl.loadAsync(base + full)); }).then(t => t.image as HTMLImageElement);
-export const texLo = () => settings.texture === 'auto' ? profile().texLo : settings.texture === 'low';
-export function tex(path: string, srgb = false, repeat = true): THREE.Texture {
-  const k = path + srgb; let t = texCache.get(k); if (t) return t;
-  const p = path.startsWith('tex/') && texLo() && !path.includes('card_') ? path.replace('tex/', 'tex/lo/') : path;
-  const n = t = new THREE.Texture(); track(image(p, path).then(im => { n.image = im; n.needsUpdate = true; }, () => { }));
-  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = texLo() ? 2 : 8; t.flipY = false; texCache.set(k, t); return t;
+export const image = (path: string, full = path) => again(() => tl.loadAsync(base + real(path))).catch(e => { console.warn('texture missing', path); if (full === path) throw e; return again(() => tl.loadAsync(base + real(full))); }).then(t => t.image as HTMLImageElement);
+/** the same, unpacked away from the main thread, so that nothing stutters when an animal comes round a corner. Browsers that will not do that get it the old way */
+async function plate(path: string, full: string): Promise<ImageBitmap | HTMLImageElement> {
+  if (typeof createImageBitmap === 'undefined') return image(path, full);
+  try { const b = await again(async () => { const r = await fetch(base + real(path)); if (r.status === 404 && full !== path) return null; if (!r.ok) throw new Error(`${path} ${r.status}`); return r.blob(); }); if (!b) { console.warn('texture missing', path); return plate(full, full); } return await createImageBitmap(b, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); } catch { return image(path, full); }
 }
+export const texLo = () => settings.texture === 'auto' ? profile().texLo : settings.texture === 'low';
+/** a picture on the shelf: how much room it takes on the graphics card, who is wearing it, and when it was last worn */
+interface Plate { t: THREE.Texture; path: string; from: string; bytes: number; on: Promise<void> | null; users: number; held: boolean; at: number; }
+const plates = new Map<string, Plate>();
+function hang(p: Plate) { return p.on ||= track(plate(p.from, p.path).then(im => { p.bytes = im.width * im.height * 5.34; p.t.image = im; p.t.needsUpdate = true; /* once it is on the card this copy is only in the way */ p.t.onUpdate = () => { (im as ImageBitmap).close?.(); p.t.onUpdate = null; }; }, () => { })); }
+export function tex(path: string, srgb = false, repeat = true): THREE.Texture {
+  const k = path + srgb; const h = plates.get(k); if (h) { if (!h.on) hang(h); return h.t; }
+  const from = path.startsWith('tex/') && texLo() && !path.includes('card_') ? path.replace('tex/', 'tex/lo/') : path; const t = new THREE.Texture(), p: Plate = { t, path, from, bytes: 0, on: null, users: 0, held: false, at: 0 }; plates.set(k, p); hang(p);
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = texLo() ? 2 : 8; t.flipY = false; return t;
+}
+/** The skins of the great animals would fill any graphics card if every one ever met were kept. Whoever puts one on says so (`wear`, and waits until it is there), and says so again when it comes off (`shed`); above `limit` bytes the ones longest off go back to the shelf */
+const of = (stem: string) => [...plates].filter(([k]) => k.startsWith(`tex/${stem}_`) && /^[amn]\.webp/.test(k.slice(stem.length + 5))).map(([, p]) => p);
+export async function wear(stem: string) { const L = of(stem); for (const p of L) { p.held = true; p.users++; } await Promise.all(L.map(hang)); }
+export function shed(stem: string, limit: number) { for (const p of of(stem)) { p.users = Math.max(0, p.users - 1); p.at = performance.now(); } let sum = 0; const free: Plate[] = []; for (const p of plates.values()) if (p.held && p.on) { sum += p.bytes; if (!p.users && p.bytes) free.push(p); } if (sum <= limit) return; free.sort((a, b) => a.at - b.at); for (const p of free) { if (sum <= limit * .85) break; sum -= p.bytes; p.bytes = 0; p.on = null; p.t.onUpdate = null; p.t.dispose(); p.t.image = null; } }
+export const skins = () => { let on = 0, n = 0; for (const p of plates.values()) if (p.held && p.on) { on += p.bytes; n++; } return [n, Math.round(on / 1e6)]; };
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 export interface MatOpt { bake?: 'ao' | 'vert' | 'lm' | 'none'; lm?: string; group?: { value: number }; side?: THREE.Side; wind?: number; leaf?: boolean; glass?: number; probe?: Probe; /** radius of a cable or rod: it is never drawn thinner than about a pixel, so it cannot break into dots */ wire?: number; }
 /** room light for things that move: colour of the lamps around them and which way is up. One per person, one per set of doors. */
