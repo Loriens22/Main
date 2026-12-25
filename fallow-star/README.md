@@ -48,12 +48,13 @@ Sixteen places to land:
 |---|---|---|
 | ![](docs/screens/08-tarn.jpg) | ![](docs/screens/09-rime.jpg) | ![](docs/screens/10-loam.jpg) |
 
-### Two worlds underneath
+### Three worlds underneath
 
 | | |
 |---|---|
 | ![Tarn, below](docs/screens/14-tarn-below.jpg) | **The Low Field**, under the water of Tarn. A drowned farm for somebody enormous, 3.5 km deep, with 25 regions. You go down in COOT, a two-seat submarine, from the hoist at the station. 57 missions, 15 giants and more than 1,100 other species, each with a name and a page in the register. |
 | ![Mars, below](docs/screens/15-mars-below.jpg) | **The House Underneath**, under Ares Terrace on Mars. Lava tubes that turn out to be a house, seen from the height of a mouse: library, nursery, icebox, hearth, back garden. You drive BADGER, a six-wheeled rover with jump jets, from the pit-head. 59 missions, 12 giants and more than 1,000 other species. |
+| ![Jupiter, below](docs/screens/16-jupiter-below.jpg) | **The Washing Line**, in the open sky under the aerostat on Jupiter. Somebody has hung out their washing, and it is two hundred times too large. You are dropped off a hook in SWIFT, a linen flyer. The nine animals of Jupiter live here, and a pair of gloves that takes the washing in when it looks like rain. 34 missions. |
 
 The deeper you go, the stranger it gets, and some of what lives at the bottom can swallow you, vehicle and all. If that happens you wake up at the surface. Missions pay for stronger hulls, lamps, sonar and seven tools, each made for a different kind of animal. More in [The deep worlds](docs/DEEP.md).
 
@@ -85,7 +86,7 @@ Driving: W S A D, Space for the handbrake, F to get out (the truck brakes first)
 
 - [Mission guide](docs/MISSION.md): the story path, crew orders, what each world asks of you
 - [Vehicles and physics](docs/VEHICLES.md): ships, autopilots, fuel, and which parts are real physics
-- [The deep worlds](docs/DEEP.md): Tarn below, Mars below, animals, missions, engine
+- [The deep worlds](docs/DEEP.md): Tarn below, Mars below, Jupiter below, animals, missions, engine
 - [Performance](docs/PERFORMANCE.md): presets and measurements
 - [Assets](docs/ASSETS.md): the Blender and texture pipeline
 - [Testing](docs/TESTING.md): what was tested, what was not, known limits
@@ -98,7 +99,7 @@ src/core      renderer, sky, terrain, collision, input, sound
 src/world     Earth: farm, road, vehicles, underground base
 src/space     orbits, flight, ring ship, planets, wormhole, black hole
 src/game      story, people, dialogue, interface, saves
-src/deep      the worlds under Tarn and Mars: terrain, light, animals, missions, vehicles
+src/deep      the worlds under Tarn, Mars and Jupiter: terrain, light, animals, missions, vehicles
 tools         Blender scripts, texture and planet generators, model packer
 tools/deep    Blender scripts for animals, giants, rooms and vehicles below
 public        packed models, textures, baked light

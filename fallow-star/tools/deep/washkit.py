@@ -1,7 +1,7 @@
 """Things small enough for SWIFT's arm, over Jupiter: balloons with instruments, six eggs, what somebody has put out to air, a wireless, a pair of slippers. Metres, origin on the floor or, for what flies, at the box. Each part is K_<name>."""
 import sys,os; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'../blender'))
 from bigkit import *
-from sculpt import noise,ss,seg
+from sculpt import noise,ss,seg,smin,smax,ell,rc
 random.seed(47); PARTS=[]
 DK='darkmetal'; ST='steel'; BS='brass#e0b860'; BO='brass#a87a3a'; PAP='PLAIN_ece2c8_.8_0'; WD='wood#8a5c38'; WDL='wood#c8a06a'; WHT='paint#f2eee2'; RED='paint#b8322a'
 C_=lambda h,r=.6:f'PLAIN_{h}_{r}_0'
@@ -122,6 +122,79 @@ def rol(u,v): t=(v-.5)*pi; a=u*2*pi; r=1+.05*math.sin(a*2+1)+.03*math.sin(t*5+a)
 p.grid(rol,64,44,'knit#f0ece0',closed_u=True,mfn=lambda u,v:'knit#c23a30' if int((v*9+.35*math.sin(u*2*pi)))%2 else 'knit#f0ece0')
 p.grid(lambda u,v:(.60+.20*math.sin(v*2.2)+.02*math.sin(u*31),(.30*math.cos(u*2*pi))*(1+.12*v),.46+(.30*math.sin(u*2*pi))*(1+.12*v)),44,8,'knit#c23a30',closed_u=True); p.grid(lambda u,v:(.785-.12*v,(.335*math.cos(u*2*pi))*(1-.6*v),.46+(.335*math.sin(u*2*pi))*(1-.6*v)),44,6,'knit#8a241c',closed_u=True)
 p.tube([(-.50,-.20,.80),(-.62,-.30,.92),(-.74,-.26,.84),(-.80,-.40,.62),(-.92,-.38,.44)],.016,'hemp#c23a30',5,smoothn=4)
+
+# ================================================================ for the bowsprit: fig12 .. fig17
+def foot(p,m=BO): p.box((0,0,.012),(.16,.13,.024),m,.006,2); [p.cyl((sx*.058,sy*.045,.026),.008,.008,ST,6) for sx in(-1,1) for sy in(-1,1)]; p.lathe([(.045,.024),(.030,.040),(.024,.06),(.034,.075),(0,.08)],m,20)
+arr=lambda *c:[np.array([float(q)]) for q in c]
+# ---- a peg doll: one of the old one-piece pegs, a scrap of tablecloth, and a face put on with a pin
+p=K('fig12'); foot(p,'paint#3a5a72'); PG='wood#d8b888'
+p.lathe([(0,.402),(.020,.399),(.034,.386),(.038,.368),(.034,.349),(.021,.337),(.019,.331),(.026,.322),(.030,.300),(.030,.205),(.029,.19)],PG,28)
+for s in(-1,1): p.grid(lambda u,v:(s*(.0045+(.0245*math.sin(u*pi))*(1-.10*v)),(.029-.004*v)*math.cos(u*pi),.205-.128*v),10,6,PG,closed_u=False); p.box((s*.006,0,.140),(.004,.050,.128),PG,.001)
+p.grid(lambda u,v:(lambda r,a:(r*math.cos(a),r*math.sin(a),.300-.205*v+.006*math.cos(a*14)*v))(.031+.082*v**.75+.010*v*math.cos(u*2*pi*14),u*2*pi),112,14,'plaid',closed_u=True,tile=.22); p.grid(lambda u,v:(lambda r,a:(r*math.cos(a),r*math.sin(a),.299-.203*v+.006*math.cos(a*14)*v))(.028+.081*v**.75+.010*v*math.cos(u*2*pi*14),u*2*pi),84,8,'canvas#e8e0cc',closed_u=True,flip=True)
+p.grid(lambda u,v:(lambda r,a:(r*math.cos(a),r*math.sin(a),.294-.135*v))(.036+.080*v**.75+.004*math.cos(u*40),-pi/2+(u-.5)*(1.0+.35*v)),20,10,'linen#f4efe2'); [string(p,[(.0,-.037,.297),(s*.026,-.030,.300),(s*.034,.004,.300),(.0,.037,.298)],.0045,'linen#f4efe2',6) for s in(-1,1)]; bowknot(p,(0,.041,.297),.30,'linen#f4efe2',0)
+for s in(-1,1): string(p,[(s*.022,0,.318),(s*.060,-.018,.300),(s*.082,-.050,.262),(s*.058,-.086,.246)],.0068,'felt#a87a52',8); ball(p,(s*.013,-.0345,.374),.0036,'PLAIN_17120e_.2_0',8); ball(p,(s*.019,-.0325,.362),.0052,'PLAIN_d8786a_.7_0',8,(1,.4,1))
+string(p,[(-.009,-.0365,.358),(0,-.0378,.3545),(.009,-.0365,.358)],.0016,'PLAIN_a03028_.5_0',5)
+p.grid(lambda u,v:(lambda b,a:(.0405*math.cos(b)*math.sin(a)*1.02,.0405*math.cos(b)*math.cos(a)+.003,.370+.0405*math.sin(b)*1.05))(-.75+v*2.3,(u-.5)*(3.7-1.0*max(0,-.2+v))),26,14,'plaid#d8433a',tile=.16); string(p,[(-.022,-.028,.345),(0,-.036,.338),(.022,-.028,.345)],.006,'plaid#d8433a',6); [string(p,[(0,-.037,.337),(s*.012,-.043,.324),(s*.018,-.040,.310)],.0055,'plaid#d8433a',6) for s in(-1,1)]
+# ---- a paper aeroplane, folded out of the shipping forecast
+p=K('fig13'); foot(p,'paint#8a2f28'); string(p,[(0,0,.075),(0,-.006,.15),(0,.004,.225)],.0055,ST,8)
+with p.at(0,.0,.245,rx=.26):
+    N_=(0,.235,0)
+    for s in(-1,1):
+        q=lambda a,b,c,d:[p.grid(lambda u,v:(lambda w:(w[0],w[1],w[2]+o))(tuple((a[i]*(1-u)+b[i]*u)*(1-v)+(d[i]*(1-u)+c[i]*u)*v for i in range(3))),8,6,'newsprint',flip=f,tile=.30) for o,f in((0,False),(-.0016,True))]
+        q(N_,(s*.006,-.185,0),(s*.165,-.200,.036),(s*.022,.205,.004)); q((s*.0008,.235,0),(s*.0010,-.185,0),(s*.0012,-.150,-.062),(s*.001,.180,-.030)); q((s*.020,.206,.0062),(s*.010,.02,.0040),(s*.080,-.03,.0165),(s*.024,.200,.0070)); q((s*.165,-.200,.036),(s*.120,-.1965,.0262),(s*.118,-.170,.056),(s*.160,-.172,.064))
+        string(p,[(s*.0075,.19,.0045),(s*.0085,-.02,.0045),(s*.0095,-.183,.0045)],.0009,'PLAIN_8a8272_.9_0',4)
+    ball(p,(0,.236,-.004),.0055,'PLAIN_ece2c8_.8_0',8)
+# ---- a flying duck off a wall. The wall had three
+p=K('fig14'); foot(p,WD); string(p,[(0,0,.075),(0,.01,.16),(0,0,.235)],.006,BS,8)
+def mallard(x,y,z):
+    ax=np.abs(x); d=ell(x,y,z,(0,-.01,.285),(.050,.125,.046)); d=smin(d,rc(x,y,z,(0,.09,.295),(0,.185,.322),.032,.019),.03); d=smin(d,ell(x,y,z,(0,.205,.332),(.027,.036,.026)),.014); d=smin(d,ell(x,y,z,(0,.248,.324),(.016,.030,.006)),.008); d=smin(d,rc(x,y,z,(0,-.11,.286),(0,-.185,.288),.026,.008),.03)
+    b=ss(.03,.27,ax); w=smax(np.abs(z-(.300+.18*b-.05*b*b+.02*np.sin(ax*9)))-(.0115-.0065*b),np.abs(y+.012+.11*b*b)-(.075-.045*b),.012); w=smax(w,ax-.262,.01); w=w+.0022*np.sin((y+.35*ax)*190)*ss(.09,.13,ax)
+    return smin(d,w,.022)
+def mal_(c,n):
+    x,y,z=c; a=abs(x)
+    if y>.232: return C_('d8a02c','.25')
+    if y>.158: return C_('17503c','.12')
+    if y>.146: return C_('f2eee2','.2')
+    if a>.05: return C_('2f5a9a','.15') if (-.10<y+.11*(a/.27)**2+.03<-.035 and a<.16) else(C_('6a5a4c','.25') if (y*40+a*20)%1<.18 or a>.215 else C_('a8947a','.25'))
+    if y<-.135: return C_('f2eee2','.2')
+    return C_('7a3a26','.2') if y>.075 else(C_('e0d6c2','.2') if z<.282 else C_('8f7a64','.22'))
+flesh(p,mallard,(-.28,-.20,.225),(.28,.29,.50),.0066,C_('a8947a','.25'),9000,mfn=mal_); [ball(p,(s*.0235,.214,.340),.0055,'PLAIN_0c0806_.05_0',10) for s in(-1,1)]
+# ---- a thimble, with a posy in it
+p=K('fig15'); foot(p,WDL); SV='PLAIN_c4c6ca_.24_1'
+def thm(u,v):
+    a=u*2*pi; r=.052+.018*v; r+=0 if v<.10 or v>.72 else -.0024*max(0,1-math.hypot(((u*26+.5*(int((v-.10)/.0775)%2))%1-.5)*2,(((v-.10)/.0775)%1-.5)*2)*1.05); r+=.0024*math.exp(-((v-.80)/.012)**2)+.0024*math.exp(-((v-.90)/.012)**2)+.004*ss(.95,.985,v); r+=.0012*math.sin(a*18)*math.exp(-((v-.85)/.022)**2); return(r*math.cos(a),r*math.sin(a),.078+.125*v)
+p.grid(thm,130,52,SV,closed_u=True); p.lathe([(.0735,.203),(.071,.206),(.066,.203),(.060,.16),(.054,.09)],SV,48,cap=False); p.lathe([(.052,.078),(.048,.0765),(0,.0765)],SV,30); p.lathe([(.064,.188),(0,.194)],'PLAIN_2c2018_.95_0',26)
+for i in range(11):
+    a=i*2.4; r=.012+.038*(i/11)**.5; h=.30+.05*R(-1,1)-.6*r; b=V((r*math.cos(a)*.6,r*math.sin(a)*.6,.186)); e=V((r*2.0*math.cos(a),r*2.0*math.sin(a),h)); string(p,[tuple(b),tuple(b.lerp(e,.5)+V((0,0,.02))),tuple(e)],.0022,'PLAIN_5a7a3a_.6_0',5); n_=(e-b).normalized(); q_=n_.to_track_quat('Z','Y')
+    for k in range(5):
+        c_=k*2*pi/5; f_=e+q_@V((.0125*math.cos(c_),.0125*math.sin(c_),.001)); p.grid(lambda u,v:tuple(f_+q_@V(((v-.5)*.021*math.cos(c_)-(u-.5)*.017*math.sin(pi*v)**.6*math.sin(c_),(v-.5)*.021*math.sin(c_)+(u-.5)*.017*math.sin(pi*v)**.6*math.cos(c_),.006*(v-.3)**2*4))),4,5,C_(('6a4ab0','8a62c8','5a3c9c')[i%3],'.55')); p.grid(lambda u,v:tuple(f_+q_@V(((v-.5)*.021*math.cos(c_)-(u-.5)*.017*math.sin(pi*v)**.6*math.sin(c_),(v-.5)*.021*math.sin(c_)+(u-.5)*.017*math.sin(pi*v)**.6*math.cos(c_),.006*(v-.3)**2*4-.0008))),4,5,C_('4a3488','.6'),flip=True)
+    ball(p,tuple(e+n_*.002),.0042,C_('f0c83a','.5'),8)
+for i in range(7): a=i*.9+.4; p.grid(lambda u,v:(lambda r:(r*math.cos(a)-(u-.5)*.034*math.sin(pi*min(1,v*1.02))**.7*math.sin(a),r*math.sin(a)+(u-.5)*.034*math.sin(pi*min(1,v*1.02))**.7*math.cos(a),.205+.030*math.sin(v*2.6)-.018*v+.006*abs(u-.5)*2))(.030+.075*v),6,8,'PLAIN_4a7038_.55_0'); p.grid(lambda u,v:(lambda r:(r*math.cos(a)-(u-.5)*.034*math.sin(pi*min(1,v*1.02))**.7*math.sin(a),r*math.sin(a)+(u-.5)*.034*math.sin(pi*min(1,v*1.02))**.7*math.cos(a),.204+.030*math.sin(v*2.6)-.018*v+.006*abs(u-.5)*2))(.030+.075*v),6,8,'PLAIN_3a5a2c_.6_0',flip=True)
+# ---- a wren, sitting. She has not been asked
+p=K('fig16'); foot(p,WD); p.lathe([(0,.076),(.050,.078),(.085,.100),(.100,.130)],'coir#6a5638',26)
+for i in range(120):
+    a=R(0,2*pi); l=R(.7,1.7); r=.093+R(-.016,.012); z=.096+R(0,.062); w=R(-.018,.018); string(p,[((r+R(-.008,.012))*math.cos(a+l*k/3),(r+R(-.008,.012))*math.sin(a+l*k/3),z+w*(k/3-.5)+.004*math.sin(k*2+i)) for k in range(4)],R(.0016,.0034),('coir#8a7048','hemp#b89c68','wood#6a4c30','PLAIN_7a8a4a_.8_0')[(i*7)%11%4],4)
+def wren(x,y,z):
+    ax=np.abs(x); d=ell(x,y,z,(0,.0,.190),(.064,.080,.058)); d=smin(d,ell(x,y,z,(0,-.062,.238),(.040,.042,.038)),.03); d=smin(d,rc(x,y,z,(0,-.098,.236),(0,-.136,.230),.010,.0022),.008); q=rc(x,y,z,(0,.066,.212),(0,.098,.300),.026,.016); q=smax(q,np.abs(y-.066-.36*(z-.212))-.008,.006); d=smin(d,q,.016); w=ell(ax,y,z,(.052,.024,.192),(.020,.062,.036)); return smin(d,w,.006)+.0011*np.sin(y*230+z*120)
+def wr_(c,n):
+    x,y,z=c
+    if y<-.100: return C_('3a2a1c','.4')
+    if y<-.045 and .243<z<.254 and abs(x)>.012: return C_('ecdcbc','.8')
+    if n[2]<-.1 or(y<-.03 and z<.222): return C_('cbb08a','.85')
+    return C_('4a3120','.85') if ((y*1.0+z*.6)*62)%1<.30 and y>-.03 else C_('7e5632','.85')
+flesh(p,wren,(-.09,-.15,.128),(.09,.13,.335),.0054,C_('7e5632','.85'),8000,mfn=wr_); [ball(p,(s*.031,-.082,.246),.0062,'PLAIN_0a0705_.04_0',10) for s in(-1,1)]
+for s in(-1,1): string(p,[(s*.010,-.05,.150),(s*.035,-.095,.142),(s*.052,-.120,.150)],.0022,'PLAIN_5a7a3a_.6_0',4)
+# ---- an egg in a cup, four minutes
+p=K('fig17'); foot(p,WDL); CH=C_('f4f0e6','.10'); BL=C_('2f5a9a','.12')
+p.lathe([(0,.076),(.050,.077),(.054,.082),(.040,.092),(.018,.106),(.016,.122),(.030,.138),(.050,.160),(.058,.190),(.060,.205),(.057,.207),(.053,.200),(.046,.170),(.024,.146),(0,.142)],CH,44); [p.lathe([(r+.0006,z-.0025),(r+.0012,z),(r+.0006,z+.0025)],BL,44,cap=False) for r,z in((.0590,.196),(.0533,.0825),(.0565,.183))]
+for i in range(12): a=i*pi/6; ball(p,(.0545*math.cos(a),.0545*math.sin(a),.172),.0040,BL,8,(1,1,1.3))
+eg=lambda v:(.049*math.sin(pi*v)**.86*(1.05-.13*v),.146+.128*v); nE=14
+p.grid(lambda u,v:(lambda q:(q[0]*math.cos(u*2*pi),q[0]*math.sin(u*2*pi),q[1]+(0 if v<.97 else .0035*abs(math.sin(u*2*pi*7.5+math.sin(u*31)))) ))(eg(.10+.70*v)),46,nE,C_('d9a57c','.45'),closed_u=True)
+r1,z1=eg(.80); p.lathe([(r1,z1),(r1-.0022,z1+.0004),(r1-.004,z1-.003)],C_('fbf7ee','.5'),46,cap=False); p.lathe([(r1-.003,z1-.003),(.022,z1-.002),(.020,z1-.004)],C_('fdfbf4','.25'),40,cap=False); p.lathe([(.0215,z1-.004),(.018,z1-.001),(0,z1+.0008)],'PLAIN_f0a01c_.08_0',32)
+string(p,[(.016,-.016,z1-.002),(.030,-.030,z1+.0006),(.040,-.038,z1-.018),(.046,-.043,z1-.045)],.0042,'PLAIN_f0a01c_.08_0',8)
+with p.at(.004,.006,z1+.030,rx=-.42,ry=.30): p.box((0,0,0),(.024,.022,.105),'PLAIN_d8a860_.85_0',.003,2); p.box((0,0,0),(.0265,.0245,.085),'PLAIN_9a5e28_.85_0',.003,2); p.box((.0,-.002,-.046),(.0245,.0225,.016),'PLAIN_f0a01c_.1_0',.004,2)
+with p.at(-.058,-.0525,.0245): p.lathe([(0,0),(.020,.002),(.027,.010),(.026,.011),(.018,.004),(0,.003)],SV,22); p.tube([(.026,0,.010),(.050,0,.018),(.105,0,.012)],.0036,SV,8,smoothn=3)
+with p.at(.050,.036,.0265): p.lathe([(eg(.80+.02*k)[0]*1.0,.024-(eg(.80+.02*k)[1]-eg(.80)[1])) for k in range(11)],C_('d9a57c','.45'),30,cap=False); p.lathe([(eg(.80+.02*k)[0]*.93,.0245-(eg(.80+.02*k)[1]-eg(.80)[1])) for k in range(11)],C_('fbf7ee','.4'),30,cap=False)
 
 for q in PARTS: q.build()
 if arg('look'):

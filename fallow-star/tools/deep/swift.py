@@ -47,7 +47,7 @@ for s in(-1,1):
     k='l' if s<0 else 'r'; o0=V((.98,.35,.62)); o1=foil(SPL,.35,0); W1=Part('A_wing_'+k,origin=(s*o0.x,o0.y,o0.z)); W2=Part('A_tip_'+k,origin=(s*o1.x,o1.y,o1.z))
     for p,a,b,o in((W1,0,SPL,o0),(W2,SPL,.985,o1)):
         for f in(1,-1):
-            with p.look(lambda c,f=f:(c[0],c[1],-200*f)): p.grid(lambda u,v,f=f:rel(foil(a+(b-a)*v,(u*u*.7+u*.3),f),s,o),18,14,SO,mfn=lambda u,v,f=f:(SD if a+(b-a)*v>.78 else SO if f>0 else 'canvas#b8a588'),flip=(s*f>0))
+            with p.look(lambda c,f=f:(c[0],c[1],200*f)): p.grid(lambda u,v,f=f:rel(foil(a+(b-a)*v,(u*u*.7+u*.3),f),s,o),18,14,SO,mfn=lambda u,v,f=f:(SD if a+(b-a)*v>.78 else SO if f>0 else 'canvas#b8a588'),flip=(s*f<0))
         for i in range(12):
             q=a+(b-a)*(i+.5)/12 # ribs show through
             for f in(1,-1): p.tube([rel(foil(q,u,f,.003),s,o) for u in(.02,.06,.13,.24,.38,.54,.70,.84,.95,.995)],.0085,SD if f>0 else 'canvas#7c6b56',5)
@@ -56,7 +56,7 @@ for s in(-1,1):
     W2.box(rel(foil(.965,.3,0),s,o1),(.05,.10,.04),'EMIT_ff2a1a_3' if s<0 else 'EMIT_1aff5a_3',.01,2)
     F=Part('A_flap_'+k,origin=(s*foil(.30,.80,0).x,foil(.30,.80,0).y,foil(.30,.80,0).z)); of=foil(.30,.80,0)
     for f in(1,-1):
-        with F.look(lambda c,f=f:(c[0],c[1],-200*f)): F.grid(lambda u,v,f=f:rel(foil(.14+.32*v,.80+.23*u,f,.014-.010*u) if u<.95 else foil(.14+.32*v,1.02,0),s,of),6,10,CR if f>0 else 'canvas#ab987d',flip=(s*f>0))
+        with F.look(lambda c,f=f:(c[0],c[1],200*f)): F.grid(lambda u,v,f=f:rel(foil(.14+.32*v,.80+.23*u,f,.014-.010*u) if u<.95 else foil(.14+.32*v,1.02,0),s,of),6,10,CR if f>0 else 'canvas#ab987d',flip=(s*f>0))
     # shoulder fairing, spar and bracing wire
     H.grid(lambda u,v:(s*(.82+.34*v),.98-1.72*u*(1-.02*v)+.02,.62+(.30*(1-v)**1.5+.055)*math.sin(pi*u**.75)*1.0-.02),16,6,SO,flip=(s<0)); H.tube([(s*.98,.45,.60),(s*1.4,.42,.66)],.06,WD,10); H.tube([body(s*2.0,.35),tuple((lambda q:(s*q.x,q.y,q.z))(foil(.30,.22,-1)))],.012,ST,6); H.tube([body(s*2.0,-.35),tuple((lambda q:(s*q.x,q.y,q.z))(foil(.30,.62,-1)))],.012,ST,6)
 # ---- two shrouded fans that can turn to push down
@@ -74,12 +74,12 @@ def feather(s,u,v,f): # v along, u across
 for s in(-1,1):
     k='l' if s<0 else 'r'; o=V((s*.18,-3.05,.30)); T=Part('A_tail_'+k,origin=tuple(o))
     for f in(1,-1):
-        with T.look(lambda c,f=f:(c[0],c[1],-200*f)): T.grid(lambda u,v,f=f:tuple(feather(s,u,v,f)-o),10,18,SO if f>0 else 'canvas#b8a588',mfn=lambda u,v,f=f:SD if v>.72 else SO if f>0 else 'canvas#b8a588',flip=(s*f<0))
+        with T.look(lambda c,f=f:(c[0],c[1],200*f)): T.grid(lambda u,v,f=f:tuple(feather(s,u,v,f)-o),10,18,SO if f>0 else 'canvas#b8a588',mfn=lambda u,v,f=f:SD if v>.72 else SO if f>0 else 'canvas#b8a588',flip=(s*f>0))
     for u in(.0,1.): T.tube([tuple(feather(s,u,i/16,0)-o) for i in range(17)],.014,CP if u>.5 else DK,6)
     [T.tube([tuple(feather(s,j/6,v,1.15)-o) for j in range(7)],.007,SD,5) for v in(.12,.26,.40,.54,.68,.82)]
 def fin(p,m): # low, set well back
     for f in(1,-1):
-        with p.look(lambda c,f=f:(-200*f,c[1],c[2])): p.grid(lambda u,v,f=f:(f*.035*(1-.6*v)*math.sin(pi*u**.7),-2.35-.62*v-(.92-.42*v)*u,np.interp(-2.35-.62*v-(.92-.42*v)*u,Y,UPP)*(1-v)+(.62+.62*v)*v+ .02),12,8,m,flip=(f<0))
+        with p.look(lambda c,f=f:(200*f,c[1],c[2])): p.grid(lambda u,v,f=f:(f*.035*(1-.6*v)*math.sin(pi*u**.7),-2.35-.62*v-(.92-.42*v)*u,np.interp(-2.35-.62*v-(.92-.42*v)*u,Y,UPP)*(1-v)+(.62+.62*v)*v+ .02),12,8,m,flip=(f<0))
 fin(H,SO); RU=Part('A_rudder',origin=(0,-3.42,.80)); [RU.grid(lambda u,v,f=f:(f*.026*(1-u),.0-(.34-.10*v)*u-.12*v,-.34+.78*v),6,8,CR,flip=(f<0)) for f in(1,-1)]; RU.cyl((0,.0,.03),.016,.80,ST,8)
 # ---- the ring it hangs by, and the mast beside it
 H.box((0,-.42,1.27),(.36,.62,.14),HU,.05,3); [H.box((x,-.42,1.40),(.05,.30,.20),CP,.015,2) for x in(-.11,.11)]; HK=Part('A_hook',origin=(0,-.42,1.46)); HK.torus((0,0,.27),.23,.042,ST,34,12,'y'); HK.cyl((0,0,0),.035,.34,CP,16,'x',bev=.008); HK.box((0,0,.045),(.12,.10,.10),CP,.02,2)
@@ -145,4 +145,11 @@ if arg('look'):
     render(S+'c1.jpg',(7.6,9.2,3.4),(0,-.4,0),42,(960,600),20); render(S+'c2.jpg',(-8.2,-8.6,4.4),(0,-1.0,0),42,(960,600),20); render(S+'c3.jpg',(3.2,6.4,-3.0),(0,0,-.1),42,(960,600),20)
     from PIL import Image; a=[Image.open(S+f'c{i}.jpg') for i in(1,2,3)]; W_=Image.new('RGB',(960,1800)); [W_.paste(q,(0,i*600)) for i,q in enumerate(a)]; W_.save(S+'c.jpg',quality=88)
     sys.exit()
-bake_ao([o for o in bpy.data.objects if o.type=='MESH' and not o.name.startswith(('GLASS','DECAL','T_','U_'))],24,1.0); export('swift')
+bake_ao([o for o in bpy.data.objects if o.type=='MESH' and not o.name.startswith(('GLASS','DECAL','T_','U_'))],24,1.0)
+# cloth pulled over ribs is not dirty where the ribs are: the few points of the skin next to one go far too dark, so the outside is let off lightly
+h_=bpy.data.objects['HULL'].data; cl_=h_.color_attributes[0].data; ok_={i for i,m in enumerate(h_.materials) if m.name.split('.')[0] in(SO,SD,CR)}
+for q in h_.polygons:
+    x,y,z=q.center; r=math.hypot(x,z)
+    if q.material_index in ok_ and r>.05 and (q.normal.x*x+q.normal.z*z)/r>.25:
+        for l in q.loop_indices: k=.60+.40*cl_[l].color[0]; cl_[l].color=(k,k,k,1)
+export('swift')

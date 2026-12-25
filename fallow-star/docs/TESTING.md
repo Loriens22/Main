@@ -45,6 +45,7 @@ More, added after the first release:
 | Tarn below: going down in the submarine, tools, being chased, being swallowed and coming back up, missions, docking | `deep1` |
 | Tarn's Census: more than a thousand kinds, each with a name, a note and a home; the far regions; letters | `deep2` |
 | Mars below: the same for the house underneath, a wedged rover getting loose, the dumbwaiter, one of the giants, letters | `deep3` |
+| Jupiter below: along the gangway and not off it, dropped off the hook, hands off and she stays, the first errand flown by hand, everybody at home, the giants, a round of weather, lost and put back on deck | `deep4` |
 
 Also covered: landing, walking and return on all twelve other Solar System sites (`p5`), docking by hand with thrusters only (`p7a`), recovery after a crash (`p7b`), launching by hand (`p7c`), key rebinding, gamepad input and free camera (`p8`), the abandoned lander flying itself home (`p9`), recovery when every fourth download fails (`flaky`), and the orbit and flight mathematics (`unit`).
 

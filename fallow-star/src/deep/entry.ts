@@ -4,6 +4,7 @@ import type { Surface } from '../space/surface';
 import type { Dive, Host } from './dive';
 import { model, material, type Model } from '../core/assets';
 import { audio } from '../core/audio';
+import { SEAT, coatOf, seat } from './coats';
 import { G, clamp, damp, lerp, smooth } from '../core/globals';
 /** The way down and the way up again: a machine that stands on the surface, the vehicle that hangs or stands in it, and the ride itself. */
 type Gen = Generator<void, void, number>; const V3 = THREE.Vector3, V = (x = 0, y = 0, z = 0) => new V3(x, y, z), UP = V(0, 1, 0), _a = V(), _b = V(), _c = V() , _e = new THREE.Euler();
@@ -17,7 +18,7 @@ export class Spray {
   update(dt: number, g: number, h: number) { if (this.live <= 0) return; this.live -= dt; (this.pts.material as THREE.ShaderMaterial).uniforms.h.value = h; for (let i = 0; i < this.n; i++) { if (this.life[i] <= 0) { this.A[i * 2 + 1] = 0; continue; } this.life[i] -= dt; const j = i * 3; this.v[j + 1] -= g * dt; const d = 1 - Math.min(.9, dt * .5); this.v[j] *= d; this.v[j + 2] *= d; this.P[j] += this.v[j] * dt; this.P[j + 1] += this.v[j + 1] * dt; this.P[j + 2] += this.v[j + 2] * dt; if (this.P[j + 1] < this.ground) this.life[i] = 0; this.A[i * 2 + 1] = this.life[i]; } const a = this.pts.geometry.attributes; a.position.needsUpdate = a.a.needsUpdate = true; if (this.live <= 0) this.pts.visible = false; }
 }
 export abstract class Entry {
-  root = new THREE.Group(); rig!: Model; boat!: Model; body = new THREE.Group(); ok = false; riding = false; skip = false; dive: Dive | null = null; protected prep: Promise<void> | null = null; protected failed = ''; protected spray = new Spray(); protected t = 0; protected eyeYaw = 0; protected eyePitch = 0; private outside = false; protected hatch = 0; protected hatchTo = 0; protected note = '';
+  root = new THREE.Group(); rig!: Model; boat!: Model; body = new THREE.Group(); ok = false; riding = false; skip = false; dive: Dive | null = null; protected prep: Promise<void> | null = null; protected failed = ''; protected spray = new Spray(); protected t = 0; protected eyeYaw = 0; protected eyePitch = 0; private outside = false; protected hatch = 0; protected hatchTo = 0; protected note = ''; private fig = 0;
   /** where one stands to get in; the pilot's eye and the hatch in the vehicle */ stand = V(); eye = V(0, .30, -.52); top = V(0, 1.74, 1.07); abstract craft: string; abstract id: string; abstract name: string;
   constructor(public g: Game, public s: Surface) { }
   abstract load(): Promise<void>; abstract move(dt: number): void; protected abstract down(): Gen; protected abstract up(): Gen; protected abstract wakes(): Gen;
@@ -28,7 +29,9 @@ export abstract class Entry {
   }
   pt(n: string) { const o = this.rig.nodes[n]; return o ? o.position.clone() : V(); }
   /** the vehicle looks the way it has been built up below */
-  dress() { const k = this.g.deep[this.id], n = this.boat.nodes; for (const q in n) { if (/^T_/.test(q)) n[q].visible = q === 'T_' + (k?.sel || ''); const f = q.match(/^U_frame(\d)/); if (f) n[q].visible = +f[1] === (k?.frame || 1); } }
+  dress() { const k = this.g.deep[this.id], n = this.boat.nodes; for (const q in n) { if (/^T_/.test(q)) n[q].visible = q === 'T_' + (k?.sel || ''); const f = q.match(/^U_frame(\d)/); if (f) n[q].visible = +f[1] === (k?.frame || 1); }
+    /* and has on what it was given down there */ const w = k?.wear; if (!w) return; this.boat.root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const to = coatOf(this.id, w, m.userData.bare ??= (m.material as THREE.Material).name); if (to) m.material = material(to, { bake: m.geometry.attributes.aBake ? 'ao' : 'none' }); });
+    const T = SEAT[this.id], fig = w.fig || 0; if (fig === this.fig) return; this.fig = fig; if (!fig) { seat(this.id, this.boat.root, null); return; } model(T.kit).then(q => { if (this.fig !== fig) return; const o = q.nodes['K_fig' + (fig + T.n)]; if (o) { o.removeFromParent(); o.position.set(0, 0, 0); seat(this.id, this.boat.root, o); } }).catch(() => { this.fig = 0; }); }
   protected world(p: THREE.Vector3, o = V()) { return o.copy(p).applyMatrix4(this.root.matrix); }
   protected onBoat(p: THREE.Vector3, o = V()) { this.body.updateMatrix(); return o.copy(p).applyMatrix4(this.body.matrix); }
   update(dt: number) { if (!this.ok) return; this.t += dt; this.root.updateMatrix(); this.hatch = damp(this.hatch, this.hatchTo, 3.4, dt); this.move(dt); this.spray.update(dt, this.s.g, this.g.e.h); }

@@ -62,7 +62,7 @@ node tools/pack.mjs perennial        # compresses into public/models/perennial.g
 
 ## The published copy
 
-`node tools/slim.mjs OUT [CACHE]` writes a leaner copy of `dist/`: models are gzipped, colours, gloss and ground maps become AVIF, relief maps a smaller WebP, and files that nothing in the game can reach yet are left out. A `<meta name="pictures">` in its `index.html` tells the game which names to ask for. AVIF needs Chrome 85, Firefox 93, Safari 16.4 or Edge 121, or later.
+`node tools/slim.mjs OUT [CACHE]` writes a leaner copy of `dist/`: models have their numbers packed as integers (`tools/lean.mjs`, within a quarter of a millimetre) and are gzipped, colours, gloss and ground maps become AVIF, relief maps a smaller WebP. A `<meta name="pictures">` in its `index.html` tells the game which names to ask for. AVIF needs Chrome 85, Firefox 93, Safari 16.4 or Edge 121, or later.
 
 ## Sound
 

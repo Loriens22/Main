@@ -23,18 +23,24 @@ The joke behind it: Tarn is somebody enormous's *field*, Mars is their *house*, 
 ## Mars: regions
 Scale of the house: about fifty to one. A child is sixty metres tall and a ten-centimetre toy car is a vehicle. The Doorstep, the Long Corridor, the Wallpaper Room, the Coal Hole, the Pantry, the Glasshouse, the Nursery, the Ballroom, the Chapel, the Bathroom (a buried lake under ice), the Boiler Room, Under the Stairs, Grandfather (the clock heard everywhere) and the Attic; behind the wallpaper the Library, the Sewing Room, the Mushroom Cellar, the Wine Cellar, Under the Floorboards, the Hearth with its flue, the Music Room, the Icebox, the Toy Cupboard, and at 1 560 m the Back Garden, which has a pond, a hedge maze, a swing and a moon.
 ## Jupiter: layers
-**Smock** (ammonia haze, 1 bar) · **The Washing Line** (aerostat, 1.2 bar) · **Hem** (water cloud, 7–9 bar) · storm wall · Floating Colony.
+No ground anywhere: 9 km of open sky by 5.4 km of depth, from half a bar to twenty-six. You hang from a davit at the end of a gangway in SWIFT, a linen flyer with two fans, and are dropped off the hook. Let go of the controls and she stays where she is.
+
+**The Smock** (white haze, under 1 bar) · **The Washing Line** (seven poles, a rope, and washing with a scale of two hundred to one; pegs with somebody on them; an apron pocket full of egg boxes) · **The Hem** (the basket, the airer) · **The Pressed Deck** (brown cloud, ironed flat, and the iron) · **The Undersides** (below the deck, no sun, rain that never lands; Nobody dances here) · **The Copper** (a wash-boiler over a coal grate) · **The Mangle** (rollers 240 m across, with the storm wall coming out of them) · **The Floating Colony**.
+
+Weather goes round by itself: fair, looks like rain, *the Gloves come and take the washing in*, rain, clearing. While it is fair, everything hangs in the sun. Things to be careful of: the nip of the Mangle, the boil, the coals, the flat of the iron, lightning, being folded and put away.
+
+The story is Nan Fairweather's, who forecasts lying down because at two and a half times one's weight there is no other way, and Aldous Pipit's, who went down eleven years ago to look at something and said he would only be a minute.
 
 ## Animals
 **Three sorts.**
-- *The pictured ones and the hand-made inventions*, one Blender script each (`tools/deep/species/`), data in `src/deep/species/`. From the pictures, Tarn: cathedral, stalker, breaker, architect, ferracaris, crown, mimic, maw, siren, chorus. Mars: prism, hermit, ghost, basalt, monarch, serpent, icebloom, ferric, ribbon.
-- *The colossi*, showpieces with a routine of their own (`tools/deep/giants/`, `src/deep/colossi*.ts`): fifteen on Tarn, twelve on Mars. Each has a place to be whether anybody is looking or not, a warning, something it wants, and a way of being got round without a weapon.
+- *The pictured ones and the hand-made inventions*, one Blender script each (`tools/deep/species/`), data in `src/deep/species/`. From the pictures, Tarn: cathedral, stalker, breaker, architect, ferracaris, crown, mimic, maw, siren, chorus. Mars: prism, hermit, ghost, basalt, monarch, serpent, icebloom, ferric, ribbon. Jupiter: skimmer, skyjelly, stormbeast, colony, voltdrifter, deepdiver, gasgrazer, aeromite, stormhunter; and of our own the Peg Martin, the Lint and the Hanger-on.
+- *The colossi*, showpieces with a routine of their own (`tools/deep/giants/`, `src/deep/colossi*.ts`): fifteen on Tarn, twelve on Mars, three on Jupiter (the Stormbeast, the Gloves, Nobody). Each has a place to be whether anybody is looking or not, a warning, something it wants, and a way of being got round without a weapon.
 - *The Census* (`src/deep/brood/`): 1 112 species on Tarn and 1 074 on Mars, each with a name, a size, a home, a temper, a coat and a note in the register. A species is one line of text: body plan and variant, palette, pattern, relief, light, habits. The seventy-odd body plans per world are Blender models with sliders (`tools/deep/brood/`); the coats are painted on the graphics card when the animal is first met.
 
 **What they can do.** Needs, hearing, sight and smell with range and line of sight, memory, warning, approach, strike, recovery, giving up. Habits: shy, bold, nosy, hunt, lure, guard, trap, follow, parade, bluff, thief, asleep and so on.
 
 ## Missions
-57 on Tarn, 59 on Mars, in story chains with a letter-writer, a crew and a finale each, plus the **post**: letters asking for something small, made up from what lives where, that never run out. Kinds of step: go, scan, fetch and carry (some things are fragile), hold still, hold still in the dark, stay beside an animal, drive one off, photograph, find a species by its description, turn a valve, float, dive to a depth, ride something. A step can have a time limit. The finale on Mars is a birthday.
+57 on Tarn, 59 on Mars, 34 on Jupiter, in story chains with a letter-writer, a crew and a finale each, plus the **post**: letters asking for something small, made up from what lives where, that never run out. Kinds of step: go, scan, fetch and carry (some things are fragile), hold still, hold still in the dark, stay beside an animal, drive one off, photograph, find a species by its description, turn a valve, float, dive to a depth, ride something. A step can have a time limit. The finale on Mars is a birthday; the one on Jupiter is a boiled egg.
 
 ## Progress of a game
 Hull, charge, depth (or heat) rating. Scan animals, finish jobs, bring back salvage → **workshop** at the station: hull frames I–V (depth 160 / 420 / 800 / 1 400 / 2 700 m), battery, screws, lamps, sonar, armour, arm, and tools, each made for a kind of animal: *lamp flash* (light-shy), *thumper* (hears: sonic), *arc* (electric sense), *spike* (armour), *cold lance* (heat hunters), *decoy* (chasers), *last word* (leviathans). Three marks each.
@@ -45,7 +51,9 @@ Hull, charge, depth (or heat) rating. Scan animals, finish jobs, bring back salv
 - `craft.ts` rigid bodies in fluid, on wheels, in gas. A rover hung up on something rocks itself loose. `beast.ts` bones driven by swimming waves, gaits with feet that stay where they are put, trailing chains with drag. `minds*.ts` needs, senses, memory, danger. `unseen.ts` leaves out animals behind rock.
 - `jobs*.ts`, `letters*.ts` missions and post. `tools.ts` workshop. `wardrobe.ts` paint, lamp glass, bonnet figures, hats. `voice*.ts` sounds. `hud.ts`, `chart.ts`, `register.ts`, `album.ts` instruments, chart, field guide, census, photographs (P).
 - **Memory.** Skins of the great animals are kept within a budget per quality preset and fetched again when needed (`wear` and `shed` in `src/core/assets.ts`); so are the coats of the census (`brood/wear.ts`).
+- **The washing.** `washing.ts` hangs, blows, drops, folds and lifts garments the size of a village: two skins with a hollow between them that can be flown through, solid to the touch, moving in the vertex shader and in the collision alike. `clouds.ts` and `sky.worker.ts` make the sky out of banks and decks that can be flown into. `copper_jupiter.ts` boils.
+- **Ways in.** `entry.ts`: the hoist (Tarn), the pit-head (Mars), the boom (Jupiter). The ride hides the loading.
 - **Rooms of Mars.** `roomlib.ts` places furniture in a room's own coordinates; `rooms_a.ts`, `rooms_b.ts` furnish; `fields.ts` loads what is near and drops what is not.
 
 ## Status
-Tarn and Mars are playable. Jupiter is under construction: its realm, washing, station and nine pictured animals exist in the repository, but the game has no way in yet and `tools/slim.mjs` leaves its files out of the published copy.
+All three are playable. Tarn and Mars have a census of more than a thousand kinds each; Jupiter does without one, and has fewer, larger things in more air.
