@@ -140,7 +140,7 @@ with p.at(0,0,18.6,rz=.5,ry=.41): p.torus((0,0,0),14.2,.45,BR,72,6,'y'); [p.lath
 g=P('A_globe',(0,0,18.6),(0,0,0)); gz=lambda x,y,z:nz(x,y,z,.095,3)*1.0+.5*nz(x,y,z,.24,7)+.2*nz(x,y,z,.6,1)
 def sph(u,v): a=u*2*pi; b=(v-.5)*pi; c=(math.cos(b)*math.cos(a),math.cos(b)*math.sin(a),math.sin(b)); k=gz(*[q*13 for q in c]); rr=13+.32*max(0,k-.02)**.5; return tuple(q*rr for q in c)
 def gm(u,v): a=u*2*pi; b=(v-.5)*pi; k=gz(13*math.cos(b)*math.cos(a),13*math.cos(b)*math.sin(a),13*math.sin(b)); return 'PLAIN_e8e4d4_.6_0' if abs(v-.5)>.44-.03*k else 'leather#b88a4a@s0' if k>.16 else 'leather#8a7a3a@s0' if k>.02 else 'leather#3a5a62@s0' if k>-.14 else 'leather#2a4450@s0'
-g.grid(sph,96,48,'leather#3a5a62@s0',closed_u=True,mfn=gm); g.rot=(0,.41,.0)
+g.grid(sph,96,48,'leather#3a5a62@s0',closed_u=True,cut=True,mfn=gm); g.rot=(0,.41,.0)
 for i in range(12): a=i*pi/12; g.torus((0,0,0),13.06,.035,GD,60,3,'y',rot=(0,0,a)) if i%2==0 else None
 # ================================================================ the Music Room
 VEL='felt#7a1c22@s1'; VD='damask#a8242c@s1'; SO='PLAIN_120e0d_.25_0'

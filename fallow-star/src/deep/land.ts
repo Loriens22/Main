@@ -14,7 +14,7 @@ export class Land {
   get R() { return this.d.view.realm; }
   src(name: string) { const o = this.kit.n[this.pre + name]; if (!o) throw new Error('nothing called ' + name); return o; }
   /** a point on the ground; `from` is a height known to be open */
-  on(x: number, z: number, from?: number) { const R = this.R; const y0 = from ?? R.column(x, z).h + 26, y = R.floor(x, y0, z, 400); return new V3(x, y ?? y0, z); }
+  on(x: number, z: number, from?: number) { const R = this.R; let y0 = from ?? R.column(x, z).h + 26; /* not from inside a beam or a boulder: the nearest open place below it, or above */ if (R.d(x, y0, z) < .3) for (let i = 1; i < 60; i++) { const h = i % 2 ? -(i + 1) / 2 : i / 2; if (R.d(x, y0 + h, z) >= .3) { y0 += h; break; } } const y = R.floor(x, y0, z, 400); return new V3(x, y ?? y0, z); }
   /** which way the ground faces, over a footprint of `r` metres */
   up(p: THREE.Vector3, r = 4) { const h = (a: number, b: number) => this.R.floor(p.x + a, p.y + r * 1.6 + 3, p.z + b, r * 5 + 10) ?? p.y; return new V3(h(-r, 0) - h(r, 0), 2 * r, h(0, -r) - h(0, r)).normalize(); }
   frame(p: THREE.Vector3, o: PutOpt, r = 4) { const q = new THREE.Quaternion().setFromAxisAngle(UP, o.yaw || 0); if (o.pitch) q.multiply(_q.setFromAxisAngle(new V3(1, 0, 0), o.pitch)); if (o.roll) q.multiply(_q.setFromAxisAngle(new V3(0, 0, 1), o.roll)); if (o.lean) { _n.copy(UP).lerp(this.up(p, r), o.lean).normalize(); q.premultiply(_q.setFromUnitVectors(UP, _n)); } return new M4().compose(p.clone().setY(p.y - (o.sink || 0)), q, new V3().setScalar(o.s || 1)); }

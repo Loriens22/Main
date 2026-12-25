@@ -26,7 +26,7 @@ export function plot(x: number, z: number) { const X = x - 2250, Z = z + 2250, u
 export const plotAt = (i: number, j: number): [number, number] => { const U = 92, V = 128, u = (i + .5) * U, v = (j + .5 - (i & 1) * .5) * V; return [2250 + u * cT + v * sT, -2250 - u * sT + v * cT]; };
 /** the runs trodden through the Long Grass, 0 in the thick of it, 1 in the open */
 export const lane = (x: number, z: number) => { const a = Math.abs(n2(x / 230 + 3, z / 230)) * 230, b = Math.abs(n2(x / 170 + 40, z / 170 + 9)) * 170; let k = Math.max(smooth(15, 8, a), smooth(11, 6, b)); for (const [X, Z, R] of CLEAR) k = Math.max(k, smooth(R + 12, R - 6, Math.hypot(x - X, z - Z))); return k; };
-export const CLEAR: [number, number, number][] = [[-120, -2990, 74], [520, -2760, 46], [-640, -3050, 52], [300, -3330, 40]];
+export const CLEAR: [number, number, number][] = [[-120, -2990, 74], [520, -2760, 46], [-640, -3050, 52], [300, -3330, 40], [480, -2789, 24]];
 /** level places, kept for things that were set down there: x, z, radius, depth */
 export const PADS: [number, number, number, number][] = [[-120, -2990, 58, 134], [520, -2760, 44, 140], [-640, -3050, 34, 133], [3120, -90, 66, 786], [2905, 60, 52, 728], [3240, -330, 44, 752], [2505, 2050, 112, 1052], [-3080, 300, 104, 1496], [-2420, -2330, 300, 356]];
 const onPad = (x: number, z: number, m: number) => { for (const p of PADS) { const a = x - p[0], b = z - p[1], q = p[2] + m; if (a * a + b * b < q * q) return true; } return false; };

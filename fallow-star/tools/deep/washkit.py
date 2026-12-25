@@ -119,7 +119,7 @@ for i,t in enumerate(('FATHER~','MOTHER~','BEAR~')):
 # ================================================================ an odd sock, rolled up in itself
 p=K('sock')
 def rol(u,v): t=(v-.5)*pi; a=u*2*pi; r=1+.05*math.sin(a*2+1)+.03*math.sin(t*5+a); return(.66*r*math.cos(t)*math.cos(a),.50*r*math.cos(t)*math.sin(a),.46+.46*r*math.sin(t))
-p.grid(rol,64,44,'knit#f0ece0',closed_u=True,mfn=lambda u,v:'knit#c23a30' if int((v*9+.35*math.sin(u*2*pi)))%2 else 'knit#f0ece0')
+p.grid(rol,64,44,'knit#f0ece0',closed_u=True,cut=True,mfn=lambda u,v:'knit#c23a30' if int((v*9+.35*math.sin(u*2*pi)))%2 else 'knit#f0ece0')
 p.grid(lambda u,v:(.60+.20*math.sin(v*2.2)+.02*math.sin(u*31),(.30*math.cos(u*2*pi))*(1+.12*v),.46+(.30*math.sin(u*2*pi))*(1+.12*v)),44,8,'knit#c23a30',closed_u=True); p.grid(lambda u,v:(.785-.12*v,(.335*math.cos(u*2*pi))*(1-.6*v),.46+(.335*math.sin(u*2*pi))*(1-.6*v)),44,6,'knit#8a241c',closed_u=True)
 p.tube([(-.50,-.20,.80),(-.62,-.30,.92),(-.74,-.26,.84),(-.80,-.40,.62),(-.92,-.38,.44)],.016,'hemp#c23a30',5,smoothn=4)
 

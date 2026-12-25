@@ -16,11 +16,37 @@ def rock(p,c,s,m='rock#8a8578@s5',seed=0,n=18,e=3.2,rot=(0,0,0),amp=.10): # a ha
 import numpy as np; from sculpt import march,to_mesh,co,faces,smin,smax,ell,rc,ss as sst,noise as sn
 def flesh(p,f,lo,hi,h,m,tris,tile=None,mirror=False,mfn=None): # a sculpted surface, mapped from six sides
     v,t=march(f,lo,hi,h,mirror); ob=to_mesh("tmpf",v,t,tris); C=co(ob.data).copy(); T_=faces(ob.data).copy(); bpy.data.objects.remove(ob); base=m.split('#')[0].split('@')[0]; tl=tile or TILE.get(base,1.); M=p.stack[-1]; vs=[p.bm.verts.new(M@V(c)) for c in C.tolist()]; a,b,c=C[T_[:,0]],C[T_[:,1]],C[T_[:,2]]; n=np.cross(b-a,c-a); ax=np.abs(n).argmax(1); mid=(a+b+c)/3
-    for i,q in enumerate(T_.tolist()):
+    pos=C.tolist(); tri=T_.tolist(); ls=[m]*len(tri); ks=ax.tolist()
+    if mfn: # paint ends on a line, not on the edge of whichever triangle was there
+        N=np.zeros_like(C); [np.add.at(N,T_[:,e],n) for e in range(3)]; N/=np.maximum(np.linalg.norm(N,axis=1),1e-12)[:,None]
+        lab=lambda c_,n_: mfn(c_,n_) or m
+        LV=[lab(C[i],N[i]) for i in range(len(C))]; cut={}; out=[]; ls=[]; k2=[]
+        def cross(i,j):
+            k=(min(i,j),max(i,j))
+            if k not in cut:
+                a_,b_=k; lo_,hi_=0.,1.
+                for _ in range(8):
+                    q=(lo_+hi_)/2
+                    if lab(C[a_]+(C[b_]-C[a_])*q,N[a_]+(N[b_]-N[a_])*q)==LV[a_]: lo_=q
+                    else: hi_=q
+                q=min(.94,max(.06,(lo_+hi_)/2)); c_=C[a_]+(C[b_]-C[a_])*q; pos.append(c_.tolist()); vs.append(p.bm.verts.new(M@V(c_))); cut[k]=len(vs)-1
+            return cut[k]
+        for (i,j,k),kx in zip(tri,ks):
+            A_,B_,C2=LV[i],LV[j],LV[k]
+            if A_==B_==C2: add=[((i,j,k),A_)]
+            elif A_!=B_ and B_!=C2 and A_!=C2:
+                x_,y_,z_=cross(i,j),cross(j,k),cross(k,i); c_=(np.array(pos[x_])+pos[y_]+pos[z_])/3; pos.append(c_.tolist()); vs.append(p.bm.verts.new(M@V(c_))); o=len(vs)-1
+                add=[((i,x_,o),A_),((i,o,z_),A_),((j,y_,o),B_),((j,o,x_),B_),((k,z_,o),C2),((k,o,y_),C2)]
+            else:
+                while LV[i]!=LV[j]: i,j,k=j,k,i # k is the odd one out
+                x_,y_=cross(j,k),cross(k,i); add=[((k,y_,x_),LV[k]),((i,j,x_),LV[i]),((i,x_,y_),LV[i])]
+            for q,l in add: out.append(q); ls.append(l); k2.append(kx)
+        tri,ks=out,k2
+    for i,q in enumerate(tri):
         try: fc=p.bm.faces.new([vs[j] for j in q])
         except ValueError: continue
-        fc.smooth=True; fc.material_index=p.mi(mfn(mid[i],n[i]) if mfn else m); k=ax[i]; u_,w_=((1,2),(0,2),(0,1))[k]
-        for l_,j in zip(fc.loops,q): l_[p.uv].uv=(C[j][u_]/tl,C[j][w_]/tl)
+        fc.smooth=True; fc.material_index=p.mi(ls[i]); u_,w_=((1,2),(0,2),(0,1))[ks[i]]
+        for l_,j in zip(fc.loops,q): l_[p.uv].uv=(pos[j][u_]/tl,pos[j][w_]/tl)
 def beam(p,a,b,w,h,m,seed=0,n=10,up=(0,0,1),wob=.03): # a sawn balk that has been under water a long time
     a,b=V(a),V(b); d=(b-a); ln=d.length; d/=ln; up=(0,1,0) if abs(d.z)>.95 and up==(0,0,1) else up; s=d.cross(V(up)).normalized(); u=s.cross(d)
     def f(q,v):

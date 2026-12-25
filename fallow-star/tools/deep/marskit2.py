@@ -36,9 +36,9 @@ Q=[(-.86,-.49),(.86,-.49),(.86,.30),(.70,.49),(-.86,.49),(-.86,-.49)]; [p.tube([
 p=K('brick'); s=1.5; p.box((0,0,s/2),(s,s,s),'slip#e2c690',.06,3)
 for i,(rx,rz,hue) in enumerate(((0,0,'c23a30'),(0,pi/2,'3a6a9a'),(0,pi,'e0a832'),(0,-pi/2,'4a8a4e'))):
     with p.at(0,0,s/2,rz=rz):
-        for a,b in(((-.60,-.60),(.60,-.60)),((.60,-.60),(.60,.60)),((.60,.60),(-.60,.60)),((-.60,.60),(-.60,-.60))): p.box(((a[0]+b[0])/2,-s/2-.018,(a[1]+b[1])/2),(abs(b[0]-a[0])+.09,.05,abs(b[1]-a[1])+.09),f'paint#{hue}',.012,2)
+        for a,b in(((-.60,-.60),(.60,-.60)),((.60,-.60),(.60,.60)),((.60,.60),(-.60,.60)),((-.60,.60),(-.60,-.60))): p.box(((a[0]+b[0])/2,-s/2-.018,(a[1]+b[1])/2),(abs(b[0]-a[0])+.09,.05,abs(b[1]-a[1])+.09 if a[1]==b[1] else 1.108),f'paint#{hue}',.012,2)
         p.torus((0,-s/2-.012,-.02),.30,.095,f'paint#{hue}',40,10,'y')
-with p.at(0,0,s+.012): p.torus((0,0,0),.36,.085,'paint#c23a30',40,10); [p.box((x,y,0),(w,h,.04),'paint#3a6a9a',.01,2) for x,y,w,h in((0,.60,1.29,.08),(0,-.60,1.29,.08),(.60,0,.08,1.29),(-.60,0,.08,1.29))]
+with p.at(0,0,s+.012): p.torus((0,0,0),.36,.085,'paint#c23a30',40,10); [p.box((x,y,0),(w,h,.04),'paint#3a6a9a',.01,2) for x,y,w,h in((0,.60,1.29,.08),(0,-.60,1.29,.08),(.60,0,.08,1.118),(-.60,0,.08,1.118))]
 # ---- the twelfth man: a drummer, tin, painted by hand and by somebody who minded
 p=K('drummer'); p.lathe([(0,0),(.36,0),(.38,.02),(.37,.07),(.30,.09),(0,.095)],'paint#3f6a42',36)
 def man(x,y,z): ax=np.abs(x); d=rc(ax,y,z,(.085,.01,.10),(.075,.02,.80),.075,.085); d=smin(d,ell(ax,y,z,(.095,-.05,.125),(.062,.115,.05)),.03); d=smin(d,ell(x,y,z,(0,.02,.98),(.17,.125,.22)),.04); d=smin(d,ell(x,y,z,(0,.01,1.22),(.20,.13,.17)),.06); d=smin(d,rc(ax,y,z,(.205,.0,1.28),(.265,-.05,1.04),.062,.050),.03); d=smin(d,rc(ax,y,z,(.265,-.05,1.04),(.175,-.26,1.02),.050,.040),.02); d=smin(d,ell(ax,y,z,(.165,-.285,1.02),(.042,.046,.040)),.015); d=smin(d,rc(x,y,z,(0,0,1.34),(0,-.005,1.44),.055,.055),.02); return smin(d,ell(x,y,z,(0,-.01,1.535),(.105,.112,.125)),.02)
@@ -89,7 +89,7 @@ with p.at(0,0,.0):
 # ---- a birthday candle, twisted, lit; and the packet they come in
 def cndl(p,c,hue,lit=1,h=2.3,r=.105):
     def f(u,v): a=u*2*pi; q=a+v*9; k=r*(1+.16*math.cos(q*3)); return(c[0]+k*math.cos(a),c[1]+k*math.sin(a),c[2]+.24+v*h)
-    p.grid(f,36,60,C_('f2ece0','.35'),closed_u=True,mfn=lambda u,v:C_(hue,'.35') if math.cos((u*2*pi+v*9)*3)<-.1 else C_('f4eee2','.35')); p.lathe([(0,h+.262),(.06,h+.262),(r*.98,h+.236)],C_('f4eee2','.3'),24,c=c); p.tube([(c[0],c[1],c[2]+h+.25),(c[0]+.004,c[1],c[2]+h+.33),(c[0]+.018,c[1],c[2]+h+.38)],.011,C_('1a1410','.9'),6)
+    p.grid(f,36,60,C_('f2ece0','.35'),closed_u=True,cut=True,mfn=lambda u,v:C_(hue,'.35') if math.cos((u*2*pi+v*9)*3)<-.1 else C_('f4eee2','.35')); p.lathe([(0,h+.262),(.06,h+.262),(r*.98,h+.236)],C_('f4eee2','.3'),24,c=c); p.tube([(c[0],c[1],c[2]+h+.25),(c[0]+.004,c[1],c[2]+h+.33),(c[0]+.018,c[1],c[2]+h+.38)],.011,C_('1a1410','.9'),6)
     [p.tube([(c[0]+r*1.02*math.cos(a),c[1]+r*1.02*math.sin(a),c[2]+h+.25),(c[0]+r*1.18*math.cos(a),c[1]+r*1.18*math.sin(a),c[2]+h+.12),(c[0]+r*1.2*math.cos(a+.1),c[1]+r*1.2*math.sin(a+.1),c[2]+h-.05-.12*(i%2))],.017,C_('f4eee2','.25'),6,smoothn=3) for i,a in enumerate((.4,2.2,3.9))]
 p=K('candle'); cndl(p,(0,0,0),'d8505a'); p.lathe([(0,2.60),(.045,2.63),(.075,2.70),(.070,2.79),(.035,2.92),(.010,3.03),(0,3.06)],'EMIT_ffb850_7',16,c=(.012,0,0)); p.lathe([(0,2.60),(.026,2.62),(.030,2.66),(0,2.70)],'EMIT_6a8aff_2',10,c=(.012,0,0)); p.lathe([(0,.0),(.03,.06),(.05,.16),(.17,.20),(.19,.25),(.13,.30),(.115,.27),(0,.26)],C_('f0c8d0','.4'),18)
 for i in range(10): a=i*2*pi/10; ball(p,(.165*math.cos(a),.165*math.sin(a),.225),.040,C_('f6dce0','.4'),8,(1,1,.6))
@@ -103,7 +103,7 @@ def wm(u,v):
 def wf(u,v): # the edge has burnt back, not evenly
     e=lambda a,s:.030*(nz(a*8,s,0)+.6)
     uu=min(1-e(v,3),max(e(v,7),u)); vv=min(1-e(u,11),max(e(u,17),v)); return wsh((uu-.5)*WW,(vv-.5)*WH_)
-p.grid(wf,46,34,'x',mfn=wm); p.grid(lambda u,v:(lambda q:(q[0],q[1],q[2]-.006))(wf(u,v)),46,34,'x',flip=True,mfn=wm)
+p.grid(wf,46,34,'x',cut=True,mfn=wm); p.grid(lambda u,v:(lambda q:(q[0],q[1],q[2]-.006))(wf(u,v)),46,34,'x',flip=True,cut=True,mfn=wm)
 for i in range(7): y=.40-.135*i; p.tube([(lambda q:(q[0],q[1],q[2]+.003))(wsh(-.70+1.4*k/22,y-.055)) for k in range(23)],.0022,C_('7a9ac0','.9'),3,cap=False)
 for i,(t,w,h) in enumerate((('PLEASE~',.62,.13),('I AM SEVEN ON THURSDAY~',1.40,.125),('MAY I HAVE A CAR~',1.10,.125),('A REAL ONE~',.74,.125),('ONE WITH SOMEBODY IN IT~',1.36,.125))): lay(p,wsh,(-.70+w/2+.02,.385-.135*(i if i<4 else 4.0)),w,h,t,.006,18)
 # ---- three parcels for the round
@@ -124,7 +124,7 @@ p=K('eye')
 with p.at(0,0,.30,rx=.0): p.lathe([(0,.30),(.10,.28),(.20,.18),(.255,.04),(.27,-.02),(.285,-.05),(.285,-.09),(.26,-.105)],'paint#4a3630',36,'y',cap=False); p.lathe([(.255,-.075),(.275,-.095),(.275,-.115),(.25,-.120)],SIL,36,'y',cap=False); p.lathe([(.255,-.07),(.18,.06),(.06,.14),(0,.15)],SIL,30,'y',cap=False); ball(p,(0,.05,0),.045,'EMIT_ffe6b0_3',12); p.lathe([(0,-.135),(.12,-.128),(.25,-.095)],'GLASS_clear',34,'y',cap=False); p.tube([(0,.29,0),(0,.40,-.04),(.05,.48,-.16),(.02,.55,-.27)],.022,RB,8,smoothn=4); p.lathe([(.022,0),(.035,.02),(.035,.08),(0,.09)],BS,12,'y',c=(.02,.55,-.27)); p.cyl((0,.02,-.27),.035,.06,ST,10)
 for s in(-1,1): p.box((s*.16,.04,.015),(.05,.26,.03),ST,.006,2)
 p=K('horn')
-with p.at(0,0,.21,rz=.25): p.lathe([(.022,-.30),(.028,.0),(.050,.24),(.095,.40),(.190,.52),(.215,.55),(.205,.555)],BS,36,'x',cap=False); p.lathe([(.016,-.30),(.022,.0),(.044,.24),(.089,.40),(.184,.525),(.205,.555)],BO,36,'x',cap=False); p.torus((.552,0,0),.210,.009,BS,40,6,'x'); p.torus((-.10,.13,0),.13,.026,BS,36,10,rot=(0,0,0)) ; p.lathe([(0,-.66),(.10,-.63),(.155,-.52),(.145,-.41),(.07,-.33),(.030,-.30)],'rubber',28,'x'); [p.torus((x,0,0),.032,.008,BO,20,6,'x') for x in(-.30,-.02,.22)]; p.box((.02,0,-.12),(.10,.06,.18),DK,.012,2); p.box((.02,0,-.20),(.26,.16,.02),DK,.006)
+with p.at(0,0,.21,rz=.25): p.lathe([(.022,-.30),(.028,.0),(.050,.24),(.095,.40),(.190,.52),(.215,.55),(.205,.555)],BS,36,'x',cap=False); p.lathe([(.016,-.30),(.022,.0),(.044,.24),(.089,.40),(.184,.525),(.205,.555)],BO,36,'x',cap=False); p.torus((.552,0,0),.210,.009,BS,40,6,'x'); p.torus((-.10,.13,0),.13,.026,BS,36,10,rot=(0,0,0)) ; p.lathe([(.158*math.sin(t_)**.86*(1+.02*math.cos(t_)),-.505-.158*math.cos(t_)) for t_ in np.linspace(0,2.72,18)]+[(.036,-.325),(.030,-.30)],'rubber',36,'x'); [p.torus((x,0,0),.032,.008,BO,20,6,'x') for x in(-.30,-.02,.22)]; p.box((.02,0,-.12),(.10,.06,.18),DK,.012,2); p.box((.02,0,-.20),(.26,.16,.02),DK,.006)
 # ---- to wrap it in: a roll, a reel, a tag
 p=K('paper')
 def star(u,v): return 'PLAIN_2f5a94_.35_0' if (int(u*18)+int(v*22))%3 else 'PLAIN_e8c050_.3_0'
@@ -144,7 +144,7 @@ p=K('tag'); tg=lambda x,y:(x,y,.03+.03*x*x+.02*math.sin(y*4)); two(p,lambda u,v:
 for k in range(3):
     p=K('bulb'+str(k)); h=[.62,.52,.70][k]; r=[.30,.34,.24][k]
     def blb(u,v,h=h,r=r,k=k): a=u*2*pi; q=max(.0,math.sin(min(1,v*1.02)*pi)**.75)*(1-.35*v)*1.35 if v<.98 else .05; e=1+.05*math.cos(a*7+k)*math.sin(v*pi)+.05*nz(math.cos(a)*2,math.sin(a)*2,v*3+k); return(r*q*e*math.cos(a),r*q*e*math.sin(a),.02+h*v)
-    p.grid(blb,48,22,C_('a8683a','.55'),closed_u=True,mfn=lambda u,v,k=k:[C_('a86436','.5'),C_('8a4a5a','.45'),C_('c89a5a','.55')][k] if math.cos(u*2*pi*7+k)>-.55 else C_('6a3a22','.8')); [p.tube([(.05*math.cos(a),.05*math.sin(a),.05),(.16*math.cos(a),.16*math.sin(a),.012),(R(.2,.34)*math.cos(a+.3),R(.2,.34)*math.sin(a+.3),.010)],.008,C_('e0cfa8','.9'),4,smoothn=3) for a in[R(0,6.28) for _ in range(16)]]
+    p.grid(blb,48,22,C_('a8683a','.55'),closed_u=True,cut=True,mfn=lambda u,v,k=k:[C_('a86436','.5'),C_('8a4a5a','.45'),C_('c89a5a','.55')][k] if math.cos(u*2*pi*7+k)>-.55 else C_('6a3a22','.8')); [p.tube([(.05*math.cos(a),.05*math.sin(a),.05),(.16*math.cos(a),.16*math.sin(a),.012),(R(.2,.34)*math.cos(a+.3),R(.2,.34)*math.sin(a+.3),.010)],.008,C_('e0cfa8','.9'),4,smoothn=3) for a in[R(0,6.28) for _ in range(16)]]
     [p.grid(lambda u,v,a=a,h=h:(lambda t:((.05+.07*u+.03*math.sin(v*4))*math.cos(a+(v-.5)*(1.1-u*.8))*(1-u*.5),(.05+.07*u)*math.sin(a+(v-.5)*(1.1-u*.8))*(1-u*.5),h*.92+.34*u))(0),8,6,C_('a8c870','.5')) for a in(.3,2.5,4.4)]; [p.grid(lambda u,v,a=a,h=h:((.05+.07*u+.03*math.sin(v*4))*math.cos(a+(v-.5)*(1.1-u*.8))*(1-u*.5),(.05+.07*u)*math.sin(a+(v-.5)*(1.1-u*.8))*(1-u*.5),h*.92+.34*u),8,6,C_('a8c870','.5'),flip=True) for a in(.3,2.5,4.4)]
     p=K('bloom'+str(k)); H=[7.5,6.2,8.4][k]; hue=[('ffd070','ff9a40'),('ffb0c8','f06a8a'),('b8d8ff','7aa8f0')][k]; st=[(0,0,0),(.10,.05,H*.4),(.35,.0,H*.8),(.70,-.05,H)] ; p.tube(st,.10,C_('4a7a44','.55'),9,smoothn=6)
     for j in range(5):
@@ -174,7 +174,7 @@ with p.at(0,0,br+.035,rx=.5):
     def du(u,v):
         x=-.60+u*.84; a=pi/2+(v-.5)*2.5; r=br+(.0015+.0045*max(0,nz(x*22,a*7,3)+.35) if dm(u,v)>0 else -.010); return(x,r*math.cos(a),r*math.sin(a))
     fm=lambda u,v:'felt#8d8778' if dm(u,v)>-.25 else BG
-    p.grid(du,60,34,'x',mfn=fm,flip=True)
+    p.grid(du,60,34,'x',cut=True,mfn=fm,flip=True)
 for x,w in((-.44,.40),(.05,.40)): # what it lies on
     p.box((x,0,.045),(.10,w+.10,.05),WD,.008,2); [p.box((x,s*(w/2+.0),.10),(.09,.09,.09),WDK,.010,2,rot=(s*.5,0,0)) for s in(-1,1)]
 # ---- a shilling, for the meter, and what is on the back of it one cannot say, it has always come down heads
@@ -251,7 +251,7 @@ p.lathe([(.050,.276),(.054,.284),(.040,.330),(.020,.385),(.006,.425),(0,.432)],'
 # 11 a paper hat, that one is given and does not buy
 p=K('fig11'); foot(p,BS); p.lathe([(0,.075),(.030,.078),(.012,.10),(.012,.13),(0,.131)],BS,18)
 def hat(u,v): a=u*2*pi; r=.098*(1-v)+.003; return(r*math.cos(a),r*math.sin(a),.118+.27*v)
-p.grid(hat,48,20,'x',closed_u=True,mfn=lambda u,v:['PLAIN_d8404a_.5_0','PLAIN_f4ecd8_.5_0','PLAIN_3a7ab0_.5_0','PLAIN_f0c040_.5_0'][int(u*12+v*3)%4]); p.lathe([(.094,.119),(0,.121)],C_('f4ecd8','.8'),30)
+p.grid(hat,48,20,'x',closed_u=True,cut=True,mfn=lambda u,v:['PLAIN_d8404a_.5_0','PLAIN_f4ecd8_.5_0','PLAIN_3a7ab0_.5_0','PLAIN_f0c040_.5_0'][int(u*12+v*3)%4]); p.lathe([(.094,.119),(0,.121)],C_('f4ecd8','.8'),30)
 for i in range(26): a=i*2*pi/26; ball(p,(.099*math.cos(a),.099*math.sin(a),.120),.0095,'felt#f4ecd8',7)
 for i in range(34): a,b=R(0,6.28),R(-1.5,1.5); q=V((math.cos(a)*math.cos(b),math.sin(a)*math.cos(b),math.sin(b))); p.tube([(0,0,.392),tuple(V((0,0,.392))+q*.034)],.0035,['felt#f0c040','felt#d8404a','felt#f4ecd8'][i%3],4)
 [p.grid(lambda u,v,k=k:(lambda a,r,z:(r*math.sin(a),-r*math.cos(a),z))(k+(u-.5)*1.5,.098*(1-(.045+.105*v)/.27)+.0045,.163+.105*v),8,6,'DECAL_7~',uvfn=lambda u,v:(.5+(u-.5)*.36,v)) for k in(0,2.09,4.19)]

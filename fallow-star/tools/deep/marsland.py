@@ -113,7 +113,7 @@ SIL=[smoothp([(-1.6,-3.9),(-1.5,-2.4),(-.9,-1.5),(-.55,.2),(-.6,1.9),(-1.1,2.7),
  smoothp([(-1.2,-3.9),(-1.1,-3.0),(-.6,-2.6),(-.75,-1.9),(-.95,-1.2),(-.6,-.55),(.1,-.4),(.75,-.7),(.95,-1.3),(1.15,-1.6),(.9,-1.8),(.85,-2.2),(.4,-2.5),(.5,-2.9),(1.1,-3.2),(1.2,-3.9)])] # a small one, at the bottom, with a great deal of empty oval over it
 for k in range(4):
     L('portrait%d'%k); p=P('FRAME'); ov=k%2==0; n=40; q=[((3.6 if ov else 3.7)*(math.cos(a) if ov else math.copysign(abs(math.cos(a))**.28,math.cos(a))),4.7*(math.sin(a) if ov else math.copysign(abs(math.sin(a))**.28,math.sin(a)))) for a in np.linspace(0,2*pi,n,endpoint=False)]
-    rail(p,q,[(-.35,.05),(-.30,.50),(.05,.62),(.25,.40),(.45,.75),(.85,1.0),(1.15,.75),(1.25,.30),(1.55,.35),(1.65,0)],[WDK,BS2,CI,BS2][k]); rail(p,q,[(-.42,.15),(-.42,.42),(-.28,.46)],BS)
+    rail(p,q,[(-.35,.05),(-.30,.50),(.05,.62),(.25,.40),(.45,.75),(.85,1.0),(1.15,.75),(1.25,.30),(1.55,.35),(1.65,0)],[WDK,BS2,CI,BS2][k]); rail(p,q,[(-.42,.06),(-.42,.42),(-.28,.46)],BS)
     p.grid(lambda u,v:(q[int(round(u*n))%n][0]*v,-.12,q[int(round(u*n))%n][1]*v),n,4,'agate',uvfn=lambda u,v:(.5+.42*v*math.cos(u*2*pi)+k*.37,.5+.5*v*math.sin(u*2*pi)+k*.21))
     flat(p,[(x*1.0,z*.86) for x,z in SIL[k]],-.17,'PLAIN_0d0b0c_.55_0')
     p.torus((0,-.1,5.9 if ov else 6.0),.45,.10,BS,18,8,'y'); p.box((0,-1.0,-6.6 if ov else -6.7),(2.4,.12,.55),BS,.04,2)

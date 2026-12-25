@@ -107,6 +107,13 @@ class Part:
                 l[s.uv].uv=(u/t+o[0],v/t+o[1])
     def lathe(s,prof,m,n=24,axis='z',c=(0,0,0),rot=None,smooth=True,cap=True,a0=0,a1=2*pi,tile=None,sharp=35):
         """profile [(radius,height)...] revolved. axis z/x/y"""
+        if m.startswith('EMIT_') and 4<=len(prof)<=9: # a flame and a bulb have no corners
+            q=[V((r,h)) for r,h in prof]; d=[(q[i+1]-q[i]) for i in range(len(q)-1)]
+            if all(e.length>1e-7 for e in d) and all(d[i].angle(d[i+1])<1.35 for i in range(len(d)-1)):
+                P=[]; k_=5
+                for i in range(len(q)-1):
+                    a_,b_,c_,e_=q[max(i-1,0)],q[i],q[i+1],q[min(i+2,len(q)-1)]; P+=[.5*((2*b_)+(c_-a_)*u+(2*a_-5*b_+4*c_-e_)*u*u+(3*b_-a_-3*c_+e_)*u**3) for u in(j/k_ for j in range(k_))]
+                prof=[(max(0.,x[0]),x[1]) for x in P+[q[-1]]]; prof=[x for i,x in enumerate(prof) if x[0]>1e-6 or i in(0,len(prof)-1)]; n=max(n,16)
         base=m.split('#')[0].split('@')[0]; t=tile or TILE.get(base,1.0); full=abs(a1-a0-2*pi)<1e-6; N=n if full else n+1; R=[]; o=random.random()*5
         Q={'z':M.Identity(4),'x':Euler((0,pi/2,0)).to_matrix().to_4x4(),'y':Euler((-pi/2,0,0)).to_matrix().to_4x4()}[axis]; T=s.stack[-1]@M.Translation(c)@(Euler(rot).to_matrix().to_4x4() if rot else M.Identity(4))@Q; k=s.mi(m)
         for r,h in prof:
@@ -190,8 +197,8 @@ class Part:
         s._uvlocal(fs,m,tile)
         for v in mp.values(): v.co=T@v.co
         tmp.free(); return fs
-    def grid(s,fn,nu,nv,m,smooth=True,tile=None,closed_u=False,flip=False,mfn=None,uvfn=None):
-        """parametric surface fn(u,v)->(x,y,z), metric UVs; mfn(u,v)->material name"""
+    def grid(s,fn,nu,nv,m,smooth=True,tile=None,closed_u=False,flip=False,mfn=None,uvfn=None,cut=False):
+        """parametric surface fn(u,v)->(x,y,z), metric UVs; mfn(u,v)->material name. cut: a colour ends on its own line and not on that of the nearest square"""
         T=s.stack[-1]; Vv=[[V(fn(i/nu,j/nv)) for i in range(nu+1)] for j in range(nv+1)]; B=[[s.bm.verts.new(T@Vv[j][i]) for i in range(nu+(0 if closed_u else 1))] for j in range(nv+1)]; fs=[]
         # metric param lengths
         U=[0]; 
@@ -202,6 +209,36 @@ class Part:
             for i in range(nu):
                 i2=(i+1)%nu if closed_u else i+1; q=[(j,i,i),(j,i2,i+1),(j+1,i2,i+1),(j+1,i,i)]
                 if flip: q=q[::-1]
+                if cut and mfn:
+                    Lq=[mfn(c/nu,a/nv) for a,_,c in q]
+                    if len(set(Lq))>1:
+                        if not hasattr(s,'_cuts'): s._cuts={}
+                        def cross(A_,B_):
+                            k=frozenset((A_[0],B_[0])); e=s._cuts.get(k)
+                            if e is None:
+                                lo,hi=0.,1.
+                                for _ in range(9):
+                                    x=(lo+hi)/2
+                                    if mfn((A_[1]+(B_[1]-A_[1])*x)/nu,(A_[2]+(B_[2]-A_[2])*x)/nv)==A_[3]: lo=x
+                                    else: hi=x
+                                x=min(.95,max(.05,(lo+hi)/2)); e=s._cuts[k]=(s.bm.verts.new(A_[0].co+(B_[0].co-A_[0].co)*x),x,A_[0])
+                            x=e[1] if e[2] is A_[0] else 1-e[1]; return(e[0],A_[1]+(B_[1]-A_[1])*x,A_[2]+(B_[2]-A_[2])*x,None)
+                        Q=[(B[a][b],c,a,l) for (a,b,c),l in zip(q,Lq)]; out=[]
+                        for tr in((Q[0],Q[1],Q[2]),(Q[0],Q[2],Q[3])):
+                            i_,j_,k_=tr; n_=len({x[3] for x in tr})
+                            if n_==1: out.append((tr,i_[3])); continue
+                            if n_==3:
+                                x_,y_,z_=cross(i_,j_),cross(j_,k_),cross(k_,i_); o=(s.bm.verts.new((x_[0].co+y_[0].co+z_[0].co)/3),(x_[1]+y_[1]+z_[1])/3,(x_[2]+y_[2]+z_[2])/3,None)
+                                out+=[((i_,x_,o),i_[3]),((i_,o,z_),i_[3]),((j_,y_,o),j_[3]),((j_,o,x_),j_[3]),((k_,z_,o),k_[3]),((k_,o,y_),k_[3])]; continue
+                            while i_[3]!=j_[3]: i_,j_,k_=j_,k_,i_
+                            x_,y_=cross(j_,k_),cross(k_,i_); out+=[((k_,y_,x_),k_[3]),((i_,j_,x_),i_[3]),((i_,x_,y_),i_[3])]
+                        for tr,mm in out:
+                            if mm is None or len({tuple(round(c,6) for c in x[0].co) for x in tr})<3: continue
+                            f=s.bm.faces.new([x[0] for x in tr]); f.material_index=s.mi(mm); f.smooth=smooth; t=tile or TILE.get(mm.split('#')[0],1.0)
+                            for l,(_,c,a,_l) in zip(f.loops,tr):
+                                ci,ai=min(int(c),nu-1),min(int(a),nv-1); l[s.uv].uv=uvfn(c/nu,a/nv) if uvfn else ((U[ci]+(U[ci+1]-U[ci])*(c-ci))/t,(W[ai]+(W[ai+1]-W[ai])*(a-ai))/t)
+                            fs.append(f)
+                        continue
                 mm=mfn((i+.5)/nu,(j+.5)/nv) if mfn else m
                 if mm is None: continue
                 vv=[B[a][b] for a,b,_ in q]
@@ -306,13 +343,17 @@ def orient_all(skip=()):
                 continue
             g=od[st[i]:st[i+1]]; g=g[ar[g]>0]
             if not len(g): continue
-            n=min(len(g),14 if len(g)>8 else 6); pick=g if len(g)<=n else rn.choices(list(g),weights=list(ar[g]),k=n); L=size[i]*.6 if not inner else max(size[i]*.6,8.); eps=max(2e-5,L*2e-4); sc=[0.,0.]; win=[0,0]; ds=[]
+            n=min(len(g),14 if len(g)>8 else 6); pick=g if len(g)<=n else rn.choices(list(g),weights=list(ar[g]),k=n); L=size[i]*.6 if not inner else max(size[i]*.6,8.); eps=max(2e-5,L*2e-4); sc=[0.,0.]; win=[0,0]; ds=[]; out=[0,0]
             for f in pick:
                 p=V(ce[f]); nn=V(cr[f]/(2*ar[f])); q=nn.to_track_quat('Z','Y').to_matrix(); s0=tuple(sc)
                 for s,sg in((0,1),(1,-1)):
-                    for d in dirs: v=q@V(d)*sg; h=bv.ray_cast(p+nn*sg*eps+v*eps,v,L*4)[3]; sc[s]+=min(h,L)/L if h is not None else (0. if inner else 1.5)
+                    for d in dirs: v=q@V(d)*sg; h=bv.ray_cast(p+nn*sg*eps+v*eps,v,L*4)[3]; sc[s]+=min(h,L)/L if h is not None else (0. if inner else 1.5); out[s]+=h is None
                 d0,d1=sc[0]-s0[0],sc[1]-s0[1]; win[0]+=d0>d1*1.25+.02; win[1]+=d1>d0*1.25+.02; ds.append((d0,d1))
             m0,m1=[sorted(x[k] for x in ds)[len(ds)//2]+.03 for k in(0,1)]; a0,a1=[x/len(pick)/12+.1 for x in sc]; flip[i]=sc[1]>sc[0]*1.25+.02*len(pick)
+            if not inner and .8<(sc[1]+.1)/(sc[0]+.1)<1.45 and max(out)>=max(6,.05*len(pick)*12) and max(out)>2.5*min(out) and win[out[1]<=out[0]]<=2*win[out[1]>out[0]]+1: # as roomy behind as in front: then the front is where somebody outside could look in from
+                w_=out[1]>out[0]
+                if w_!=flip[i]: print('  LM out',o.name,me.materials[mi[pi_[g[0]]]].name if len(me.materials) else '-',len(g),'size',round(size[i],2),'room',round(sc[0]/len(pick)/12,2),round(sc[1]/len(pick)/12,2),'out',*out,'now','flip' if w_ else 'stay',flush=True)
+                flip[i]=w_
             if rim[i]**2/12.6<.2*A[i] and abs(vol[i])>1e-3*size[i]*A[i]: # all but closed. A lining looks inwards nearly everywhere, a tube in the open outwards; what is buried on both sides goes by its volume
                 flip[i]=m1>m0 if max(m0,m1)>3*min(m0,m1) else a1>a0 if max(a0,a1)>1.6*min(a0,a1) else vol[i]<0
             if os.environ.get('ORI_D') and o.name in os.environ['ORI_D'].split(','): print('  LM vote',o.name,'vol',round(vol[i]/size[i]/A[i],4),'rim',round(rim[i]**2/12.6/A[i],3),'win',*win,me.materials[mi[pi_[g[0]]]].name,len(g),round(sc[0]/len(pick)/12,2),round(sc[1]/len(pick)/12,2),'flip' if flip[i] else '','size',round(size[i],2),flush=True)

@@ -61,12 +61,12 @@ for s in(-1,1):
 cm=P('COLM_ramp',(0,-Rk+.5,0)); cm.grid(slp,2,10,C2); cm.grid(lambda u,v:(lambda q:(q[0],q[1],-.3))(slp(u,v)),2,2,C2,flip=True); [cm.grid(lambda u,v,s=s:(s*(wr/2+.05),-LR*(1-u),(HR*u+.5)*v-.3*(1-v)),12,1,C2,flip=f) for s in(-1,1) for f in(False,True)]; cm.grid(lambda u,v:((u-.5)*wr,0,HR*v),2,1,C2); cm.grid(lambda u,v:((u-.5)*wr,0,HR*v),2,1,C2,flip=True)
 # the candles, once they are in: one each, flame apart
 def candle(p,x,y,z,hue,h=2.3,r=.105):
-    p.grid(lambda u,v:(lambda a,k:(x+k*math.cos(a),y+k*math.sin(a),z+v*h))(u*2*pi,r*(1+.16*math.cos((u*2*pi+v*9)*3))),24,44,'x',closed_u=True,mfn=lambda u,v:f'PLAIN_{hue}_.35_0' if math.cos((u*2*pi+v*9)*3)<-.1 else 'PLAIN_f4eee2_.35_0'); p.lathe([(0,h+.02),(r*.98,h)],'PLAIN_f4eee2_.3_0',16,c=(x,y,z)); p.tube([(x,y,z+h),(x+.004,y,z+h+.08),(x+.018,y,z+h+.14)],.012,'PLAIN_1a1410_.9_0',5)
+    p.grid(lambda u,v:(lambda a,k:(x+k*math.cos(a),y+k*math.sin(a),z+v*h))(u*2*pi,r*(1+.16*math.cos((u*2*pi+v*9)*3))),24,44,'x',closed_u=True,cut=True,mfn=lambda u,v:f'PLAIN_{hue}_.35_0' if math.cos((u*2*pi+v*9)*3)<-.1 else 'PLAIN_f4eee2_.35_0'); p.lathe([(0,h+.02),(r*.98,h)],'PLAIN_f4eee2_.3_0',16,c=(x,y,z)); p.tube([(x,y,z+h),(x+.004,y,z+h+.08),(x+.018,y,z+h+.14)],.012,'PLAIN_1a1410_.9_0',5)
 for i,(x,y) in enumerate(CA): q=P(f'N_candle{i}',(x,y,T0+.02)); candle(q,0,0,0,HU[i])
 L('flame'); q=P('FLAME'); q.lathe([(0,0),(.05,.03),(.085,.11),(.080,.21),(.040,.36),(.011,.49),(0,.52)],'EMIT_ffb850_9',16); q.lathe([(0,-.005),(.03,.02),(.034,.06),(0,.10)],'EMIT_6a8aff_2',10)
 # ================ hats, plates, lemonade, crackers
 L('hat'); p=P('HAT'); hc=lambda u,v:(lambda a,r:(r*math.cos(a),r*math.sin(a),.15+10*v))(u*2*pi,3.5*(1-v)+.10)
-p.grid(hc,56,24,'x',closed_u=True,mfn=lambda u,v:[f'PLAIN_{h}_.5_0' for h in('d8404a','f4ecd8','3a7ab0','f0c040')][int(u*12+v*3)%4]); p.grid(lambda u,v:(lambda q:(q[0]*.985,q[1]*.985,q[2]))(hc(u,v)),32,8,C2,closed_u=True,flip=True)
+p.grid(hc,56,24,'x',closed_u=True,cut=True,mfn=lambda u,v:[f'PLAIN_{h}_.5_0' for h in('d8404a','f4ecd8','3a7ab0','f0c040')][int(u*12+v*3)%4]); p.grid(lambda u,v:(lambda q:(q[0]*.985,q[1]*.985,q[2]))(hc(u,v)),32,8,C2,closed_u=True,flip=True)
 for i in range(30): a=i*2*pi/30; p.lathe([(0,-.30),(.32,-.12),(.32,.12),(0,.30)],C2,8,c=(3.62*math.cos(a),3.62*math.sin(a),.30))
 for i in range(60): a,b_=R(0,6.28),R(-1.5,1.5); d=V((math.cos(a)*math.cos(b_),math.sin(a)*math.cos(b_),math.sin(b_))); p.tube([(0,0,10.3),tuple(V((0,0,10.3))+d*1.15)],.11,[f'PLAIN_{h}_.9_0' for h in('f0c040','d8404a','f4ecd8')][i%3],4)
 p.tube([(3.5,0,.3),(4.2,.6,.12),(3.4,2.2,.08),(.4,3.9,.08),(-3.0,2.6,.08),(-3.5,.2,.3)],.05,'PLAIN_f4ecd8_.8_0',5,smoothn=5)
@@ -109,7 +109,7 @@ bw.lathe([(0,.1),(.7,.2),(.85,.9),(.5,1.6),(0,1.8)],RD_,18); [(bw.grid(tl,14,2,R
 tg=P('A_tag',(2.6,-Y/2-.2,Z*.72)); tg.box((0,-.12,-1.2),(3.4,.05,2.0),C2,.02,1,rot=(0,.12,0)); word(tg,'TO YOU~',(0,-.16,-.9),2.6,.52); word(tg,'FROM ALL OF US~',(.05,-.16,-1.6),3.0,.42); tg.tube([(0,0,2.6),(.2,-.1,1.2),(0,-.1,-.3)],.05,RD_,5,smoothn=3)
 bx=P('COL_present'); bx.box((0,0,Z/2),(X,Y,Z),C2)
 # ================ poles and flags, sweets, streamers
-L('pole'); p=P('POLE'); p.grid(lambda u,v:(.42*math.cos(u*2*pi),.42*math.sin(u*2*pi),30*v),18,60,'x',closed_u=True,mfn=lambda u,v:C2 if (u*2+v*16)%1<.5 else C1); p.lathe([(0,30),(.5,30),(.6,30.5),(.35,31),(0,31.2)],'PLAIN_d8a838_.25_1',16); p.colbox((0,0,8),(1,1,16)); p.lathe([(0,0),(1.3,0),(1.2,.5),(.5,.9),(.42,1.2)],WD2,20)
+L('pole'); p=P('POLE'); p.grid(lambda u,v:(.42*math.cos(u*2*pi),.42*math.sin(u*2*pi),30*v),18,60,'x',closed_u=True,cut=True,mfn=lambda u,v:C2 if (u*2+v*16)%1<.5 else C1); p.lathe([(0,30),(.5,30),(.6,30.5),(.35,31),(0,31.2)],'PLAIN_d8a838_.25_1',16); p.colbox((0,0,8),(1,1,16)); p.lathe([(0,0),(1.3,0),(1.2,.5),(.5,.9),(.42,1.2)],WD2,20)
 [p.tube([(0,0,28.4),(1.2*s,0,29.2),(2.2*s,0,28.6),(2.3*s,0,27.4)],.10,'PLAIN_2a2420_.5_0',6,smoothn=4) for s in(1,)]; lm=P('LAMPION',(2.3,0,24.9)); lm.grid(lambda u,v:(lambda a,r:(r*math.cos(a),r*math.sin(a),2.5*v))(u*2*pi,1.25*math.sin(max(.10,min(.90,v))*pi)**.6*(1+.035*math.cos(v*pi*22))),28,40,'EMIT_ffb868_1.7',closed_u=True,smooth=True); [lm.torus((0,0,z),.42,.09,'PLAIN_2a2420_.5_0',18,5) for z in(.12,2.42)]; lm.tube([(0,0,-.0),(0,0,-1.4)],.06,'PLAIN_c43a34_.8_0',4)
 L('bunting'); p=P('FLAGS'); sag=5.0; LN=40
 cv=lambda t:V(((t-.5)*LN,0,-sag*(1-(2*t-1)**2))); p.tube([tuple(cv(t)) for t in np.linspace(0,1,41)],.07,C2,5,cap=False)

@@ -66,11 +66,11 @@ for i,t in enumerate(low[:46]): l=r2.uniform(3,16); q=t+V((0,0,-l)); p.tube([t,q
 L('swing'); p=P('A_swing',(0,0,46)); [p.tube([(s*6.4,0,0),(s*6.0,0,-41)],.4,'hemp#b8a070@s1',7) for s in(-1,1)]; p.box((0,0,-41.4),(16,6,1.2),WD2,.3,2)
 # what is clipped is clipped into shapes
 def topi(nm,f,lo,hi,h):
-    """a clipped bush: the solid of it, and some 1,300 leaves standing off it"""
+    """a clipped bush: the solid of it, and leaves standing off it by how much of it there is"""
     L(nm); p=P('HEDGE'); flesh(p,lambda x,y,z:f(x,y,z)+.55*noise(x,y,z,.36)+.35*noise(x,y,z,.95,3),lo,hi,h,'felt#4a6a34@s1',5000)
-    r=random.Random(len(nm)); p.bm.faces.ensure_lookup_table(); fs=[(f_.calc_center_median(),f_.normal.copy()) for f_ in p.bm.faces]
-    for i in range(1300):
-        q,n=r.choice(fs); a=r.uniform(0,6.28); t=n.cross(V((math.cos(a),math.sin(a),.31))).normalized(); b=n.cross(t); k=r.uniform(.8,1.5); m=(LEAF,LEAF2,'PLAIN_5a7a3c_.7_0')[i%3]; o=q+n*.12; tip=o+(t*.7+n*.75).normalized()*k; e=n*k*.3+t*k*.35
+    r=random.Random(len(nm)); p.bm.normal_update(); p.bm.faces.ensure_lookup_table(); fs=[(f_.calc_center_median(),f_.normal.copy(),f_.calc_area()) for f_ in p.bm.faces]; cw=list(__import__('itertools').accumulate(q_[2] for q_ in fs)); nl_=int(min(3400,max(1300,cw[-1]*1.5)))
+    for i in range(nl_):
+        q,n,_=r.choices(fs,cum_weights=cw)[0]; a=r.uniform(0,6.28); t=n.cross(V((math.cos(a),math.sin(a),.31))).normalized(); b=n.cross(t); k=r.uniform(.8,1.5); m=(LEAF,LEAF2,'PLAIN_5a7a3c_.7_0')[i%3]; o=q+n*.12; tip=o+(t*.7+n*.75).normalized()*k; e=n*k*.3+t*k*.35
         face4(p,(o,o+b*k*.34+e,tip,o-b*k*.34+e),m); face4(p,(o,o-b*k*.34+e,tip,o+b*k*.34+e),m)
 topi('topi_hen',lambda x,y,z:smin(smin(smin(ell(x,y,z,(0,3,16),(9.5,14,9.5)),sg(x,y,z,(0,-7,18),(0,-10,29),5.2,3.6),3),smin(ell(x,y,z,(0,-11,31),(4.2,4.6,4.4)),sg(x,y,z,(0,-14.6,30.6),(0,-19,29.6),1.7,.5),.8),1.5),smin(sg(x,y,z,(0,13,19),(0,20,31),5.2,3.0),sg(x,y,z,(0,0,8),(0,0,-1),5.4,6.4),3),3),(-12,-21,-1),(12,25,38),1.0)
 topi('topi_hand',lambda x,y,z:smin(smin(np.sqrt(np.maximum(np.abs(x)-6.6,0)**2+np.maximum(np.abs(y)-1.2,0)**2+np.maximum(np.abs(z-18)-5.6,0)**2)-3.6,sg(x,y,z,(0,0,14),(0,0,-1),5.2,6.4),3),np.minimum.reduce([sg(x,y,z,(-8,0,25),(-10.4,-1,35),2.6,2.1),sg(x,y,z,(-2.8,0,26),(-3.4,-1,40),2.7,2.2),sg(x,y,z,(2.8,0,26),(3.4,-1,39),2.7,2.2),sg(x,y,z,(8,0,25),(10,-3,31),2.6,2.2),sg(x,y,z,(9,0,15),(17,-2.6,22),3.0,2.3)]),1.4),(-15,-8,-1),(21,8,44),1.0)
