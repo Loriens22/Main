@@ -1,4 +1,4 @@
-import { VOX } from './voice';
+import { SFX, VOX } from './voice';
 /** What the great ones of the House say: motors, wool, breath, tin and thread */
 const R = Math.random, seq = (n: number, f: (i: number) => void) => { for (let i = 0; i < n; i++) f(i); };
 Object.assign(VOX, {
@@ -38,4 +38,9 @@ Object.assign(VOX, {
   sweep: {
     flap: (T, B, v) => { B(210, 1.2, .05, .28, v * 1.6, 'bandpass', true, 90); B(1400, 1.5, .03, .12, v * .35, 'bandpass', false, 600, .05); }, ask: (T, B, v) => { seq(3, i => { T(1650 + i * 260, .006, .05, v * .30, 'sine', 2500 + i * 300, i * .11); B(4200, 6, .002, .03, v * .5, 'bandpass', false, 6200, i * .11); }); seq(3, i => T(1650 + i * 260, .02, .10, v * .07, 'sine', 2300 + i * 300, .55 + i * .12)); T(420, .04, .22, v * .16, 'triangle', 700, .34); }, call: (T, B, v) => { T(620, .02, .5, v * .4, 'sawtooth', 210); T(935, .02, .4, v * .25, 'square', 330); B(1800, 2, .02, .5, v * .8, 'bandpass', false, 600); }, snuff: (T, B, v) => { B(700, .8, .01, .55, v * 2.4, 'bandpass', true, 120); B(5200, 1, .02, .9, v * .35, 'highpass', false, 3000, .1); T(70, .004, .3, v * .8, 'sine', 38); }, brush: (T, B, v) => { B(2600, 1.2, .08, .16, v * .7, 'bandpass', false, 1700); B(1900, 1.2, .08, .16, v * .6, 'bandpass', false, 2700, .28); }, mm: (T, B, v) => { T(240, .05, .3, v * .3, 'triangle', 190); T(240, .05, .4, v * .3, 'triangle', 160, .4); void B; }, hurt: (T, B, v) => { T(1500, .01, .35, v * .5, 'sawtooth', 600); B(3000, 2, .01, .3, v, 'bandpass', false, 900); },
   },
+  draught: {
+    wind: (T, B, v) => { B(320, 1.6, .5, .9, v * 1.1, 'bandpass', true, 520); B(1150, 9, .4, .8, v * .22, 'bandpass', false, 1420, .2); B(760, 12, .6, .7, v * .18, 'bandpass', false, 610, .3); void T; }, rear: (T, B, v) => { seq(8, i => { T(150 - i * 7, .01, .16, v * .5, 'sawtooth', 210 - i * 9, i * .09); B(900 + 130 * i, 4, .004, .06, v * .7, 'bandpass', false, 600, i * .09); }); T(54, .3, .9, v * .8, 'sawtooth', 82); }, call: (T, B, v) => { T(96, .03, .8, v * .8, 'sawtooth', 61); T(143, .03, .7, v * .5, 'square', 92); B(700, 1.4, .02, .8, v * 1.6, 'bandpass', true, 260); seq(5, i => B(2400, 3, .002, .05, v * .8, 'bandpass', false, 1700, .1 + i * .08)); }, hammer: (T, B, v) => { seq(2, i => { T(210, .001, .10, v * 1.2, 'square', 90, i * .16); B(3200, 3, .001, .12, v * 1.6, 'bandpass', false, 2100, i * .16); T(1870, .001, .35, v * .25, 'sine', undefined, i * .16); }); }, sniff: (T, B, v) => { B(1700, 2.5, .08, .10, v * .6, 'bandpass', false, 2600); B(1500, 2.5, .08, .12, v * .5, 'bandpass', false, 2300, .24); seq(4, i => B(3600, 5, .001, .02, v * .4, 'bandpass', false, 3000, .5 + i * .06)); void T; }, hurt: (T, B, v) => { B(1300, 1, .004, .4, v * 1.4, 'bandpass', false, 500); T(130, .01, .5, v * .7, 'sawtooth', 70); },
+  },
 });
+
+/* ninety-two of them, on boards */ SFX.dlegs = (T, B, v) => { for (let i = 0; i < 7; i++) { const t = i * .043 + Math.random() * .012; B(1100 + 900 * Math.random(), 5, .001, .03, v * .55, 'bandpass', false, 700, t); T(150 + 70 * Math.random(), .001, .05, v * .32, 'triangle', 90, t); } };
