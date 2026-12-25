@@ -139,8 +139,9 @@ export class Fauna {
   /** time spent close to an animal that minds nothing */
   near(a: Animal, dt: number) { this.close[a.sp.id] = (this.close[a.sp.id] || 0) + dt; }
   /** only so many may attack at once */
-  token(a: Animal) { if (this.tokens.includes(a)) return true; this.tokens = this.tokens.filter(t => t.s.a === t && !['calm', 'flee', 'hide'].includes(t.st) || t === a); if (this.tokens.length >= this.maxTokens) return false; this.tokens.push(a); return true; }
-  release(a: Animal) { this.tokens = this.tokens.filter(t => t !== a); if (this.seized?.a === a) this.seized = null; }
+  /** a great one always has its turn, and while it is taking it the small ones wait */ private big: { a: Animal; t: number } | null = null;
+  token(a: Animal) { if (a.sp.brain === 'giant') { this.big = { a, t: this.now }; return true; } if (this.big) { if (this.big.a.s.a === this.big.a && this.now - this.big.t < 9 && this.now >= this.big.t) return false; this.big = null; } if (this.tokens.includes(a)) return true; this.tokens = this.tokens.filter(t => t.s.a === t && !['calm', 'flee', 'hide'].includes(t.st) || t === a); if (this.tokens.length >= this.maxTokens) return false; this.tokens.push(a); return true; }
+  release(a: Animal) { if (this.big?.a === a) this.big = null; this.tokens = this.tokens.filter(t => t !== a); if (this.seized?.a === a) this.seized = null; }
   bite(a: Animal, Q: Quarry) { this.say(a, 'bite'); this.onBite?.(a, Q); } seize(a: Animal, how: string) { this.seized = { a, how }; } held(a: Animal) { return this.seized?.a === a; } letGo(a: Animal | null = null) { if (!a || this.seized?.a === a) this.seized = null; } get holder() { return this.seized?.a || null; } get how() { return this.seized?.how || ''; }
   /** something loud: everything that hunts by ear turns its head */
   noise(p: THREE.Vector3, far: number, k: number, from: Animal | null = null) { for (const a of this.live) if (a !== from) { const d = a.p.distanceTo(p); if (d < far) a.aware = Math.min(1, a.aware + k * (1 - d / far)); } }
