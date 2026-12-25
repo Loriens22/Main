@@ -42,6 +42,11 @@ More, added after the first release:
 | Truck: steadiness of the view at the wheel; jump, getting out while moving, back on the road | `s1`, `v1` |
 | Spoke lift of the ring ship, and the crew who use it | `l1` |
 | Machinery in the base: fans, clocks, hoist, tape drives | `m1` |
+| On foot all the way round the ring and back, in orbit, coasting, and with the clock at 1000x; every place aboard reached on foot | `ring` |
+| Everything aboard that can be used, used one after the other in orbit, during a burn, under way and at the wormhole; after each the player can walk again | `aboard` |
+| Long legs: crew, third person, jumping, crouching, stopping the wheel, saving and loading on the way | `way` |
+| Nobody walks through anybody | `people` |
+| Hypersleep: a voyage, short sleeps, skipping at any moment, in a suit, the sealed pod; and by touch, both ways up | `pod`, `phone-pod` |
 | Tarn below: going down in the submarine, tools, being chased, being swallowed and coming back up, missions, docking | `deep1` |
 | Tarn's Census: more than a thousand kinds, each with a name, a note and a home; the far regions; letters | `deep2` |
 | Mars below: the same for the house underneath, a wedged rover getting loose, the dumbwaiter, one of the giants, letters | `deep3` |

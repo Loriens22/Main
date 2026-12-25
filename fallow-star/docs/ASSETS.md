@@ -28,8 +28,18 @@ node tools/pack.mjs perennial        # compresses into public/models/perennial.g
 | `base.py`, `rocket.py`, `yard.py`, `farmhouse.py`, `outposts.py` | Longacre, silo and booster, barn yard, house, outposts and rocks |
 | `kestrel.py`, `drover.py`, `perennial.py` | The craft, with the flight strip, hatch gear and spoke lifts |
 | `dockkit.py` | The folding instrument that comes out for docking and landing |
+| `pod.py` | The hypersleep pod: measured from photographs, one unit is .61 m. `podcolor.py` and `podpaint.py` paint its atlas (scratches, tape, stencils), `podlight.py` bakes the light, `film.py` drapes the plastic film over the sleeper as cloth under vacuum, `filmskin.py` paints it. See *The hypersleep pod* below. |
 | `human.py`, `sculpt.py`, `people.py`, `arms.py`, `figure.py` | People, suits, and the hands you see in first person |
 | `stool.py`, `crow.py` | The dressing stool, the crows |
+
+### The hypersleep pod
+
+1. `pod.py` builds the pod in nodes the game can move: `HULL`, `INNER`, `LID` with `LIDIN`, the four `ROT` handwheels and four `PAD` latches, `BAR` (carries the film), `KNOB`, `VALVE`, `LCD0` to `LCD5`.
+2. `podlight.py` bakes occlusion and lamp light. The bar is baked where it works, at the head, not where it is parked, and the collision box must stay hidden or the inside comes out black.
+3. `film.py` lets a sheet of cloth fall over the sleeper and draws the air out from under it. `node tools/podbody.cjs body.json` writes the sleeper as the game poses them, and `BODY=body.json` hands that to the script; the frames go to `public/anim/film.bin`, which `src/space/pods.ts` plays.
+4. `filmskin.py` paints milkiness, beads and creases. New textures need their half-size copy in `public/tex/lo` (`tools/textures/lo.py`), or phones get none.
+
+`src/game/sleep.ts` holds the order of events: handwheels, lid, climb in, film, vacuum, lid, sleep, and back.
 
 ### The deep worlds (`tools/deep/`)
 
