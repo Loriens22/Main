@@ -1,3 +1,4 @@
+import { part } from '../core/assets';
 import * as THREE from 'three';
 import { deepen } from './medium';
 import { groundArrays } from '../core/terrain';
@@ -5,13 +6,22 @@ import { settings, profile } from '../core/globals';
 import type { Realm } from './field';
 import type { Mesh } from './mesher';
 export interface RockLook { layers: string[]; /** metres one tile covers */ scale: number[]; tint?: [number, number, number][]; /** colour of light that some ground gives off itself, by layer */ glow?: string; view: number; /** where the finest pieces are wanted */ near?: number; }
-interface Node { k: string; l: number; x: number; y: number; z: number; s: number; st: 0 | 1 | 2 | 3; mesh: THREE.Mesh | null; void: boolean; things: Mesh['things']; seen: number; kids: Node[] | null; pr: number; }
+interface Node { k: string; l: number; x: number; y: number; z: number; s: number; st: 0 | 1 | 2 | 3; mesh: THREE.Mesh | null; void: boolean; things: Mesh['things']; seen: number; kids: Node[] | null; pr: number; /** how often it was given to somebody who did not bring it back */ lost?: number; }
 /** The rock around the camera, cut into cubes: fine near by, coarse far away. The cubes are made in workers from the realm's function */
 export class Rock {
   group = new THREE.Group(); mat: THREE.MeshStandardMaterial; private work: Worker[] = []; private busy: number[] = []; private roots = new Map<string, Node>(); private all = new Map<string, Node>(); private wait = new Map<number, Node>(); private wants: Node[] = []; private id = 0; private frame = 0; drawn: Node[] = []; private last: Node[] = []; low: number; top = 4; split = 2.35; made = 0; onThings: ((L: Node[]) => void) | null = null; private solo: any = null; dead = false; private sig = '';
   constructor(public realm: Realm, public look: RockLook, public workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1))) {
     const p = profile(); this.low = p.msaa === 0 ? 1 : p.msaa === 2 ? 1 : 0; this.split = p.msaa === 0 ? 1.75 : 2.35; this.mat = this.material();
-    try { for (let i = 0; i < workers; i++) { const w = new Worker(new URL('./mesh.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => { this.busy[i]--; this.got(e.data); }; w.onerror = e => { console.warn('rock worker', e.message); }; w.postMessage({ realm: realm.id }); this.work.push(w); this.busy.push(0); } } catch (e) { console.warn('no workers, making rock here', e); }
+    try { for (let i = 0; i < workers; i++) this.hire(i); } catch (e) { console.warn('no workers, making rock here', e); this.work = []; }
+  }
+  private hand: number[][] = []; private out = 0;
+  /** takes on a worker. One that never turned up (the server was busy) is sent for again, and what it had been given goes back on the pile: otherwise that piece of wall would be missing for good */
+  private hire(i: number, n = 0) {
+    const w = this.work[i] = new Worker(new URL('./mesh.worker.ts', import.meta.url), { type: 'module' }), mine: number[] = this.hand[i] = []; let here = false; this.busy[i] = 0;
+    const back = (id: number) => { const q = this.wait.get(id); if (!q) return; this.wait.delete(id); q.lost = (q.lost || 0) + 1; if (q.lost < 9) q.st = 0; };
+    w.onmessage = e => { here = true; const k = mine.indexOf(e.data.id); if (k >= 0) mine.splice(k, 1); this.busy[i]--; this.got(e.data); };
+    w.onerror = e => { console.warn('rock worker', i, e.message || 'did not come'); if (this.dead || this.work[i] !== w) return; if (here) { /* it is well, but that piece was too much for it */ const id = mine.shift(); if (id !== undefined) { this.busy[i]--; back(id); } return; } w.terminate(); for (const id of mine.splice(0)) back(id); this.busy[i] = 99; if (n < 5) setTimeout(() => { if (!this.dead) this.hire(i, n + 1); }, 400 * 2 ** n); else if (++this.out >= this.workers) this.work = []; };
+    w.postMessage({ realm: this.realm.id });
   }
   /** side of one cell at a level: .5, 1, 2, 4, 8 m; a cube has 32 of them along each side */
   static v = (l: number) => .5 * Math.pow(2, l);
@@ -42,7 +52,7 @@ export class Rock {
     if (this.frame % 120 === 0 && this.all.size > 700) { const old = [...this.all.values()].filter(n => n.st !== 1 && this.frame - n.seen > 900); for (const n of old) this.drop(n); } return near;
   }
   private job(n: Node) { return { id: 0, x: n.x * n.s, y: n.y * n.s, z: n.z * n.s, v: Rock.v(n.l), n: 32, grow: n.l === 1 }; }
-  private feed() { if (!this.work.length) { const n = this.wants.shift(); if (n) { if (!this.solo) { this.solo = 1; import('./mesher').then(M => this.solo = new M.Mesher(this.realm)); } else if (this.solo !== 1) { n.st = 1; const i = ++this.id; this.wait.set(i, n); this.got({ ...this.solo.run(this.job(n)), id: i }); } } return; } for (;;) { let b = 0; for (let i = 1; i < this.busy.length; i++) if (this.busy[i] < this.busy[b]) b = i; if (this.busy[b] >= 2) return; const n = this.wants.shift(); if (!n) return; n.st = 1; const i = ++this.id; this.wait.set(i, n); this.busy[b]++; this.work[b].postMessage({ ...this.job(n), id: i }); } }
+  private feed() { if (!this.work.length) { const n = this.wants.shift(); if (n) { if (!this.solo) { this.solo = 1; part(() => import('./mesher')).then(M => this.solo = new M.Mesher(this.realm)); } else if (this.solo !== 1) { n.st = 1; const i = ++this.id; this.wait.set(i, n); this.got({ ...this.solo.run(this.job(n)), id: i }); } } return; } for (;;) { let b = 0; for (let i = 1; i < this.busy.length; i++) if (this.busy[i] < this.busy[b]) b = i; if (this.busy[b] >= 2) return; const n = this.wants.shift(); if (!n) return; n.st = 1; const i = ++this.id; this.wait.set(i, n); this.busy[b]++; this.hand[b].push(i); this.work[b].postMessage({ ...this.job(n), id: i }); } }
   private got(r: Mesh & { far?: boolean }) {
     const n = this.wait.get(r.id)!; this.wait.delete(r.id); if (this.dead || !n) return; n.st = 2; this.made++; if (r.empty) { n.void = !!r.far; return; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(r.nor, 4, true)); g.setAttribute('aA', new THREE.BufferAttribute(r.wa, 4, true)); g.setAttribute('aB', new THREE.BufferAttribute(r.wb, 4, true)); if (r.wc) { g.setAttribute('aC', new THREE.BufferAttribute(r.wc, 4, true)); g.setAttribute('aD', new THREE.BufferAttribute(r.wd!, 4, true)); } g.setAttribute('aO', new THREE.BufferAttribute(r.ao, 4, true)); g.setIndex(new THREE.BufferAttribute(r.idx, 1));

@@ -1,3 +1,4 @@
+import { again, part } from '../core/assets';
 import * as THREE from 'three';
 import type { Engine } from '../core/engine';
 import { clamp, damp, profile, settings, smooth } from '../core/globals';
@@ -63,7 +64,7 @@ export class DeepView {
   leave() { this.e.alt = null; this.e.post.extra = null; this.e.post.veil = null; W.uAirK.value.x = 0; OV.uOvP.value.z = 0; OV.uOvD.value = OV.uOvC.value = OV.uOvT.value = null; }
   clouds: Clouds | null = null; /** what the lightning adds to everything for a moment */ flash = 0;
   /** works the weather out, once, beside the game */
-  async brew() { const R = this.realm as JupiterRealm, n: P3 = profile().msaa === 0 ? [112, 72, 112] : [160, 96, 160]; const d = await new Promise<Uint8Array<ArrayBuffer>>((ok, no) => { try { const w = new Worker(new URL('./sky.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => { ok(e.data); w.terminate(); }; w.onerror = e => { w.terminate(); no(e); }; w.postMessage(n); } catch (e) { no(e); } }).catch(async e => { console.warn('no worker, brewing here', e); return (await import('./realm_jupiter')).bakeSky(...n); }); R.sky = { d, n }; const t = block(d, n); W.uVol.value = t; W.uAirB.value.set(R.half, -BOT, R.top - BOT, 0); this.clouds = new Clouds(R, t); }
+  async brew() { const R = this.realm as JupiterRealm, n: P3 = profile().msaa === 0 ? [112, 72, 112] : [160, 96, 160]; const d = await again(() => new Promise<Uint8Array<ArrayBuffer>>((ok, no) => { try { const w = new Worker(new URL('./sky.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => { ok(e.data); w.terminate(); }; w.onerror = e => { w.terminate(); no(e); }; w.postMessage(n); } catch (e) { no(e); } })).catch(async e => { console.warn('no worker, brewing here', e); return (await part(() => import('./realm_jupiter'))).bakeSky(...n); }); R.sky = { d, n }; const t = block(d, n); W.uVol.value = t; W.uAirB.value.set(R.half, -BOT, R.top - BOT, 0); this.clouds = new Clouds(R, t); }
   /** 0 a drying day .. 1 a wet one: under a lid of cloud everything goes slate, down to the deck */ gloom = 0; private gl = 0;
   /** sun and sky on the clouds, height by height */
   private heights(m: Medium) { const A = m.air!; this.gl = this.gloom; for (let i = 0; i < 8; i++) { const y = i / 7 * -BOT, w = this.gloom * smooth(3400, 2300, y); W.uAirL.value[i].set(...[0, 1, 2].map(k => m.E0[k] / 3 * A.sun * .52 * Math.exp(-m.Kd[k] * y) * (1 - .90 * w)) as P3); W.uAirU.value[i].set(...[0, 1, 2].map(k => (A.H[i][k] * .40 + A.Z[i][k] * .46 + A.N[i][k] * .16) * .80) as P3); if (w > 0) slate(W.uAirU.value[i], w, .46); } }

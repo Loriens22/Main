@@ -12,7 +12,7 @@ import * as M from './world/earthmap';
 import * as sim from './space/sim';
 import { body } from './space/bodies';
 loadSettings(); const q = new URLSearchParams(location.search); if (q.get('q')) settings.quality = q.get('q') as any;
-const ui = new UI(document.getElementById('ui')!), W = window as any;
+const ui = new UI(document.getElementById('ui')!), W = window as any; W.arrived?.();
 const boot = async () => {
   let e: Engine; try { e = new Engine(document.getElementById('view') as HTMLCanvasElement); } catch { ui.fail('This browser could not start WebGL 2, which the game needs. Try an up-to-date Chrome, Edge, Firefox or Safari with hardware acceleration on.'); return; }
   installScreens(); const g = new Game(e); g.ui = ui; g.story = new Story(g); ui.attach(g); W.g = g; W.THREE = THREE; W.M = M; e.near.environmentIntensity = settings.reflections ? 1 : .35; e.canvas.addEventListener('webglcontextlost', ev => { ev.preventDefault(); ui.fail('The graphics driver reset. Reload the page to continue from the autosave.'); });

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import type { Game } from '../game/game';
 import type { Surface } from '../space/surface';
 import type { Dive, Host } from './dive';
-import { model, material, type Model } from '../core/assets';
+import { model, material, part, type Model } from '../core/assets';
 import { audio } from '../core/audio';
 import { SEAT, coatOf, seat } from './coats';
 import { brace } from './rigging';
@@ -40,7 +40,7 @@ export abstract class Entry {
   /** starts building the place below while there is still something to look at */
   fetch() {
     if (this.dive) { if (this.dive.ready) return; } if (this.prep) return; this.failed = ''; const g = this.g; g.deep[this.id] ||= null as any;
-    this.prep = (async () => { const m = await import('./dive'); if (g.surf !== this.s) return; const d = new m.Dive(this.host(), this.id, g.deep[this.id] || m.freshSave()); g.deep[this.id] = d.s; this.dive = d; await d.load(s => this.note = s); })().catch(x => { console.error(x); this.failed = String(x?.message || x); try { this.dive?.dispose(); } catch { /* half built */ } this.dive = null; }).finally(() => { this.prep = null; });
+    this.prep = (async () => { const m = await part(() => import('./dive')); if (g.surf !== this.s) return; const d = new m.Dive(this.host(), this.id, g.deep[this.id] || m.freshSave()); g.deep[this.id] = d.s; this.dive = d; await d.load(s => this.note = s); })().catch(x => { console.error(x); this.failed = String(x?.message || x); try { this.dive?.dispose(); } catch { /* half built */ } this.dive = null; }).finally(() => { this.prep = null; });
   }
   private host(): Host { const g = this.g, me = this; return { e: g.e, input: g.input, root: g.ui.root, toast: (s, k) => g.ui.toast(s, k), sub: (w, s) => g.ui.sub(w, s), black: k => g.ui.black(k), lock: () => { if (!g.input.touch) g.input.lock(); }, unlock: () => g.input.unlock(), busy: () => !!g.ui.panel || g.paused, pause: () => g.ui.open('pause'), surface: () => { const w = me.hold(); if (w) { g.ui.toast(w, 'bad'); audio.play('deny'); return; } g.under('up'); }, wake: (t, x) => { me.lost = [t, x]; g.under('lost'); }, save: () => g.autosave(), bore: this.id === 'tarn' ? this.s.bore : undefined, voiceLine: s => audio.say(s, this.id === 'tarn' ? 2 : this.id === 'mars' ? 6 : this.id === 'jupiter' ? 4 : 1, true) }; }
   lost: [string, string] | null = null;
