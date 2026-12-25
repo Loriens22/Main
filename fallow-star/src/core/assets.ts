@@ -46,7 +46,7 @@ export const skins = () => { let on = 0, n = 0; for (const p of plates.values())
 const mats = new Map<string, THREE.MeshStandardMaterial>();
 export interface MatOpt { bake?: 'ao' | 'vert' | 'lm' | 'none'; lm?: string; group?: { value: number }; side?: THREE.Side; wind?: number; leaf?: boolean; glass?: number; probe?: Probe; /** radius of a cable or rod: it is never drawn thinner than about a pixel, so it cannot break into dots */ wire?: number; }
 /** room light for things that move: colour of the lamps around them and which way is up. One per person, one per set of doors. */
-export class Probe { static n = 0; key = ++Probe.n; v = { value: new THREE.Vector3() }; up = { value: new THREE.Vector3(0, 1, 0) }; constructor(r = 0, g = r, b = r) { this.v.value.set(r, g, b); } }
+export class Probe { static n = 0; key = ++Probe.n; v = { value: new THREE.Vector3() }; up = { value: new THREE.Vector3(0, 1, 0) }; /** the inside of a box: what it reflects goes dark with the light in it */ shut = false; constructor(r = 0, g = r, b = r) { this.v.value.set(r, g, b); } }
 const NOTEX = /^(EMIT|GLASS|PLAIN|SCR|CARD|DECAL)/;
 /* ---- living faces: aFw is painted in Blender (upper lids above the nose, jaw and lower lip below). uFace = blink, jaw, gaze x, gaze y ---- */
 const FACE_VP = `attribute float aFw;uniform vec4 uFace;uniform vec3 uEye;varying vec2 vEy;`;
@@ -71,7 +71,7 @@ vec3 applyFog(vec3 c,vec3 wp){vec3 d=wp-cameraPosition;float L=length(d);d/=max(
 const INDOOR = THREE.ShaderChunk.lights_fragment_begin.replace('for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ )', 'for ( int i = 3; i < NUM_POINT_LIGHTS; i ++ )');
 export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.Color | null; frag?: string; fragPars?: string; vert?: string; vertPars?: string; uniforms?: any; dust?: boolean } = {}) {
   if (o.wire) o = { ...o, vertPars: (o.vertPars || '') + 'uniform float uPx;', vert: (o.vert || '') + `{float wz=-(modelViewMatrix*vec4(transformed,1.)).z*uPx/projectionMatrix[1][1]*.62;transformed+=normalize(objectNormal)*clamp(wz-${o.wire.toFixed(4)},0.,${(o.wire * 3).toFixed(4)});}` };
-  const indoor = (o as any).indoor ? 'in' : ''; m.fog = false; const key = [indoor, (o.bake || '') + (o.lm === 'houseext' ? 'x' : ''), o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : '', o.leaf ? 'lf' : '', o.glass || '', (o as any).live || '', o.probe ? 'pb' : '', o.wire || ''].join('|');
+  const indoor = (o as any).indoor ? 'in' : ''; m.fog = false; const key = [indoor, (o.bake || '') + (o.lm === 'houseext' ? 'x' : ''), o.tint ? 't' : '', o.wind ? 'w' + o.wind : '', o.frag ? o.frag.length + o.fragPars?.length : '', o.vert ? o.vert.length : '', o.dust === false ? 'nd' : '', o.leaf ? 'lf' : '', o.glass || '', (o as any).live || '', o.probe ? o.probe.shut ? 'ps' : 'pb' : '', o.wire || ''].join('|');
   m.customProgramCacheKey = () => key;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uTime: G.uTime, uPx: G.uPx, uWind: G.uWind, uFogCol: G.uFogCol, uFogSun: G.uFogSun, uFog: G.uFog, uMist: G.uMist, uIn: G.uIn, uSunDir: G.uSunDir, uSunCol: G.uSunCol, uDay: G.uDay, uDust: G.uDust, uCurve: G.uCurve, uOrg: G.uOrg, uTint: { value: o.tint || new THREE.Color(1, 1, 1) }, uGrp: o.group || { value: 1 }, ...(o.probe ? { uProbe: o.probe.v, uProbeUp: o.probe.up } : {}), ...(o.uniforms || {}) });
@@ -143,6 +143,7 @@ export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>
       #ifdef BK_AO
         float bkao=vBk.r; reflectedLight.indirectDiffuse*=bkao; reflectedLight.indirectSpecular*=mix(bkao,1.,.25); reflectedLight.directDiffuse*=mix(1.,bkao,.35);
+        ${o.probe?.shut ? 'reflectedLight.indirectDiffuse=vec3(0.);reflectedLight.indirectSpecular*=clamp(dot(uProbe,vec3(.75)),0.,1.)*mix(.22,1.,metalnessFactor);' : ''}
         ${o.probe ? '{float pw=.40+.60*pow(clamp(dot(normalize(vWN),uProbeUp)*.5+.5,0.,1.),1.3);reflectedLight.indirectDiffuse+=diffuseColor.rgb*uProbe*pw*bkao;reflectedLight.indirectSpecular+=uProbe*.035*pw*bkao*(1.-roughnessFactor);}' : ''}
         ${(o as any).live === 'face' ? 'reflectedLight.indirectDiffuse*=pow(vec3(max(bkao,.02)),vec3(-.32,.02,.14));' : ''}
       #endif

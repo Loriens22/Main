@@ -5,7 +5,7 @@ from mathutils import Vector as V, Matrix as M, Euler
 ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'../..')); TEX=ROOT+'/public/tex'; MOD=ROOT+'/raw'; LM=ROOT+'/public/lm'
 pi=math.pi; rad=math.radians
 # tile size in metres for box projection
-TILE=dict(siding=2,barnwood=2,shingle=2,planks=1.8,wood=1.1,deck=1.8,plaster=2.5,wallpaper=1.2,corrugated=1.4,paint=2.2,rubber=.6,dirt=3,gravel=2,asphalt=5,drygrass=2.5,rock=6,basalt=5,concrete=4,confloor=5,walltile=1.5,rustmetal=2,steel=1.2,darkmetal=1.4,grate=.6,rubberfloor=.6,hull=6,tps=3,quilt=1.0,ribfab=.7,cabin=1.8,foil=1.6,radiator=2,canvas=.9,suitfab=.55,cloth=.28,denim=.24,boot=.35,skin=.16,hair=.22,plaid=.55,solar=1.5,console=2.0,corn=1,bark=1.2,ice=6,sand=5,enamel=6,drowned=5,verdigris=4,oldbone=5,slip=4,wicker=3,rubberold=5,coir=3.2,felt=5,damask=11,newsprint=9,castiron=5,brass=4,leather=4,soap=2.4,tileold=14,agate=5,selen=6,crust=3,slate=5,linen=12,knit=26,terry=16,ticking=34,hemp=3,pegwood=16,copperk=26,sole=24)
+TILE=dict(podmesh=.12,siding=2,barnwood=2,shingle=2,planks=1.8,wood=1.1,deck=1.8,plaster=2.5,wallpaper=1.2,corrugated=1.4,paint=2.2,rubber=.6,dirt=3,gravel=2,asphalt=5,drygrass=2.5,rock=6,basalt=5,concrete=4,confloor=5,walltile=1.5,rustmetal=2,steel=1.2,darkmetal=1.4,grate=.6,rubberfloor=.6,hull=6,tps=3,quilt=1.0,ribfab=.7,cabin=1.8,foil=1.6,radiator=2,canvas=.9,suitfab=.55,cloth=.28,denim=.24,boot=.35,skin=.16,hair=.22,plaid=.55,solar=1.5,console=2.0,corn=1,bark=1.2,ice=6,sand=5,enamel=6,drowned=5,verdigris=4,oldbone=5,slip=4,wicker=3,rubberold=5,coir=3.2,felt=5,damask=11,newsprint=9,castiron=5,brass=4,leather=4,soap=2.4,tileold=14,agate=5,selen=6,crust=3,slate=5,linen=12,knit=26,terry=16,ticking=34,hemp=3,pegwood=16,copperk=26,sole=24)
 MATS={}; _ORI=[False]
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); _ORI[0]=False; ALLCOLS.clear() if "ALLCOLS" in globals() else None; random.seed(1)
@@ -473,7 +473,7 @@ def _emis(on):
         if b is None: continue
         if 'es0' not in m: m['es0']=b.inputs['Emission Strength'].default_value
         b.inputs['Emission Strength'].default_value=m['es0'] if on else 0
-def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vsamples=96,scale=4.0,world=(1,1,1),margin=.0012,dens=None,also=(),scount=None):
+def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vsamples=96,scale=4.0,world=(1,1,1),margin=.0012,dens=None,also=(),scount=None,own=False):
     """passes: (suffix, world strength, lamps on)"""
     orient_all()
     sc=bpy.context.scene; t0=time.time(); sc.cycles.max_bounces=6; sc.cycles.diffuse_bounces=5; sc.cycles.use_denoising=False; sc.cycles.sample_clamp_indirect=5; sc.cycles.use_adaptive_sampling=False
@@ -485,8 +485,12 @@ def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vs
         for o in arch:
             if 'LM' not in o.data.uv_layers: o.data.uv_layers.new(name='LM')
             o.data.uv_layers.active=o.data.uv_layers['LM']; o.select_set(True); o['lm']=name
-        bpy.context.view_layer.objects.active=arch[0]; bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=rad(60),island_margin=margin,area_weight=0,correct_aspect=False,scale_to_bounds=False)
-        bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True,scale=True,margin=margin,margin_method='FRACTION',shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT'); print('  unwrap',round(time.time()-t0,1),flush=True)
+        bpy.context.view_layer.objects.active=arch[0]
+        if own: # the first map already gives every face a place of its own: the light uses it too
+            for o in arch: n_=len(o.data.loops)*2; u_=np.empty(n_,np.float32); o.data.uv_layers[0].data.foreach_get('uv',u_); o.data.uv_layers['LM'].data.foreach_set('uv',u_)
+        if not own: bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT'); bpy.ops.uv.smart_project(angle_limit=rad(60),island_margin=margin,area_weight=0,correct_aspect=False,scale_to_bounds=False)
+        if not own: bpy.ops.uv.select_all(action='SELECT'); bpy.ops.uv.average_islands_scale(); bpy.ops.uv.pack_islands(rotate=True,scale=True,margin=margin,margin_method='FRACTION',shape_method='AABB'); bpy.ops.object.mode_set(mode='OBJECT')
+        print('  unwrap',round(time.time()-t0,1),flush=True)
         im=bpy.data.images.new('LMB_'+name,size,size,float_buffer=True,alpha=False); im.colorspace_settings.name='Non-Color'; ms={m for o in arch for m in o.data.materials if m}
         for m in ms: n=m.node_tree.nodes.new('ShaderNodeTexImage'); n.image=im; n.name='LMB'; m.node_tree.nodes.active=n
     bk=sc.render.bake; bk.use_pass_direct=True; bk.use_pass_indirect=True; bk.use_pass_color=False; bk.margin=0; bk.use_clear=False # texels start at -1, so unlit surface is never mistaken for empty map

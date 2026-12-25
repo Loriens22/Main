@@ -140,11 +140,21 @@ with at(f,7.1,-2.3,.35): plant(f,1.2,20,6)
 screenwall(f,4.4,-HW+.12,1.95,pi,'SCR_news',1.8,1.0)
 # 3 CRYO + MED
 p,f=shell(3,wall='cabin#dcd9ce',ow=WN(7.0),lampe=44,accent='paint#5a8a8f',floor='walltile')
-for i in range(6):
-    s=-6.6+i*1.75
-    with at(f,s,2.15,0,0):
-        f.box((0,.35,.30),(1.35,2.0,.6),'cabin#8c9087',.05,3,col=True); f.lathe([(.55,-1.0),(.62,-.95),(.62,.95),(.55,1.0)],'cabin#d8d4c4',30,'y',c=(0,.1,.72),a0=pi,a1=2*pi,cap=False) if False else None; f.box((0,.25,.66),(1.05,1.95,.14),'cabin#d8d4c4',.05,3); f.box((0,.25,.74),(.72,1.7,.08),'quilt#c9d2d2',.035,3); f.box((0,1.05,1.55),(1.35,.45,2.1),'cabin#bdb7a3',.05,3); atlas(f,(0,.82,1.62),(.6,.02,.6),i%4,(i*3)%4,'-y'); f.box((0,.815,2.2),(.8,.02,.26),'SCR_cryo%d'%i,0,uvr=(0,0,1,1)); f.box((0,.25,.735),(.95,1.85,.01),'EMIT_7fd8d8_1.6'); [f.tube([(q*.5,1.1,2.5),(q*.6,.9,2.75),(q*.55,1.15,3.05)],.05,'rubber',8,smoothn=4) for q in(-1,1)]
-    empty_pod=(s,)
+# the sleepers' row: a low tiled deck; every pod (pod.py, its own model) stands in a well of it behind a kerb, its head to the wall
+PODS=[-6.9+2.2*i for i in range(6)]; PODY=1.826
+for i,s in enumerate(PODS):
+    with at(f,s,0,0):
+        WT='walltile'; f.box((0,.305,.10),(1.68,.11,.20),WT,.006,2,col=True)
+        for q in(-1,1):
+            f.box((q*.785,1.80,.10),(.11,2.88,.20),WT,.006,2,col=True); f.box((q*.97,1.80,.04),(.272,3.10,.08),WT,.005,2,col=True) # kerb; deck
+            f.box((q*1.045,1.80,.083),(.09,2.90,.008),'grate',.001,1)
+            # wall behind: steel uprights with a strip of enamel between them
+            f.box((q*.93,3.27,1.25),(.25,.15,2.34),'steel',.012,3); f.box((q*.93,3.19,1.25),(.05,.02,2.30),'darkmetal',.004,2); f.box((q*.695,3.315,1.25),(.22,.05,2.34),'paint#5a8a8f',.004,2); f.box((q*.51,3.28,1.25),(.15,.12,2.34),'steel',.010,3)
+            [f.cyl((q*.93+dx,3.192,h),.009,.008,'darkmetal',8,'y') for dx in(-.09,.09) for h in(.30,.95,1.6,2.25)]
+        f.box((0,3.325,1.40),(.87,.04,2.02),'cabin#4a4e50',.004,2); [f.box((0,3.30,h),(.80,.03,.30),'cabin#3a3d3f',.008,2) for h in(1.05,1.42)]; [f.box((-.33+.06*k,3.283,1.42),(.030,.008,.20),'darkmetal',.002,1) for k in range(12)]
+        f.box((0,3.20,2.36),(2.05,.30,.14),'cabin#c9c7bd',.012,3); f.box((0,3.12,2.286),(1.5,.09,.012),'EMIT_e8f2ff_5'); light(f.stack[-1]@V((0,3.10,2.26)),3.2,(.90,.95,1),1.5,'AREA',(rad(-14),-s/R,0),.09)
+        f.box((0,3.046,2.36),(.26,.006,.10),f'DECAL_{i+1}',0,face='-y',uvr=(0,0,1,1))
+        for q in(-1,1): f.tube([(q*.22,3.30,1.20),(q*.22,3.24,1.10),(q*.24,3.235,.80),(q*.26,3.27,.50)],.028,'rubber',10,smoothn=5); f.lathe([(.045,0),(.045,.02),(.034,.03)],'steel',18,'y',c=(q*.22,3.315,1.205),rot=(0,0,pi)); [f.torus((q*(.225+.004*k),3.236,1.05-.07*k),.030,.004,'darkmetal',12,5,'z') for k in range(4)]
 with at(f,-4.5,-2.2,0,pi): f.box((0,0,.55),(2.1,.85,.12),'cabin#d8d4c4',.04,3,col=True); f.box((0,0,.66),(2.0,.75,.1),'canvas#dfe4e2',.04,4); f.cyl((0,0,.27),.18,.54,'steel',20); f.torus((-.2,0,1.0),.62,.09,'cabin#d8d4c4',32,12,'x'); f.box((.8,.5,1.5),(.5,.05,.36),'SCR_med',0,uvr=(0,0,1,1))
 with at(f,-1.2,-2.9,0,pi): locker(f,4,2.0,'paint#dcd9ce')
 with at(f,2.4,-2.55,0,pi): counter(f,2.8,True,True,'paint#5a8a8f')
@@ -390,7 +400,7 @@ XH.grid(lambda u,v:(3.60*cos((u-.5)*1.7+pi/2),-2.4+1.5*v,3.60*sin((u-.5)*1.7+pi/
 def emp(n,k,s,y,h,rz=0): a=-(k*pi/4); v=M.Rotation(a,4,'Y')@V(bend(s,y,h)); empty('P_'+n,tuple(v))
 for k,n in enumerate(NAMES): emp(n,k,0 if k not in(0,2,4,6) else 1.6,0,0)
 emp('helm',0,-3.3,1.25,0); emp('rotctl',4,3.4,1.3,0); emp('rotctl2',0,-3.3,-1.25,0); emp('nav',0,3.3,-1.25,0); emp('medbed',3,-4.5,-1.3,0); emp('vault',6,3.6,1.3,0); emp('breaker',4,6.4,-1.8,0); emp('pumps',4,-3.2,-1.5,0); emp('suits',7,-3,1.9,0); emp('airlock',7,5.6,1.5,0); emp('labc',5,2.6,1.3,0); emp('galley',2,3.4,1.7,0); emp('table',2,-4.4,1.6,0)
-for i in range(6): emp(f'cryo{i}',3,-6.6+i*1.75,1.0,0); emp(f'cryobed{i}',3,-6.6+i*1.75,2.4,.82)
+for i,q in enumerate(PODS): emp(f'cryo{i}',3,q,-.25,0); emp(f'cryobed{i}',3,q,PODY,0); emp(f'cryoside{i}',3,q+1.1,2.05,.08)
 for i,(s,q) in enumerate(((-5.9,1),(-2.6,1),(2.6,1),(5.9,1),(-5.9,-1),(-2.6,-1))): emp(f'bunk{i}',1,s,q*1.5,0)
 for a in range(4): v=M.Rotation(-a*pi/2,4,'Y')@V((3.92,0,0)); empty(f'P_port{a}',(v.x,YP,v.z)); v=M.Rotation(-a*pi/2,4,'Y')@V((1.2,0,0)); empty(f'P_portin{a}',(v.x,YP,v.z))
 empty('P_node',(0,8,0)); empty('P_hub',(0,3,0)); empty('P_cupola',(0,16.9,0)); [empty(f'P_eng{i}',(3.0*cos(b),-50.9,3.0*sin(b))) for i,b in enumerate((pi/2,pi/2+2*pi/3,pi/2+4*pi/3))]
@@ -418,15 +428,26 @@ kit.ALLCOLS[:]=WC; build_cols('COL_wheel'); kit.ALLCOLS[:]=NC; build_cols('COL_n
 for o in bpy.data.objects:
     if o.name.startswith('COL'): o.hide_render=True
 for o in GG: o.hide_render=True
+def podshade():
+    L=[]
+    for i,q in enumerate(PODS):
+        p=Part(f'PSH{i}')
+        with at(p,q,PODY,0):
+            K_=.61; P=lambda d:[(-(y+(d if y>0 else -d))*K_,(x+(d if x>0 else -d))*K_) for x,y in((-2.167,-.507),(-1.673,-1),(1.836,-1),(2.332,-.501),(2.332,.501),(1.836,1),(-1.673,1),(-2.167,.507))]
+            for a,z0,z1,m in(((P(0),.0,.31,'PLAIN_c9c7be_.6')),((P(.035),.30,.35,'PLAIN_3a4450_.6')),((P(-.03),.35,.52,'PLAIN_171e2b_.8')),((P(.035),.52,.57,'PLAIN_3a4450_.6')),((P(0),.57,.70,'PLAIN_c9c7be_.6')),((P(-.12),.70,.79,'PLAIN_c9c7be_.6'))):
+                p.poly(a,m,z1-z0); vs=[v for f_ in list(p.bm.faces)[-(len(a)+2):] for v in f_.verts]; bmesh.ops.translate(p.bm,verts=list(set(vs)),vec=p.stack[-1].to_3x3()@V((0,0,z0)))
+        o=p.build(); turn(o,3); L.append(o)
+    bpy.context.view_layer.update(); return L
 if arg('ao'): 
     [setattr(o,'hide_render',True) for o in A+U]; bake_ao(XO+X2+PO+LO+SO+[o for o in bpy.data.objects if o.name[:7] in('A_hcam_','A_hwhee')],10,2.2); [setattr(o,'hide_render',False) for o in A+U]
 if arg('bake'):
-    [setattr(o,'hide_render',True) for o in XO+X2]; bake_lit(A,U,'peren',2048,(('lamp',0.0,True),),samples=int(os.environ.get('SPP',32)),vsamples=40)
+    [setattr(o,'hide_render',True) for o in XO+X2]; PSH=podshade(); bake_lit(A,U,'peren',2048,(('lamp',0.0,True),),samples=int(os.environ.get('SPP',32)),vsamples=40,also=PSH); [bpy.data.objects.remove(o) for o in PSH]
 if arg('shot'):
     def rp(k,s,y,h): return tuple(M.Rotation(-k*pi/4,4,'Y')@V(bend(s,y,h)))
     for i,(c,l,le) in enumerate([((58,40,30),(0,-10,0),26),((26,46,-12),(0,6,-4),24)]): 
         if arg('s%d'%i): [setattr(o,'hide_render',True) for o in A+U]; render(SCR+f'/p{i}.jpg',c,l,le,(720,405),12,sky=(.02,.02,.03),sky_e=.6,sun_e=5); [setattr(o,'hide_render',False) for o in A+U]
-    for i,(k,a,b) in enumerate([(0,(7.4,0,1.7),(-4,0,1.2)),(3,(7.4,-.4,1.7),(-4,.5,1.1)),(6,(-7.6,0,1.7),(4,.2,1.2)),(2,(7.6,0,1.7),(-4,0,1.1))]):
+    if arg('i1'): podshade()
+    for i,(k,a,b) in enumerate([(0,(7.4,0,1.7),(-4,0,1.2)),(3,(4.9,-1.4,1.9),(-3,2.0,.5)),(6,(-7.6,0,1.7),(4,.2,1.2)),(2,(7.6,0,1.7),(-4,0,1.1))]):
         if arg('i%d'%i):
             sc=bpy.context.scene; up=V(rp(k,a[0],a[1],a[2]+1))-V(rp(k,*a)); M_=M.Rotation(k*pi/4,4,'Y'); 
             for o in bpy.data.objects:
