@@ -141,10 +141,34 @@ if K=='aero':
     X.colbox((0,0,-.25),(24,24,.5)); [X.colbox((14.0*math.cos(a),14.0*math.sin(a),-.25),(6.4,9.2,.5),rot=(0,0,a)) for a in[i*2*pi/n for i in range(n)]]; empty('P_pad',(0,0,0.02))
     pts=[(*q,0) for q in P]; railing(X,pts,1.15) # open to the east: tools/deep/boom.py puts the gangway and the rest of the rail there
     
-    TR,tr_=36.,8.2 # buoyant ring
-    X.grid(lambda u,v:((TR+tr_*math.cos(v*2*pi))*math.cos(u*2*pi),(TR+tr_*math.cos(v*2*pi))*math.sin(u*2*pi),13+tr_*math.sin(v*2*pi)*(1+.03*math.cos(u*2*pi*24))),96,28,None,closed_u=True,mfn=lambda u,v:'canvas#b46f2c' if int(u*24)%6==0 else 'canvas#e2dccb')
-    for i in range(24): a=i*2*pi/24; X.tube([((TR+(tr_+.05)*math.cos(b))*math.cos(a),(TR+(tr_+.05)*math.cos(b))*math.sin(a),13+(tr_+.05)*math.sin(b)) for b in[k*2*pi/20 for k in range(20)]],.09,DK,6,closed=True); (X.tube([((TR-tr_*.75)*math.cos(a),(TR-tr_*.75)*math.sin(a),13-tr_*.66),(RD*math.cos(a),RD*math.sin(a),-.4)],.06,'steel',6))
-    for i in range(6): a=i*pi/3+pi/6; X.tube([((TR-tr_*.9)*math.cos(a),(TR-tr_*.9)*math.sin(a),13-tr_*.44),((RD+2)*math.cos(a),(RD+2)*math.sin(a),2.6),(RD*math.cos(a),RD*math.sin(a),-.6)],.22,'hull#cfcabb',10,smoothn=5); X.box(((TR+tr_+.1)*math.cos(a),(TR+tr_+.1)*math.sin(a),13),(.2,.3,.3),'EMIT_ff3a1a_9')
+    TR,tr_,ZR=36.,8.2,13. # the ring that carries it all: twenty-four gores of doped canvas, drawn in by twenty-four ropes
+    ENV=Part('ENV'); SEW=Part('SEW'); GO=lambda u:abs(math.sin(pi*(u*24%1)))
+    def ring(u,v,e=0.): # u round the ring, v round the tube (0 out, .25 top, .5 in, .75 under). Slack between the ropes, slacker underneath
+        a=u*2*pi; b=v*2*pi; un=max(0,-math.sin(b)); q=GO(u); r=tr_+e+q**.62*(.40+.16*un)+.05*q*math.sin(b*7+math.floor(u*24+1e-6)*2.1)+.035*q*math.sin(b*19+u*150*pi)
+        return ((TR+r*math.cos(b))*math.cos(a),(TR+r*math.cos(b))*math.sin(a),ZR+r*math.sin(b))
+    ENV.grid(lambda u,v:ring(u,v),192,44,None,closed_u=True,mfn=lambda u,v:'canvas#b46f2c' if int(u*24)%6==0 else ('canvas#e2dccb','canvas#dcd4bf','canvas#e6e0d0')[int(u*24)*5%3])
+    for v0 in(.07,.18,.32,.43,.57,.68,.82,.93): SEW.grid(lambda u,v:ring(u,v0+(v-.5)*.0052,.012+.012*math.sin(v*pi)),192,2,'canvas#c4b796',closed_u=True) # taped seams
+    for i in range(24):
+        a=i/24; RP=lambda v,e=.07,du=0.:ring(a+du,v,e); X.tube([RP(k/44) for k in range(44)],.085,'hemp#b79f6c',6,closed=True); X.tube([RP(k/44,.03,.0011) for k in range(44)],.03,'hemp#8f7a50',4,closed=True)
+        # laced across, from the lower quarter on one side to the lower quarter on the other
+        X.tube([RP(.47+.56*k/104,.05,.0017*(1 if k%2 else -1)) for k in range(105)],.016,'hemp#d8c79a',3)
+        for v0 in(.36,.64): c=RP(v0,.12); X.torus(c,.17,.035,'steel',12,5,rot=V((math.cos(v0*2*pi)*math.cos(a*2*pi),math.cos(v0*2*pi)*math.sin(a*2*pi),math.sin(v0*2*pi))).to_track_quat('Z','Y').to_euler())
+        hk=RP(.622,.10); X.tube([hk,(RD*math.cos(a*2*pi),RD*math.sin(a*2*pi),-.4)],.045,'steel',6); X.cyl(tuple(V(hk).lerp(V((RD*math.cos(a*2*pi),RD*math.sin(a*2*pi),-.4)),.93)),.085,.62,'brass#b89a50',10,rot=V((RD*math.cos(a*2*pi)-hk[0],RD*math.sin(a*2*pi)-hk[1],-.4-hk[2])).to_track_quat('Z','Y').to_euler())
+    # mended, more than once, with what there was
+    rp=random.Random(41)
+    for (u0,v0,du,dv,m) in((.965,.60,.0075,.030,'ticking'),(.905,.545,.006,.022,'plaid'),(.835,.52,.008,.036,'canvas#cdbb8e'),(.77,.61,.005,.020,'denim#7f8f9a'),(.045,.565,.006,.026,'canvas#b7c0b4'),(.13,.62,.0075,.030,'plaid#c9b09a'),(.215,.54,.005,.026,'ticking'),(.30,.58,.008,.030,'canvas#d6c49a'),(.42,.55,.006,.024,'denim#8b8674'),(.55,.60,.007,.028,'ticking'),(.63,.53,.006,.030,'canvas#c2b48c'),(.71,.56,.0065,.024,'plaid'),(.985,.04,.008,.034,'canvas#cdbb8e'),(.12,.95,.007,.030,'ticking'),(.36,.02,.008,.030,'plaid#c9b09a'),(.60,.97,.007,.034,'canvas#b7c0b4'),(.86,.90,.008,.030,'denim#7f8f9a')):
+        t_=rp.uniform(-.22,.22); PT=lambda s,q,e:ring(u0+((s-.5)*math.cos(t_)*2*du-(q-.5)*math.sin(t_)*2*du),v0+(q-.5)*math.cos(t_)*2*dv*.5+(s-.5)*math.sin(t_)*dv,e)
+        SEW.grid(lambda s,q:PT(s,q,.022+.02*math.sin(pi*min(1,max(0,s)))**.3*math.sin(pi*min(1,max(0,q)))**.3),10,10,m,tile=.9)
+        E=[(k/14,0) for k in range(14)]+[(1,k/14) for k in range(14)]+[(1-k/14,1) for k in range(14)]+[(0,1-k/14) for k in range(14)]
+        for s,q in E: d=(.5-s,.5-q); X.tube([PT(s-d[0]*.05,q-d[1]*.05,.05),PT(s+d[0]*.10,q+d[1]*.10,.06)],.014,'hemp#d8c79a',3)
+    # her name, painted before the patches
+    for (a0,s,v0,hh,e) in((.703,-1,.515,.056,.035),(.203,-1,.515,.056,.035),(.125,1,.995,.080,.035),(.625,1,.995,.080,.035)):
+        w=hh*tr_*5.12/(TR+s*tr_); SEW.grid(lambda u,v:ring(a0+s*(u-.5)*w,v0+(.5-v)*hh if s<0 else v0+(v-.5)*hh,e),36,6,'DECAL_JUNO DECK~',uvfn=lambda u,v:(u,v))
+    for i in range(6):
+        a=i*pi/3+pi/6; X.tube([((TR-tr_*.9)*math.cos(a),(TR-tr_*.9)*math.sin(a),13-tr_*.44),((RD+2)*math.cos(a),(RD+2)*math.sin(a),2.6),(RD*math.cos(a),RD*math.sin(a),-.6)],.22,'hull#cfcabb',10,smoothn=5)
+        X.tube([ring(i/6+1/12+.004*math.cos(k*pi/6),.575+.0125*math.sin(k*pi/6),.03) for k in range(12)],.05,'hull#cfcabb',5,closed=True); X.box(((TR+tr_+.1)*math.cos(a),(TR+tr_+.1)*math.sin(a),13),(.2,.3,.3),'EMIT_ff3a1a_9')
+    for i in range(24): # a little valve on the crown of every gore, with its cord
+        c=ring((i+.5)/24,.25,.02); X.cyl((c[0],c[1],c[2]+.08),.24,.18,'brass#b89a50',14); X.cyl((c[0],c[1],c[2]+.19),.13,.05,'rubber',12)
     # control cabin at the rim (door faces the pad)
     with X.at(0,0,0): pass
     p,f=room('main',-3.4,3.4,13.0,17.6,.0,2.7,[('y-',0,1.2,2.15)],ST3,2.3,(2,1),44); empty('P_main',(0,14.4,0)); empty('P_console',(0,16.1,0)); odoor('outer',0,12.8,0)
@@ -184,13 +208,13 @@ f={q.name[2:]:q for q in FURN}; m_=f['main']
 (fx,cx,y1,zf,rx,ry,h)={'tarn':(-3.75,-1.25,10.2,2.35,2.0,6.6,3.0),'rime':(.62,3.3,9.4,2.35,1.6,6.2,3.0),'loam':(-1.55,1.55,10.0,2.5,1.7,6.5,3.2),'aero':(0,2.2,17.6,2.0,0,14.2,2.7)}[K]
 wallfan(m_,'main','fan',(fx,y1-.07,zf),'y',-1,.26,8.); clock(m_,'main',(cx,y1-.07,zf+.03),'y',-1,.17); ribbons(m_,'main',0,rx,ry,h-.03)
 if K=='loam': railcam(f['garden'],'garden',10.6,16.0,0,3.0,2.45,'y'); wallfan(f['garden'],'garden','fan',(0,16.33,2.35),'y',-1,.24,8.)
-A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]; Mv=finish(); E_=[X.build()]; carve(E_[0],ROOMS); g=None
+A=[q.build() for q in PARTS]; U=[q.build() for q in FURN]; D=[q.build() for q in DOORS]; Mv=finish(); E_=[X.build()]; carve(E_[0],ROOMS); EV=[ENV.build(),SEW.build()] if K=='aero' else []; g=None
 for o in D: tag_door(o,'y',1.2,2.4 if 'annex' not in o.name else 0); 
 build_cols()
 for o in bpy.data.objects:
     if o.name.startswith(('COL','GLASS')): o.hide_render=True
 if arg('ao'):
-    [setattr(o,'hide_render',True) for o in A+U+Mv]; bake_ao(E_,10,1.6,ground=0.0 if K!='aero' else None); [setattr(o,'hide_render',False) for o in A+U+Mv]; bake_ao(D,10,.4)
+    [setattr(o,'hide_render',True) for o in A+U+Mv]; bake_ao(E_,10,1.6,ground=0.0 if K!='aero' else None); ([setattr(o,'hide_render',True) for o in E_],setattr(EV[1],'hide_render',True),bake_ao(EV[:1],24,2.2),setattr(EV[1],'hide_render',False),setattr(EV[0],'hide_render',True),bake_ao(EV[1:],12,.5),setattr(EV[0],'hide_render',False),[setattr(o,'hide_render',False) for o in E_]) if EV else None; [setattr(o,'hide_render',False) for o in A+U+Mv]; bake_ao(D,10,.4)
 if arg('bake'): [setattr(o,'hide_render',True) for o in E_]; bake_lit(A,U+Mv,K,1024,(('lamp',0.0,True),),samples=40,vsamples=40); [setattr(o,'hide_render',False) for o in E_]
 if arg('shot'):
     c=((-24,-30,11),(0,0,1.5)) if K!='aero' else ((-62,-70,30),(0,0,6)); render(SCR+f'/o_{K}.jpg',*c,34,(720,405),14); [setattr(o,'hide_render',True) for o in E_]; y=(3.6,9.4) if K!='aero' else(13.3,17); render(SCR+f'/oi_{K}.jpg',(4.0 if K!='aero' else 2.8,y[0],1.75),(-3,y[1],1.0),16,(720,405),22,sky_e=0,sun_e=0,expo=.4)

@@ -23,7 +23,7 @@ The joke behind it: Tarn is somebody enormous's *field*, Mars is their *house*, 
 ## Mars: regions
 Scale of the house: about fifty to one. A child is sixty metres tall and a ten-centimetre toy car is a vehicle. The Doorstep, the Long Corridor, the Wallpaper Room, the Coal Hole, the Pantry, the Glasshouse, the Nursery, the Ballroom, the Chapel, the Bathroom (a buried lake under ice), the Boiler Room, Under the Stairs, Grandfather (the clock heard everywhere) and the Attic; behind the wallpaper the Library, the Sewing Room, the Mushroom Cellar, the Wine Cellar, Under the Floorboards, the Hearth with its flue, the Music Room, the Icebox, the Toy Cupboard, and at 1 560 m the Back Garden, which has a pond, a hedge maze, a swing and a moon.
 ## Jupiter: layers
-**Smock** (ammonia haze, 1 bar) · **The Washing Line** (aerostat, 5 bar) · **Hem** (water cloud, 7–9 bar) · storm wall · Floating Colony.
+**Smock** (ammonia haze, 1 bar) · **The Washing Line** (aerostat, 1.2 bar) · **Hem** (water cloud, 7–9 bar) · storm wall · Floating Colony.
 
 ## Animals
 **Three sorts.**
