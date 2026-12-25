@@ -45,7 +45,7 @@ More, added after the first release:
 | On foot all the way round the ring and back, in orbit, coasting, and with the clock at 1000x; every place aboard reached on foot | `ring` |
 | Everything aboard that can be used, used one after the other in orbit, during a burn, under way and at the wormhole; after each the player can walk again | `aboard` |
 | Long legs: crew, third person, jumping, crouching, stopping the wheel, saving and loading on the way | `way` |
-| Nobody walks through anybody | `people` |
+| Nobody walks through anybody; the lamps outside the ship light nobody inside it | `people` |
 | Hypersleep: a voyage, short sleeps, skipping at any moment, in a suit, the sealed pod; and by touch, both ways up | `pod`, `phone-pod` |
 | Tarn below: going down in the submarine, tools, being chased, being swallowed and coming back up, missions, docking | `deep1` |
 | Tarn's Census: more than a thousand kinds, each with a name, a note and a home; the far regions; letters | `deep2` |
