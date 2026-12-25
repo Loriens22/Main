@@ -5,7 +5,7 @@ import type { Glow } from './deep';
 import type { Solid } from './ground';
 import { crowd, type Ctx, type Field, type Tick } from './fields';
 import { OV, OVER, W } from './medium';
-import { inRm, type Rm } from './realm_mars_far';
+import { KEEP, inRm, type Rm } from './realm_mars_far';
 /** Tools for furnishing a turned room: places in its own measure (u across, v up, w along), many of a thing with a cheap one far off, a fire, things that move while nobody looks */
 export const V3 = THREE.Vector3, M4 = THREE.Matrix4, UP = new V3(0, 1, 0), ONE = new V3(1, 1, 1), V = (x = 0, y = 0, z = 0) => new V3(x, y, z), YA = (a: number) => new THREE.Quaternion().setFromAxisAngle(UP, a);
 const _a = V(), _b = V();
@@ -15,7 +15,7 @@ export interface Room {
   /** a place in the room's own measure */ at: (p: THREE.Vector3) => THREE.Vector3; /** open for `m` metres round? */ open: (u: number, v: number, w: number, m: number) => boolean; glow: (u: number, v: number, w: number, c: number, i: number, d: number, pri?: number) => Glow; wash: (u: number, v: number, w: number, c: number, i: number, r: number, on?: number) => void; find: (id: string, u: number, v: number, w: number, R: number, name: string, say: string) => void; /** places picked at random, `gap` apart, and off what is already there */ strew: (n: number, gap: number, clear: number, ok?: (u: number, w: number) => boolean) => [number, number][]; taken: [number, number, number][];
 }
 export function room(C: Ctx, r: Rm): Room {
-  const { d, L } = C, R = d.view.realm, taken: [number, number, number][] = [], P = (u: number, v: number, w: number) => V(...inRm(r, u, v, w)), G = (u: number, w: number, h = 14) => { const p = P(u, h, w); return L.on(p.x, p.z, p.y); };
+  const { d, L } = C, R = d.view.realm, taken: [number, number, number][] = (KEEP.get(r) || []).map(q => [...q]), P = (u: number, v: number, w: number) => V(...inRm(r, u, v, w)), G = (u: number, w: number, h = 14) => { const p = P(u, h, w); return L.on(p.x, p.z, p.y); };
   const at = (p: THREE.Vector3) => { const c = Math.cos(r.yaw), s = Math.sin(r.yaw), a = p.x - r.x, b = p.z - r.z; return V(a * c - b * s, p.y - r.y, a * s + b * c); };
   const open = (u: number, v: number, w: number, m: number) => { const p = P(u, v, w); return R.d(p.x, p.y, p.z) > m; };
   return { r, P, G, at, open, taken, M: (p, a = 0, s = 1) => new M4().compose(p, YA(r.yaw + a), V(s, s, s)),

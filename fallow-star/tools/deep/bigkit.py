@@ -30,7 +30,7 @@ def beam(p,a,b,w,h,m,seed=0,n=10,up=(0,0,1),wob=.03): # a sawn balk that has bee
         q=[V(f(i/16,v)) for i in range(16)]; T=p.stack[-1]; vs=[p.bm.verts.new(T@x) for x in(q if sg>0 else q[::-1])]; fc=p.bm.faces.new(vs); fc.material_index=p.mi(m); t=TILE.get(m.split('#')[0].split('@')[0],1); o=a+d*(ln*v); [l.__getitem__(p.uv).__setattr__('uv',((x-o).dot(s)/t,(x-o).dot(u)/t)) for l,x in zip(fc.loops,q if sg>0 else q[::-1])]
 def turned(p,prof,m,c=(0,0,0),n=28): p.lathe(prof,m,n,c=c)
 def finish(name,cols=4,samples=20,dist=3.0):
-    sel=[a for a in sys.argv[1:] if a!='look']; bpy.context.view_layer.update()
+    sel=[a for a in sys.argv[1:] if a not in('look','big')]; bpy.context.view_layer.update()
     for n_,(e,ps) in ALL.items():
         if arg('look') and sel and n_ not in sel: continue
         for q in ps:
@@ -42,5 +42,9 @@ def finish(name,cols=4,samples=20,dist=3.0):
             if sel and n_ not in sel: continue
             B=[o.matrix_world@V(c) for o in[q.obj for q in ps if getattr(q,'ok',0)] for c in o.bound_box]; lo=V([min(b[i] for b in B) for i in range(3)]); hi=V([max(b[i] for b in B) for i in range(3)]); c=(lo+hi)/2; d=(hi-lo).length; f=ANG.get(n_,(.62,-1.02,.34)); render(T_+f'tl_{n_}.jpg',(c.x+d*f[0],c.y+d*f[1],c.z+d*f[2]),tuple(c),45,(460,400),16,sun_e=3.0); I.append(Image.open(T_+f'tl_{n_}.jpg'))
         n=cols; W=Image.new('RGB',(n*460,-(-len(I)//n)*400)); [W.paste(m,(i%n*460,i//n*400)) for i,m in enumerate(I)]; W.save(T_+'tl.jpg',quality=88); print('RENDERED',len(I))
-    else: bake_ao([q.obj for _,ps in ALL.values() for q in ps if getattr(q,'ok',0) and not q.name.startswith(('GLASS','DECAL'))],samples,dist); export(name)
+    else:
+        for _,ps in ALL.values(): # what is only bumped into throws no shade
+            for q in ps:
+                if getattr(q,'ok',0) and q.name.startswith('COL'): q.obj.hide_render=True
+        bake_ao([q.obj for _,ps in ALL.values() for q in ps if getattr(q,'ok',0) and not q.name.startswith(('GLASS','DECAL','COL'))],samples,dist); export(name)
 ANG={}

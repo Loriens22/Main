@@ -1,0 +1,20 @@
+import { SFX } from './voice';
+/** What is heard at a birthday party given by, and for, somebody sixty metres high. A small child's voice, two octaves down; and a motor car that has not been started for nine years */
+const hum = (T: any, f: number, a: number, l: number, v: number, f2: number, t: number) => { T(f, a, l, v, 'triangle', f2, t); T(f * 2.01, a, l * .8, v * .42, 'sine', f2 * 2.01, t); T(f * 3.02, a, l * .6, v * .22, 'sawtooth', f2 * 3.02, t); };
+const air = (B: any, f: number, a: number, l: number, v: number, f2: number, t: number) => B(f, 1.1, a, l, v, 'bandpass', true, f2, t);
+/* a breath in, all the way, through the mouth */ SFX.kidin = (_T, B, v) => { air(B, 260, .75, .25, v * 1.5, 620, 0); air(B, 900, .8, .15, v * .5, 1700, .05); };
+/* and out again, at something */ SFX.kidblow = (T, B, v) => { air(B, 900, .06, 1.9, v * 1.6, 380, 0); air(B, 240, .10, 2.0, v * 1.4, 130, 0); B(2600, .8, .05, 1.3, v * .30, 'bandpass', false, 1500, .05); T(38, .2, 1.4, v * .7, 'sine', 31); };
+SFX.kidgasp = (T, B, v) => { air(B, 380, .16, .28, v * 1.5, 900, 0); hum(T, 118, .10, .30, v * .5, 168, .10); };
+SFX.kidoh = (T, B, v) => { hum(T, 104, .10, .9, v * .9, 74, 0); air(B, 420, .1, .8, v * .35, 260, 0); };
+SFX.kidgiggle = (T, B, v) => { let t = 0; for (let i = 0; i < 8; i++) { const f = 128 + 34 * Math.sin(i * 1.7) - i * 4; hum(T, f, .015, .085, v * (.75 - .06 * i), f * .84, t); air(B, 520, .01, .07, v * .4, 380, t); t += .115 + .03 * Math.sin(i * 2.3); } air(B, 300, .20, .2, v * .5, 640, t + .06); };
+/* two words, and one can tell which */ SFX.kidthanks = (T, B, v) => { B(2100, .9, .02, .10, v * .35, 'bandpass', false, 1500, 0); hum(T, 112, .05, .36, v * .8, 128, .08); T(330, .002, .04, v * .2, 'square', 200, .46); B(1500, 2, .002, .04, v * .4, 'bandpass', false, 900, .46); hum(T, 126, .06, .62, v * .9, 88, .56); };
+SFX.kidwhee = (T, _B, v) => { hum(T, 108, .20, .55, v * .9, 236, 0); hum(T, 236, .02, .75, v * .8, 92, .55); };
+/* the tune, not quite, through the nose */ SFX.kidhum = (T, _B, v) => { [[0, .28], [0, .14], [2, .42], [0, .42], [5, .42], [4, .85]].reduce((t, [n, l]) => { const f = 98 * Math.pow(2, n / 12); T(f, .05, l * 1.05, v * .55, 'triangle', f * 1.004, t); T(f * 2, .05, l, v * .16, 'sine', f * 2.008, t); return t + l * 1.12; }, 0); };
+/* a foot on a lawn, and what is in the cupboards ringing after it */ SFX.kidstep = (T, B, v) => { T(44, .004, .55, v * 1.6, 'sine', 24); T(71, .004, .28, v * .8, 'triangle', 38); B(170, .8, .004, .30, v * 1.3, 'lowpass', true, 70); B(1400, .9, .02, .20, v * .16, 'bandpass', false, 700, .04); };
+/* MOLE */ SFX.parp = (T, B, v) => { for (const [t, l] of [[0, .15], [.22, .34]]) { T(233, .012, l, v * .55, 'sawtooth', 226, t); T(294, .012, l, v * .38, 'square', 285, t); T(466, .012, l * .8, v * .2, 'sawtooth', 452, t); B(800, 1.2, .01, .05, v * .4, 'bandpass', true, 500, t); } };
+SFX.molecough = (T, B, v) => { for (let i = 0; i < 5; i++) { const t = i * .13; T(62 + i * 3, .003, .09, v * .8, 'sawtooth', 44, t); B(330, 1, .002, .10, v * .9, 'bandpass', true, 180, t); } B(900, .7, .01, .5, v * .5, 'bandpass', true, 300, .66); T(40, .01, .4, v * .8, 'triangle', 26, .66); };
+SFX.moleputt = (T, B, v) => { T(58 + 5 * Math.random(), .003, .055, v * .62, 'sawtooth', 43); B(270 + 60 * Math.random(), 1.2, .002, .05, v * .55, 'bandpass', true, 170); };
+SFX.papertear = (_T, B, v) => { for (let i = 0; i < 9; i++) B(1500 + 1900 * Math.random(), 1.1, .004, .07 + .05 * Math.random(), v * (.45 + .4 * Math.random()), 'bandpass', false, 900 + 700 * Math.random(), i * .055); B(3400, .6, .03, .5, v * .3, 'highpass', false, 1800); };
+SFX.wickout = (_T, B, v) => { B(1900, 1.4, .004, .13, v * .6, 'bandpass', false, 600); };
+SFX.wickon = (T, B, v) => { B(2400, 1.1, .01, .22, v * .45, 'bandpass', false, 800); T(520, .01, .2, v * .12, 'sine', 780); };
+SFX.grow = (T, B, v) => { [0, 4, 7, 12, 16].forEach((n, i) => T(196 * Math.pow(2, n / 12), .10, 1.1, v * .22, 'triangle', undefined, i * .34)); B(420, 2.5, .3, 1.6, v * .35, 'bandpass', true, 900); };
