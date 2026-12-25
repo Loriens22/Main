@@ -60,7 +60,7 @@ export class Hud {
     void damp;
   }
   /* ------------------------------------------------------------- the table */
-  show(t: string) { if (this.d.dead_) return; if (!this.open) { voice.play('tick'); this.view.mine = false; } this.open = t; this.d.h.unlock(); this.d.h.input.tMove = { x: 0, y: 0 }; this.pan.classList.remove('hide'); document.body.classList.add('dvopen'); this.draw(); }
+  show(t: string) { if (this.d.dead_) return; if (t === 'register' && !this.d.census) t = 'guide'; if (!this.open) { voice.play('tick'); this.view.mine = false; } this.open = t; this.d.h.unlock(); this.d.h.input.tMove = { x: 0, y: 0 }; this.pan.classList.remove('hide'); document.body.classList.add('dvopen'); this.draw(); }
   close() { this.open = ''; document.body.classList.remove('dvopen'); this.pan.classList.add('hide'); this.pan.classList.remove('gl'); this.spec?.hide(); this.d.h.input.end(); this.d.h.lock(); voice.play('tick', .7); }
   private bt(t: string, f: () => void, o: { off?: boolean; c?: string; s?: string; on?: boolean } = {}) { return h('button', `bt ${o.c || ''} ${o.on ? 'on' : ''}`, [t, o.s ? h('small', '', o.s) : ''], { disabled: !!o.off, onclick: () => { voice.play('tick'); f(); } }); }
   draw() {

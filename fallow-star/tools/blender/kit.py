@@ -315,12 +315,22 @@ def bake_ao(objs,samples=24,dist=1.2,ground=None):
     sc.world.light_settings.distance=dist; sc.render.bake.target='VERTEX_COLORS'; t=time.time(); g=None
     if ground is not None:
         bpy.ops.mesh.primitive_plane_add(size=400,location=(0,0,ground)); g=bpy.context.object
+    # what is printed on a thing throws no shade on it
+    ink=[]
+    for m in bpy.data.materials:
+        if m.name.startswith('DECAL') and m.use_nodes:
+            out=next((n for n in m.node_tree.nodes if n.type=='OUTPUT_MATERIAL'),None)
+            if not out: continue
+            was=out.inputs['Surface'].links[0].from_socket if out.inputs['Surface'].links else None; tr=m.node_tree.nodes.new('ShaderNodeBsdfTransparent'); m.node_tree.links.new(tr.outputs[0],out.inputs['Surface']); ink.append((m,out,was,tr))
     for o in objs:
         if o.type!='MESH' or not len(o.data.polygons): continue
         if not o.data.color_attributes: o.data.color_attributes.new('Col','BYTE_COLOR','CORNER')
         o.data.color_attributes.active_color_index=0
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
         bpy.ops.object.bake(type='AO')
+    for m,out,was,tr in ink:
+        m.node_tree.nodes.remove(tr)
+        if was: m.node_tree.links.new(was,out.inputs['Surface'])
     if g: bpy.data.objects.remove(g)
     print('AO',len(objs),round(time.time()-t,1),flush=True)
 def lightmap(objs,name,size=1024,samples=64,margin=6,bounces=5,emit_scale=1.0,world=0.0,scale=4.0,pack=0.0015,hide=()):
