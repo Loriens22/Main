@@ -31,6 +31,21 @@ node tools/pack.mjs perennial        # compresses into public/models/perennial.g
 | `human.py`, `sculpt.py`, `people.py`, `arms.py`, `figure.py` | People, suits, and the hands you see in first person |
 | `stool.py`, `crow.py` | The dressing stool, the crows |
 
+### The deep worlds (`tools/deep/`)
+
+| Script | Makes |
+|---|---|
+| `bigkit.py`, `roomkit.py` | Tools for landmarks and household things at fifty times their size; `finish()` bakes occlusion and exports |
+| `beast.py`, `limbs.py`, `heads.py`, `giants/giantkit.py` | Tools for animals: sculpting with smooth distance fields, bones, painting, baking |
+| `species/NAME.py`, `giants/NAME.py` | The pictured animals and inventions; the colossi |
+| `brood/PLAN.py` with `kin.py`, `dry.py` | Body plans of the census, with sliders for proportions |
+| `flora.py`, `grass.py` | Plants of `tarn`, `mars`, `house` and their distant versions |
+| `tarnland.py`, `fields1–4.py`, `marsland.py`, `rooms1–5.py`, `gnaw.py`, `draft.py`, `acre.py`, `mole.py`, `party.py` | Landmarks, furniture, and the props of particular giants and missions |
+| `coot.py`, `badger.py`, `hoist.py`, `lodge.py`, `pithead.py` | The two vehicles and their stations |
+| `deepkit.py`, `tarnkit.py`, `marskit.py`, `marskit2.py` | Small things that missions ask you to carry |
+
+`node tools/deep/pack.mjs NAME` compresses a model from here into `public/models/`.
+
 ### Colliders
 
 `tools/solid.mjs` runs inside `pack.mjs`. Hand-made boxes (`colbox`, or `col=True` on a box) come first. Every other drawn piece that is not already inside such a box gets its own exact collision mesh. Pieces under 14 cm and very thin ones are skipped. Moving parts get a mesh that moves with them. Loose boulders on other worlds are made solid at run time around whoever is near (`Boulders` in `src/world/scatter.ts`).
@@ -44,6 +59,10 @@ node tools/pack.mjs perennial        # compresses into public/models/perennial.g
 ## Textures
 
 `tools/textures/gen.py NAME` paints a set: colour, normal and roughness. `lo.py` makes the half-size versions in `public/tex/lo`, used by the Performance and Medium presets. `macro.py` makes the kilometre-scale rock maps. `tools/planets/gen.py` paints the planets.
+
+## The published copy
+
+`node tools/slim.mjs OUT [CACHE]` writes a leaner copy of `dist/`: models are gzipped, colours, gloss and ground maps become AVIF, relief maps a smaller WebP, and files that nothing in the game can reach yet are left out. A `<meta name="pictures">` in its `index.html` tells the game which names to ask for. AVIF needs Chrome 85, Firefox 93, Safari 16.4 or Edge 121, or later.
 
 ## Sound
 
