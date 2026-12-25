@@ -123,7 +123,7 @@ export class Fields {
     const c = this.d.craft.p, t = this.d.time; for (const v of this.on.values()) { if (!v) continue; const D = Math.hypot(c.x - v.f.c[0], c.z - v.f.c[1], Math.max(0, c.y - v.f.y[1], v.f.y[0] - c.y)); if (D > v.f.r + 500) continue; for (const k of v.t) k(dt, t, Math.max(0, D - 120)); }
   }
   async make(f: Field) {
-    this.busy = f.id; this.on.set(f.id, null); try { if (!this.kits.has(f.kit)) this.kits.set(f.kit, deepModel(f.kit)); const kit = await this.kits.get(f.kit)!; if (this.d.gone) return; const L = new Land(this.d, kit); L.items = this.main.items; L.finds = this.main.finds; const tick: Tick[] = []; f.make({ d: this.d, L, kit, tick, r: rnd(f.id.length * 97 + 5) }); this.on.set(f.id, { t: tick, f }); } catch (e) { console.error('field', f.id, e); } finally { this.busy = ''; }
+    this.busy = f.id; this.on.set(f.id, null); try { if (!this.kits.has(f.kit)) this.kits.set(f.kit, Promise.all(f.kit.split('+').map(k => deepModel(k))).then(K => K.length < 2 ? K[0] : Object.assign(Object.create(Object.getPrototypeOf(K[0])), K[0], { n: Object.assign({}, ...K.map(k => k.n)) }))); const kit = await this.kits.get(f.kit)!; if (this.d.gone) return; const L = new Land(this.d, kit); L.items = this.main.items; L.finds = this.main.finds; const tick: Tick[] = []; f.make({ d: this.d, L, kit, tick, r: rnd(f.id.length * 97 + 5) }); this.on.set(f.id, { t: tick, f }); } catch (e) { console.error('field', f.id, e); } finally { this.busy = ''; }
   }
   /** all of a field, now */
   async want(id: string) { const f = this.list.find(q => q.id === id); if (!f || this.on.has(id)) return; await this.make(f); }
