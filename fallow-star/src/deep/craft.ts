@@ -17,15 +17,17 @@ export abstract class Craft {
   show(tool = this.tool, frames = 1) { this.tool = tool; for (const k in this.kit.n) { if (/^T_/.test(k)) this.kit.n[k].visible = k === 'T_' + tool; const f = k.match(/^U_frame(\d)/); if (f) this.kit.n[k].visible = +f[1] === frames; } }
   axes() { this.fwd.set(0, 0, -1).applyQuaternion(this.q); this.right.set(1, 0, 0).applyQuaternion(this.q); this.up.set(0, 1, 0).applyQuaternion(this.q); }
   at(l: THREE.Vector3 | [number, number, number], o = V()) { return (Array.isArray(l) ? o.set(l[0], l[1], l[2]) : o.copy(l)).applyQuaternion(this.q).add(this.p); }
-  place(p: THREE.Vector3, yaw: number) { this.p.copy(p); this.q.setFromAxisAngle(UP, yaw); this.v.set(0, 0, 0); this.w.set(0, 0, 0); this.ctl.yaw = yaw; this.ctl.pitch = 0; this.axes(); }
+  place(p: THREE.Vector3, yaw: number) { this.p.copy(p); this.q.setFromAxisAngle(UP, yaw); this.v.set(0, 0, 0); this.w.set(0, 0, 0); this.ctl.yaw = yaw; this.ctl.pitch = 0; this.axes(); this.sound(); }
   turnBy(ax: THREE.Vector3, a: number) { const n = this.parts[ax as any]; void n; void a; }
   protected spinTo(name: string, axis: 'x' | 'y' | 'z', a: number) { const o = this.kit.n[name]; if (!o) return; const q = o.userData.q as THREE.Quaternion; _q.setFromAxisAngle(_a.set(axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0), a); o.quaternion.copy(q).multiply(_q); }
   /** a push at a place on the hull: moves and turns it */
   shove(at: THREE.Vector3, dv: THREE.Vector3, k = 1) { this.v.addScaledVector(dv, k); _a.copy(at).sub(this.p); _b.crossVectors(_a, dv).multiplyScalar(.10 * k); this.w.add(_b.clampLength(0, 1.6)); }
   damage(a: number) { if (this.dead) return 0; const d = a * (1 - this.spec.armour); this.hull = Math.max(0, this.hull - d); this.hurtAt = this.t; return d; }
   protected abstract move(dt: number, g: Ground): void; protected abstract show2(dt: number): void;
+  /** the last place and stance that were numbers. Should any sum ever come out as none, it goes on from there, standing still: one bad number would otherwise eat its way through everything it touches */ private okP = V(); private okQ = new THREE.Quaternion();
+  sound() { const { p, v, w, q } = this; if (isFinite(p.x + p.y + p.z + v.x + v.y + v.z + w.x + w.y + w.z + q.x + q.y + q.z + q.w)) { this.okP.copy(p); this.okQ.copy(q); return true; } p.copy(this.okP); q.copy(this.okQ); v.set(0, 0, 0); w.set(0, 0, 0); this.flow.set(0, 0, 0); return false; }
   step(dt: number, g: Ground) {
-    this.t += dt; const n = Math.max(1, Math.ceil(dt / .012)), h = dt / n; this.touching = Math.max(0, this.touching - dt * 5); for (let i = 0; i < n; i++) { if (!this.held) this.move(h, g); this.collide(g); } if (!isFinite(this.p.x + this.v.x + this.q.x)) { this.p.set(0, -10, 66); this.v.set(0, 0, 0); this.q.identity(); this.w.set(0, 0, 0); }
+    this.t += dt; const n = Math.max(1, Math.ceil(dt / .012)), h = dt / n; this.touching = Math.max(0, this.touching - dt * 5); for (let i = 0; i < n; i++) { if (!this.held) this.move(h, g); this.collide(g); } this.sound();
     this.speed = this.v.length(); this.axes(); this.root.position.copy(this.p); this.root.quaternion.copy(this.q);
   }
   /** balls along the hull against the walls: pushed out, stopped along the normal, slowed along the wall, turned by the lever */
