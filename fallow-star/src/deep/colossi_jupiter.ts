@@ -87,7 +87,7 @@ const along = (a: Animal, d: THREE.Vector3, roll: number, k: number) => { _m.loo
   const C: [number, number, number] = [COPPER.x + 40, -3890, COPPER.z]; const FACE = PI / 2; /** she is drawn standing, looking along +y in the workshop: her back is at -y */
   SHOW.nobody = {
     at: [C], k: 25,
-    begin(a, D) { const o = local(a); o.mode = 'sway'; o.t = 0; o.turn = 0; o.th = 0; o.rest = 0; o.ph = 0; o.arm = 0; o.G = V(...C); a.yaw = 1; o.b = [4.66, 3.99, 3.32, 2.0, 1.72].map((z, i) => bulb(a, D, ['root', 0, 1.4, z], 0xffdca0, 0, 30, i ? .6 : 1)); a.v.set(0, 0, 0); },
+    begin(a, D) { const o = local(a); o.mode = 'sway'; o.t = 0; o.turn = 0; o.th = 0; o.rest = 0; o.ph = 0; o.arm = 0; o.G = V(...C); a.yaw = 1; o.b = [4.66, 4.17, 3.67, 2.69, 2.19, 1.70].map((z, i) => bulb(a, D, ['root', 0, 1.4, z], 0xffdca0, 0, 30, i ? .6 : 1)); a.v.set(0, 0, 0); },
     live(a, Q, dt, D) {
       const o = local(a), F = a.F, S = state(D), c = D.craft, mode = (m: string) => { o.mode = m; o.t = 0; }; o.t += dt; o.rest -= dt; const free = !Q.dead && !Q.safe && !D.inside_; const dx = Q.p.x - a.p.x, dz = Q.p.z - a.p.z, d = Math.hypot(dx, dz), lev = Q.p.y > a.p.y - 7.5 * a.k && Q.p.y < a.p.y + 7 * a.k, near = free && lev && d < 520; if (a.st === 'gulp') { o.ph += dt * .3; a.p.lerp(o.G, 1 - Math.exp(-dt * .2)); a.yaw += dt * .10; a.q.setFromAxisAngle(UP, a.yaw); mode('sway'); o.rest = 120; o.arm = damp(o.arm, 0, 1, dt); return; } if (a.st === 'flee') { a.set('calm'); F.release(a); F.say(a, 'hurt'); D.line('nobody4', 30); mode('sad'); o.rest = 90; }
       const face = Math.atan2(-dx, -dz), off = Math.atan2(sin(face - a.yaw), cos(face - a.yaw)); let w = .055, arm = 0; const heat = S.copperOn;

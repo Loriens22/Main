@@ -67,7 +67,6 @@ for a in(0,pi): # handles you could moor a ship to
     with p.at(340*math.cos(a),340*math.sin(a),-30,rz=a): p.box((6,0,0),(16,70,44),CO,6,2); [p.cyl((12,y,0),7,22,CO,14,'x',bev=2) for y in(-24,24)]; p.torus((24,0,-34),36,8,CI,40,12,'x')
 p.lathe([(352,-60),(392,-66),(396,-96),(372,-104),(340,-98),(336,-64)],CI,96,cap=False)
 for i in range(3): a=2*pi*i/3+.9; p.tube([(376*math.cos(a),376*math.sin(a),-84),(410*math.cos(a),410*math.sin(a),-220),(392*math.cos(a),392*math.sin(a),-420),(450*math.cos(a),450*math.sin(a),-640)],26,CI,14,smoothn=5)
-for i in range(44): a=2*pi*i/44+R(-.05,.05); r=R(60,240); p.box((r*math.cos(a),r*math.sin(a),R(-420,-380)),(R(30,80),R(20,40),R(16,34)),'EMIT_ff5a18_3' if i%3 else CI,4,1,rot=(R(-.4,.4),R(-.4,.4),R(0,3)))
 # a brass fender between two of the legs, with a plate on it, for whatever is to be kept warm
 FA0,FA1=1.22,2.67; fz=lambda a,r,z:(r*math.cos(a),r*math.sin(a),z)
 for z,fl_ in((-478,False),(-486,True)): p.grid(lambda u,v:fz(FA0+(FA1-FA0)*u,296+94*v*(1-.16*math.sin(u*pi)),z),64,8,CI,flip=not fl_,tile=20)
@@ -96,7 +95,7 @@ d=P('DECAL_NO. 7'); d.grid(lambda u,v:((u-.5)*26,-6+(v-.5)*11,31.9),2,2,'DECAL_N
 # ------------------------------------------------------------------ the peg basket
 L('basket'); p=P('BASKET'); BX,BY,BH=88,58,74
 def bk(u,v,o=0.): a=2*pi*u; k=.80+.20*math.sin(v*pi*.56); n=52; w=1.9*math.sin(a*n/2+ (int(v*26)%2)*pi)*(1-.0*v); return((BX*k+w+o)*math.cos(a),(BY*k+w+o)*math.sin(a),-BH/2+BH*v+.9*math.sin(v*26*pi)*.0)
-p.grid(lambda u,v:bk(u,v),208,26,'wicker',closed_u=True,tile=13); p.grid(lambda u,v:bk(u,v,-2.6),208,13,'wicker#c8b48c',closed_u=True,tile=13,flip=True); p.grid(lambda u,v:(BX*.80*math.cos(2*pi*u)*v,BY*.80*math.sin(2*pi*u)*v,-BH/2+1.5),60,8,'wicker',closed_u=True,tile=13); p.grid(lambda u,v:(BX*.80*math.cos(2*pi*u)*v,BY*.80*math.sin(2*pi*u)*v,-BH/2-1.),60,8,'wicker',closed_u=True,tile=13,flip=True)
+p.grid(lambda u,v:bk(u,v),208,26,'wicker',closed_u=True,tile=13); p.grid(lambda u,v:bk(u,v,-2.6),208,13,'wicker#c8b48c',closed_u=True,tile=13,flip=True); p.grid(lambda u,v:(BX*.80*math.cos(2*pi*u)*v,BY*.80*math.sin(2*pi*u)*v,-BH/2+1.5),60,8,'wicker',closed_u=True,uvfn=lambda u,v:(BX*.80*math.cos(2*pi*u)*v/13,BY*.80*math.sin(2*pi*u)*v/13)); p.grid(lambda u,v:(BX*.80*math.cos(2*pi*u)*v,BY*.80*math.sin(2*pi*u)*v,-BH/2-1.),60,8,'wicker',closed_u=True,flip=True,uvfn=lambda u,v:(BX*.80*math.cos(2*pi*u)*v/13,BY*.80*math.sin(2*pi*u)*v/13))
 for k in range(26): z=k/26; p.tube([tuple(V(bk(i/104,z+.02))*1.0+V((1.1*math.cos(2*pi*i/104)*(1 if (i+k)%2 else -.6),1.1*math.sin(2*pi*i/104)*(1 if (i+k)%2 else -.6),0))) for i in range(104)],1.05,'wicker#b89a62',5,closed=True) if k%2==0 else None
 for ph in(0,2.09,4.19): p.tube([((BX*1.0+2.6*math.cos(i*.46+ph))*math.cos(2*pi*i/123),(BY*1.0+2.6*math.cos(i*.46+ph))*math.sin(2*pi*i/123),BH/2+1.5+2.6*math.sin(i*.46+ph)) for i in range(123)],2.0,'wicker#b89a62',7,closed=True)
 for ph in(0,2.09,4.19): p.tube([((BX*.99+0)*math.cos(pi*i/70),2.4*math.cos(i*.5+ph),BH/2-2+104*math.sin(pi*i/70)+2.4*math.sin(i*.5+ph)*.6) for i in range(71)],2.3,'wicker#b89a62',7)
