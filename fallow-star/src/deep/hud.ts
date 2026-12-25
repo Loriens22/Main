@@ -29,7 +29,7 @@ export class Hud {
   }
   private kd = (e: KeyboardEvent) => { if (!this.open) return; if (e.code === 'Escape' || e.code === 'Tab' || e.code === this.d.h.input.code('computer')) { e.preventDefault(); e.stopPropagation(); this.close(); } };
   /** shown while down there */
-  on(k: boolean) { this.root.classList.toggle('hide', !k); document.body.classList.toggle('diving', k); if (k) addEventListener('keydown', this.kd, true); else { removeEventListener('keydown', this.kd, true); if (this.open) this.close(); this.spec?.hide(); document.body.classList.remove('dvopen'); } }
+  on(k: boolean) { this.root.classList.toggle('hide', !k); this.root.classList.toggle('sky', !!this.d.set.world && !!this.d.view?.med?.air); document.body.classList.toggle('diving', k); if (k) addEventListener('keydown', this.kd, true); else { removeEventListener('keydown', this.kd, true); if (this.open) this.close(); this.spec?.hide(); document.body.classList.remove('dvopen'); } }
   dispose() { this.on(false); this.spec?.dispose(); this.root.remove(); }
   private txt(k: string, v: string) { if (this.last[k] === v) return false; this.last[k] = v; return true; } flash(k: string) { this.blink[k] = 1; }
   hurt(from: THREE.Vector3 | null) { this.hurtK = 1; if (from) { const d = this.d; _v.copy(from).sub(d.craft.p); this.hurtA = Math.atan2(-_v.x, -_v.z) - d.yaw; } }

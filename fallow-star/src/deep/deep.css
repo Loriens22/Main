@@ -54,3 +54,4 @@ body.diving #toasts>*{font-size:16.5px;background:rgba(10,12,11,.58)}
 body.touch .dv-depth{bottom:auto;top:calc(62px + var(--sat))}body.touch .dv-depth b{font-size:34px}body.touch .dv-bars{top:calc(128px + var(--sat));width:150px;gap:8px}body.touch .dv-bar{grid-template-columns:1fr auto;font-size:13px}body.touch .dv-goal b{font-size:20px}
 @media (max-height:480px){body.touch .dv-bars{top:calc(124px + var(--sat))}body.touch .dv-depth{top:calc(60px + var(--sat))}}
 .dv-pan.gl .tabs{overflow-x:auto;scrollbar-width:none}.dv-pan.gl .tabs button{padding-left:8px;padding-right:8px;font-size:17px}
+/* against a bright sky */.dv.sky .dv-depth i,.dv.sky .dv-bar em,.dv.sky .dv-keys,.dv.sky .dv-goal span{color:#f6f1e4}.dv.sky .dv-depth,.dv.sky .dv-bar,.dv.sky .dv-keys,.dv.sky .dv-goal,.dv.sky .dv-mark{text-shadow:0 0 2px rgba(0,0,0,.95),0 0 6px rgba(10,12,16,.8),0 1px 14px rgba(10,12,16,.6)}.dv.sky .dv-bar u{background:rgba(9,13,11,.80)}
