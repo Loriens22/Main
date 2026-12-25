@@ -1,6 +1,6 @@
 # Mission guide
 
-Spoilers follow. The game never puts you on a timer, and no ending closes it.
+Spoilers follow. The main story never puts you on a timer (a few errands below do), and no ending closes it.
 
 ## The path
 
@@ -22,6 +22,20 @@ Spoilers follow. The game never puts you on a timer, and no ending closes it.
 **Rime.** Ice canyons and geysers. Dr. Leland Voss is glad to see you and comes aboard as a friend. Later, systems begin to fail. Panels show who opened them, and the badge log can be compared with where people really were. You can repair, watch, confront, confine or put Voss off the ship. You can also find out why they did it, and offer proof.
 
 **Loam.** The station is powered, tidy and empty. Dr. Junia Achterberg's log is on the desk. Their lander, DROVER 0, stands rusting on the pad with three faults. Inspect it, mend them one at a time, and it flies.
+
+## The worlds below
+
+Two of the landing sites have a way down. Neither is needed for the story above.
+
+**Tarn below, the Low Field.** From the hoist at the station you go down in COOT, a two-seat submarine. The water is a farm that belongs to somebody very much larger than you: a duckwalk, a hayloft, a fairground, a well. The first missions stay in shallow water; better frames open the deep.
+
+**Mars below, the House Underneath.** At the pit-head, take the lift down in BADGER, a small car. Edmund Wren has surveyed the place for nine years. It was supposed to be a cave. It is a house, and the family is out.
+
+- **Tab** opens the chart, the missions and the field guide. The compass points at the next step of the mission you have picked. Docked at the station, you can also spend what you have found.
+- **Tools** are earned: a flashbulb, something that knocks, something that shocks, and so on. Each kind of animal minds one of them more than the rest, and the field guide says which once you have looked at it properly.
+- **Danger grows with depth.** Hunters warn before they strike. Lights out, engine off or a doorway will lose most of them. If one swallows you, use whatever is loudest from inside. If you lose, you come back up at the station without what you were carrying.
+- **The Census** is every small kind there is, more than a thousand on each world. Letters on the hooks ask you to find particular ones.
+- **House rules**, the last tab of that screen, can turn off damage by animals, and turn off everything invented (the scientific edition).
 
 ## Crew orders
 

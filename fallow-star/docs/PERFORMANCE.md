@@ -25,7 +25,9 @@ These are counts from the running game, in the farm yard, which is the heaviest 
 | Script memory | 188 MB | 225 MB |
 | First download | 34 MB | 64 MB |
 
-Other places load when you travel there. The whole site is about 125 MB.
+Other places load when you travel there. The whole site is about 450 MB, most of it the animals of the two worlds below; a first dive downloads the region round you and the rest as you go.
+
+Colour and gloss maps are published as AVIF. That needs Chrome 85, Edge 121, Firefox 93 or Safari 16.4, or anything newer.
 
 **Frame rates are not listed because they could not be measured honestly.** The game was built and tested on a machine without a graphics card, where a processor draws every pixel. Treat the presets as starting points for your own hardware.
 
@@ -35,6 +37,18 @@ Other places load when you travel there. The whole site is about 125 MB.
 2. Lower **Render scale** to 0.7.
 3. Turn off light shafts and ambient occlusion.
 4. Set **View distance** to 0.7.
+
+## The worlds below
+
+| Preset | Animals awake at once | Skins kept in memory: large animals | small ones |
+|---|---|---|---|
+| Performance | 10 | 160 MB | 70 MB |
+| Medium | 17 | 400 MB | 160 MB |
+| High | 27 | 700 MB | 320 MB |
+| Ultra | 36 | 1,100 MB | 520 MB |
+| Cinematic | 46 | 1,600 MB | 520 MB |
+
+Shoals and swarms come on top. What has not been near you for longest is forgotten first and loaded again when it is needed. Giants and whatever is hunting you are never put to sleep while they can see you.
 
 ## How it keeps up
 

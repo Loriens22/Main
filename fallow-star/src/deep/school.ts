@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, rnd } from '../core/globals';
+import { shed, wear } from '../core/assets';
 import { skinMat, type SkinLook } from './beast';
 import type { Ground } from './ground';
 import { raw } from './parts';
@@ -11,7 +12,7 @@ export class School {
   constructor(public d: SchoolDef, private g: Ground) { const r = rnd(d.seed ?? 5), n = d.n; this.c.copy(d.at); this.P = new Float32Array(n * 3); this.V = new Float32Array(n * 3); this.H = new Float32Array(n * 6); for (let i = 0; i < n; i++) { const a = r() * TAU, q = .45 + .55 * Math.sqrt(r()), h = (r() + r() - 1); this.H.set([q, h, .75 + r() * .5, r() * TAU, (d.scale?.[0] ?? .8) + r() * ((d.scale?.[1] ?? 1.2) - (d.scale?.[0] ?? .8)), r()], i * 6); this.P.set([d.at.x + Math.cos(a) * q * d.r[0], d.at.y + h * d.r[1], d.at.z + Math.sin(a) * q * d.r[2]], i * 3); this.V.set([-Math.sin(a) * d.speed, 0, Math.cos(a) * d.speed], i * 3); } }
   async load(scene: THREE.Object3D) {
     const d = this.d, src = await raw('b_' + d.model); let geo: THREE.BufferGeometry | null = null, low: THREE.BufferGeometry | null = null; src.updateMatrixWorld(true); src.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const far = /_far/.test(m.name) || /_far/.test(m.parent?.name || ''); const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, m.geometry.attributes[k]); const c = m.geometry.attributes.aBake || m.geometry.attributes.color; if (c) g.setAttribute('aBake', c); g.setIndex(m.geometry.index); if (far) low = g; else geo = g; }); const G = (low && d.n > 120 ? low : geo || low)!; this.W = new THREE.InstancedBufferAttribute(new Float32Array(d.n * 2), 2); this.W.setUsage(THREE.DynamicDrawUsage); const H = G.clone(); H.setAttribute('aWag', this.W);
-    if (!H.attributes.aBake) H.setAttribute('aBake', new THREE.BufferAttribute(new Uint8Array(H.attributes.position.count * 4).fill(255), 4, true)); this.m = new THREE.InstancedMesh(H, skinMat(d.model, { ...(d.look || {}), wag: [d.len, d.wag ?? .22] }), d.n); this.m.frustumCulled = false; this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.castShadow = d.n <= 160; this.m.receiveShadow = true; this.m.visible = false; if (d.tint !== undefined) { const r = rnd(9), c = new THREE.Color(), b = new THREE.Color(d.tint); for (let i = 0; i < d.n; i++) this.m.setColorAt(i, c.copy(b).multiplyScalar(.75 + r() * .5)); } scene.add(this.m); return this;
+    if (!H.attributes.aBake) H.setAttribute('aBake', new THREE.BufferAttribute(new Uint8Array(H.attributes.position.count * 4).fill(255), 4, true)); this.m = new THREE.InstancedMesh(H, skinMat(d.model, { ...(d.look || {}), wag: [d.len, d.wag ?? .22] }), d.n); this.m.frustumCulled = false; this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.castShadow = d.n <= 160; this.m.receiveShadow = true; this.m.visible = false; if (d.tint !== undefined) { const r = rnd(9), c = new THREE.Color(), b = new THREE.Color(d.tint); for (let i = 0; i < d.n; i++) this.m.setColorAt(i, c.copy(b).multiplyScalar(.75 + r() * .5)); } scene.add(this.m); if (d.model) { this.worn = 'b_' + d.model; void wear(this.worn); } return this;
   }
   /** a bang, a ping: everybody at once */
   fright(at: THREE.Vector3, r: number, k = 1) { if (!this.on) return; for (let i = 0; i < this.d.n; i++) { const j = i * 3, x = this.P[j] - at.x, y = this.P[j + 1] - at.y, z = this.P[j + 2] - at.z, l = Math.hypot(x, y, z) || 1; if (l > r) continue; const f = k * 9 * this.d.speed * (1 - l / r) / l; this.V[j] += x * f; this.V[j + 1] += y * f * .6; this.V[j + 2] += z * f; } this.fear = Math.max(this.fear, k); }
@@ -29,5 +30,5 @@ export class School {
     }
     this.scared = sc; this.m.instanceMatrix.needsUpdate = true; this.W.needsUpdate = true; void _u; void _q; void _t;
   }
-  dispose() { this.m?.removeFromParent(); this.m?.dispose(); }
+  dispose() { this.m?.removeFromParent(); this.m?.dispose(); if (this.worn) shed(this.worn, Infinity); this.worn = ''; } /** the skin it keeps from being put away */ private worn = '';
 }
