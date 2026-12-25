@@ -120,7 +120,7 @@ for o in PO_:
     bm=bmesh.new(); bm.from_mesh(me); X=o.matrix_world # outer corners, where paint goes first
     for e in bm.edges:
         if len(e.link_faces)==2 and e.is_convex and pt[e.link_faces[0].index] and pt[e.link_faces[1].index] and e.calc_face_angle(0)>rad(17):
-            a,b=X@e.verts[0].co,X@e.verts[1].co; m_=max(2,int((b-a).length/.004)); EDG+= [tuple(a.lerp(b,i/m_)) for i in range(m_+1)]
+            a,b=X@e.verts[0].co,X@e.verts[1].co; m_=max(2,int((b-a).length/.001)); EDG+= [tuple(a.lerp(b,i/m_)) for i in range(m_+1)]
     bm.free()
 P=np.concatenate([t[0] for t in TRI]).astype(np.float64); uvT=np.concatenate([t[1] for t in TRI]).astype(np.float64); fnT=np.concatenate([t[2] for t in TRI]); kT=np.concatenate([t[3] for t in TRI]); oT=np.concatenate([t[4] for t in TRI]); say('atlas',len(P),'painted tris',{k_:round(float(np.linalg.norm(np.cross(P[oT==k_][:,1]-P[oT==k_][:,0],P[oT==k_][:,2]-P[oT==k_][:,0]),axis=1).sum()/2),2) for k_ in set(oT)},'m2')
 R=SIZE; w=uvT.copy(); w[...,1]=1-w[...,1]; q=w*R-.5; fid=np.full((R,R),-1,np.int32); ba=np.zeros((R,R,2),F32); lo_=np.maximum(np.floor(q.min(1)-.6).astype(int),0); hi_=np.minimum(np.ceil(q.max(1)+.6).astype(int),R-1); a,b,c=q[:,0],q[:,1],q[:,2]; d=(b[:,0]-a[:,0])*(c[:,1]-a[:,1])-(c[:,0]-a[:,0])*(b[:,1]-a[:,1])
