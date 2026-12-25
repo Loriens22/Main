@@ -28,6 +28,7 @@ export const libFloor = (u: number, w: number) => { const e = smooth(-52, -60, w
 export const CUSH = { u: 74, w: -46, r: 34, h: 25 };
 export const sewFloor = (u: number, w: number) => { const k = smooth(150, 60, Math.hypot(u * .8 + 20, w * 1.1 - 10)), a = u * .062 + 1.7 * n2(u / 70, w / 70), f = Math.pow(.5 + .5 * Math.sin(a + 2.2 * n2(u / 34 + 7, w / 90)), 2.2); let h = 5.2 * f * (.35 + .65 * k) + 1.2 * n2(u / 19, w / 19); const q = Math.hypot(u - CUSH.u, w - CUSH.w) / CUSH.r; if (q < 1.25) { const seg = Math.abs(Math.cos(Math.atan2(w - CUSH.w, u - CUSH.u) * 4)); h = Math.max(h, CUSH.h * Math.sqrt(Math.max(0, 1 - q * q)) * (.86 + .14 * Math.sqrt(seg)) - 2 * smooth(1, 1.25, q)); } return h; };
 /** the Mushroom Cellar: beds, dug in rows and left */
+/** where Old Chanterelle goes round and round, in the Mushroom Cellar: twenty-five metres clear on either side, all the way up */ export const CHLOOP: [number, number][] = [[-36, 12], [0, -14], [24, -36], [46, -20], [82, 0], [90, 14], [60, 30], [30, 52], [4, 42], [-20, 26]];
 export const shrFloor = (u: number, w: number) => { const r = Math.sin((w + 9 * n2(u / 60, 3)) / 11), k = smooth(-.2, .3, n2(u / 85 + 4, w / 85)); return 3.4 * smooth(-.1, .55, r) * k + 2.2 * n2(u / 40, w / 40) + .5 * n2(u / 9, w / 9); };
 /** under the Floorboards: dust, blown into drifts */
 export const brdFloor = (u: number, w: number) => 3.6 * Math.pow(Math.max(0, fbm2(u / 70 + 3, w / 46, 3) + .12), 1.2) + .5 * n2(u / 9, w / 9);
