@@ -5,7 +5,7 @@ from mathutils import Vector as V, Matrix as M, Euler
 ROOT=os.path.abspath(os.path.join(os.path.dirname(__file__),'../..')); TEX=ROOT+'/public/tex'; MOD=ROOT+'/raw'; LM=ROOT+'/public/lm'
 pi=math.pi; rad=math.radians
 # tile size in metres for box projection
-TILE=dict(podmesh=.12,siding=2,barnwood=2,shingle=2,planks=1.8,wood=1.1,deck=1.8,plaster=2.5,wallpaper=1.2,corrugated=1.4,paint=2.2,rubber=.6,dirt=3,gravel=2,asphalt=5,drygrass=2.5,rock=6,basalt=5,concrete=4,confloor=5,walltile=1.5,rustmetal=2,steel=1.2,darkmetal=1.4,grate=.6,rubberfloor=.6,hull=6,tps=3,quilt=1.0,ribfab=.7,cabin=1.8,foil=1.6,radiator=2,canvas=.9,suitfab=.55,cloth=.28,denim=.24,boot=.35,skin=.16,hair=.22,plaid=.55,solar=1.5,console=2.0,corn=1,bark=1.2,ice=6,sand=5,enamel=6,drowned=5,verdigris=4,oldbone=5,slip=4,wicker=3,rubberold=5,coir=3.2,felt=5,damask=11,newsprint=9,castiron=5,brass=4,leather=4,soap=2.4,tileold=14,agate=5,selen=6,crust=3,slate=5,linen=12,knit=26,terry=16,ticking=34,hemp=3,pegwood=16,copperk=26,sole=24)
+TILE=dict(tread=2.0,satin=2.6,ceram=12,etch=4,podmesh=.12,siding=2,barnwood=2,shingle=2,planks=1.8,wood=1.1,deck=1.8,plaster=2.5,wallpaper=1.2,corrugated=1.4,paint=2.2,rubber=.6,dirt=3,gravel=2,asphalt=5,drygrass=2.5,rock=6,basalt=5,concrete=4,confloor=5,walltile=1.5,rustmetal=2,steel=1.2,darkmetal=1.4,grate=.6,rubberfloor=.6,hull=6,tps=3,quilt=1.0,ribfab=.7,cabin=1.8,foil=1.6,radiator=2,canvas=.9,suitfab=.55,cloth=.28,denim=.24,boot=.35,skin=.16,hair=.22,plaid=.55,solar=1.5,console=2.0,corn=1,bark=1.2,ice=6,sand=5,enamel=6,drowned=5,verdigris=4,oldbone=5,slip=4,wicker=3,rubberold=5,coir=3.2,felt=5,damask=11,newsprint=9,castiron=5,brass=4,leather=4,soap=2.4,tileold=14,agate=5,selen=6,crust=3,slate=5,linen=12,knit=26,terry=16,ticking=34,hemp=3,pegwood=16,copperk=26,sole=24)
 MATS={}; _ORI=[False]
 def reset():
     bpy.ops.wm.read_factory_settings(use_empty=True); MATS.clear(); _ORI[0]=False; ALLCOLS.clear() if "ALLCOLS" in globals() else None; random.seed(1)
@@ -33,10 +33,21 @@ def mat(name,tint=None,rough=None,metal=None,emit=None,es=1.0,alpha=None,col=Non
     else: # plain colour: 'PLAIN_hex_rough_metal'
         p=name.split('_'); b.inputs['Base Color'].default_value=rgb(p[1]); b.inputs['Roughness'].default_value=float(p[2]) if len(p)>2 else .5; b.inputs['Metallic'].default_value=min(.9,float(p[3])) if len(p)>3 else 0 # never a full metal: it has no diffuse part, and the light bake would come out black
     MATS[name]=m; return m
+_BOX={}
+def boxshape(d,bev,seg,taper):
+    """corners and faces of a (bevelled) box, worked out once per size in a mesh of its own: Blender's operators walk over the whole mesh each time"""
+    k=(round(d[0],5),round(d[1],5),round(d[2],5),round(bev,5),seg,taper)
+    if k in _BOX: return _BOX[k]
+    t=bmesh.new(); vs=bmesh.ops.create_cube(t,size=1)['verts']
+    for v in vs:
+        v.co=V((v.co.x*d[0],v.co.y*d[1],v.co.z*d[2]))
+        if taper and v.co.z>0: v.co.x*=taper[0]; v.co.y*=taper[1]
+    if bev>0: bmesh.ops.bevel(t,geom=t.edges[:],offset=min(bev,min(d)*.45),segments=seg,profile=.5,affect='EDGES')
+    bmesh.ops.recalc_face_normals(t,faces=t.faces[:]); t.verts.index_update(); r=_BOX[k]=([v.co.copy() for v in t.verts],[[v.index for v in f.verts] for f in t.faces]); t.free(); return r
 class Part:
     """accumulates geometry in one bmesh; becomes a single object (one draw call per material)"""
     def __init__(s,name,parent=None,origin=(0,0,0),rot=(0,0,0)):
-        s.name=name; s.bm=bmesh.new(); s.uv=s.bm.loops.layers.uv.new('UVMap'); s.mats=[]; s.parent=parent; s.origin=V(origin); s.rot=rot; s.stack=[M.Identity(4)]; s.cols=[]
+        s.name=name; s.bm=bmesh.new(); s.uv=s.bm.loops.layers.uv.new('UVMap'); s.bm.faces.layers.int.new('fix'); s.bm.faces.layers.int.new('bv'); s.mats=[]; s.parent=parent; s.origin=V(origin); s.rot=rot; s.stack=[M.Identity(4)]; s.cols=[]
     # ---- transforms
     def at(s,x=0,y=0,z=0,rx=0,ry=0,rz=0,sc=1): 
         class C:
@@ -52,7 +63,7 @@ class Part:
                 for f in s.bm.faces[c.n:]:
                     f[L]=1; o=f.calc_center_median(); t=c.T@V(to(I@o) if callable(to) else to)
                     if f.normal.dot(t-o)<0: bad.append(f)
-                if bad: bmesh.ops.reverse_faces(s.bm,faces=bad)
+                for f in bad: f.normal_flip()
         return C()
     def mi(s,m):
         if m not in s.mats: s.mats.append(m); mat(m)
@@ -73,16 +84,7 @@ class Part:
     # ---- primitives
     def box(s,c,d,m,bev=.0,seg=1,rot=None,smooth=False,uvr=None,face=None,col=False,tile=None,taper=None,w=False):
         """c centre, d size, bev bevel radius. uvr=(u0,v0,u1,v1) maps atlas onto side `face`"""
-        r=bmesh.ops.create_cube(s.bm,size=1); vs=r['verts']
-        for v in vs:
-            v.co=V((v.co.x*d[0],v.co.y*d[1],v.co.z*d[2]))
-            if taper and v.co.z>0: v.co.x*=taper[0]; v.co.y*=taper[1]
-        fs=list({f for v in vs for f in v.link_faces})
-        if bev>0:
-            b=min(bev,min(d)*.45); r=bmesh.ops.bevel(s.bm,geom=list({e for v in vs for e in v.link_edges}),offset=b,segments=seg,profile=.5,affect='EDGES'); 
-            fs=list({g for f in r['faces'] for v in f.verts for g in v.link_faces})
-        X=M.Translation(c)@(Euler(rot).to_matrix().to_4x4() if rot else M.Identity(4)); vv={v for f in fs for v in f.verts}
-        bmesh.ops.recalc_face_normals(s.bm,faces=fs)
+        X=M.Translation(c)@(Euler(rot).to_matrix().to_4x4() if rot else M.Identity(4)); W,Q=boxshape(d,bev,seg,taper); bv=[s.bm.verts.new(v) for v in W]; vv=set(bv); fs=[s.bm.faces.new([bv[i] for i in q]) for q in Q]
         s._uvlocal(fs,m,tile,V(c) if w else None)
         if uvr:
             nd={'+x':(1,0,0),'-x':(-1,0,0),'+y':(0,1,0),'-y':(0,-1,0),'+z':(0,0,1),'-z':(0,0,-1)}[face or '-y']
@@ -95,6 +97,9 @@ class Part:
         T=s.stack[-1]@X; k=s.mi(m)
         for v in vv: v.co=T@v.co
         for f in fs: f.material_index=k; f.smooth=smooth or bev>0
+        if bev>0 and seg==1:
+            B=s.bm.faces.layers.int['bv']
+            for f in fs: f[B]=1
         if col: s.cols.append((T.copy(),tuple(d)))
         return fs
     def _uvlocal(s,fs,m,tile=None,wc=None):
@@ -186,7 +191,11 @@ class Part:
             r=bmesh.ops.extrude_face_region(tmp,geom=tmp.faces[:]); bmesh.ops.translate(tmp,verts=[v for v in r['geom'] if isinstance(v,bmesh.types.BMVert)],vec=f3((0,0),thick))
         bmesh.ops.recalc_face_normals(tmp,faces=tmp.faces[:])
         if bev: bmesh.ops.bevel(tmp,geom=tmp.edges[:],offset=bev,segments=1,affect='EDGES',profile=.5)
-        return s._merge(tmp,m,tile,smooth or bev>0)
+        fs=s._merge(tmp,m,tile,smooth or bev>0)
+        if bev:
+            B=s.bm.faces.layers.int['bv']
+            for f in fs: f[B]=1
+        return fs
     def _merge(s,tmp,m,tile=None,smooth=False,uvbox=True):
         k=s.mi(m); T=s.stack[-1]; mp={v:s.bm.verts.new(v.co) for v in tmp.verts}; fs=[]
         for f in tmp.faces:
@@ -306,6 +315,16 @@ def build_cols(name='COL'):
     if not bm.verts: return None
     me=bpy.data.meshes.new(name); bm.to_mesh(me); bm.free(); o=bpy.data.objects.new(name,me); bpy.context.scene.collection.objects.link(o); ALLCOLS.clear(); o.hide_render=True; return o
 _ORI=[False]
+def weigh(objs):
+    """bevelled edges share their corners: every corner takes the direction of the largest face it belongs to, so flat faces stay flat and only the bevel is round"""
+    for me in {o.data.name:o.data for o in objs if o.type=='MESH'}.values():
+        at=me.attributes.get('bv'); nf=len(me.polygons)
+        if not at or not nf: continue
+        bv=np.zeros(nf,np.int32); at.data.foreach_get('value',bv); bv=bv>0
+        if not bv.any(): continue
+        nl=len(me.loops); lv=np.empty(nl,np.int64); me.loops.foreach_get('vertex_index',lv); lt=np.empty(nf,np.int64); me.polygons.foreach_get('loop_total',lt); lf=np.repeat(np.arange(nf),lt); ar=np.empty(nf); me.polygons.foreach_get('area',ar); fn=np.empty(nf*3); me.polygons.foreach_get('normal',fn); fn=fn.reshape(-1,3)
+        cn=np.empty(nl*3,np.float32); me.corner_normals.foreach_get('vector',cn); cn=cn.reshape(-1,3); L=np.where(bv[lf])[0]; L=L[np.argsort(ar[lf[L]],kind='stable')]; best=np.zeros(len(me.vertices),np.int64); best[lv[L]]=lf[L]; cn[L]=fn[best[lv[L]]]
+        le=np.empty(nl,np.int64); me.loops.foreach_get('edge_index',le); sh=me.attributes.get('sharp_edge') or me.attributes.new('sharp_edge','BOOLEAN','EDGE'); e=np.zeros(len(me.edges),bool); sh.data.foreach_get('value',e); e[le[bv[lf]]]=False; sh.data.foreach_set('value',e); me.normals_split_custom_set(cn.tolist())
 def orient_all(skip=()):
     """The game culls back faces, Cycles does not: make every primitive face the open side. Closed islands by signed volume, open sheets by looking out from both sides, at the island's own scale: a pole of four hundred metres is judged like a pencil."""
     if _ORI[0]: return
@@ -317,8 +336,10 @@ def orient_all(skip=()):
         thin=np.array([bool(m) and m.name.startswith(('DECAL','GLASS','CARD')) for m in me.materials] or [False]); mq=np.empty(len(me.polygons),np.int64); me.polygons.foreach_get('material_index',mq); VV.append(a); TT.append(T[~thin[np.minimum(mq[pi_],len(thin)-1)]]+k); k+=len(a)
     bv=BVHTree.FromPolygons(np.concatenate(VV).tolist(),np.concatenate(TT).tolist(),all_triangles=True); rn=random.Random(5); rep={}; dirs=[]
     for i in range(12): z=math.sqrt((i+.5)/12); a=i*2.39996; r=math.sqrt(1-z*z); dirs.append((r*math.cos(a),r*math.sin(a),z))
+    done=set()
     for o in ob:
-        if o.name in skip: continue
+        if o.name in skip or o.data.name in done: continue
+        done.add(o.data.name)
         me=o.data; nf=len(me.polygons); inner=o.name[:2] in('R_','F_') or o.name[:2]=='G_'; P,T,pi_=keepT[o.name]; turned=np.linalg.det(np.array(o.matrix_world)[:3,:3])<0
         nv=len(P); e=np.concatenate([T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]); _,lab=connected_components(coo_matrix((np.ones(len(e)),(e[:,0],e[:,1])),shape=(nv,nv)),directed=False); nl=lab.max()+1; tl=lab[T[:,0]]
         lo=np.full((nl,3),1e18); hi=np.full((nl,3),-1e18); np.minimum.at(lo,lab,P); np.maximum.at(hi,lab,P); size=np.maximum((hi-lo).max(1),1e-9)
@@ -472,7 +493,7 @@ def _emis(on):
         b=next((n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None)
         if b is None: continue
         if 'es0' not in m: m['es0']=b.inputs['Emission Strength'].default_value
-        b.inputs['Emission Strength'].default_value=m['es0'] if on else 0
+        b.inputs['Emission Strength'].default_value=m['es0'] if (on is True or (on and m.get('set','A')==on)) else 0
 def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vsamples=96,scale=4.0,world=(1,1,1),margin=.0012,dens=None,also=(),scount=None,own=False):
     """passes: (suffix, world strength, lamps on)"""
     orient_all()
@@ -497,7 +518,7 @@ def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vs
     from PIL import Image
     for pi_,(suf,ws,lamps) in enumerate(passes):
         t=time.time(); bg.inputs[1].default_value=ws; _emis(lamps)
-        for l in L: l.hide_render=not lamps
+        for l in L: l.hide_render=not (lamps is True or (lamps and l.get('set','A')==lamps))
         if arch:
             for o in arch: o.data.uv_layers.active=o.data.uv_layers['LM']
             bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in arch]; bpy.context.view_layer.objects.active=arch[0]; sc.cycles.samples=scount[pi_] if scount else samples; bk.target='IMAGE_TEXTURES'; im.pixels.foreach_set(np.full(size*size*im.channels,-1,np.float32)); im.update(); bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'})
