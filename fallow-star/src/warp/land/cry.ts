@@ -27,6 +27,9 @@ Object.assign(SFX, {
   ly_moan: (T, B, v, R) => { const f = 58 + R() * 12; T(f, 1.1, 2.3, v * .60, 'sine', f * .80); T(f * 2.98, 1.3, 1.7, v * .16, 'triangle', f * 2.3); T(f * 4.1, 1.5, 1.3, v * .07, 'sine', f * 3.3); B(f * 7, 9, 1.0, 1.9, v * .9, 'bandpass', true, f * 5); },
   ly_crackle: (T, B, v, R) => { let t = 0; for (let i = 0; i < 9; i++) { t += .02 + R() * .10; B(3000 + R() * 3500, 5, .001, .018, v * .55, 'bandpass', false, 1800, t); } T(1244, .2, .6, v * .025, 'sine', 1396); },
   ly_lash0: (T, B, v) => { T(62, .75, .3, v * .8, 'sine', 128); B(500, 3, .7, .3, v * 1.0, 'bandpass', false, 2300); T(620, .8, .2, v * .08, 'triangle', 1500); },
+  /* the haze: a dry crack somewhere above, and what rolls after it; and what the singers call when they feel it coming */
+  ly_crack: (T, B, v, R) => { for (let i = 0; i < 7; i++) B(2200 + R() * 2600, 1.4, .001, .03 + R() * .05, v * (1.5 - i * .15), 'bandpass', false, 700, i * (.018 + R() * .05)); B(140, .7, .05, 2.4, v * 2.4, 'lowpass', true, 48, .10); B(320, .8, .12, 1.3, v * 1.0, 'lowpass', true, 90, .3); T(58, .02, 1.4, v * .5, 'sine', 31, .08); },
+  ly_warn: (T, B, v) => { [[98, 0], [82, 1.15], [61, 2.35]].forEach(([f, t]) => { T(f, .22, .95, v * .8, 'triangle', f * .93, t); T(f * 2.01, .25, .85, v * .26, 'sine', f * 1.86, t); B(f * 5, 5, .2, .8, v * .5, 'bandpass', true, f * 4, t); }); },
   ly_lash: (T, B, v) => { B(2600, .8, .012, .16, v * 2.0, 'bandpass', false, 480); B(900, 1, .10, .22, v * 1.1, 'bandpass', false, 260, .05); T(110, .004, .22, v * .7, 'triangle', 48); for (let i = 0; i < 5; i++) B(4600, 4, .001, .02, v * .6, 'bandpass', false, 2200, .06 + i * .03); },
   ly_field: (T, B, v) => { T(41, .9, 2.2, v * 1.0, 'sawtooth', 47); T(83, .9, 2.0, v * .35, 'square', 95); B(2900, 6, 1.0, 1.6, v * .5, 'bandpass', false, 3700); for (let i = 0; i < 14; i++) B(3600 + (i * 773) % 2400, 6, .001, .016, v * .5, 'bandpass', false, 2000, .9 + i * .11); },
   /* Cerulean Slabber */

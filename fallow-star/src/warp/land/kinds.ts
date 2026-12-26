@@ -72,6 +72,7 @@ export class Blub extends Beast {
 
 /* ------------------------------------------------------------------ Antlered Chorister */
 export class Chorister extends Beast {
+  private warnT = 2;
   private song = 9; private notes: number[] = []; private wait = 5 + this.seed % 13; private hem: Spring[] = Array.from({ length: 8 }, () => new Spring(26, 3.4)); private dew: Spring[] = Array.from({ length: 6 }, () => new Spring(60, 3)); private show = 9; private trapped = 0; private arm = 0; private ph = 0; answered = 0; private sway = 0; private bow = 0;
   footfall() { if (this.dC < 30) this.say('ly_pad', .5, 16); }
   /** begins to sing; the others, however far, wait their turn and answer */
@@ -85,7 +86,7 @@ export class Chorister extends Beast {
       case 'leave': this.tv = this.sp.walk * 1.5; this.doing = 'walk'; if (!this.goal) this.to('stand'); break;
       case 'walk': this.tv = this.sp.walk; this.doing = 'walk'; if (!this.goal) this.to('stand'); if (this.heed > .75 && this.dP < 8 && this.ts > 2) { this.goal = null; this.to('regard'); } break;
       case 'regard': this.goal = null; this.tv = 0; this.doing = 'regard'; this.face(dt, E.me.x, E.me.z, .6); this.bow = damp(this.bow, E.crouch && this.dP < 9 ? 1 : 0, 1.5, dt); if (this.dP > 12 || this.ts > 14) this.to('stand'); break;
-      default: this.goal = null; this.tv = 0; this.doing = this.song < 8 && this.song < this.notes.length * 1.9 ? 'sing' : 'listen'; if (this.st !== 'listen' && this.ts > 3) this.to('listen'); if (this.heed > .85 && this.dP < 7) this.to('regard'); if (this.wait < 0) { if (E.storm < .6) this.sing(E); else this.wait = 10; } if (this.ts > 11 + this.R() * 12 - dusk * 3 && this.song > 8) { this.to('walk'); this.goal = this.spot(E, b.goal.x, b.goal.z, 5 + b.r * .2).clone(); }
+      default: this.goal = null; this.tv = 0; this.doing = this.song < 8 && this.song < this.notes.length * 1.9 ? 'sing' : 'listen'; if (this.st !== 'listen' && this.ts > 3) this.to('listen'); if (this.heed > .85 && this.dP < 7) this.to('regard'); if (E.storm > .03 && E.storm < .7) { if ((this.warnT -= dt) < 0) { this.warnT = 7 + this.R() * 8; this.wait = 9; this.arm = 1; this.say('ly_warn', 1.5, 170); } } else if (this.wait < 0) { if (E.storm < .5) this.sing(E); else this.wait = 10; } if (this.ts > 11 + this.R() * 12 - dusk * 3 && this.song > 8) { this.to('walk'); this.goal = this.spot(E, b.goal.x, b.goal.z, 5 + b.r * .2).clone(); }
     }
     if (this.st !== 'regard') this.bow = damp(this.bow, 0, 2, dt); this.arm = Math.max(0, this.arm - dt * 1.1); this.ph += dt * this.v * 4.4;
   }

@@ -38,7 +38,7 @@ def cake():
     def nz(a,q): return sum(sin(k*a+o)*sin(k*q*1.7+w) for k,o,w in N)/9
     def f(u,v):
         a=2*pi*u; t=v*pi; R=.036; e=.5; cx=abs(sin(t))**e*(1 if sin(t)>=0 else -1); cz=-(abs(cos(t))**.7)*(1 if cos(t)>=0 else -1); d=1+.09*nz(a*1.0,v*7)+.05*sin(a*17+v*23)*sin(v*31); return (R*cx*cos(a)*d,R*cx*sin(a)*d,.016+.0125*cz*(1+.10*nz(a+2,v*9)))
-    p.grid(f,64,26,'PLAIN_f1dfe2_.85_0',closed_u=True,smooth=True)
+    p.grid(f,64,26,'PLAIN_f1dfe2_.85_0',closed_u=True,smooth=True); bmesh.ops.remove_doubles(p.bm,verts=p.bm.verts[:],dist=.0002) # shut at both ends, so its outside is known
     for i in range(46): # whole puffs that did not press flat, and flecks of blue salt
         a=r.uniform(0,2*pi); q=.031*sqrt(r.random()); p.lathe([(0,-.0028),(.0024,-.0018),(.0032,.0002),(.0020,.0022),(0,.0028)],['PLAIN_fff3f2_.8_0','PLAIN_f6cfd8_.8_0','PLAIN_7ac7d8_.25_0'][i%3],6,c=(q*cos(a),q*sin(a),.0278+r.uniform(-.0012,.0008)))
     def cup(u,v): a=2*pi*u; w=.5+.5*cos(a*18); return ((.0365+.010*v+.0022*w*v)*cos(a),(.0365+.010*v+.0022*w*v)*sin(a),.0015+.0195*v-.0016*(1-w)*v)
@@ -157,10 +157,14 @@ def hide():
     def skin(u,v,o=.03): # sags between the ribs, laps over in front
         y=-DP/2-.10+(DP+.10)*v; q=(y+DP/2)/(DP/(nr-1)); f=abs(sin(pi*q)); k=1.02-.07*max(0,(y-Y[-2])/(Y[-1]-Y[-2])); c=arc(.03+.94*u,k); sag=.045*f*sin(pi*u); n=nz(u*6,v*5)*.012; return (c[0]*(1+o-sag*.5+n),y,.14+c[1]*(1+o-sag)+n)
     p.grid(lambda u,v:skin(u,v,.030),44,30,'cloth#6f8a7c',tile=.8); p.grid(lambda u,v:skin(u,v,.018),44,30,'cloth#4a5a55',tile=.8,flip=True)
-    # back wall with a flap window
-    def back(u,v): c=arc(.03+.94*u,.985); return (c[0],DP/2-.004,.10+(c[1]+.055)*v)
-    p.grid(back,30,8,'cloth#5e7a6e',tile=.8); p.grid(lambda u,v:(back(u,v)[0],back(u,v)[1]-.012,back(u,v)[2]),30,8,'cloth#46554f',tile=.8,flip=True)
-    p.box((0,DP/2+.03,1.30),(.86,.05,.34),DM,.01,2); p.box((0,DP/2+.03,1.30),(.78,.07,.26),'PLAIN_0a0e0f_.6_0',0)
+    # back wall: canvas with a way in, the flap rolled up over it, and a slit to look out behind
+    top=lambda x:.14+H*(max(0,1-(x/(W*.985))**2)**.5)**.72*.985; yb=DP/2-.004; DX=(-.47,.47); DH=1.98
+    def wall(x0,x1,z0,z1,col,dy,fl): p.grid(lambda u,v:((x0+(x1-x0)*u),yb+dy+.018*sin(7*(x0+(x1-x0)*u))*sin(pi*v),(lambda x:z0+((z1 if z1 else top(x))-z0)*v)(x0+(x1-x0)*u)),14,8,col,tile=.8,flip=fl)
+    for x0,x1,z0,z1 in((-W*.98,DX[0],.10,None),(DX[1],W*.98,.10,None),(DX[0],DX[1],DH,None)): wall(x0,x1,z0,z1,'cloth#5e7a6e',.008,True); wall(x0,x1,z0,z1,'cloth#46554f',-.008,False)
+    for x in DX: p.tube([(x,yb,.12),(x,yb,DH)],.016,YE,10)
+    p.tube([(DX[0],yb,DH),(DX[1],yb,DH)],.016,YE,10); p.tube([(DX[0]-.02,yb+.055,DH+.06),(DX[1]+.02,yb+.055,DH+.06)],.052,'cloth#5e7a6e',14); [p.torus((x,yb+.055,DH+.06),.054,.006,BK,18,6,'x') for x in(-.32,.32)]; [p.tube([(x,yb+.10,DH+.03),(x+.01,yb+.11,DH-.16)],.004,BK,6) for x in(-.32,.32)]
+    p.box((-1.02,yb,1.42),(.62,.05,.24),DM,.01,2); p.box((-1.02,yb,1.42),(.54,.07,.16),'PLAIN_0a0e0f_.6_0',0)
+    p.box((0,DP/2+.17,.045),(1.0,.30,.05),'tread#8c949a',.006,1)
     # moss and small plants that settled on it
     MO=['PLAIN_d0608f_.95_0','PLAIN_3f9a90_.95_0','PLAIN_e58fb0_.95_0','PLAIN_2f746f_.95_0','PLAIN_c24a7c_.95_0']; seeds=[(r.uniform(.06,.94),r.uniform(.02,.98)) for _ in range(34)]
     for i in range(230):
@@ -181,19 +185,19 @@ def hide():
     p.tube([(-.9,0,2.13),(-.4,.02,2.10),(.4,-.02,2.10),(.9,0,2.13)],.005,RU,6,smoothn=6)
     for x in(-.5,.5): p.tube([(x,0,2.11),(x,0,2.02)],.004,RU,6); p.lathe([(0,.0),(.030,-.006),(.050,-.050),(.052,-.058),(.046,-.050),(.026,-.010)],YE,20,c=(x,0,2.03),cap=False); p.lathe([(0,-.068),(.018,-.060),(.024,-.042),(.014,-.022),(0,-.018)],'EMIT_ffd58a_4',14,c=(x,0,2.03))
     for s in(-1,1): p.colbox((s*1.66,0,.75),(.16,DP,1.3)); p.colbox((s*1.36,0,1.75),(.30,DP,.8),rot=(0,s*-.62,0)); p.colbox((s*.98,-DP/2+.30,.70),(1.02,.30,.62))
-    p.colbox((0,DP/2,1.1),(3.2,.10,2.1)); p.colbox((0,0,2.36),(1.9,DP,.16)); p.colbox((0,0,.065),(3.2,DP-.1,.13)); p.colbox((0,-DP/2-.16,.035),(1.0,.30,.07))
+    [p.colbox((s*1.08,DP/2,1.0),(1.22,.10,1.9)) for s in(-1,1)]; p.colbox((0,DP/2,2.2),(1.6,.10,.40)); p.colbox((0,DP/2+.17,.035),(1.0,.30,.07)); p.colbox((0,0,2.36),(1.9,DP,.16)); p.colbox((0,0,.065),(3.2,DP-.1,.13)); p.colbox((0,-DP/2-.16,.035),(1.0,.30,.07))
     empty('P_hide',(24,-.6,.13)); return p.build(36)
 hand(); cake(); tele(); bench(); lamp(); case_(); mast(); board(); peg(); hide()
 def solids(): # one plain shape for every thing, standing at the thing's own foot
     D={}
     for o,t,d in K_.ALLCOLS: D.setdefault(o.name,(o,[]))[1].append((t,d))
     for n,(o,L) in D.items():
-        bm=bmesh.new(); [bmesh.ops.create_cube(bm,size=1,matrix=t@M.Diagonal((*d,1))) for t,d in L]; me=bpy.data.meshes.new('SOL_'+n[2:]); bm.to_mesh(me); bm.free(); q=bpy.data.objects.new('SOL_'+n[2:],me); bpy.context.scene.collection.objects.link(q); q.location=o.location; q.hide_render=True
+        bm=bmesh.new(); [bmesh.ops.create_cube(bm,size=1,matrix=t@M.Diagonal((*d,1))) for t,d in L]; me=bpy.data.meshes.new('SOL_'+n[2:]); me.materials.append(mat('darkmetal')); bm.to_mesh(me); bm.free(); q=bpy.data.objects.new('SOL_'+n[2:],me); bpy.context.scene.collection.objects.link(q); q.location=o.location; q.hide_render=True
     K_.ALLCOLS.clear()
 solids()
 if arg('shot'):
     os.makedirs(SCR,exist_ok=True); S_=SCR+'/ly_'
     if arg('small'): render(S_+'hand.jpg',(-.16,-.34,.20),(0,0,.06),60,samples=20); render(S_+'cake.jpg',(.28,-.16,.13),(.4,0,.012),70,samples=20)
     if arg('mid'): render(S_+'tele.jpg',(1.6,-1.5,1.7),(3,0,.95),40,samples=16); render(S_+'bench.jpg',(5.1,-1.7,1.2),(6,0,.40),40,samples=16); render(S_+'lamp.jpg',(8.3,-1.2,.9),(9,0,.32),45,samples=16); pass
-    if arg('big'): render(S_+'case.jpg',(11.4,-1.1,1.1),(12,.1,.38),40,samples=16); render(S_+'mast.jpg',(13.1,-2.6,2.0),(15,0,1.65),30,samples=16); render(S_+'board.jpg',(17.4,-1.3,1.6),(18,0,.72),42,samples=16); render(S_+'hide.jpg',(20.6,-4.6,2.3),(24,0,1.1),36,samples=16); render(S_+'hidein.jpg',(24.4,1.0,1.75),(23.9,-3,1.2),20,samples=16)
+    if arg('big'): render(S_+'case.jpg',(11.4,-1.1,1.1),(12,.1,.38),40,samples=16); render(S_+'mast.jpg',(13.1,-2.6,2.0),(15,0,1.65),30,samples=16); render(S_+'board.jpg',(17.4,-1.3,1.6),(18,0,.72),42,samples=16); render(S_+'hide.jpg',(20.6,-4.6,2.3),(24,0,1.1),36,samples=16); render(S_+'hidein.jpg',(26.6,4.4,2.0),(24,0,1.1),36,samples=16)
 if not arg('noexp'): bake_ao([o for o in bpy.data.objects if o.type=='MESH' and not o.name.startswith('SOL')],16,.5); export('lyprops')

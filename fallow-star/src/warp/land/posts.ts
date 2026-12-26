@@ -13,9 +13,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), 
 type Bit = [string, number, number, number, number?];
 /** what stands where: name, to the right, behind (looking along the view), turned, lifted */
 const SET: Record<Post['set'], Bit[]> = {
-  look: [['scope', 0, -.75, 0], ['board', -1.95, -.35, .35], ['bench', 1.55, .75, Math.PI + .12], ['lamp', -1.15, 1.45, .4], ['case', 1.9, -1.05, Math.PI - .5]],
-  hide: [['hide', 0, 0, Math.PI], ['scope', 0, -.62, 0, .13], ['case', -.98, .72, .06, .13], ['bench', .75, .82, Math.PI, .13], ['board', -3.05, .75, 2.5], ['lamp', 2.55, 1.05, -.3], ['peg', .9, 3.6, 0], ['peg', 1.7, 6.0, 0], ['peg', 2.1, 8.6, 0]],
-  camp: [['hide', -2.6, -.4, Math.PI + .28], ['hide', 2.9, -.2, Math.PI - .25], ['scope', .1, -2.4, 0], ['board', -.75, 1.9, Math.PI], ['bench', -2.75, -.1, Math.PI + .28, .13], ['case', 3.1, .15, Math.PI - .25, .13], ['case', 2.0, .55, Math.PI + .5, .13], ['lamp', .15, -.9, 0], ['lamp', 5.4, 1.2, .8], ['mast', -5.6, 1.4, .3], ['peg', -.6, 4.6, 0], ['peg', .8, 7.2, 0]],
+  look: [['scope', 0, -.75, 0], ['board', -1.95, -.35, .35], ['bench', 1.55, .75, Math.PI + .12], ['lamp', -1.15, 1.45, .4], ['case', 1.9, -1.05, -.5]],
+  hide: [['hide', 0, 0, Math.PI], ['scope', 0, -.62, 0, .13], ['case', -1.0, .82, Math.PI, .13], ['bench', 2.95, -.7, Math.PI], ['board', -3.05, .75, 2.5], ['lamp', 2.75, 1.25, -.3], ['peg', .9, 3.6, 0], ['peg', 1.7, 6.0, 0], ['peg', 2.1, 8.6, 0]],
+  camp: [['hide', -2.6, -.4, Math.PI + .28], ['hide', 2.9, -.2, Math.PI - .25], ['scope', .1, -3.5, 0], ['board', -1.35, 2.6, .3], ['bench', .15, -1.7, Math.PI], ['case', -3.33, .69, Math.PI + .28, .13], ['case', 3.66, .87, Math.PI - .25, .13], ['lamp', .15, .25, 0], ['lamp', 5.4, 1.2, .8], ['mast', -5.6, 1.4, .3], ['peg', -.6, 4.6, 0], ['peg', .8, 7.2, 0]],
 };
 interface Set_ { p: Post; y: number; g: THREE.Group; lamps: { l: any; k: number }[]; emi: THREE.Material[]; yaw: THREE.Object3D | null; nod: THREE.Object3D | null; }
 /** the text on every board */
@@ -86,6 +86,8 @@ export class Posts {
     if ((this.pt -= dt) < 0) { this.pt = .5; if (this.list.some(S => S.g.visible && Math.hypot(S.p.x - cam.x, S.p.z - cam.z) < 14)) for (const p of this.pics) { p.f(p.c.getContext('2d')!); p.t.needsUpdate = true; } }
     const E = this.eye; if (E && E.s.nod) { E.s.nod.updateWorldMatrix(true, false); _q.setFromRotationMatrix(E.s.nod.matrixWorld); _a.set(0, .02, -.62).applyMatrix4(E.s.nod.matrixWorld); _b.set(0, 0, -1).applyQuaternion(_q); const inv = this.s.root.matrixWorld.clone().invert(); this.g.cine = { s: this.s.space, p: _a.clone().applyMatrix4(inv), t: _a.clone().add(_b.multiplyScalar(10)).applyMatrix4(inv), up: V(0, 1, 0), fov: E.zoom }; this.g.p.yaw += 0; }
   }
+  /** 1 for somebody behind canvas */
+  shut(p: THREE.Vector3) { for (const S of this.list) { if (S.p.set === 'look' || Math.abs(p.x - S.p.x) > 9 || Math.abs(p.z - S.p.z) > 9) continue; for (const [n, x, z, r] of SET[S.p.set]) if (n === 'hide') { const w = this.world(S, x, 0, z), q = _a.set(p.x - w.x, 0, p.z - w.z).applyAxisAngle(UP, -(S.g.userData.f + r)); if (Math.abs(q.x) < 1.6 && Math.abs(q.z) < 1.35 && p.y < S.y + 2.4) return 1; } } return 0; }
   /** direction and place of the look while at the eyepiece */
   sight(o: THREE.Vector3, d: THREE.Vector3) { const c = this.g.cine; if (!this.eye || !c) return false; o.copy(c.p); d.copy(c.t).sub(c.p).normalize(); return true; }
   dispose() { this.leave(); this.g.things.remove(t => t.id.startsWith('post.')); this.pics.forEach(p => p.t.dispose()); this.root.removeFromParent(); this.mask?.remove(); }

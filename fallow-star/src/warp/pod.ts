@@ -44,9 +44,10 @@ export class Pod extends Craft {
     this.envelope(4.3, 3.1, 3.2); const seen = new Set<THREE.Material>(); m.root.traverse(o => { const q = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if (q?.userData?.duo && !seen.has(q)) { seen.add(q); this.glows.push({ m: q, b: q.userData.setb }); } }); this.inside(); this.loaded = true; this.pose(); this.show(0); return this;
   }
   /* ------------------------------------------------------------------ things to touch */
-  /** the player at one of the seats */ onSit: ((seat: string) => void) | null = null; onDoor: ((k: 'out' | 'in', open: boolean) => boolean) | null = null; busy: () => boolean = () => false; free: () => boolean = () => true;
+  /** the player at one of the seats */ onSit: ((seat: string) => void) | null = null; /** what the locker by the inner door has to give, if anything */ onLarder: { label: () => string | null; act: () => void } | null = null; onDoor: ((k: 'out' | 'in', open: boolean) => boolean) | null = null; busy: () => boolean = () => false; free: () => boolean = () => true;
   private inside() {
     const T = this.things, N = this.m.nodes, P = (n: string) => N[n].position.clone(), id = this.id + '.', s = this.space; for (const [k, lab] of [['pilot', 'Sit at the controls'], ['pax0', 'Sit down'], ['pax1', 'Sit down'], ['pax2', 'Sit down']]) T.add({ id: id + 'seat.' + k, space: s, pos: P('P_' + k).add(V(0, -.36, .08)), r: 1.9, cone: .55, label: () => this.free() ? lab : null, act: () => this.onSit?.(k) });
+    T.add({ id: id + 'larder', space: s, pos: P('P_pax2').add(V(0, -.74, .20)), r: 1.6, cone: .62, label: () => this.free() ? this.onLarder?.label() ?? null : null, act: () => this.onLarder?.act() });
     const inn = () => this.free() ? this.hatch.open ? 'Close the inner door' : 'Open the inner door' : null, inA = () => this.set('in', !this.hatch.open); T.add({ id: id + 'ina', space: s, pos: P('S_pod_ina'), r: 1.7, cone: .72, label: inn, act: inA }); T.add({ id: id + 'inb', space: s, pos: P('S_pod_inb'), r: 1.7, cone: .72, label: inn, act: inA });
     T.add({ id: id + 'out', space: s, pos: P('S_pod_out'), r: 1.7, cone: .70, label: () => !this.free() ? null : this.dTo ? 'Close the outer door' : this.canEgress ? 'Open the outer door' : 'Outer door: locked in flight', act: () => this.set('out', !this.dTo) });
   }

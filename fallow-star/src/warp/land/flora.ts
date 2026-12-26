@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { prime, tex, patch } from '../../core/assets';
 import { groundArrays } from '../../core/terrain';
 import type { Kind } from './field';
+import { blocky } from './blocks';
 /** what every plant is told: who walks there (place, how fast), how far night has come, season, wind stir; the last few places that were touched (x, y, z, strength) */
 export const FU = { uMe: { value: new THREE.Vector4(1e6, 0, 0, 0) }, uNt: { value: 0 }, uSeas: { value: .5 }, uFl: { value: 0 }, uTc: { value: Array.from({ length: 6 }, () => new THREE.Vector4(1e6, 0, 0, 0)) }, uSty: { value: 0 } };
 export interface Look { /** texture stem */ t: string; cut?: number; two?: boolean; /** metres of sway at full weight */ sway?: number; /** gives way to whoever pushes through */ push?: number; /** light let through */ thru?: number; glow?: number; day?: number; rough?: number; frag?: string; frags?: string; repeat?: boolean; uni?: any; key?: string; nrm?: number; mip?: number; own?: boolean; }
@@ -35,13 +36,13 @@ let mats: Record<string, THREE.Material> | null = null;
 /** the skins of Lyravia's plants, by the names they have in the workshop */
 export function lyraMats(layers: string[]) {
   return mats ||= {
-    LYBARK: plantMat({ t: 'lybark', glow: 1.7, day: .10, frag: WIDE.replace('GAIN', '2.0'), key: 'w', nrm: 1.3 }),
-    LYSTALK: plantMat({ t: 'lystalk', glow: 1.3, day: .05, frag: WIDE.replace('GAIN', '1.6'), key: 'w', nrm: 1.4 }),
-    LYCAP: plantMat({ t: 'lycap', frag: WIDE.replace('GAIN', '.8'), key: 'w', nrm: 1.1 }),
-    LYLACE: plantMat({ t: 'card_lylace', cut: .40, two: true, sway: .75, thru: 1.15, glow: .85, day: .03, repeat: false, frag: 'diffuseColor.rgb*=mix(vec3(.80,.93,.92),vec3(1.05,1.02,1.),vF.y);', key: 'l' }),
-    LYLEAF: plantMat({ t: 'card_lyleaf', cut: .40, mip: .05, two: true, sway: .15, push: 1, thru: 1.2, glow: 1.5, day: .05, repeat: false, frag: '{float s=smoothstep(.2,.8,uSeas+(vF.y-.5)*.8);diffuseColor.rgb*=mix(vec3(1.04,1.,.95),vec3(.97,.90,1.10),s)*(1.08+.34*vF.y);}', key: 'f' }),
-    LYROCK: plantMat({ t: 'isle', own: true, rough: .92, uni: { gA: { value: groundArrays(layers).a } }, frags: 'precision highp sampler2DArray;uniform sampler2DArray gA;', frag: `{vec3 P=(vWPos+uOrg),n=normalize(vWN+1e-5),b=pow(abs(n),vec3(4.));b/=b.x+b.y+b.z;vec3 p=P*.17,p2=P*.043;vec4 c=texture(gA,vec3(p.zy,2.))*b.x+texture(gA,vec3(p.xz,2.))*b.y+texture(gA,vec3(p.xy,2.))*b.z;vec4 c2=texture(gA,vec3(p2.zy,2.))*b.x+texture(gA,vec3(p2.xz,2.))*b.y+texture(gA,vec3(p2.xy,2.))*b.z;vec3 q=c.rgb*(.45+1.5*c2.g)*vec3(1.05,.95,.98);vec4 d=texture(gA,vec3(P.xz*.30,0.));q=mix(q,d.rgb*1.08,smoothstep(.38,.62,vBk.g+(c.a-.5)*.35));diffuseColor.rgb=q;gEm=smoothstep(.72,.95,c2.a)*(1.-vBk.g)*.35;}`, glow: 1.2, key: 'r' }),
-    LYGEM: plantMat({ t: 'gem', own: true, rough: .10, thru: 0, glow: 1.6, day: .10, frag: `{vec3 v=normalize(cameraPosition-vWPos),n=normalize(vWN);float f=pow(1.-abs(dot(v,n)),2.);float z=vBk.b;vec3 a=vec3(.02,.20,.26),c=vec3(.30,.95,.92);diffuseColor.rgb=mix(a,c,z*z*.8+f*.35)*(.8+.4*vF.y);gEm=.15+.85*z*z+f*.4;}`, key: 'g' }),
+    LYBARK: blocky(plantMat({ t: 'lybark', glow: 1.7, day: .10, frag: WIDE.replace('GAIN', '2.0'), key: 'w', nrm: 1.3 }), .42, 40),
+    LYSTALK: blocky(plantMat({ t: 'lystalk', glow: 1.3, day: .05, frag: WIDE.replace('GAIN', '1.6'), key: 'w', nrm: 1.4 }), .10, 40),
+    LYCAP: blocky(plantMat({ t: 'lycap', frag: WIDE.replace('GAIN', '.8'), key: 'w', nrm: 1.1 }), .42, 40),
+    LYLACE: blocky(plantMat({ t: 'card_lylace', cut: .40, two: true, sway: .75, thru: 1.15, glow: .85, day: .03, repeat: false, frag: 'diffuseColor.rgb*=mix(vec3(.80,.93,.92),vec3(1.05,1.02,1.),vF.y);', key: 'l' }), 0, 44, false),
+    LYLEAF: blocky(plantMat({ t: 'card_lyleaf', cut: .40, mip: .05, two: true, sway: .15, push: 1, thru: 1.2, glow: 1.5, day: .05, repeat: false, frag: '{float s=smoothstep(.2,.8,uSeas+(vF.y-.5)*.8);diffuseColor.rgb*=mix(vec3(1.04,1.,.95),vec3(.97,.90,1.10),s)*(1.08+.34*vF.y);}', key: 'f' }), 0, 34, false),
+    LYROCK: blocky(plantMat({ t: 'isle', own: true, rough: .92, uni: { gA: { value: groundArrays(layers).a } }, frags: 'precision highp sampler2DArray;uniform sampler2DArray gA;', frag: `{vec3 P=(vWPos+uOrg),n=normalize(vWN+1e-5),b=pow(abs(n),vec3(4.));b/=b.x+b.y+b.z;vec3 p=P*.17,p2=P*.043;vec4 c=texture(gA,vec3(p.zy,2.))*b.x+texture(gA,vec3(p.xz,2.))*b.y+texture(gA,vec3(p.xy,2.))*b.z;vec4 c2=texture(gA,vec3(p2.zy,2.))*b.x+texture(gA,vec3(p2.xz,2.))*b.y+texture(gA,vec3(p2.xy,2.))*b.z;vec3 q=c.rgb*(.45+1.5*c2.g)*vec3(1.05,.95,.98);vec4 d=texture(gA,vec3(P.xz*.30,0.));q=mix(q,d.rgb*1.08,smoothstep(.38,.62,vBk.g+(c.a-.5)*.35));diffuseColor.rgb=q;gEm=smoothstep(.72,.95,c2.a)*(1.-vBk.g)*.35;}`, glow: 1.2, key: 'r' }), .5, 40),
+    LYGEM: blocky(plantMat({ t: 'gem', own: true, rough: .10, thru: 0, glow: 1.6, day: .10, frag: `{vec3 v=normalize(cameraPosition-vWPos),n=normalize(vWN);float f=pow(1.-abs(dot(v,n)),2.);float z=vBk.b;vec3 a=vec3(.02,.20,.26),c=vec3(.30,.95,.92);diffuseColor.rgb=mix(a,c,z*z*.8+f*.35)*(.8+.4*vF.y);gEm=.15+.85*z*z+f*.4;}`, key: 'g' }), .10, 40),
   };
 }
 /** reads a kit made by tools/warp/lyragiants.py or lyraflora.py: NAME_0, _1, _2 and the solid NAME_c */

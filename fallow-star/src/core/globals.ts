@@ -26,7 +26,7 @@ export const isTouch = () => typeof window !== 'undefined' && (matchMedia('(poin
 export const settings = {
   quality: (isTouch() ? 'performance' : 'high') as Quality, scale: 1, texture: 'auto', shadow: 'auto', ao: true, volumetric: true, clouds: 'auto', water: 'auto', view: 1, aa: true, motionBlur: false, grain: 0.35, fpsCap: 0, reflections: true, fov: 68, cinematicFx: true, adaptive: true,
   sens: 1, padSens: 1, invertY: false, touchScale: 1, bob: 0.6, shake: 1, hints: true, subtitles: true, /** shorter holds, no surprises while docking */ quickDock: false,
-  master: 0.8, music: 0.6, sfx: 0.9, dialogue: 0.9, ambience: 0.8, engines: 0.9, creatures: 0.9, alarms: 0.9, uiVol: 0.8, /** bright flashes and camera travel, for people who bear neither */ flash: true, sway: true, /** nothing at all is heard outside a hull */ hush: false, keys: {} as Record<string, string>,
+  master: 0.8, music: 0.6, sfx: 0.9, dialogue: 0.9, ambience: 0.8, engines: 0.9, creatures: 0.9, alarms: 0.9, uiVol: 0.8, /** bright flashes and camera travel, for people who bear neither */ flash: true, sway: true, /** Lyravia in blocks, after the reference sheets */ blocks: false, /** nothing at all is heard outside a hull */ hush: false, keys: {} as Record<string, string>,
 };
 export function loadSettings() { try { Object.assign(settings, JSON.parse(localStorage.getItem('fallow.settings') || '{}')); } catch { } }
 export function saveSettings() { try { localStorage.setItem('fallow.settings', JSON.stringify(settings)); } catch { } }
