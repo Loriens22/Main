@@ -66,6 +66,12 @@ export function land(x: number, z: number): number {
   { const S = STATION, dx = x - S.x, dz = z - S.z, d = Math.hypot(dx * .72, dz * (1.25)); if (d < 40) h = lerp(h, S.y + fbm(x / 9, z / 9, 2) * .08, smooth(34, 11, d + n2(x / 8, z / 8) * 3)); }
   R2.up = up; return h;
 }
+/** the country round about, as one sees it from a pod: plains of lava about the level of the brine with lakes in them, long steps, ranges away from the suns. Broad shapes only; the folds are drawn by the shader */
+export function wide(x: number, z: number): number {
+  const r = Math.hypot(x, z), f1 = smooth(24e3, 9e3, r), f2 = smooth(80e3, 28e3, r), f3 = smooth(300e3, 100e3, r), X = x + n2(x / 9100 + 2, z / 9100) * 2600, Z = z + n2(x / 8300, z / 8300 + 5) * 2600, west = smooth(-.30, -.85, x / r);
+  const a = n2(X / 14500 + 4, Z / 8200), b = n2(X / 5200, Z / 3100 + 6), c = n2(x / 1500 + 2, z / 1150), t = a * 1.6 + b * .5 * f2, m = smooth(-.02, .34, n2(x / 21000 + 9, z / 21000 + 3)), g = ridged(X / 7600 + 1, Z / 5200, 3);
+  return 2.4 + (a * 24 + b * 13 * f2 + c * 4 * f1) * f3 + ((smooth(.13, .20, t) * 85 + smooth(.40, .48, t) * 120) * (1 - west * .85) + m * g * g * 900 * (1 - west * .94)) * f3;
+}
 /** the level of the brine that could stand here: the rift has its own */
 export const levelAt = (x: number, z: number) => { const d = Math.abs(z - riftZ(x)); return d < 300 && cap(x) > .02 ? RIFT_Y : BRINE; };
 /** cover: glass, rock, salt, ash; the rest is wrinkled slab */
@@ -74,6 +80,7 @@ export function cover(x: number, z: number, h: number, ny: number, w: Float32Arr
   let glass = r.red * smooth(.02, .20, a + b * .34) * smooth(2.6, 1.2, L) + r.needle * smooth(.18, .36, a + b * .30) * .9 + r.vent * smooth(.10, .3, b + a * .4) * .7, salt = r.ring * smooth(-.45, -.10, a * .5 + b * .3 + .1) * .96 + r.rift * smooth(200, 90, r.d) * smooth(-.55, -.2, a * .4 + b * .4) + r.vent * smooth(.22, .42, n2(x / 31 + 9, z / 31)) * .8, ash = r.scarp * smooth(.90, .985, ny) * smooth(-.2, .1, a + b * .4 + .1) * .95 + (r.red + r.needle) * smooth(.20, .40, n2(x / 120 + 8, z / 95) + c * .10 + b * .1) * smooth(.8, 1.6, L) * .85, rock = Math.max(smooth(.86, .70, ny), r.scarp * smooth(.93, .80, ny), r.far * smooth(.95, .82, ny));
   /* a line of crystals along every shore */ salt = Math.max(salt, smooth(.13, .06, Math.abs(L - .15 - c * .06)) * smooth(-.25, .15, b + .1) * (1 - r.scarp) * .85 * (low > 0 ? 1 : 0)); rock = clamp(rock); if (r.rift > .5) { rock *= 1 - .45 * smooth(-.1, .3, b + a * .5) * smooth(-10, -50, h); }
   salt = clamp(salt) * (1 - rock); ash = clamp(ash) * (1 - rock) * (1 - salt); glass = clamp(glass) * (1 - rock) * (1 - salt) * (1 - ash); w[0] = glass; w[1] = rock; w[2] = salt; w[3] = ash;
+  const f = smooth(5200, 7000, Math.hypot(x, z)); if (f > 0) { const R = Math.max(smooth(.97, .86, ny), smooth(140, 420, h) * .6), S = smooth(.02, .22, n2(x / 4300 + 2, z / 3300 + 7)) * smooth(16, 5, h) * (1 - R) * .9, V = smooth(-.05, .25, n2(x / 6100 + 5, z / 5200)) * (1 - R) * (1 - S) * .8, L4 = [.16 * (1 - R) * (1 - S) * (1 - V), R, S, V]; for (let i = 0; i < 4; i++) w[i] = lerp(w[i], L4[i], f); }
 }
 /** the same line for a shader: distance from the middle of the rift; 1e4 beyond its ends */
 export const RIFT_GL = 'float rift(vec2 p){float x=p.x;if(x<-1945.||x>1975.)return 1e4;return abs(p.y-(1300.+84.*sin(x/610.+.4)+34.*sin(x/233.+1.)));}';
