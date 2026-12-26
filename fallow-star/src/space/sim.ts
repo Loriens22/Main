@@ -17,7 +17,7 @@ export class Clock {
 export const sites: Record<string, { lat: number; lon: number }> = { earth: { lat: 38.2, lon: -98.6 } };
 /** the first time a world is approached its landing site is fixed on the morning side; afterwards it never moves */
 export function siteOf(b: Body, t: number) {
-  if (sites[b.id]) return sites[b.id]; const lat = b.site[0], q = spinQ(b, t).invert(), s = V(); sunAt(b.sys, posOf(b, t), s); s.applyQuaternion(q); const sl = Math.atan2(-s.z, s.x) * 180 / Math.PI; let lon = Math.round(sl + (b.rot > 0 ? -44 : 44)); const el = () => siteDir(la, lon).dot(s); let la = lat; for (let i = 0; i < 30 && el() < .42; i++) { la *= .85; if (el() < .42) lon += (sl - lon) * .12; } return sites[b.id] = { lat: +la.toFixed(3), lon: +lon.toFixed(3) };
+  if (sites[b.id]) return sites[b.id]; const lat = b.site[0], q = spinQ(b, t).invert(), s = V(); sunAt(b.sys, posOf(b, t), s, t); s.applyQuaternion(q); const sl = Math.atan2(-s.z, s.x) * 180 / Math.PI; let lon = Math.round(sl + (b.rot > 0 ? -44 : 44)); const el = () => siteDir(la, lon).dot(s); let la = lat; for (let i = 0; i < 30 && el() < .42; i++) { la *= .85; if (el() < .42) lon += (sl - lon) * .12; } return sites[b.id] = { lat: +la.toFixed(3), lon: +lon.toFixed(3) };
 }
 export interface St { r: THREE.Vector3; v: THREE.Vector3; }
 /** A rendering / contact frame. Surface frames rotate with the world: x east, y up, z south, origin on the reference sphere at the site. */
@@ -79,16 +79,16 @@ export function parking(b: Body, tPass: number, hint: THREE.Vector3): Orbit {
   const R = (b.R + b.orbit) * 1000; const s = new Frame(b, true).at(tPass).o.clone().normalize(); if (!b.land) s.copy(hint).normalize(); let n = hint.clone().addScaledVector(s, -hint.dot(s)); if (n.lengthSq() < 1e-6) n = V(0, 1, 0).addScaledVector(s, -s.y); n.normalize(); const w = V().crossVectors(n, s).normalize(); return { k: 'orbit', b: b.id, R, u: arr(s), w: arr(w), t0: tPass };
 }
 /** same orbit, phased so the ship is over the lit side at time t, half an hour before the terminator */
-export function dayside(o: Orbit, t: number, lead = .75): Orbit { const b = body(o.b), d = V(); sunAt(b.sys, posOf(b, t), d); const w = Math.sqrt(b.GM * 1e9 / o.R ** 3), th = Math.atan2(d.dot(vec(o.w)), d.dot(vec(o.u))) - lead; return { ...o, t0: t - th / w }; }
+export function dayside(o: Orbit, t: number, lead = .75): Orbit { const b = body(o.b), d = V(); sunAt(b.sys, posOf(b, t), d, t); const w = Math.sqrt(b.GM * 1e9 / o.R ** 3), th = Math.atan2(d.dot(vec(o.w)), d.dot(vec(o.u))) - lead; return { ...o, t0: t - th / w }; }
 /** station-keeping offset from either mouth of the Furrow, metres */
 export const HOLD: [number, number, number] = [10.8e3, 1.8e3, 14.22e3];
 export const orbitNormal = (o: Orbit) => V().crossVectors(vec(o.u), vec(o.w)).normalize();
 export const period = (o: Orbit) => 2 * Math.PI * Math.sqrt(o.R ** 3 / mu(body(o.b)));
 export const vecArr = arr; export const arrVec = vec;
 /* ---- atmosphere and gravity ---- */
-const RHO: Record<string, [number, number]> = { earth: [1.225, 8400], mars: [.02, 11100], venus: [65, 15900], titan: [5.4, 21000], tarn: [.92, 9000], rime: [.8, 9500], loam: [1.02, 9000], jupiter: [.9, 27000], saturn: [.7, 59000], uranus: [.9, 27700], neptune: [.95, 20000] };
+const RHO: Record<string, [number, number]> = { earth: [1.225, 8400], mars: [.02, 11100], venus: [65, 15900], titan: [5.4, 21000], tarn: [.92, 9000], rime: [.8, 9500], loam: [1.02, 9000], jupiter: [.9, 27000], saturn: [.7, 59000], uranus: [.9, 27700], neptune: [.95, 20000], lyravia: [1.18, 9800], cindervale: [.24, 10400], verdantis: [1.36, 9400], nivalith: [.105, 11800] };
 export const rho = (b: Body, h: number) => { const a = RHO[b.id]; return a ? a[0] * Math.exp(-Math.max(-2000, h) / a[1]) : 0; };
-export const sound = (b: Body) => ({ venus: 410, titan: 194, jupiter: 900, saturn: 780, uranus: 700, neptune: 680, mars: 240 } as any)[b.id] || 340;
+export const sound = (b: Body) => ({ venus: 410, titan: 194, jupiter: 900, saturn: 780, uranus: 700, neptune: 680, mars: 240, cindervale: 262, nivalith: 248 } as any)[b.id] || 340;
 export function gravAt(b: Body, r: THREE.Vector3, o = V()) { const d = r.length(); return o.copy(r).multiplyScalar(-mu(b) / (d * d * d)); }
 /* ---- powered guidance ---- */
 export interface Path { T: number; b: Body; st: (s: number, o: St) => St; phase: (s: number) => string; kind: 'land' | 'ascend' | 'dock' | 'undock' | 'launch' | 'hop'; /** clock factor at s: long burns run faster than real time, both ends run at real time */ rate?: (s: number) => number; /** end of each booster burn, seconds */ stage?: number[]; }
