@@ -1,0 +1,28 @@
+import * as THREE from 'three';
+import { clamp, smooth } from '../core/globals';
+import type { Body } from '../space/bodies';
+import { Frame, Q3, gravAt, mk, toChart, type Path } from '../space/sim';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+/** The clock of a flight as the player lives it. A stretch of path takes as long as the ground takes to grow by a certain factor: from orbit to the last hundred metres it comes closer at an even pace, and close to anything solid a second is a second. */
+export function zoom(T: number, alt: (s: number) => number, real: number, head: number, tail: number, h0 = 60): (s: number) => number {
+  const N = 600, ds = T / N, w: number[] = []; for (let i = 0; i < N; i++) { const s = (i + .5) * ds, a = alt(s - ds / 2), b = alt(s + ds / 2); w.push(Math.abs(b - a) / (Math.max(0, (a + b) / 2) + h0) / ds); }
+  /* real seconds for one second of path, never more than one */ const lam = (k: number) => { const L = w.map((x, i) => { const s = (i + .5) * ds; return Math.min(1, Math.max(.004, k * x)); }); return L.map((x, i) => { const s = (i + .5) * ds; return Math.min(1, x + Math.max(1 - smooth(head, head + 16, s), smooth(T - tail - 16, T - tail, s))); }); }; const sum = (L: number[]) => L.reduce((a, x) => a + x * ds, 0); let lo = 0, hi = 60; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (sum(lam(m)) < real) lo = m; else hi = m; }
+  /* no jerks: the factor changes over about a second of the player's time */ let L = lam(hi); for (let n = 0; n < 3; n++) { const M = [...L]; let acc = 0; for (let i = 0; i < N; i++) { let a = 0, k = 0; const r = Math.max(1, Math.min(24, Math.round(1.1 / Math.max(.004, L[i]) / ds))); for (let j = -r; j <= r; j++) { const x = L[clamp(i + j, 0, N - 1)]; a += Math.log(x); k++; } M[i] = Math.exp(a / k); acc += M[i]; } void acc; L = M; } const f = real / sum(L); L = L.map(x => Math.min(1, x * Math.max(f, .6)));
+  return s => { const x = clamp(s / ds - .5, 0, N - 1), i = Math.min(N - 2, x | 0); return 1 / (L[i] + (L[i + 1] - L[i]) * (x - i)); };
+}
+/** speed left, and height, where the air begins to glow */
+export const gate = (b: Body) => { const a = b.atmo, h = a ? clamp(a.h * Math.log(Math.max(1.2, (a.dens || .1) / .0035)), 38, 105) : 40; return h * 1000; };
+export interface Down { Ta: number; Tb: number; T2: number; far: number; }
+/** how long the parts of a descent take and how far uprange it has to begin, for a speed over ground v and a height h */
+export function plan(b: Body, v: number, h: number): Down { const g = gate(b), Ta = clamp(Math.sqrt((h - g) / 1.0) * .46, 90, 460), Tb = clamp(v * .66 / 23, 60, 300); return { Ta, Tb, T2: 12, far: v * (.845 * Ta + .43 * .66 * Tb) }; }
+/** out of orbit: a long burn, the glow of the air with two thirds of the speed still on, a hard stop over the place, and the last eighty metres straight down */
+export function comeDown(b: Body, t0: number, r0: THREE.Vector3, v0: THREE.Vector3, pad: THREE.Vector3, d: Down, real: number): Path {
+  const f = new Frame(b, true), R = b.R * 1000, g = gravAt(b, r0), h = .05, P = (s: number) => r0.clone().addScaledVector(v0, s).addScaledVector(g, s * s / 2), ch = (s: number) => toChart(f.at(t0 + s).pos(P(s)), R); const c0 = ch(0), cp = ch(h), cm = ch(-h), cv = cp.clone().sub(cm).multiplyScalar(1 / (2 * h)), ca = cp.add(cm).addScaledVector(c0, -2).multiplyScalar(1 / (h * h)), pc = toChart(pad, R);
+  const dir = pc.clone().sub(c0).setY(0), D = dir.length(); dir.multiplyScalar(1 / Math.max(1, D)); const v1 = Math.hypot(cv.x, cv.z) * .66, gh = gate(b), near = .43 * v1 * d.Tb, I = pc.clone().addScaledVector(dir, -near).setY(pc.y + gh), iv = dir.clone().multiplyScalar(v1).setY(-gh / d.Tb * 1.55), ia = dir.clone().multiplyScalar(-v1 / d.Tb * .75).setY(4); const H = pc.clone().setY(pc.y + 80), hv = V(0, -9.5, 0), T1 = d.Ta + d.Tb, T = T1 + d.T2;
+  const A = new Q3(d.Ta, c0, cv, ca, I, iv, ia), B = new Q3(d.Tb, I, iv, ia, H, hv, V(0, .9, 0)), C = new Q3(d.T2, H, hv, V(0, .9, 0), pc, V(0, -.35, 0), V()); const c = (s: number) => s < d.Ta ? A.p(Math.max(0, s)) : s < T1 ? B.p(s - d.Ta) : C.p(Math.min(d.T2, s - T1)); return mk(b, t0, T, c, s => s < 9 ? 'Deorbit attitude' : s < d.Ta * .82 ? 'Deorbit burn' : s < d.Ta + d.Tb * .42 ? 'Entry' : s < T1 - 14 ? 'Braking' : s < T1 ? 'Approach' : 'Vertical descent', 'land', zoom(T, s => c(s).y - pc.y, real, 5, d.T2 + 4));
+}
+/** up again: straight up out of the dust, over into the climb, and to rest beside something that moves on its own orbit */
+export function goAloft(b: Body, t0: number, pad: THREE.Vector3, target: (s: number) => THREE.Vector3, T: number, real: number, T0 = 7, rise = 70): Path {
+  const f = new Frame(b, true), R = b.R * 1000, ch = (s: number) => toChart(f.at(t0 + s).pos(target(s)), R), h = .05, c1 = ch(T), cp = ch(T + h), cm = ch(T - h), cv = cp.clone().sub(cm).multiplyScalar(1 / (2 * h)), ca = cp.add(cm).addScaledVector(c1, -2).multiplyScalar(1 / (h * h)), pc = toChart(pad, R); const v1 = rise * 2 / T0, A = new Q3(T0, pc, V(), V(), pc.clone().setY(pc.y + rise), V(0, v1, 0), V(0, 7, 0)), B = new Q3(T - T0, pc.clone().setY(pc.y + rise), V(0, v1, 0), V(0, 7, 0), c1, cv, ca); const c = (s: number) => s < T0 ? A.p(Math.max(0, s)) : B.p(Math.min(T - T0, s - T0));
+  /* near the end it is the distance to the ship that counts, not the height */ const top = c1.y - pc.y; return mk(b, t0, T, c, s => s < T0 ? 'Lift-off' : s < T * .34 ? 'Climb' : s < T - 26 ? 'Insertion burn' : 'Rendezvous', 'ascend', zoom(T, s => { const y = c(s).y - pc.y, k = c1.clone().addScaledVector(cv, s - T).distanceTo(c(s)); return y < top * .5 ? y : top + Math.max(0, 1 - k / top) * 0 + Math.exp(-Math.log(1 + k / 40)) * top * .8; }, real, 6, 9, 40));
+}

@@ -63,7 +63,7 @@ export class Aboard {
   chairKeys() { const g = this.g, I = g.input; if (!I.enabled) return; if (I.pressed('exit') || I.pressed('jump') || I.pressed('light')) this.up(); else if (this.seat?.panel && (I.pressed('interact') || I.pressed('auto'))) g.ui.open(this.seat.panel); }
   /** the big key at the helm: whatever comes next */
   main() { const t = this.t, g = this.g; if (W.phase === 'ready') { t.drive.engage(); return; } if (t.berthed && !g.job) { this.go('depart'); return; } g.ui.open('helm'); }
-  go(k: 'depart' | 'berth' | 'insert' | 'safe' | 'cross', to = '') { const g = this.g, t = this.t, R = t.go_; if (g.job) { g.ui.toast('Another sequence is running'); audio.play('deny'); return; } const G = { depart: () => R.depart(), berth: () => R.berth(), insert: () => R.insert(), safe: () => R.safe(), cross: () => R.cross(to || W.dest) }[k](); g.run(k, G, undefined, () => { t.fast = 0; t.relV.set(0, 0, 0); if (t.way.k === 'near' && !t.berthed) t.free(); W.mission = ''; if (t.drive.busy && W.phase !== 'cruise') t.drive.exit(); }); }
+  go(k: 'depart' | 'berth' | 'insert' | 'safe' | 'cross', to = '') { const g = this.g, t = this.t, R = t.go_; if (t.pods.held) { g.ui.toast('A pod is out. She stays in this orbit until it is back.'); audio.play('deny'); return; } if (g.job) { g.ui.toast('Another sequence is running'); audio.play('deny'); return; } const G = { depart: () => R.depart(), berth: () => R.berth(), insert: () => R.insert(), safe: () => R.safe(), cross: () => R.cross(to || W.dest) }[k](); g.run(k, G, undefined, () => { t.fast = 0; t.relV.set(0, 0, 0); if (t.way.k === 'near' && !t.berthed) t.free(); W.mission = ''; if (t.drive.busy && W.phase !== 'cruise') t.drive.exit(); }); }
   /** an outer hatch: only onto the gangway, never onto nothing, unless in a suit and tethered */
   private lock(i: number) { const t = this.t, H = t.hull, g = this.g; if (H.hatchTo[i] > .5) { H.hatchTo[i] = 0; audio.play('press', .7); return; } if (i === 0 && t.berthed && t.yard.joined) { H.hatchTo[0] = 1; audio.play('press', .7); return; } audio.play('deny'); g.ui.toast(t.berthed ? 'There is no gangway on this side' : 'Nothing but vacuum out there. The hatch stays shut.'); }
   private climb(up: boolean) {
@@ -92,7 +92,6 @@ export class Aboard {
   }
   wakeSoon = false;
   /* ------------------------------------------------------------------ every frame */
-  podsOut(): { n: string; p: THREE.Vector3 }[] { return []; }
   update(dt: number) {
     const t = this.t, g = this.g, H = t.hull; t.go_.update(); if (W.say !== this.heard) { this.heard = W.say; if (W.say && !this.asleep) { g.ui.sub('WREN', W.say); audio.say(W.say, 2, g.p.space !== t.sol.space); } }
     for (const [k, i] of [['p', 0], ['s', 1]] as ['p' | 's', number][]) if (this.mv[k]) this.mv[k].on = H.hatch[i] < .97; if (!t.berthed && H.hatchTo[0] > .5) H.hatchTo[0] = 0;
@@ -103,7 +102,7 @@ export class Aboard {
   save() { return { been: this.been, berth: this.berth }; }
   restore(o: any) { this.been = !!o?.been; this.berth = o?.berth || 1; this.seat = null; this.asleep = false; this.age.clear(); this.heard = W.say; for (const l of this.lids) { l.k = l.to = 0; l.o.quaternion.copy(l.q); } }
   /** where the player is, for the saved game */
-  place() { const g = this.g, p = g.p, s = p.space, t = this.t, c = this.seat; let pos = p.pos.clone(); if (c) { pos = c.p.clone().add(V(0, -1.2, .95).applyQuaternion(c.q)); } return { s: s === t.sol.space ? 'sol' : s === t.yard.space ? 'yard' : 'k1', p: pos.toArray(), yaw: p.yaw, seat: c?.n || (g.pilot ? 'k1' : ''), suit: g.suited }; }
-  put(o: any) { const g = this.g, t = this.t, s = o.s === 'sol' ? t.sol.space : o.s === 'yard' ? t.yard.space : g.k1.space; g.suited = g.p.suit = g.p.helmet = !!o.suit; g.p.enter(s, V().fromArray(o.p), o.yaw || 0); this.seat = null; t.helm = false; if (o.seat === 'k1') g.sit(g.k1); else { const c = this.chairs.find(c => c.n === o.seat); if (c) this.sit(c); } }
+  place() { const g = this.g, p = g.p, s = p.space, t = this.t, c = this.seat; let pos = p.pos.clone(); if (c) { pos = c.p.clone().add(V(0, -1.2, .95).applyQuaternion(c.q)); } const q = t.pods.mine; if (q && g.p.seated) { const f = q.m.nodes.P_cab.position; pos = V(f.x, f.y + .02, f.z + .2); } return { s: s === t.sol.space ? 'sol' : s === t.yard.space ? 'yard' : q ? q.id : t.over ? 'surf' : 'k1', p: pos.toArray(), yaw: p.yaw, seat: c?.n || (g.pilot ? q ? 'pod' : 'k1' : ''), suit: g.suited }; }
+  put(o: any) { const g = this.g, t = this.t, s = o.s === 'sol' ? t.sol.space : o.s === 'yard' ? t.yard.space : o.s === 'surf' && g.surf ? g.surf.space : t.pods.list.find(p => p.id === o.s)?.space || g.k1.space; g.suited = g.p.suit = g.p.helmet = !!o.suit; g.p.enter(s, V().fromArray(o.p), o.yaw || 0); this.seat = null; t.helm = false; if (o.seat === 'k1') g.sit(g.k1); else if (o.seat === 'pod') { const q = t.pods.mine; if (q) t.pods.sit(q); } else { const c = this.chairs.find(c => c.n === o.seat); if (c) this.sit(c); } }
 }
 const _q = QQ(), _e = new THREE.Euler(), X = V(1, 0, 0), Z = V(0, 0, 1);
