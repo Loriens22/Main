@@ -5,7 +5,7 @@ import { NAMES } from './names';
 import { W } from './state';
 import * as THREE from 'three';
 /** every display aboard SOLSTICE. Cool white and cyan on black, orange for what wants a hand, red for trouble */
-type Q = CanvasRenderingContext2D; type D = (g: Q, w: number, h: number, t: number, n: string) => void;
+export type Q = CanvasRenderingContext2D; export type D = (g: Q, w: number, h: number, t: number, n: string) => void;
 const MONO = '"IBM Plex Mono",monospace', SANS = '"Saira Condensed",sans-serif', K = { ink: '#e8f0f4', dim: '#7e96a5', line: '#1d2c36', cy: '#6fd6ff', or: '#ff9d42', rd: '#ff5442', gn: '#80e0a8', vi: '#b79cff', bg: '#04080c' };
 const tx = (g: Q, s: string, x: number, y: number, z = 18, c = K.ink, a: CanvasTextAlign = 'left', f = MONO, w = '500') => { g.font = `${w} ${z}px ${f}`; g.fillStyle = c; g.textAlign = a; g.fillText(s, x, y); };
 const T = (g: Q, s: string, x: number, y: number, z = 30, c = K.ink, a: CanvasTextAlign = 'left') => tx(g, s, x, y, z, c, a, SANS, '600');
@@ -25,6 +25,7 @@ const noise = (x: number, s = 0) => { const i = Math.floor(x), f = x - i, u = f 
 const pc = (k: number, d = 0) => (k * 100).toFixed(d) + ' %'; const bad = () => W.faults.length; const sev = (k: number, lo = .3) => k < lo ? K.rd : k < lo * 2 ? K.or : K.gn;
 const PC: Record<string, string> = { lyravia: '#d79ac8', cindervale: '#5f86d8', verdantis: '#58d6c4', nivalith: '#a9c2ff', earth: '#7fb2ff' };
 const disc = (g: Q, id: string, x: number, y: number, r: number, t = 0) => { const c = PC[id] || '#9aa', q = g.createRadialGradient(x - r * .4, y - r * .35, r * .1, x, y, r); q.addColorStop(0, '#fff'); q.addColorStop(.25, c); q.addColorStop(1, '#05070c'); g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip(); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); g.globalAlpha = .22; for (let i = 0; i < 12; i++) { g.fillStyle = i % 2 ? '#fff' : '#000'; const yy = y - r + 2 * r * ((i * .083 + .02 * Math.sin(i * 3 + t * .1)) % 1); g.fillRect(x - r, yy, 2 * r, r * (.03 + .05 * h1(i))); } g.restore(); if (id === 'lyravia') { g.strokeStyle = '#e9c7dfcc'; g.lineWidth = r * .1; g.beginPath(); g.ellipse(x, y, r * 1.95, r * .42, -.3, -.15, Math.PI + .15); g.stroke(); } };
+export const H = { tx, T, bar, dot, ring, h1, noise, cut, line };
 const fin = (n: string) => +(n.match(/(\d)$/)?.[1] || 1);
 const A: Record<string, D> = {
   /* ------------------------------ where we are */

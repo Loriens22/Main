@@ -35,7 +35,7 @@ p,f=cell('ylock',XL,XR_,74.35,79.75,M0,2.9,[('y+',-53.3,1.7,2.2),('y-',-53.3,1.5
 for i in range(4): # stands for pressure suits
     with wl(f,'x-',XL,75.15+i*1.12,M0): f.box((0,-.06,1.05),(.92,.10,1.9),CK,.02,2); f.box((0,-.13,.10),(.86,.44,.05),CH,.01,1); [f.box((s*.45,-.20,1.05),(.05,.34,1.95),CH,.012,1) for s in(-1,1)]; f.box((0,-.20,2.03),(.94,.34,.06),CH,.012,1); f.box((0,-.21,1.985),(.6,.05,.012),LB,0); f.tube([(-.2,-.1,1.62),(-.2,-.2,1.60),(.2,-.2,1.60),(.2,-.1,1.62)],.014,'steel',8); f.box((0,-.115,1.80),(.5,.004,.0975),f'DECAL_EVA {i+1}^',0,uvr=(0,0,1,1),face='-y'); f.colbox((0,-.22,1.),(.92,.44,2.)); empty(f'P_ysuit{i}',(XL+.30,75.15+i*1.12,M0+.13))
 for i in range(3): f.torus((-53.3+(-1)**i*.02,76.2+i*.9,M0+2.86),.30,.015,YEL,24,6)
-door('yout','y',79.92,-53.3,M0,1.7,2.2,label='TO DECK',m='cabin#d7a24a',auto=0); door('yin','y',74.2,-53.3,M0,1.5,2.1,label='AIRLOCK',m='cabin#d7a24a',auto=0)
+door('yout','y',79.92,-53.3,M0,1.7,2.2,label='LOCK 01',m='cabin#d7a24a',auto=0); door('yin','y',74.2,-53.3,M0,1.5,2.1,label='AIRLOCK',m='cabin#d7a24a',auto=0)
 # ================================================================ corridor, windows to starboard
 p,f=cell('ycor',XL,XR_,40.3,74.05,M0,2.9,[('y+',-53.3,1.5,2.1),('y-',-53.3,1.5,2.1)],511,'y',30,1,1.5,cor=.40,skip='x+',up=[m_plain,m_split,m_pad,m_plain,m_breaker,m_com],low=[m_plain,m_locker,m_vent,m_pipes],fix={'x-':{4:(None,scrn('SCR_yd_sign')),13:(None,scrn('SCR_yd_ready')),21:(None,scrn('SCR_yd_radio'))}})
 with wl(p,'x+',XR_,74.05,M0): panes(p,33.75,2.9,17,.84,2.38)

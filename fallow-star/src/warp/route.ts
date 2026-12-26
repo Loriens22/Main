@@ -13,6 +13,8 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), 
 type Gen = Generator<void, void, number>;
 /** places in the yard's axes: where the shuttle waits for the word, above the painted ring, and the ring itself */
 const HOLD = V(64, 44, -262), OVER = V(-53.3, 13, -104), LAND = Yard.PAD, FACE = basisQ(V(0, 0, 1), UP);
+/** at the holding point the nose is dropped, so that yard and ship stand in the upper windows and not behind the panel */
+const LOOKQ = (() => { const d = V(-26, 6, -20).sub(HOLD), h = Math.hypot(d.x, d.z), p = Math.atan2(d.y, h) - .33; return basisQ(V(d.x / h * Math.cos(p), Math.sin(p), d.z / h * Math.cos(p)), UP); })();
 /** where SOLSTICE waits beside her cradle, and where she is let go */
 const BESIDE = V(136, 0, 0), AWAY = V(420, 130, -1650);
 /** The long moves: shuttle to deck and back, ship out of the cradle, across, round the planet and home again. Each is a sequence the player may watch, walk about in, skip where nothing happens, or take over by hand. */
@@ -40,7 +42,7 @@ export class Route {
   /** every frame while she is on her way */
   steer(dt: number) {
     const t = this.t, g = this.g, s = t.k, c = g.k1; if (s.free) { this.hand(dt); return; } const L = this.leg; if (L) { this.lt = Math.min(L.T, this.lt + dt); L.p(this.lt, s.p); L.v(this.lt, s.v); const v1 = L.v(Math.min(L.T, this.lt + .05), _a), v0 = L.v(Math.max(0, this.lt - .05), _b); s.a.copy(v1).sub(v0).multiplyScalar(10); if (this.lt >= L.T) this.leg = null; } else s.v.multiplyScalar(Math.exp(-dt * 3));
-    /* nose along the way while far off, along the yard from the holding point on */ const far = s.p.distanceTo(HOLD), dir = _c.copy(s.v); const want = far > 700 && dir.lengthSq() > 9 ? basisQ(dir.normalize(), UP) : FACE; s.q.rotateTowards(want, dt * .22 * clamp(want.angleTo(s.q) * 2.2, .02, 1)); this.fires(dt);
+    /* nose along the way while far off, along the yard from the holding point on */ const far = s.p.distanceTo(HOLD), dir = _c.copy(s.v); const want = far > 700 && dir.lengthSq() > 9 ? basisQ(dir.normalize(), UP) : this.phase === 'INBOUND' || this.phase === 'HOLDING' ? LOOKQ : FACE; s.q.rotateTowards(want, dt * .22 * clamp(want.angleTo(s.q) * 2.2, .02, 1)); this.fires(dt);
     void c;
   }
   /** what one sees and hears of the engines: the jets answer the acceleration, the lifters carry her over the plates */

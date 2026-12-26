@@ -31,6 +31,7 @@ void main(){\n#include <logdepthbuf_fragment>\nfloat c=abs(dot(normalize(vN),nor
   async loadHi() { if (!this.hi) { this.hi = new Shell(await model('solstice', {}), this.root, this.R); this.hi.m.root.visible = false; } return this; }
   /** d: how far the eye is from the nearest part of her */
   show(on: boolean, fine: boolean) { this.root.visible = on; if (this.hi) this.hi.m.root.visible = fine || !this.lo; if (this.lo) this.lo.m.root.visible = !(this.hi && (fine)); }
+  /** the saucer's shell runs right through the spine: from the rooms behind it nothing of it may be drawn */ disc(on: boolean) { for (const S of [this.hi, this.lo]) if (S) for (const k of ['XB', 'XBC', 'XN']) { const o = S.nodes[k]; if (o) o.visible = on; } }
   get tight() { return this.hatch.every(h => h < .004) && this.belly.every(h => h < .004); }
   update(dt: number) {
     const R = this.R; R.f.value = damp(R.f.value, W.ringF, 6, dt); R.a.value = damp(R.a.value, W.ringA, 6, dt); R.fld.value = damp(R.fld.value, W.field, 3, dt); R.way.value += dt * (.5 + 3 * R.fld.value); this.fw = damp(this.fw, W.field * 1.4 + (W.phase === 'spool' ? .5 : 0), .5, dt); this.fan += this.fw * dt; this.bu.w.value += dt * (.35 + .5 * R.fld.value);

@@ -12,6 +12,7 @@ export const W = {
   v: 0, thr: 0, pitch: 0, roll: 0, yaw: 0, fuel: .98, err: 0, hdg: 0, dock: null as any,
   pods: [0, 1, 2, 3].map(i => ({ n: i + 1, s: 'STOWED', at: 'bay', fuel: 1, health: 1, crew: 0, busy: false })), pod: -1,
   faults: [] as Fault[], doors: { ext: 0, open: [] as string[] }, crew: [] as { name: string; task: string; room: string }[], log: [] as string[], say: '',
+  /** High Yard, as its own displays see it */ yd: { arm: 1, gang: 1, clamp: 0, press: 1, outer: false, inner: false, lock: 'air in', kest: 'away' as 'away' | 'come' | 'deck', kp: [0, 0, 0] as number[], kv: 0, per: 'ahead' },
   sleep: null as null | { berth: number; wake: number; mode: string }, room: 'bridge', mission: '', site: '', science: {} as Record<string, any>, sample: '', dose: .11, tide: 0,
   /** star system we are in, and whatever is close by, in ship axes: filled in by the trip */ sys_: () => 'sol' as string, near_: () => [] as { n: string; x: number; z: number; c?: string }[],
 };
