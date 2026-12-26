@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'meshoptimizer';
-import { G, profile, settings } from './globals';
+import { G, profile, settings } from './globals'; import { packed, unbr } from './unbr';
 const base = import.meta.env.BASE_URL;
 export const gl = new GLTFLoader(); gl.setMeshoptDecoder(MeshoptDecoder as any);
-/** a model by its name. The published ones are packed once more (tools/slim.mjs); the first two bytes tell */
+/** a model by its name. The published ones are packed once more (tools/slim.mjs); the first bytes tell */
 export async function glb(name: string) {
-  const r = await fetch(`${base}models/${name}.glb`); if (!r.ok) throw new Error(`${name}.glb ${r.status}`); let b = await r.arrayBuffer(); const h = new Uint8Array(b, 0, 2);
+  const r = await fetch(`${base}models/${name}.glb`); if (!r.ok) throw new Error(`${name}.glb ${r.status}`); let b = await r.arrayBuffer(); if (packed(b)) b = await unbr(b); const h = new Uint8Array(b, 0, 2);
   if (h[0] === 0x1f && h[1] === 0x8b) { if (typeof DecompressionStream !== 'undefined') b = await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); else { const { gunzipSync } = await import('three/examples/jsm/libs/fflate.module.js'); const u = gunzipSync(new Uint8Array(b)); b = u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength) as ArrayBuffer; } }
   return gl.parseAsync(b, `${base}models/`);
 }

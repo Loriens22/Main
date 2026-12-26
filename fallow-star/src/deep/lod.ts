@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import type { Ctx } from './fields';
 import type { Dive } from './dive';
 /** Fewer triangles for what is small on the screen, worked out on the player's own machine from the same corners, so that nothing more has to be fetched. A step is taken only when nobody could tell: when what it leaves out is thinner than a dot of the picture */
-const V3 = THREE.Vector3, M4 = THREE.Matrix4;
 /** how far each step may stray, in metres of the model's own measure */ export const STRAY = [.008, .024, .07, .2, .55];
 /** dots of the picture to a metre one metre away; how many dots may be left out */ export const PIX = { k: 900, tol: 1.15 };
 export const look = (e: { h: number; cam: THREE.PerspectiveCamera }) => { PIX.k = e.h / (2 * Math.tan(e.cam.fov * Math.PI / 360)); };
@@ -27,7 +26,7 @@ export class Lighter {
   private L: { m: THREE.Mesh; c: Chain; l: number }[] = []; constructor(private o: THREE.Object3D) { o.traverse(q => { const m = q as THREE.Mesh; if (plain(m) && m.visible && m.geometry.index!.count >= 540) this.L.push({ m, c: null as any, l: 0 }); }); }
   tick(eye: THREE.Vector3) { for (const q of this.L) { const g = q.m.geometry; if (!q.c) q.c = chain(g, SOUP.test((q.m.material as THREE.Material).name), q.m.matrixWorld.getMaxScaleOnAxis() / this.o.matrixWorld.getMaxScaleOnAxis()); if (!q.c.ok) continue; const s = q.m.matrixWorld.getMaxScaleOnAxis(), b = q.c.base.boundingSphere!, D = _a.copy(b.center).applyMatrix4(q.m.matrixWorld).distanceTo(eye) - b.radius * s, l = stepAt(D, s / q.c.unit); if (l === q.l && g === q.c.g[l]) continue; /* it has been given another shape by whoever looks after it */ if (g !== q.c.g[q.l]) { q.c = null as any; q.l = 0; continue; } q.l = l; q.m.geometry = q.c.g[l]; } }
 }
-const _a = new V3(), _m = new M4(), _s = new THREE.Sphere(), FR = new THREE.Frustum(), CP = new THREE.PerspectiveCamera();
+const _a = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Sphere(), FR = new THREE.Frustum(), CP = new THREE.PerspectiveCamera();
 /** what the eye takes in, and a hand's breadth round it, so that turning does not uncover holes */
 export function wide(cam: THREE.PerspectiveCamera, more = 16) { CP.fov = Math.min(150, cam.fov + more); CP.aspect = cam.aspect * 1.06; CP.near = .1; CP.far = 4000; CP.updateProjectionMatrix(); CP.position.copy(cam.position); CP.quaternion.copy(cam.quaternion); CP.up.copy(cam.up); CP.updateMatrixWorld(); return FR.setFromProjectionMatrix(_m.multiplyMatrices(CP.projectionMatrix, CP.matrixWorldInverse), CP.coordinateSystem, (CP as any).reversedDepth); }
 /** many of one thing, each as fine as it needs to be */
@@ -51,4 +50,4 @@ export function stands(C: Ctx, S: Stand[], o: { R?: number; k?: number; far?: nu
   return { fill, move(i: number) { P[i].copy(by.get(S[i].k)!.c.ball.center).applyMatrix4(S[i].m); }, P };
 }
 /** says when it is time to look again: every so many pictures, or when the eye has turned or gone on */
-export function gaze(d: Dive, every = 20) { const p = new V3(1e9, 0, 0), f = new V3(), q = new V3(); let n = Math.floor(Math.random() * every); return (must = false) => { const c = d.h.e.cam; c.getWorldDirection(q); if (!must && ++n < every && q.dot(f) > .9945 && p.distanceToSquared(c.position) < 16) return false; n = 0; p.copy(c.position); f.copy(q); return true; }; }
+export function gaze(d: Dive, every = 20) { const p = new THREE.Vector3(1e9, 0, 0), f = new THREE.Vector3(), q = new THREE.Vector3(); let n = Math.floor(Math.random() * every); return (must = false) => { const c = d.h.e.cam; c.getWorldDirection(q); if (!must && ++n < every && q.dot(f) > .9945 && p.distanceToSquared(c.position) < 16) return false; n = 0; p.copy(c.position); f.copy(q); return true; }; }

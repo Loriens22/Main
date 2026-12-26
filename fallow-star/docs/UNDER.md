@@ -32,3 +32,20 @@ Each answers something other than force: light, silence, a sound, a gift, keepin
 ## Story
 JUNIPER came down on day 367 to see what keeps time. The seed at the bottom was slowing. On day 380 it stopped, and upstairs, from the Rib Hills to the Oil Flats, everything began to go grey. She had a ground thumper and nothing else to do. She has been the heartbeat since. That is eleven years, one stroke every 41 seconds, and she is wearing out.
 Chain: wake the car → follow her tracks → the seven tapes → learn why it copies (it is lonely, and has nobody to compare notes with) → the graft: one seed from the Vault, sap from the Vein, a song from the Choir, silk from the Loom → carry them to the Heart while the Gardener is after you → the graft takes, she misses a beat on purpose, and it goes on without her → the whole place flowers, room by room, up to the surface.
+
+## The car
+DORMOUSE was not built by JUNIPER. One of the pods in the Theatre grew it, from memory, out of a drawing of a crawler that had been left lying about. Hence eyes that look where the pilot looks, ears that turn towards sounds, a tail that says what it thinks, moss for tyres, and a fear of being alone in the dark (`src/deep/dormouse.ts`). Pull at the moss on the lift and it wakes (`resting.ts`). Fur, lamp glass and a figure for the nose are sold at the shelf in the yard (`coats.ts`), the cab is dressed in `wardrobe.ts`, and its instruments are live (`cabin.ts`).
+
+## The way in
+Lantern Deep, on the surface: a timber lift head round a hole in the moss (`tools/deep/rootwell.py`, `src/deep/entry_lyra.ts`). Rugs of moss come off one by one, the lid opens, the winch turns, the taproot goes by. Being eaten ends beside the lift with the kettle on.
+
+## Jobs
+37, in `src/deep/jobs_lyra.ts`, with 18 tapes. What a room does when something is done in it is in `acts_lyra.ts` (six blossoms among them). The last chain is heartseed, sapjar, reed, silk, graft, rest, show, upstairs, crew; after it Lyravia above is in flower as well (`src/warp/land/livetop.ts`).
+
+## Tools
+| | |
+|---|---|
+| Rooms, kits | `tools/deep/rootwell.py`, `underkit.py`, `under1.py` to `under3.py`, on `bigkit.py` and `grow.py` |
+| Plants | `tools/deep/flora_lyra.py`, `flora_bloom.py`, on `garden.py`; game side `src/deep/flora.ts` |
+| Animals | `tools/deep/species/`, on `beast.py`, `limbs.py`, `heads.py`, `leafy.py`; game side `minds_lyra.ts`, `gaits_lyra.ts`, `herds_lyra.ts`, `voice_lyra.ts` |
+| Rock and colour | `realm_lyra.ts`, `lyralayers.ts`, `tools/textures/` |

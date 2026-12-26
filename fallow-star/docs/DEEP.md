@@ -55,5 +55,8 @@ Hull, charge, depth (or heat) rating. Scan animals, finish jobs, bring back salv
 - **Ways in.** `entry.ts`: the hoist (Tarn), the pit-head (Mars), the boom (Jupiter). The ride hides the loading.
 - **Rooms of Mars.** `roomlib.ts` places furniture in a room's own coordinates; `rooms_a.ts`, `rooms_b.ts` furnish; `fields.ts` loads what is near and drops what is not.
 
+## Detail by size on the screen
+`src/deep/lod.ts` with `thin.worker.ts`. A worker on the player's machine makes up to five plainer versions of every shape from the same corners, so nothing more is downloaded. A plainer one is drawn only while what it leaves out is thinner than 1.15 dots of the picture, at any distance, any window and any lens. `Lighter` looks after one object of many parts, `Crowd` and `stands()` after many of one thing, `rock.ts` after the rock, `flora.ts` after plants, `beast.ts` after animals. Leaves and hairs are never dropped for being small, and thin plates in front of others may stray only a part of their own thickness. The deep worlds draw a third to a fifth of the triangles they used to, with the same picture (mean difference below one step in 255). Surfaces use it through `surface.ts: lighten()`.
+
 ## Status
 All three are playable. Tarn and Mars have a census of more than a thousand kinds each; Jupiter does without one, and has fewer, larger things in more air.
