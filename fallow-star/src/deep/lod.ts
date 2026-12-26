@@ -7,17 +7,26 @@ import type { Dive } from './dive';
 export const look = (e: { h: number; cam: THREE.PerspectiveCamera }) => { PIX.k = e.h / (2 * Math.tan(e.cam.fov * Math.PI / 360)); };
 /** 0 all of it … 5, for something `D` metres off and `s` times as big as it was built */
 export const stepAt = (D: number, s = 1) => { const m = PIX.tol * Math.max(D, .1) / (PIX.k * s); let l = 0; while (l < STRAY.length && STRAY[l] < m) l++; return l; };
-export class Chain { /** by step; the same one twice where nothing was gained */ g: THREE.BufferGeometry[]; ok = false; constructor(public base: THREE.BufferGeometry, /** metres to one of its own measures */ public unit = 1) { this.g = [base, ...STRAY.map(() => base)]; } }
-const made = new WeakMap<THREE.BufferGeometry, Chain>(), wait = new Map<number, Chain>(); let W0: Worker | null | undefined, n0 = 0;
-const hire = () => { if (W0 !== undefined) return W0; try { W0 = new Worker(new URL('./thin.worker.ts', import.meta.url), { type: 'module' }); W0.onmessage = e => { const c = wait.get(e.data.id); wait.delete(e.data.id); if (c) take(c, e.data.out); }; W0.onerror = e => { console.warn('thin worker', e.message, (e as any).filename); W0 = null; for (const c of wait.values()) c.ok = true; wait.clear(); }; } catch { W0 = null; } return W0; };
+export class Chain { /** by step; the same one twice where nothing was gained */ g: THREE.BufferGeometry[]; ok = false; soup = false; constructor(public base: THREE.BufferGeometry, /** metres to one of its own measures */ public unit = 1) { this.g = [base, ...STRAY.map(() => base)]; } }
+const made = new WeakMap<THREE.BufferGeometry, Chain>(), wait = new Map<number, Chain>(); let W0: Worker | null | undefined, n0 = 0, /** sent for, not here yet */ again = false;
+/** takes on the helper. If it never turned up (the server was busy) it is sent for again, and what it had been asked for is asked for again; a shape it falls over keeps all its corners */
+const hire = (n = 0): Worker | null => {
+  if (W0 !== undefined) return W0; let here = false; const give = () => { W0 = null; for (const c of wait.values()) c.ok = true; wait.clear(); };
+  try {
+    const w = W0 = new Worker(new URL('./thin.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => { here = true; const c = wait.get(e.data.id); wait.delete(e.data.id); if (c) take(c, e.data.out); };
+    w.onerror = e => { if (W0 !== w) return; w.terminate(); if (here) { const [id, c] = wait.entries().next().value || []; if (c) { c.ok = true; wait.delete(id!); } } if (n >= 5) { console.warn('thin worker', e.message); give(); return; } W0 = null; again = true; setTimeout(() => { again = false; W0 = undefined; const L = [...wait]; if (hire(n + 1)) for (const [id, c] of L) send(id, c); else give(); }, here ? 50 : 400 * 2 ** n); };
+  } catch { give(); } return W0!;
+};
 function take(c: Chain, out: (Uint32Array | null)[]) {
   const b = c.base, P = b.attributes.position; let g = b; out.forEach((r, i) => { if (r) { g = new THREE.BufferGeometry(); for (const n in b.attributes) g.setAttribute(n, b.attributes[n]); g.setIndex(new THREE.BufferAttribute(P.count < 65536 ? new Uint16Array(r) : r, 1)); g.boundingSphere = b.boundingSphere; g.boundingBox = b.boundingBox; } c.g[i + 1] = g; }); c.ok = true;
 }
 /** `soup`: leaves and hairs, none of which may be dropped for being small */
 export function chain(g: THREE.BufferGeometry, soup = false, unit = 1): Chain {
-  let c = made.get(g); if (c) return c; made.set(g, c = new Chain(g, unit)); if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); const P = g.attributes.position, I = g.index; if (!I || I.count < 540 || Object.keys(g.morphAttributes).length || g.drawRange.count !== Infinity) { c.ok = true; return c; } const w = hire(); if (!w) { c.ok = true; return c; }
-  const n = P.count, pos = new Float32Array(n * 3), N = g.attributes.normal, U = g.attributes.uv, B = g.attributes.aBake || g.attributes.color, A = new Float32Array(n * 6); for (let i = 0; i < n; i++) { pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i); const k = i * 6; if (N) { A[k] = N.getX(i); A[k + 1] = N.getY(i); A[k + 2] = N.getZ(i); } if (U) { A[k + 3] = U.getX(i); A[k + 4] = U.getY(i); } if (B) A[k + 5] = B.getX(i); }
-  const id = ++n0, idx = new Uint32Array(I.array); wait.set(id, c); w.postMessage({ id, pos, idx, att: A, na: 6, w: [2, 2, 2, 5, 5, 3], err: STRAY.map(e => e / unit), soup }, [pos.buffer, idx.buffer, A.buffer]); return c;
+  let c = made.get(g); if (c) return c; made.set(g, c = new Chain(g, unit)); if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingBox) g.computeBoundingBox(); const P = g.attributes.position, I = g.index; if (!I || I.count < 540 || Object.keys(g.morphAttributes).length || g.drawRange.count !== Infinity) { c.ok = true; return c; } const id = ++n0; if (W0 === undefined) hire(); wait.set(id, c); c.soup = soup; if (W0) send(id, c); else if (!again) { c.ok = true; wait.delete(id); } return c;
+}
+function send(id: number, c: Chain) {
+  const g = c.base, P = g.attributes.position, I = g.index!, { unit, soup } = c, n = P.count, pos = new Float32Array(n * 3), N = g.attributes.normal, U = g.attributes.uv, B = g.attributes.aBake || g.attributes.color, A = new Float32Array(n * 6); for (let i = 0; i < n; i++) { pos[i * 3] = P.getX(i); pos[i * 3 + 1] = P.getY(i); pos[i * 3 + 2] = P.getZ(i); const k = i * 6; if (N) { A[k] = N.getX(i); A[k + 1] = N.getY(i); A[k + 2] = N.getZ(i); } if (U) { A[k + 3] = U.getX(i); A[k + 4] = U.getY(i); } if (B) A[k + 5] = B.getX(i); }
+  const idx = new Uint32Array(I.array); W0!.postMessage({ id, pos, idx, att: A, na: 6, w: [2, 2, 2, 5, 5, 3], err: STRAY.map(e => e / unit), soup }, [pos.buffer, idx.buffer, A.buffer]);
 }
 export const SOUP = /^LIVE_(leaf|fluff|petal|moss|mould)/;
 const plain = (m: THREE.Mesh) => m.isMesh && !(m as any).isSkinnedMesh && !(m as any).isInstancedMesh && !(m.geometry as any).isInstancedBufferGeometry && !!m.geometry.index;
