@@ -88,3 +88,5 @@ body:not(.touch):has(#fly:not(.hide)) #sub{bottom:max(15%,calc(92px + var(--sab)
 
 /* while a sequence is filmed: nothing over the picture but the way out of it, in the corner */
 .film #dot,.film #clock,.film #keys,.film #goal,.film #obj{display:none!important}.film #prompt{left:auto!important;right:calc(24px + var(--sar))!important;top:auto!important;bottom:calc(11vh + 14px)!important;transform:none!important}
+@media (max-width:1500px){body:not(.touch):has(#fly:not(.hide)) #keys{bottom:calc(88px + var(--sab))}}
+.wchart{display:block;width:100%;height:auto;cursor:pointer;touch-action:manipulation}

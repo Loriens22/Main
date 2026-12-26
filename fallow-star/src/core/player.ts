@@ -41,7 +41,10 @@ export class Player {
       const h = S.raycast(from.clone().addScaledVector(dir, reach).addScaledVector(up, top), up.clone().negate(), top - .02); if (!h || h.mover || h.normal.dot(up) < .7) continue; const dh = top - h.dist; if (dh < .03 || dh > .37) continue; const df = reach + .02;
       let free = true; for (const k of [0, 1]) { const q = from.clone().addScaledVector(dir, df * k).addScaledVector(up, dh + .015); S.capsule(q, up, this.r * .96, this.h, _o); if (_o.length() > .09) { free = false; break; } } if (!free) continue;
       return { a: from.clone(), f: dir.clone(), df, dh, k: 0, T: Math.max(.10, df / spd) };
-    } return null;
+    }
+    /* the folding steps of a craft: high treads, taken one at a time, and the sill above the last of them */
+    { const under = S.raycast(from.clone().addScaledVector(up, .3), up.clone().negate(), .6)?.mover?.obj.name === 'A_steps', T = .78; for (const reach of [this.r + .05, this.r + .18, this.r + .30]) { const h = S.raycast(from.clone().addScaledVector(dir, reach).addScaledVector(up, T), up.clone().negate(), T - .02); if (!h || !h.mover || h.normal.dot(up) < .7) continue; const on = h.mover.obj.name; if (!(on === 'A_steps' || under && on.startsWith('craft_'))) continue; const dh = T - h.dist; if (dh < .03 || dh > .70) continue; const q = from.clone().addScaledVector(dir, reach + .02).addScaledVector(up, dh + .02); S.capsule(q, up, this.r * .92, this.h, _o); if (_o.length() > .16) continue; return { a: from.clone(), f: dir.clone(), df: reach + .02, dh, k: 0, T: Math.max(.22 + dh * .55, reach / spd) }; } }
+    return null;
   }
   enter(s: Space, p: THREE.Vector3, yaw = 0) { this.space = s; this.pos.copy(p); this.vel.set(0, 0, 0); this.yaw = yaw; this.pitch = 0; s.gravity(this.pos, _g); if (_g.length() > .6) this.up.copy(_g).normalize().negate(); else this.up.set(0, 1, 0); this.base.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.up); this.climb = null; this.lag = 0; this.zeroG = _g.length() <= .6; this.fq.copy(this.base).multiply(_q.setFromEuler(new THREE.Euler(0, yaw, 0))); this.seated = null; this.brace = this.focus = this.auto = null; this.eye.copy(this.pos).addScaledVector(this.up, this.zeroG ? .1 : this.h - .13); }
   /** moves to another frame preserving world pose */
