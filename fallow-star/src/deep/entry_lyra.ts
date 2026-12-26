@@ -5,7 +5,7 @@ import { material } from '../core/assets';
 import { audio } from '../core/audio';
 import { clamp, damp, lerp, smooth } from '../core/globals';
 import { Entry, Spray, V, type Gen, type Key } from './entry';
-import { DARK, turf } from '../warp/land/livetop';
+import { DARK, liveTop, turf } from '../warp/land/livetop';
 import { FU } from '../warp/land/flora';
 import { SFX, voice } from './voice';
 import { PEEPS } from './peeps';
@@ -26,6 +26,7 @@ export class RootWell extends Entry {
   private async build() {
     const W = Surface.WELL[this.s.b.id], s = this.s, g = this.g; this.eye.set(-.38, 1.24, -.20); if (!await this.bring('rootwell', V(W[0], s.height(W[0], W[1]), W[1]), W[3])) return; const n = this.rig.nodes, b = this.boat.nodes; for (const k of ['GLASS_door', 'DECAL_NAME_l']) if (b[k] && b.A_door && k === 'GLASS_door') b.A_door.attach(b[k]);
     this.boat0.copy(this.pt('P_boat')); this.stand.copy(this.pt('P_stand')); this.topY = this.pt('P_sheave').y; this.deadY = this.pt('P_dead').y; this.wh.copy(this.pt('P_wsheave')); for (const k in n) if (/^(A_lever|A_pulley|A_swing|STUMP_c|A_step\d)$/.test(k)) n.A_cage.attach(n[k]); for (const k in n) if (/^A_step\d$/.test(k)) n[k].userData.p = n[k].position.clone();
+    /* the light in the roof is for the dark below; up here it is only just on */ this.boat.root.traverse(o => { const m = o as THREE.Mesh, a = m.material as THREE.Material; if (m.isMesh && /^LIVE_gill/.test(a.name)) { const q = a.name.split('_'); q[5] = String(+(q[5] || 0) * .3); m.material = liveTop(q.join('_')); } });
     { /* it sits on its springs, as BADGER does */ const L = 1.07, x = .187; for (const k in b) if (/^A_wheel_[lr]\d/.test(k)) b[k].position.y += .52 - (1 - x) * L; }
     { const cg = new THREE.CylinderGeometry(.030, .030, 1, 7).translate(0, -.5, 0), cm = material('hemp'); this.ropes = [V(0, this.topY, -.62), V(0, this.deadY, .62), this.wh.clone()].map(p => { const o = new THREE.Mesh(cg, cm); o.userData.keep = true; o.castShadow = true; o.frustumCulled = false; o.position.copy(p); this.root.add(o); return o; }); }
     for (const k in n) if (/^(g_)?(SHAFT|A_petal\d)$/.test(k)) { this.deepParts.push(n[k]); n[k].traverse(o => { o.castShadow = false; }); } for (const k in n) if (/^A_petal\d$/.test(k)) n[k].userData.q = n[k].quaternion.clone();

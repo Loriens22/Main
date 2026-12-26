@@ -1,3 +1,4 @@
+import { chain, stepAt, type Chain as Chain_ } from './lod';
 import * as THREE from 'three';
 import { clone as cloneSkin } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { tex } from '../core/assets';
@@ -22,7 +23,7 @@ export interface Joint { b: THREE.Bone; /** rest: place in the parent, turn in t
 export interface Chain { name: string; j: Joint[]; /** points of a trailing chain, in the world */ p?: THREE.Vector3[]; q?: THREE.Vector3[]; rest?: THREE.Vector3[]; }
 /** A living body: a skinned mesh whose bones are turned by waves, reach and drag. Axes of the animal: -Z ahead, Y up, X right */
 export class Body {
-  root = new THREE.Group(); near!: THREE.SkinnedMesh; far: THREE.SkinnedMesh | null = null; j: Record<string, Joint> = {}; chains: Record<string, Chain> = {}; mat: THREE.MeshStandardMaterial; size = 1; private lod = 0; box = new THREE.Box3(); scale = 1; /** where the joints were built, for bodies bred here */ o0?: Record<string, THREE.Vector3>; gait = '';
+  root = new THREE.Group(); near!: THREE.SkinnedMesh; far: THREE.SkinnedMesh | null = null; j: Record<string, Joint> = {}; chains: Record<string, Chain> = {}; mat: THREE.MeshStandardMaterial; size = 1; private lod = 0; private thin: Chain_ | null = null; box = new THREE.Box3(); scale = 1; /** where the joints were built, for bodies bred here */ o0?: Record<string, THREE.Vector3>; gait = '';
   static async load(name: string, look: SkinLook = {}, scale = 1) { return new Body(name, cloneSkin(await raw('b_' + name)) as THREE.Group, look, scale); }
   /** `mk` makes the material when the skin was painted here and not in the workshop */
   constructor(public name: string, src: THREE.Group, look: SkinLook, scale: number, mk: (part: number, same: any) => THREE.MeshStandardMaterial = (part, same) => skinMat(name, look, part, same)) {
@@ -35,7 +36,7 @@ export class Body {
   /** turns a bone about an axis of the animal, on top of what it has already done */
   turn(j: Joint | undefined, ax: THREE.Vector3, a: number) { if (!j || !a) return; _q.setFromAxisAngle(ax, a); _q2.copy(j.wi).multiply(_q).multiply(j.w); j.b.quaternion.multiply(_q2); }
   /** near or far mesh, by the size on the screen */
-  detail(px: number) { const f = this.far && px < 90; if ((f ? 1 : 0) !== this.lod) { this.lod = f ? 1 : 0; this.near.visible = !f; this.far!.visible = !!f; } }
+  detail(px: number, D = 0) { if (D) { if (!this.thin) this.thin = chain(this.near.geometry, true); const g = this.thin.g[stepAt(D - this.size, this.scale)]; if (this.near.geometry !== g) { this.near.geometry = g; for (const c of this.near.children) if (c.name === 'clear') (c as THREE.Mesh).geometry = g; } } const f = this.far && px < 90; if ((f ? 1 : 0) !== this.lod) { this.lod = f ? 1 : 0; this.near.visible = !f; this.far!.visible = !!f; } }
   /** a chain that trails behind: every joint keeps its distance, is slowed by the water and wants, a little, to go back to its built shape */
   trail(c: Chain | undefined, dt: number, o: { stiff?: number; drag?: number; sink?: number; flow?: THREE.Vector3; wave?: number; t?: number; seed?: number } = {}) {
     if (!c || dt <= 0) return; const n = c.j.length, st = o.stiff ?? .12, dr = o.drag ?? 3, par = c.j[0].b.parent!; par.updateWorldMatrix(true, false); const at = c.j[0].b.getWorldPosition(new V3());

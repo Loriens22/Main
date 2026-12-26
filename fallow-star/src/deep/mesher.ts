@@ -1,6 +1,6 @@
 import { Realm, Col, Feature, clamp, hash } from './field';
 export interface Job { id: number; x: number; y: number; z: number; /** side of one cell */ v: number; /** cells along a side */ n: number; grow: boolean; }
-export interface Mesh { id: number; empty: boolean; pos: Float32Array; nor: Int8Array; wa: Uint8Array; wb: Uint8Array; /** shares of the second eight grounds, where there are any */ wc?: Uint8Array; wd?: Uint8Array; ao: Uint8Array; idx: Uint32Array | Uint16Array; /** kind numbers and eight values each: place, turn (4), size */ things: { k: string; m: Float32Array }[]; y0: number; y1: number; /** nowhere near a wall: smaller cubes in here are empty too */ far?: boolean; }
+export interface Mesh { id: number; empty: boolean; pos: Float32Array; nor: Int8Array; wa: Uint8Array; wb: Uint8Array; /** shares of the second eight grounds, where there are any */ wc?: Uint8Array; wd?: Uint8Array; ao: Uint8Array; idx: Uint32Array | Uint16Array; /** fewer triangles over the same corners */ thin?: Uint16Array | Uint32Array; /** kind numbers and eight values each: place, turn (4), size */ things: { k: string; m: Float32Array }[]; y0: number; y1: number; /** nowhere near a wall: smaller cubes in here are empty too */ far?: boolean; }
 /** surface nets: one point in every cell the wall passes through, joined to a sheet. The outermost ring of cells dips a little into the rock, so that sheets of different fineness overlap without a gap */
 export class Mesher {
   private den: Float32Array; private cols: Col[] = []; private vi: Int32Array; private cap = 0;

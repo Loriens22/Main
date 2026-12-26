@@ -1,12 +1,13 @@
 import { part } from '../core/assets';
 import * as THREE from 'three';
+import { PIX } from './lod';
 import { deepen } from './medium';
 import { groundArrays } from '../core/terrain';
 import { settings, profile } from '../core/globals';
 import type { Realm } from './field';
 import type { Mesh } from './mesher';
 export interface RockLook { layers: string[]; /** metres one tile covers */ scale: number[]; tint?: [number, number, number][]; /** colour of light that some ground gives off itself, by layer */ glow?: string; view: number; /** where the finest pieces are wanted */ near?: number; }
-interface Node { k: string; l: number; x: number; y: number; z: number; s: number; st: 0 | 1 | 2 | 3; mesh: THREE.Mesh | null; void: boolean; things: Mesh['things']; seen: number; kids: Node[] | null; pr: number; /** how often it was given to somebody who did not bring it back */ lost?: number; }
+interface Node { /** all its triangles, and a third of them */ fine?: THREE.BufferGeometry; thin?: THREE.BufferGeometry; k: string; l: number; x: number; y: number; z: number; s: number; st: 0 | 1 | 2 | 3; mesh: THREE.Mesh | null; void: boolean; things: Mesh['things']; seen: number; kids: Node[] | null; pr: number; /** how often it was given to somebody who did not bring it back */ lost?: number; }
 /** The rock around the camera, cut into cubes: fine near by, coarse far away. The cubes are made in workers from the realm's function */
 export class Rock {
   group = new THREE.Group(); mat: THREE.MeshStandardMaterial; private work: Worker[] = []; private busy: number[] = []; private roots = new Map<string, Node>(); private all = new Map<string, Node>(); private wait = new Map<number, Node>(); private wants: Node[] = []; private id = 0; private frame = 0; drawn: Node[] = []; private last: Node[] = []; low: number; top = 4; split = 2.35; made = 0; onThings: ((L: Node[]) => void) | null = null; private solo: any = null; dead = false; private sig = '';
@@ -47,7 +48,7 @@ export class Rock {
     this.frame++; this.drawn = []; const G: Node[] = []; this.wants.length = 0; const T = this.top, S = 32 * Rock.v(T), V = this.look.view; let near = true;
     const visit = (n: Node, d: number) => { n.seen = this.frame; if (n.st === 0) { n.pr = d / n.s - (T - n.l) * -.4; this.wants.push(n); } if (n.void) return; /* what grows belongs to the half-fine pieces, and stays when they are taken apart into finer ones */ if (n.l === 1 && n.things.length) G.push(n); const near1 = d < n.s * this.split * (n.l === 1 ? 1.12 : 1); if (n.l > this.low && near1 && (n.l > 1 || d < (this.look.near ?? 20))) { const s = n.l - 1, K = n.kids ||= [0, 1, 2, 3, 4, 5, 6, 7].map(i => this.node(s, n.x * 2 + (i & 1), n.y * 2 + (i >> 1 & 1), n.z * 2 + (i >> 2))); let ok = true; for (const k of K) { k.seen = this.frame; if (k.st === 0) { k.pr = this.dist(k, c) / k.s; this.wants.push(k); } if (k.st < 2) ok = false; } if (ok) { for (const k of K) visit(k, this.dist(k, c)); return; } if (d < 40) near = false; } if (n.st === 2 && n.mesh) this.drawn.push(n); else if (n.st < 2 && d < 60) near = false; };
     const a = (v: number) => Math.floor((v - V) / S), b = (v: number) => Math.floor((v + V) / S); for (let x = a(c.x); x <= b(c.x); x++) for (let y = a(c.y); y <= b(c.y); y++) for (let z = a(c.z); z <= b(c.z); z++) { const n = this.node(T, x, y, z), d = this.dist(n, c); if (d < V) visit(n, d); }
-    this.wants.sort((p, q) => p.pr - q.pr); this.feed(); for (const n of this.last) if (n.seen !== this.frame || !this.drawn.includes(n)) n.mesh!.visible = false; for (const n of this.drawn) n.mesh!.visible = true; this.last = this.drawn;
+    this.wants.sort((p, q) => p.pr - q.pr); this.feed(); for (const n of this.last) if (n.seen !== this.frame || !this.drawn.includes(n)) n.mesh!.visible = false; for (const n of this.drawn) { const m = n.mesh!; m.visible = true; if (n.fine) { const g = this.dist(n, c) > .08 * Rock.v(n.l) * PIX.k / PIX.tol ? n.thin! : n.fine; if (m.geometry !== g) m.geometry = g; } } this.last = this.drawn;
     const sig = G.map(n => n.k).join(); if (sig !== this.sig) { this.sig = sig; this.onThings?.(G); }
     if (this.frame % 120 === 0 && this.all.size > 700) { const old = [...this.all.values()].filter(n => n.st !== 1 && this.frame - n.seen > 900); for (const n of old) this.drop(n); } return near;
   }
@@ -56,10 +57,10 @@ export class Rock {
   private got(r: Mesh & { far?: boolean }) {
     const n = this.wait.get(r.id)!; this.wait.delete(r.id); if (this.dead || !n) return; n.st = 2; this.made++; if (r.empty) { n.void = !!r.far; return; }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(r.nor, 4, true)); g.setAttribute('aA', new THREE.BufferAttribute(r.wa, 4, true)); g.setAttribute('aB', new THREE.BufferAttribute(r.wb, 4, true)); if (r.wc) { g.setAttribute('aC', new THREE.BufferAttribute(r.wc, 4, true)); g.setAttribute('aD', new THREE.BufferAttribute(r.wd!, 4, true)); } g.setAttribute('aO', new THREE.BufferAttribute(r.ao, 4, true)); g.setIndex(new THREE.BufferAttribute(r.idx, 1));
-    const s = n.s; g.boundingBox = new THREE.Box3(new THREE.Vector3(n.x * s - 1, r.y0, n.z * s - 1), new THREE.Vector3(n.x * s + s + 1, r.y1, n.z * s + s + 1)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); const m = n.mesh = new THREE.Mesh(g, this.mat); m.castShadow = n.l < 3; m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; n.things = r.things; this.group.add(m);
+    const s = n.s; g.boundingBox = new THREE.Box3(new THREE.Vector3(n.x * s - 1, r.y0, n.z * s - 1), new THREE.Vector3(n.x * s + s + 1, r.y1, n.z * s + s + 1)); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); const m = n.mesh = new THREE.Mesh(g, this.mat); n.fine = n.thin = undefined; if (r.thin) { const t = n.thin = new THREE.BufferGeometry(); for (const k in g.attributes) t.setAttribute(k, g.attributes[k]); t.setIndex(new THREE.BufferAttribute(r.thin, 1)); t.boundingBox = g.boundingBox; t.boundingSphere = g.boundingSphere; n.fine = g; } m.castShadow = n.l < 3; m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; n.things = r.things; this.group.add(m);
   }
-  private drop(n: Node) { if (n.mesh) { this.group.remove(n.mesh); n.mesh.geometry.dispose(); n.mesh = null; } n.st = 0; n.kids = null; this.all.delete(n.k); for (const p of this.all.values()) if (p.kids?.includes(n)) p.kids = null; }
+  private drop(n: Node) { if (n.mesh) { this.group.remove(n.mesh); n.mesh.geometry.dispose(); n.fine?.dispose(); n.thin?.dispose(); n.fine = n.thin = undefined; n.mesh = null; } n.st = 0; n.kids = null; this.all.delete(n.k); for (const p of this.all.values()) if (p.kids?.includes(n)) p.kids = null; }
   pending() { return this.wait.size + this.wants.length; }
-  dispose() { this.dead = true; this.work.forEach(w => w.terminate()); for (const n of this.all.values()) n.mesh?.geometry.dispose(); this.all.clear(); this.mat.dispose(); this.group.removeFromParent(); }
+  dispose() { this.dead = true; this.work.forEach(w => w.terminate()); for (const n of this.all.values()) { n.mesh?.geometry.dispose(); n.fine?.dispose(); n.thin?.dispose(); } this.all.clear(); this.mat.dispose(); this.group.removeFromParent(); }
 }
 void settings;

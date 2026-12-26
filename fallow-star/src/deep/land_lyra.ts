@@ -5,7 +5,6 @@ import { W } from './medium';
 import { Fields } from './fields';
 import { Land } from './land';
 import { COMER } from './live';
-import { thinReady } from './lod';
 import { ROOMS_LA, waterL, BATH_Y, LAKE_Y } from './rooms_lyra_a';
 import { HEART, ROOMS_LB } from './rooms_lyra_b';
 import { voice } from './voice';
@@ -21,7 +20,7 @@ const _a = new THREE.Vector3();
 /** what one sees with the head under: lake, bath, sap */
 const UNDER: Record<string, { k: P3; g: P3 }> = { lake: { k: [.115, .038, .034], g: [.004, .040, .046] }, bath: { k: [.05, .12, .11], g: [.09, .045, .040] }, sap: { k: [.03, .16, .60], g: [.16, .062, .008] } };
 export async function buildLyra(d: Dive) {
-  await Promise.all([thinReady, loadProps('underkit')]); const L = new Land(d, { n: {} } as any); const S: LyraState = { t: 0, n: 0, L, rooms: new Fields(d, L, [...ROOMS_LA, ...ROOMS_LB]), med: 0, col: [0, 0, 0] }; d.set.state = S; (d.craft as Rover).water = waterL; d.fauna.level = waterL; d.fauna.dive = d; d.fx.dry = true; { const c = d.craft as Rover; c.g = 8.8; c.push = 14.6; } beginActs(d, S);
+  await loadProps('underkit'); const L = new Land(d, { n: {} } as any); const S: LyraState = { t: 0, n: 0, L, rooms: new Fields(d, L, [...ROOMS_LA, ...ROOMS_LB]), med: 0, col: [0, 0, 0] }; d.set.state = S; (d.craft as Rover).water = waterL; d.fauna.level = waterL; d.fauna.dive = d; d.fx.dry = true; { const c = d.craft as Rover; c.g = 8.8; c.push = 14.6; } beginActs(d, S);
   await S.rooms.want('taproot'); void S.rooms.want('shed');
 }
 export function tickLyra(d: Dive, dt: number) {

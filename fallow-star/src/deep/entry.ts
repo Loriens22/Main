@@ -4,7 +4,7 @@ import type { Surface } from '../space/surface';
 import type { Dive, Host } from './dive';
 import { model, material, part, type Model } from '../core/assets';
 import { audio } from '../core/audio';
-import { SEAT, coatOf, seat } from './coats';
+import { SEAT, coatOf, figOf, seat } from './coats';
 import { brace } from './rigging';
 import { Rest } from './resting';
 import { G, clamp, damp, lerp, smooth } from '../core/globals';
@@ -34,7 +34,7 @@ export abstract class Entry {
   /** the vehicle looks the way it has been built up below */
   dress() { const k = this.g.deep[this.id], n = this.boat.nodes; for (const q in n) { if (/^T_/.test(q)) n[q].visible = q === 'T_' + (k?.sel || ''); const f = q.match(/^U_frame(\d)/); if (f) n[q].visible = +f[1] === (k?.frame || 1); }
     /* and has on what it was given down there */ const w = k?.wear; if (!w) return; this.boat.root.traverse(o => { const m = o as THREE.Mesh; if (!m.isMesh) return; const to = coatOf(this.id, w, m.userData.bare ??= (m.material as THREE.Material).name); if (to) m.material = material(to, { bake: m.geometry.attributes.aBake ? 'ao' : 'none' }); });
-    const T = SEAT[this.id], fig = w.fig || 0; if (fig === this.fig) return; this.fig = fig; if (!fig) { seat(this.id, this.boat.root, null); return; } model(T.kit).then(q => { if (this.fig !== fig) return; const o = q.nodes['K_fig' + (fig + T.n)]; if (o) { o.removeFromParent(); o.position.set(0, 0, 0); seat(this.id, this.boat.root, o); } }).catch(() => { this.fig = 0; }); }
+    const T = SEAT[this.id], fig = w.fig || 0; if (fig === this.fig) return; this.fig = fig; if (!fig) { seat(this.id, this.boat.root, null); return; } model(T.kit).then(q => { if (this.fig !== fig) return; const o = q.nodes['K_' + figOf(this.id, fig)]; if (o) { o.removeFromParent(); o.position.set(0, 0, 0); seat(this.id, this.boat.root, o); } }).catch(() => { this.fig = 0; }); }
   protected world(p: THREE.Vector3, o = V()) { return o.copy(p).applyMatrix4(this.root.matrix); }
   protected onBoat(p: THREE.Vector3, o = V()) { this.body.updateMatrix(); return o.copy(p).applyMatrix4(this.body.matrix); }
   update(dt: number) { if (!this.ok) return; this.t += dt; this.root.updateMatrix(); this.hatch = damp(this.hatch, this.hatchTo, 3.4, dt); this.move(dt); if (this.riding) this.glass?.tick(dt, this.body, (this as any).drop ?? 0, 1); this.spray.update(dt, this.s.g, this.g.e.h); }

@@ -113,17 +113,17 @@ export const FIELDS: Field[] = [
 ];
 /** fetches the field one is getting near to, and keeps the ones that are there moving */
 export class Fields {
-  private on = new Map<string, { t: Tick[]; f: Field } | null>(); private kits = new Map<string, Promise<Kit>>(); private n = 0; busy = '';
+  private on = new Map<string, { t: Tick[]; f: Field; off?: boolean } | null>(); private kits = new Map<string, Promise<Kit>>(); private n = 0; busy = '';
   constructor(public d: Dive, public main: Land, public list: Field[] = FIELDS) { }
   get up() { return [...this.on].filter(([, v]) => v).map(([k]) => k); }
   /** how far from a field, measured from its edge */
   far(f: Field) { const c = this.d.craft.p, y = c.y < f.y[0] ? f.y[0] - c.y : c.y > f.y[1] ? c.y - f.y[1] : 0; return Math.max(0, Math.hypot(c.x - f.c[0], c.z - f.c[1]) - f.r * .6) + y * .6; }
   tick(dt: number) {
     if (this.n++ % 30 === 0 && !this.busy) { const f = this.list.find(q => !this.on.has(q.id) && this.far(q) < 420); if (f) void this.make(f); }
-    const c = this.d.craft.p, t = this.d.time; for (const v of this.on.values()) { if (!v) continue; const D = Math.hypot(c.x - v.f.c[0], c.z - v.f.c[1], Math.max(0, c.y - v.f.y[1], v.f.y[0] - c.y)); if (D > v.f.r + 500) continue; for (const k of v.t) k(dt, t, Math.max(0, D - 120)); }
+    const c = this.d.craft.p, t = this.d.time; for (const v of this.on.values()) { if (!v) continue; const D = Math.hypot(c.x - v.f.c[0], c.z - v.f.c[1], Math.max(0, c.y - v.f.y[1], v.f.y[0] - c.y)); if (D > v.f.r + 500) { /* once more, to put things away */ if (!v.off) { v.off = true; for (const k of v.t) k(dt, t, 1e6); } continue; } v.off = false; for (const k of v.t) k(dt, t, Math.max(0, D - 120)); }
   }
   async make(f: Field) {
-    this.busy = f.id; this.on.set(f.id, null); try { if (!this.kits.has(f.kit)) this.kits.set(f.kit, Promise.all(f.kit.split('+').map(k => deepModel(k))).then(K => K.length < 2 ? K[0] : Object.assign(Object.create(Object.getPrototypeOf(K[0])), K[0], { n: Object.assign({}, ...K.map(k => k.n)) }))); const kit = await this.kits.get(f.kit)!; if (this.d.gone) return; const L = new Land(this.d, kit); L.items = this.main.items; L.finds = this.main.finds; const tick: Tick[] = []; f.make({ d: this.d, L, kit, tick, r: rnd(f.id.length * 97 + 5) }); this.on.set(f.id, { t: tick, f }); } catch (e) { console.error('field', f.id, e); } finally { this.busy = ''; }
+    this.busy = f.id; this.on.set(f.id, null); try { if (!this.kits.has(f.kit)) this.kits.set(f.kit, Promise.all(f.kit.split('+').map(k => deepModel(k))).then(K => K.length < 2 ? K[0] : Object.assign(Object.create(Object.getPrototypeOf(K[0])), K[0], { n: Object.assign({}, ...K.map(k => k.n)) }))); const kit = await this.kits.get(f.kit)!; if (this.d.gone) return; const L = new Land(this.d, kit); L.items = this.main.items; L.finds = this.main.finds; L.herds = this.main.herds; const tick: Tick[] = []; f.make({ d: this.d, L, kit, tick, r: rnd(f.id.length * 97 + 5) }); this.on.set(f.id, { t: tick, f }); } catch (e) { console.error('field', f.id, e); } finally { this.busy = ''; }
   }
   /** all of a field, now */
   async want(id: string) { const f = this.list.find(q => q.id === id); if (!f || this.on.has(id)) return; await this.make(f); }
