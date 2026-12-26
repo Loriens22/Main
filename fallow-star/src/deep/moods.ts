@@ -56,7 +56,30 @@ const M: Mood[] = [
   /* The Toy Cupboard: a door left open a little */ { h: [.0118, .0092, .0104], u: [.0050, .0046, .0072], n: [.0140, .0104, .0082], k: [.60, .62, .66], sat: 1.08, con: 1.18, auto: .46, bloom: .16 },
   /* The Back Garden: a quarter past nine, in June, and nobody has called you in */ { h: [.0090, .0140, .0224], u: [.0056, .0104, .0236], n: [.0056, .0086, .0072], k: [.36, .34, .34], sat: 1.04, con: 1.20, auto: .44, bloom: .20, tint: [.99, 1.0, 1.02] },
 ];
-export const MOODS: Record<string, Mood[]> = { tarn: T, mars: M };
+const L: Mood[] = [
+  /* The Taproot: a lamp left on in the hall, and the green of what looks in */ { h: [0.0340, 0.0294, 0.0189], u: [0.0184, 0.0202, 0.0152], n: [0.0437, 0.0336, 0.0198], k: [.62, .60, .62], sat: 1.06, con: 1.12, auto: 0.5, bloom: 0.15 },
+  /* The Rootway: the light of a wood an hour before rain */ { h: [0.0161, 0.0294, 0.0271], u: [0.0253, 0.0437, 0.0391], n: [0.0253, 0.0239, 0.0166], k: [.54, .50, .54], sat: 1.06, con: 1.14, auto: 0.46, bloom: 0.16 },
+  /* The Lamp Orchard: dusk in a warm country */ { h: [0.0624, 0.0288, 0.0600], u: [0.0792, 0.0360, 0.0864], n: [0.0576, 0.0302, 0.0269], k: [.44, .46, .44], sat: 1.1, con: 1.12, auto: 0.48, bloom: 0.2, tint: [1.02, .99, 1.01] },
+  /* The Quilt: somebody else's Sunday morning */ { h: [0.0375, 0.0575, 0.0540], u: [0.0525, 0.0725, 0.0775], n: [0.0275, 0.0415, 0.0300], k: [.46, .44, .46], sat: 1.06, con: 1.08, auto: 0.54, bloom: 0.15 },
+  /* Lily Water: no moon, and moonlight all the same */ { h: [0.0158, 0.0394, 0.0566], u: [0.0216, 0.0528, 0.0792], n: [0.0096, 0.0288, 0.0360], k: [.40, .36, .36], sat: 1.08, con: 1.14, auto: 0.46, bloom: 0.2, tint: [1.0, 1.0, 1.02] },
+  /* The Bathhouse: inside a shell */ { h: [0.0666, 0.0414, 0.0396], u: [0.0756, 0.0522, 0.0540], n: [0.0648, 0.0360, 0.0306], k: [.70, .70, .70], sat: 1.04, con: 1.04, auto: 0.58, bloom: 0.18, tint: [1.02, 1.0, .99] },
+  /* The Gills: candle and lilac */ { h: [0.0480, 0.0360, 0.0528], u: [0.0696, 0.0480, 0.0552], n: [0.0312, 0.0264, 0.0408], k: [.38, .38, .38], sat: 1.04, con: 1.1, auto: 0.5, bloom: 0.17 },
+  /* The Choir: green glass, very old */ { h: [0.0175, 0.0375, 0.0250], u: [0.0350, 0.0725, 0.0475], n: [0.0175, 0.0275, 0.0190], k: [.42, .38, .42], sat: 1.06, con: 1.18, auto: 0.44, bloom: 0.17 },
+  /* The Herbarium: brown paper */ { h: [0.0361, 0.0258, 0.0144], u: [0.0228, 0.0163, 0.0106], n: [0.0437, 0.0315, 0.0175], k: [.62, .62, .66], sat: 1.0, con: 1.12, auto: 0.5, bloom: 0.13, tint: [1.02, 1.0, .96] },
+  /* The Vein: honey held up to a window */ { h: [0.0551, 0.0266, 0.0065], u: [0.0285, 0.0152, 0.0076], n: [0.0798, 0.0361, 0.0061], k: [.52, .54, .62], sat: 1.1, con: 1.18, auto: 0.46, bloom: 0.22, tint: [1.03, 1.0, .95] },
+  /* The Seed Vault: frost on a night in March */ { h: [0.0171, 0.0220, 0.0296], u: [0.0114, 0.0160, 0.0247], n: [0.0247, 0.0277, 0.0315], k: [.40, .38, .38], sat: 0.96, con: 1.18, auto: 0.44, bloom: 0.15 },
+  /* The Blind Meadow: what white does when nobody has ever looked at it */ { h: [0.0260, 0.0320, 0.0380], u: [0.0100, 0.0132, 0.0200], n: [0.0400, 0.0460, 0.0500], k: [.36, .34, .34], sat: 0.88, con: 1.16, auto: 0.46, bloom: 0.15 },
+  /* The Bottles: a glass of something held against the light */ { h: [0.0209, 0.0380, 0.0106], u: [0.0144, 0.0247, 0.0095], n: [0.0380, 0.0285, 0.0114], k: [.60, .56, .66], sat: 1.12, con: 1.2, auto: 0.44, bloom: 0.19, tint: [1.0, 1.01, .95] },
+  /* The Bramble: a bruise */ { h: [0.0166, 0.0090, 0.0118], u: [0.0176, 0.0106, 0.0176], n: [0.0160, 0.0096, 0.0080], k: [.80, .84, .84], sat: 0.96, con: 1.24, auto: 0.42, bloom: 0.14 },
+  /* The Loom: moonlight through a wedding dress */ { h: [0.0240, 0.0220, 0.0320], u: [0.0300, 0.0280, 0.0440], n: [0.0180, 0.0160, 0.0220], k: [.50, .50, .48], sat: 0.94, con: 1.18, auto: 0.44, bloom: 0.17 },
+  /* The Cuttings: a greenhouse where the blinds are down */ { h: [0.0258, 0.0361, 0.0198], u: [0.0361, 0.0494, 0.0285], n: [0.0190, 0.0220, 0.0125], k: [.60, .54, .62], sat: 1.0, con: 1.18, auto: 0.46, bloom: 0.15, tint: [1.0, 1.02, .96] },
+  /* The Sundew Flats: the inside of an eyelid */ { h: [0.0551, 0.0163, 0.0209], u: [0.0437, 0.0133, 0.0247], n: [0.0646, 0.0209, 0.0171], k: [.50, .54, .52], sat: 1.1, con: 1.18, auto: 0.44, bloom: 0.21, tint: [1.03, .98, .99] },
+  /* The Theatre: house lights down */ { h: [0.0289, 0.0088, 0.0095], u: [0.0119, 0.0051, 0.0095], n: [0.0323, 0.0119, 0.0085], k: [.48, .54, .54], sat: 1.06, con: 1.24, auto: 0.4, bloom: 0.2 },
+  /* The Compost: what a haystack is like in the middle */ { h: [0.0345, 0.0144, 0.0054], u: [0.0105, 0.0060, 0.0054], n: [0.0600, 0.0195, 0.0045], k: [.90, .96, 1.04], sat: 1.04, con: 1.24, auto: 0.42, bloom: 0.19, tint: [1.02, .99, .95] },
+  /* The Heart: gold, a long way in */ { h: [0.0440, 0.0330, 0.0154], u: [0.0286, 0.0286, 0.0220], n: [0.0638, 0.0418, 0.0154], k: [.34, .34, .38], sat: 1.08, con: 1.16, auto: 0.46, bloom: 0.21, tint: [1.01, 1.0, .98] },
+  /* a root, from inside */ { h: [0.0106, 0.0129, 0.0106], u: [0.0076, 0.0103, 0.0091], n: [0.0137, 0.0133, 0.0095], k: [.74, .72, .76], sat: 1.0, con: 1.18, auto: 0.44, bloom: 0.14 },
+];
+export const MOODS: Record<string, Mood[]> = { tarn: T, mars: M, lyravia: L };
 const v = () => new THREE.Vector3(1, 1, 1);
 /** goes from one region's light to the next at the speed eyes do */
 export class Moods {

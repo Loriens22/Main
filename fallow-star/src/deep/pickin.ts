@@ -1,0 +1,4 @@
+import * as THREE from 'three';
+import type { Realm } from './field';
+/** a random open place in a region: on the plain by its share of the map, underground by its halls */
+export const pickIn = (R: Realm, zone: number, r: () => number, lift: number) => { const N = R.nodes.filter(n => n.r > 0 && n.zone === zone); if (N.length) { const n = N[Math.floor(r() * N.length)], e = n.e || [n.r, n.r, n.r]; return new THREE.Vector3(n.p[0] + (r() - .5) * 1.5 * e[0], n.p[1] + (r() - .5) * .8 * e[1], n.p[2] + (r() - .5) * 1.5 * e[2]); } for (let i = 0; i < 300; i++) { const x = (r() - .5) * R.half * 1.8, z = (r() - .5) * R.half * 1.8, c = R.column(x, z); if (Math.hypot(x, z) > R.half * .84) continue; let b = 0; for (let k = 1; k < 14; k++) if (c.w[k] > c.w[b]) b = k; if (b !== zone || c.w[b] < .4) continue; return new THREE.Vector3(x, c.h + lift * (.5 + r()) + 2, z); } return null; };

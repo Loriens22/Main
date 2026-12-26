@@ -26,7 +26,7 @@ export class Rock {
   /** side of one cell at a level: .5, 1, 2, 4, 8 m; a cube has 32 of them along each side */
   static v = (l: number) => .5 * Math.pow(2, l);
   private material() {
-    const L = this.look, NL = L.layers.length, two = NL > 8, ar = groundArrays(L.layers.map(n => 'd_' + n)); const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .0 });
+    const L = this.look, NL = L.layers.length, two = NL > 8, ar = groundArrays(L.layers.map(n => n[0] === '=' ? n.slice(1) : 'd_' + n)); const m = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, envMapIntensity: .0 });
     return deepen(m, { key: 'rock' + NL + (L.glow || '').length, son: 1, open: 'vAo.y', vertPars: `attribute vec4 aA,aB,aO${two ? ',aC,aD' : ''};varying vec4 vA,vB${two ? ',vC,vD' : ''};varying vec2 vAo;varying vec3 vRN;`, vert: `vA=aA;vB=aB;${two ? 'vC=aC;vD=aD;' : ''}vAo=aO.xy;vRN=normal;`, uniforms: { gA: { value: ar.a }, gP: { value: ar.p }, gS: { value: L.scale.map(s => 1 / s) }, gT: { value: Array.from({ length: NL }, (_, i) => new THREE.Vector3(...(L.tint?.[i] || [1, 1, 1]))) } },
       fragPars: `precision highp sampler2DArray;varying vec4 vA,vB${two ? ',vC,vD' : ''};varying vec2 vAo;varying vec3 vRN;uniform sampler2DArray gA,gP;uniform float gS[${NL}];uniform vec3 gT[${NL}];vec3 gN;vec4 gR;
         vec2 hx(vec2 p){return fract(sin(vec2(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3))))*43758.5453);}`,
