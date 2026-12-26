@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { model, Probe, type Duo } from '../core/assets';
+import { model, Probe, type Duo, prime } from '../core/assets';
 import { Space } from '../core/physics';
 import { clamp, damp, smooth } from '../core/globals';
 import { audio } from '../core/audio';
@@ -19,7 +19,7 @@ export class Yard {
   onDeck(p: THREE.Vector3) { return p.z < -79.95; }
   private room_(k: string) { return this.rooms[k] ||= { k, o: [], box: new THREE.Box3(), duo: { id: duoN++, a: { value: new THREE.Color(1, .97, .92) }, b: { value: new THREE.Color(.85, .9, 1) } } }; }
   async load(on?: (s: string) => void) {
-    if (this.loaded) return this; this.loaded = true; const key = (n: string) => n.match(/^[RF]_(y.+)/)?.[1] || null, SETB = /^EMIT_(9fd4ff|86ecff|2f9a62|eafff2)/; on?.('High Yard'); this.probe.out.value = 0;
+    if (this.loaded) return this; on?.('the corridors'); await prime('yardi'); on?.('the cradle'); await prime('yardo'); this.loaded = true; const key = (n: string) => n.match(/^[RF]_(y.+)/)?.[1] || null, SETB = /^EMIT_(9fd4ff|86ecff|2f9a62|eafff2)/; this.probe.out.value = 0;
     const out = await model('yardo', {}); this.root.add(out.root); this.root.updateMatrixWorld(true); this.space.addStatic(out.cols, 'out'); Object.assign(this.N, out.nodes);
     const m = await model('yardi', { casts: /^R_/, indoor: () => true, probe: n => /^A_/.test(n) ? this.probe : null, duo: n => { const k = key(n); return k ? this.room_(k).duo : null; }, setb: s => SETB.test(s) }); this.root.add(m.root); this.root.updateMatrixWorld(true); this.space.addStatic(m.cols, 'in'); Object.assign(this.N, m.nodes);
     for (const [n, o] of Object.entries({ ...out.nodes, ...m.nodes })) { if (/^P_/.test(n)) { this.A[n.slice(2)] = o.getWorldPosition(V()); continue; } const k = key(n); if (k) { const r = this.room_(k); r.o.push(o); if (n[0] === 'R') r.box.union(new THREE.Box3().setFromObject(o)); } }
@@ -30,7 +30,7 @@ export class Yard {
     const seen = new Set<THREE.Material>(); this.root.traverse(o => { const q = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if (q?.userData?.duo && !seen.has(q)) { seen.add(q); this.lamps.push({ m: q, d: q.userData.duo, b: q.userData.setb }); } });
     this.lock = new Airlock(this.D.yout, this.D.yin, 3.6, 1); return this;
   }
-  roomOf(p: THREE.Vector3) { for (const [k, r] of Object.entries(this.rooms)) if (r.box.containsPoint(p)) return k; return ''; }
+  roomOf(p: THREE.Vector3) { for (const [k, r] of Object.entries(this.rooms)) { const a = r.box.min, b = r.box.max; if (p.x > a.x && p.x < b.x && p.z > a.z && p.z < b.z && p.y > a.y - .3 && p.y < b.y + .3) return k; } return ''; }
   inside(p: THREE.Vector3) { return p.z > -79.9 && !!this.roomOf(p); }
   /** out: seen from outside or from the shuttle: whatever has windows is lit and furnished */
   setVisible(p: THREE.Vector3 | null, near = 0) {

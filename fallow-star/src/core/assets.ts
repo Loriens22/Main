@@ -203,8 +203,10 @@ export function setScreen(name: string, t: THREE.Texture) { screens.set(name, t)
 const models = new Map<string, Promise<THREE.Group>>();
 export interface Model { root: THREE.Group; nodes: Record<string, THREE.Object3D>; cols: THREE.Mesh[]; groups: Record<string, { value: number }>; /** collision shape of each moving part, by the part's name */ shapes: Record<string, THREE.Mesh>; /** where the collision meshes hang, if not under `root` */ home?: THREE.Object3D; }
 /** loads GLB, binds materials by name, splits collision meshes out */
+/** fetches a model without building one of it yet, so that what is built from several is built all at once or not at all */
+export function prime(name: string) { if (!models.has(name)) models.set(name, track(again(() => glb(name)).then(g => g.scene as unknown as THREE.Group).catch(e => { models.delete(name); throw e; }))); return models.get(name)!; }
 export async function model(name: string, o: { groupOf?: (n: string) => string | null; wind?: (n: string) => number; shadow?: boolean; remap?: (n: string) => string; probe?: (n: string) => Probe | null | undefined; wire?: (n: string, mat: string) => number | undefined; /** parts that outdoor lamps must not reach */ /** rooms that keep the sun out themselves */ casts?: RegExp; indoor?: (n: string) => boolean; /** the two sets of lamps of a room, and which lamp materials are guide lights */ duo?: (n: string) => Duo | null; setb?: (mat: string) => boolean } = {}): Promise<Model> {
-  if (!models.has(name)) models.set(name, track(again(() => glb(name)).then(g => g.scene as unknown as THREE.Group).catch(e => { models.delete(name); throw e; })));
+  if (!models.has(name)) prime(name);
   const root = (await models.get(name)!).clone(true); const nodes: Record<string, THREE.Object3D> = {}, cols: THREE.Mesh[] = [], groups: Record<string, { value: number }> = {}, shapes: Record<string, THREE.Mesh> = {};
   root.updateMatrixWorld(true);
   root.traverse(n => {
