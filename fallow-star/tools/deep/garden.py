@@ -5,6 +5,9 @@ import kit
 class Garden(Beast):
     def __init__(s,name): super().__init__(name); s.kinds=[]; s.kid=[]; s.cur=None; s.off={}
     def kind(s,k): s.cur=k; s.kinds.append(k); i=len(s.kinds)-1; s.off[k]=np.array([(i%5)*9.,(i//5)*9.,0.]); s.at=len(s.parts); return s
+    def sheet(s,part,P,th,w=None,dens=1.,st=None): # one skin, seen from both sides: a leaf thinned as two would cut through itself
+        P=np.asarray(P,float); a,b_=P.shape[:2]; n=unit(np.cross(np.gradient(P,axis=1),np.gradient(P,axis=0))); q=np.arange(a*b_).reshape(a,b_); t=np.concatenate([np.stack([q[:-1,:-1],q[:-1,1:],q[1:,1:]],-1).reshape(-1,3),np.stack([q[:-1,:-1],q[1:,1:],q[1:,:-1]],-1).reshape(-1,3)]); A=P.reshape(-1,3); u,v_=np.meshgrid(np.linspace(0,1,b_),np.linspace(0,1,a)); sv=np.stack([u,v_],-1).reshape(-1,2) if st is None else np.asarray(st).reshape(-1,2); ok=np.linalg.norm(np.cross(A[t[:,1]]-A[t[:,0]],A[t[:,2]]-A[t[:,0]]),axis=1)>1e-12
+        return s.add(part,A,t[ok],n.reshape(-1,3),sv,w,dens)
     def close(s):
         for p in s.parts[s.at:]: p['kind']=s.cur
     def seat(s):
@@ -44,7 +47,10 @@ class Shade:
             if v is not None: a[m]=np.broadcast_to(np.asarray(v,F),q.h.shape)[m]
     def out(q): return q.c,q.h,q.ro,q.em,q.tr
 def _rig(ao): # shade only: no bones
-    o=b.o; me=o.data; mt=bpy.data.materials.new('SKIN_'+b.name); mt.use_nodes=True; me.materials.append(mt); kit._ORI[0]=True; kit.bake_ao([o],20,ao); ca=me.color_attributes.get('Col'); c=np.ones(len(me.loops)*4,F); ca.data.foreach_get('color',c); c=c.reshape(-1,4); c[:,1]=np.clip(b.st[b.f.ravel(),0],0,1); c[:,2]=np.clip(b.st[b.f.ravel(),1],0,1); c[:,3]=1; ca.data.foreach_set('color',c.astype(F).ravel()); me.color_attributes.active_color=ca
+    o=b.o; me=o.data; mt=bpy.data.materials.new('SKIN_'+b.name); mt.use_nodes=True; me.materials.append(mt); kit._ORI[0]=True; o2=o.copy(); o2.data=o.data.copy(); o2.data.flip_normals(); bpy.context.scene.collection.objects.link(o2); L_=[]
+    for q,hid in((o2,o),(o,o2)): # one skin has two sides: each is measured, the lighter counts
+        hid.hide_render=True; q.hide_render=False; kit.bake_ao([q],20,ao); m_=q.data; ca=m_.color_attributes.get('Col'); c=np.ones(len(m_.loops)*4,F); ca.data.foreach_get('color',c); vi=np.empty(len(m_.loops),int); m_.loops.foreach_get('vertex_index',vi); L_.append(np.bincount(vi,c[::4],len(m_.vertices))/np.maximum(np.bincount(vi,minlength=len(m_.vertices)),1))
+    bpy.data.objects.remove(o2); o.hide_render=False; ca=me.color_attributes.get('Col'); c=c.reshape(-1,4); c[:,0]=np.maximum(L_[0],L_[1])[vi]; c[:,1]=np.clip(b.st[b.f.ravel(),0],0,1); c[:,2]=np.clip(b.st[b.f.ravel(),1],0,1); c[:,3]=1; ca.data.foreach_set('color',c.astype(F).ravel()); me.color_attributes.active_color=ca
 def done(paint,sky=(.14,.20,.20)):
     look='look' in sys.argv; b.seat(); b.rig=_rig; b.finish(paint,size=1024 if look else 2048,ao=.35)
     if 'nolook' not in sys.argv:
