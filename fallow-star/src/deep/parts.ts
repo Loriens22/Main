@@ -5,11 +5,13 @@ import { deepen as deepen0, W, type DeepOpt } from './medium';
 const base = import.meta.env.BASE_URL, cache = new Map<string, Promise<THREE.Group>>(), mats = new Map<string, THREE.Material>();
 export const deepScreens = new Map<string, THREE.Texture>();
 import { ember, heaped } from './hearth';
+import { liveMat } from './live';
 const AO = { vertPars: 'attribute vec4 aBake;varying float vBk;', vert: 'vBk=aBake.r;', fragPars: 'varying float vBk;' }, black = new THREE.DataTexture(new Uint8Array([2, 6, 6, 255]), 1, 1); black.needsUpdate = true;
 /** the same names as in the rest of the game ("hull#dcd8cb", "EMIT_fff0d6_6", "GLASS_clear"), lit by the water */
 export function deepMat(name: string, ao = true, /** something that also moves the points: its code, its numbers, and a name to tell its materials from others */ x?: { id: string; key: string; vertPars: string; vert: string; uniforms: Record<string, any>; glow?: string; fragPars?: string }): THREE.Material {
   const k = name + (ao ? '|ao' : '') + (x ? '|' + x.id : ''); let m = mats.get(k) as THREE.MeshStandardMaterial; if (m) return m; const p = name.split('_'), c = (h: string) => new THREE.Color('#' + h.slice(0, 6)), a = ao ? AO : {}, f = ao ? 'dAO=vBk;' : ''; const deepen = <T extends THREE.MeshStandardMaterial>(M: T, o: DeepOpt = {}): T => deepen0(M, x ? { ...o, key: (o.key || '') + x.key, vertPars: (o.vertPars || '') + x.vertPars, vert: (o.vert || '') + x.vert, glow: (o.glow || '') + (x.glow || ''), fragPars: (o.fragPars || '') + (x.fragPars || ''), uniforms: { ...o.uniforms, ...x.uniforms } } : o);
-  if (name.startsWith('EMIT')) m = deepen(new THREE.MeshStandardMaterial({ color: 0, emissive: c(p[1]), emissiveIntensity: +(p[2] || 4), roughness: 1 }), { key: 'em' });
+  if (name.startsWith('LIVE')) m = liveMat(name.replace(/\.\d{3}$/, ''));
+  else if (name.startsWith('EMIT')) m = deepen(new THREE.MeshStandardMaterial({ color: 0, emissive: c(p[1]), emissiveIntensity: +(p[2] || 4), roughness: 1 }), { key: 'em' });
   else if (name.startsWith('GLASS')) { m = new THREE.MeshStandardMaterial({ color: 0x0a1210, roughness: .04, metalness: 0, transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, premultipliedAlpha: true }); deepen(m, { key: 'gl', glow: `{vec3 gv=normalize(vViewPosition);float fr=pow(1.-abs(dot(gv,normalize(vNormal))),4.);diffuseColor.a=clamp(.03+.45*fr,0.,1.);vec3 r=reflect(rd,normalize(inverseTransformDirection(normal,viewMatrix)));outgoingLight+=murk(vDP,r,60.,uOpen)*(.05+fr*.8);}` }); }
   else if (name.startsWith('ICEV')) { m = new THREE.MeshStandardMaterial({ color: c(p[1]), roughness: .3, metalness: 0, transparent: true, opacity: .20, side: THREE.DoubleSide, depthWrite: false }); deepen(m, { key: 'icv' }); }
   /* old ice: clear to look into, white where it is cut across or frosted */
