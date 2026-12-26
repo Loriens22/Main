@@ -7,6 +7,8 @@ import './minds_mars';
 import './gaits_mars';
 import './voice_mars';
 import './voice_lyra';
+import './gaits_lyra';
+import './minds_lyra';
 import { MARS_HERDS } from './herds_mars';
 import { household } from './household';
 import { MARS, MARS_OWN } from './species/mars';

@@ -11,6 +11,7 @@ import { ripple } from './pond';
 import { R_, RINGS, SEED, SPIRAL, VEINLEN, inR, veinAt } from './realm_lyra';
 import { OV, OVER, W } from './medium';
 import { voice } from './voice';
+import { MUM } from './herds_lyra';
 import { KIT_A, WS, lamp, mat } from './rooms_lyra_a';
 /** The strange rooms of the Understorey, the bad ones, and the Heart */
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, PI = Math.PI, _m = new M4(), _n = new M4(), _p = V(), _s = V(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -161,7 +162,7 @@ const theatre: Field = field('theatre', K3, R_.thea, C => {
 export const HANDS: { o: THREE.Object3D; p: THREE.Vector3; y: number; a: number; g: number }[] = [];
 const compost: Field = field('compost', K3, R_.comp, C => {
   const rm = R_.comp, Q = room(C, rm), { L, tick, d } = C, S: Stand[] = [], r = rnd(123); HANDS.length = 0; const VT: THREE.Vector3[] = [];
-  for (const [u, w] of Q.strew(16, 26, 5)) { const g = Q.G(u, w), s = .65 + r() * .7, o = L.put('hand', g, { yaw: r() * 6, s, far: 220 }); HANDS.push({ o: part(o, 'A_hand'), p: g, y: 0, a: 0, g: 0 }); } for (const [u, w] of Q.strew(26, 13, 4)) S.push({ k: 'heap', m: mat(Q.G(u, w), r() * 6, .7 + r() * .7) }); for (const [u, w] of Q.strew(13, 20, 3.4)) { const g = Q.G(u, w), s = .8 + r() * .8; S.push({ k: 'vent', m: mat(g, r() * 6, s) }); VT.push(g.clone().add(V(0, 5.2 * s, 0))); L.glow(g.clone().add(V(0, 5.6 * s, 0)), 0xff6a20, 16, 40, 1.2); }
+  /* room for somebody to sit */ const lap = (u: number, w: number) => Math.hypot(u - MUM.u, w - MUM.w) < 24; for (const [u, w] of Q.strew(16, 26, 5)) { if (lap(u, w)) continue; const g = Q.G(u, w), s = .65 + r() * .7, o = L.put('hand', g, { yaw: r() * 6, s, far: 220 }); HANDS.push({ o: part(o, 'A_hand'), p: g, y: 0, a: 0, g: 0 }); } for (const [u, w] of Q.strew(26, 13, 4)) if (!lap(u, w)) S.push({ k: 'heap', m: mat(Q.G(u, w), r() * 6, .7 + r() * .7) }); for (const [u, w] of Q.strew(13, 20, 3.4)) { if (lap(u, w)) continue; const g = Q.G(u, w), s = .8 + r() * .8; S.push({ k: 'vent', m: mat(g, r() * 6, s) }); VT.push(g.clone().add(V(0, 5.2 * s, 0))); L.glow(g.clone().add(V(0, 5.6 * s, 0)), 0xff6a20, 16, 40, 1.2); }
   stands(C, S, { R: 60, k: .14 }); let sm = 0; tick.push((dt, t, near) => { if (near > 90) return; const c = d.craft.p; for (const h of HANDS) { const D = h.p.distanceTo(c), y = Math.atan2(-(c.x - h.p.x), -(c.z - h.p.z)) - h.o.parent!.rotation.y; const k = smooth(38, 12, D); h.a = damp(h.a, k, .9, dt); h.o.rotation.y += ang(y, h.o.rotation.y) * Math.min(1, dt * .7 * k); h.o.rotation.x = -.06 * Math.sin(t * .5 + h.p.x) - .32 * h.a; if (d.s.wild && D < 5.2 && h.a > .7) { h.g += dt; d.craft.v.multiplyScalar(Math.exp(-dt * 1.8)); if (h.g > 1.1) { h.g = -2; d.harm(6, 'hand', null); d.kick(.8); voice.play('squelch', 1.2, h.p, 80); } } else h.g = Math.min(0, h.g + dt); } sm -= dt; if (sm < 0 && VT.length) { sm = .22; const v = VT[Math.floor(Math.random() * VT.length)]; if (v.distanceTo(c) < 120) d.fx.puff({ n: 1, at: v, r: .8, v: V(0, 2.4, 0), s: .5, life: 6, size: 1.8, grow: 2.6, k: 1, a: .16, rise: 1.2 }); } });
   motes(C, heart(rm), 300, [.1, .5, 0], 0xff9040, .035, 36); WS(L, Q.P(-60, 40, 0), 0xff8040, .28, 34, 2.2); WS(L, Q.P(60, 40, 10), 0xffa050, .28, 34, 2.2);
 });
