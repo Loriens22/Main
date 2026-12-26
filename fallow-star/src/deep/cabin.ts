@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { clamp } from '../core/globals';
-import { deepScreen } from './parts';
 import type { Dive } from './dive';
 /** The three instruments in front of the pilot, alive: what the echo found, how far down one is, and what is left of the hull. Every place has its own ink */
 interface Ink { bg: string; ink: string; dim: string; good: string; hot: string; font: string; }
@@ -14,10 +13,10 @@ const W = 480, WIND = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 interface Panel { c: HTMLCanvasElement; g: CanvasRenderingContext2D; t: THREE.CanvasTexture; h: number; base: HTMLCanvasElement; }
 export class Cabin {
   private P: Record<string, Panel> = {}; private K: Ink; private n = 0; private off = document.createElement('canvas'); private y0 = 0; private vy = 0; private was = -1;
-  constructor(private d: Dive) {
+  constructor(private d: Dive, put: (name: string, t: THREE.Texture) => void) {
     this.K = INK[d.w.id] || INK.tarn; this.off.width = this.off.height = 340; const R = d.w.id === 'tarn' || d.w.id === 'jupiter' ? { sonar: .735, dive: .833, body: .833 } : { sonar: .567, dive: .625, body: .625 };
     for (const k in R) { const h = Math.round(W * (R as any)[k]), c = document.createElement('canvas'), base = document.createElement('canvas'); c.width = base.width = W; c.height = base.height = h; const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; this.P[k] = { c, g: c.getContext('2d')!, t, h, base }; this.ground(this.P[k], k); }
-    for (const k in this.P) { this.draw(k); deepScreen('SCR_c_' + k, this.P[k].t); }
+    for (const k in this.P) { this.draw(k); put('SCR_c_' + k, this.P[k].t); }
   }
   /** what never changes: the glass itself, and what is printed on it */
   private ground(P: Panel, k: string) {

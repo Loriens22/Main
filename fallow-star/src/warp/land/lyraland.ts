@@ -14,12 +14,14 @@ import { KINDS, SITES, wild } from './kinds';
 import { voice } from '../../deep/voice';
 import { Haze, Shafts } from './weather';
 import { Monolith } from './kinds';
-import { land, cover, region, pool, FLATS, POSTS } from './lyramap';
+import { land, cover, region, pool, FLATS, POSTS, WELL } from './lyramap';
 
 /** Everything that lives on the face of Lyravia, put together when the world is entered */
 const W4 = new Float32Array(4), frac = (x: number) => x - Math.floor(x);
 /** keeps clear of the landing places: distance to the nearest, less its size */
-const clear = (x: number, z: number) => { let d = 1e9; for (const f of FLATS) d = Math.min(d, Math.hypot(x - f.x, z - f.z) - f.r); for (const f of POSTS) d = Math.min(d, Math.hypot(x - f.x, z - f.z) - f.r - (f.set === 'camp' ? 1 : 0)); return d; };
+/** the path from the landing place in Lantern Hollow to the lift */ const PA = [-1010, 190, WELL.x, WELL.z] as const;
+const path = (x: number, z: number) => { if (x > -1000 || x < -1090 || z < 170 || z > 236) return 1e9; const u = PA[2] - PA[0], v = PA[3] - PA[1], t = clamp(((x - PA[0]) * u + (z - PA[1]) * v) / (u * u + v * v)); return Math.hypot(x - PA[0] - u * t, z - PA[1] - v * t + 1.1 * Math.sin(t * 9)) - 2.2; };
+const clear = (x: number, z: number) => { let d = path(x, z); for (const f of FLATS) d = Math.min(d, Math.hypot(x - f.x, z - f.z) - f.r); for (const f of POSTS) d = Math.min(d, Math.hypot(x - f.x, z - f.z) - f.r - (f.set === 'camp' ? 1 : 0)); return d; };
 const D0 = new THREE.Vector3(0, 0, -1);
 /** where herds live the ground is grazed short and trodden: 0 in the middle of a glade, 1 where nobody goes. Its edge is ragged, and paths of a sort lead into it */
 function glades(L: typeof SITES) {
@@ -65,7 +67,7 @@ export async function lyraLand(s: Surface): Promise<LandLike> {
   const thin = clamp(profile().veg * 1.05 + .15, .45, 1);
   const meadow = new Field({
     name: 'meadow', kinds: GK, bed: 14, step: .82, range: 66, height, caps: 3200, budget: 1.8, grow: trod(glade, .30, .42, (x, z, a, b) => {
-      if (frac(b * 61) > thin) return null; const c = clear(x, z); if (c < -4 && a > .10) return null; const [, q] = pool(x, z); if (q < 1.01) return null; const h = land(x, z), e = .6, ny = 1 / Math.hypot(1, (land(x + e, z) - h) / e, (land(x, z + e) - h) / e); cover(x, z, h, ny, W4); const te = W4[0], ro = W4[1], si = W4[2], pk = 1 - te - ro - si; if (ro > .5 && region(x, z).isles < .3) return a < .03 ? { k: 7, s: .8 + b * .5, lean: .6 } : null; const g = n2(x / 9.5 + 2, z / 9.5) + .45 * n2(x / 3.1, z / 3.1 + 7), R = region(x, z), s = .72 + frac(b * 13) * .62; const K = (k: number, sc = s, lean = .7): Seed => ({ k, s: sc, lean, sink: .01 });
+      if (frac(b * 61) > thin) return null; const c = clear(x, z); if (c < -4 && a > .10) return null; if (Math.hypot(x - WELL.x, z - WELL.z) < 15.4) return null; if (c < 0 && a > .12 && path(x, z) < 0) return null; const [, q] = pool(x, z); if (q < 1.01) return null; const h = land(x, z), e = .6, ny = 1 / Math.hypot(1, (land(x + e, z) - h) / e, (land(x, z + e) - h) / e); cover(x, z, h, ny, W4); const te = W4[0], ro = W4[1], si = W4[2], pk = 1 - te - ro - si; if (ro > .5 && region(x, z).isles < .3) return a < .03 ? { k: 7, s: .8 + b * .5, lean: .6 } : null; const g = n2(x / 9.5 + 2, z / 9.5) + .45 * n2(x / 3.1, z / 3.1 + 7), R = region(x, z), s = .72 + frac(b * 13) * .62; const K = (k: number, sc = s, lean = .7): Seed => ({ k, s: sc, lean, sink: .01 });
       if (si > .5) { if (q < 1.25 && a < .10) return K(b < .5 ? 7 : 4, s * .8); return a < .03 ? K(8, s * .9) : null; }
       if (te > .5) { const F_ = R.deep > .3 ? .34 : .20; if (a < F_ + .22 * g) return K(5); if (a < F_ + .06 + .22 * g) return K(4, s * (R.deep > .3 ? 1.1 : .8)); if (R.hills > .4 && n2(x / 52 + 9, z / 52) > .18 && a > .45) return K(6, s * 1.1); if (a > .975) return K(3, s * .6); if (a > .955) return K(6); if (a > .945 && R.wood > .3) return K(9, s * .8); return null; }
       if (R.isles > .3) { if (a < .30 + .35 * g + .3 * smooth(.97, .86, ny)) return K(3, s * 1.35); if (a < .40 + .3 * g) return K(b < .6 ? 0 : 2, s * .85); if (a > .985) return K(7); return null; }

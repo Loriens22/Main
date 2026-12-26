@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { groundArrays } from '../core/terrain';
 import { deepen, W } from './medium';
 /** What has grown in one piece and is still at it: petals, stems, caps, seeds, silk. Painted with the grounds of the Understorey, seen through where it is thin, swaying where it is free, and lit from within when the beat goes by */
-export const LYRA_LAYERS = ['loam', 'bark', 'moss', '=ly_teal', '=ly_pink', '=ly_rock', 'gill', 'resin', 'felt', 'litter', 'leaf', 'wood', 'fluff', 'mould', 'petal', 'tallow'];
+import { LYRA_LAYERS } from './lyralayers';
+export { LYRA_LAYERS };
 /** where whoever comes is: some of it reaches */ export const COMER = { value: new THREE.Vector3(0, 1e5, 0) };
 const PARS = `precision highp sampler2DArray;varying vec3 vLB;varying vec2 vLU;uniform sampler2DArray gA,gP;uniform vec3 uL0,uL1,uLT,uLK;vec4 lP;float lB=0.;`;
 /** LIVE_layer_colour_tip_through_glow_options. Options, in any order: s2 sways two metres where it is freest, r14 reaches for what comes within 14 m, b1 how much the beat shows, w wet, f3 flutters */

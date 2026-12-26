@@ -6,11 +6,12 @@ import { model, material, part, type Model } from '../core/assets';
 import { audio } from '../core/audio';
 import { SEAT, coatOf, seat } from './coats';
 import { brace } from './rigging';
+import { Rest } from './resting';
 import { G, clamp, damp, lerp, smooth } from '../core/globals';
 /** The way down and the way up again: a machine that stands on the surface, the vehicle that hangs or stands in it, and the ride itself. */
-type Gen = Generator<void, void, number>; const V3 = THREE.Vector3, V = (x = 0, y = 0, z = 0) => new V3(x, y, z), UP = V(0, 1, 0), _a = V(), _b = V(), _c = V() , _e = new THREE.Euler();
+export type Gen = Generator<void, void, number>; const V3 = THREE.Vector3; export const V = (x = 0, y = 0, z = 0) => new V3(x, y, z), UP = V(0, 1, 0), _a = V(), _b = V(), _c = V() , _e = new THREE.Euler();
 /** one step of a camera move: where the eye is and what it looks at. `on`: measured on the vehicle, which sways */
-interface Key { p: THREE.Vector3; t: THREE.Vector3; s: number; on?: boolean; /** head room lost to one side */ roll?: number; }
+export interface Key { p: THREE.Vector3; t: THREE.Vector3; s: number; on?: boolean; /** head room lost to one side */ roll?: number; }
 /** water thrown into the air, or dust, or snow: drops that fly, fall and are gone */
 export class Spray {
   pts: THREE.Points; private n = 700; private P = new Float32Array(this.n * 3); private A = new Float32Array(this.n * 2); private v = new Float32Array(this.n * 3); private life = new Float32Array(this.n); private i = 0; private live = 0; ground = -1e9;
@@ -19,15 +20,16 @@ export class Spray {
   update(dt: number, g: number, h: number) { if (this.live <= 0) return; this.live -= dt; (this.pts.material as THREE.ShaderMaterial).uniforms.h.value = h; for (let i = 0; i < this.n; i++) { if (this.life[i] <= 0) { this.A[i * 2 + 1] = 0; continue; } this.life[i] -= dt; const j = i * 3; this.v[j + 1] -= g * dt; const d = 1 - Math.min(.9, dt * .5); this.v[j] *= d; this.v[j + 2] *= d; this.P[j] += this.v[j] * dt; this.P[j + 1] += this.v[j + 1] * dt; this.P[j + 2] += this.v[j + 2] * dt; if (this.P[j + 1] < this.ground) this.life[i] = 0; this.A[i * 2 + 1] = this.life[i]; } const a = this.pts.geometry.attributes; a.position.needsUpdate = a.a.needsUpdate = true; if (this.live <= 0) this.pts.visible = false; }
 }
 export abstract class Entry {
-  root = new THREE.Group(); rig!: Model; boat!: Model; body = new THREE.Group(); ok = false; riding = false; skip = false; dive: Dive | null = null; protected prep: Promise<void> | null = null; protected failed = ''; protected spray = new Spray(); protected t = 0; protected eyeYaw = 0; protected eyePitch = 0; private outside = false; protected hatch = 0; protected hatchTo = 0; protected note = ''; private fig = 0;
+  root = new THREE.Group(); rig!: Model; boat!: Model; body = new THREE.Group(); ok = false; riding = false; skip = false; dive: Dive | null = null; protected prep: Promise<void> | null = null; protected failed = ''; protected spray = new Spray(); protected t = 0; protected eyeYaw = 0; protected eyePitch = 0; private outside = false; protected hatch = 0; protected hatchTo = 0; protected note = ''; private fig = 0; /** the instruments, as long as nothing happens */ protected glass: Rest | null = null;
   /** where one stands to get in; the pilot's eye and the hatch in the vehicle */ stand = V(); eye = V(0, .30, -.52); top = V(0, 1.74, 1.07); abstract craft: string; abstract id: string; abstract name: string;
   constructor(public g: Game, public s: Surface) { }
   abstract load(): Promise<void>; abstract move(dt: number): void; protected abstract down(): Gen; protected abstract up(): Gen; protected abstract wakes(): Gen;
   /** why one cannot go just now, or nothing */ hold(): string { return ''; }
   protected async bring(rig: string, at: THREE.Vector3, yaw = 0) {
     const [r, b] = await Promise.all([model(rig), model(this.craft)]); if (this.g.surf !== this.s) return false; this.rig = r; this.boat = b; this.root.position.copy(at); this.root.rotation.y = yaw; this.root.add(r.root, this.body, this.spray.pts); this.body.add(b.root); this.s.root.add(this.root); this.root.updateMatrixWorld(true); this.s.space.addStatic(r.cols);
-    const n = b.nodes; const tie = (a: string, p: string) => { if (n[a] && n[p]) n[p].attach(n[a]); }; tie('A_claw_a', 'A_arm2'); tie('A_claw_b', 'A_arm2'); tie('P_claw', 'A_arm2'); tie('A_arm2', 'A_arm1'); for (const k in n) if (/^T_/.test(k)) tie(k, 'A_turret'); this.dress(); return true;
+    const n = b.nodes; const tie = (a: string, p: string) => { if (n[a] && n[p]) n[p].attach(n[a]); }; tie('A_claw_a', 'A_arm2'); tie('A_claw_b', 'A_arm2'); tie('P_claw', 'A_arm2'); tie('A_arm2', 'A_arm1'); for (const k in n) if (/^T_/.test(k)) tie(k, 'A_turret'); this.dress(); this.glass = new Rest(this.id, b.root, this.g.deep[this.id]?.frame || 1); return true;
   }
+  /** builds what stands there, for a place that waits until somebody comes close */ async come() { }
   pt(n: string) { const o = this.rig.nodes[n]; return o ? o.position.clone() : V(); }
   /** the vehicle looks the way it has been built up below */
   dress() { const k = this.g.deep[this.id], n = this.boat.nodes; for (const q in n) { if (/^T_/.test(q)) n[q].visible = q === 'T_' + (k?.sel || ''); const f = q.match(/^U_frame(\d)/); if (f) n[q].visible = +f[1] === (k?.frame || 1); }
@@ -35,22 +37,22 @@ export abstract class Entry {
     const T = SEAT[this.id], fig = w.fig || 0; if (fig === this.fig) return; this.fig = fig; if (!fig) { seat(this.id, this.boat.root, null); return; } model(T.kit).then(q => { if (this.fig !== fig) return; const o = q.nodes['K_fig' + (fig + T.n)]; if (o) { o.removeFromParent(); o.position.set(0, 0, 0); seat(this.id, this.boat.root, o); } }).catch(() => { this.fig = 0; }); }
   protected world(p: THREE.Vector3, o = V()) { return o.copy(p).applyMatrix4(this.root.matrix); }
   protected onBoat(p: THREE.Vector3, o = V()) { this.body.updateMatrix(); return o.copy(p).applyMatrix4(this.body.matrix); }
-  update(dt: number) { if (!this.ok) return; this.t += dt; this.root.updateMatrix(); this.hatch = damp(this.hatch, this.hatchTo, 3.4, dt); this.move(dt); this.spray.update(dt, this.s.g, this.g.e.h); }
+  update(dt: number) { if (!this.ok) return; this.t += dt; this.root.updateMatrix(); this.hatch = damp(this.hatch, this.hatchTo, 3.4, dt); this.move(dt); if (this.riding) this.glass?.tick(dt, this.body, (this as any).drop ?? 0, 1); this.spray.update(dt, this.s.g, this.g.e.h); }
   /* ------------------------------------------------------------- the dive itself */
   /** starts building the place below while there is still something to look at */
   fetch() {
     if (this.dive) { if (this.dive.ready) return; } if (this.prep) return; this.failed = ''; const g = this.g; g.deep[this.id] ||= null as any;
     this.prep = (async () => { const m = await part(() => import('./dive')); if (g.surf !== this.s) return; const d = new m.Dive(this.host(), this.id, g.deep[this.id] || m.freshSave()); g.deep[this.id] = d.s; this.dive = d; await d.load(s => this.note = s); })().catch(x => { console.error(x); this.failed = String(x?.message || x); try { this.dive?.dispose(); } catch { /* half built */ } this.dive = null; }).finally(() => { this.prep = null; });
   }
-  private host(): Host { const g = this.g, me = this; return { e: g.e, input: g.input, root: g.ui.root, toast: (s, k) => g.ui.toast(s, k), sub: (w, s) => g.ui.sub(w, s), black: k => g.ui.black(k), lock: () => { if (!g.input.touch) g.input.lock(); }, unlock: () => g.input.unlock(), busy: () => !!g.ui.panel || g.paused, pause: () => g.ui.open('pause'), surface: () => { const w = me.hold(); if (w) { g.ui.toast(w, 'bad'); audio.play('deny'); return; } g.under('up'); }, wake: (t, x) => { me.lost = [t, x]; g.under('lost'); }, save: () => g.autosave(), bore: this.id === 'tarn' ? this.s.bore : undefined, voiceLine: s => audio.say(s, this.id === 'tarn' ? 2 : this.id === 'mars' ? 6 : this.id === 'jupiter' ? 4 : 1, true) }; }
+  private host(): Host { const g = this.g, me = this; return { e: g.e, input: g.input, root: g.ui.root, toast: (s, k) => g.ui.toast(s, k), sub: (w, s) => g.ui.sub(w, s), black: k => g.ui.black(k), lock: () => { if (!g.input.touch) g.input.lock(); }, unlock: () => g.input.unlock(), busy: () => !!g.ui.panel || g.paused, pause: () => g.ui.open('pause'), surface: () => { const w = me.hold(); if (w) { g.ui.toast(w, 'bad'); audio.play('deny'); return; } g.under('up'); }, wake: (t, x) => { me.lost = [t, x]; g.under('lost'); }, save: () => g.autosave(), bore: this.id === 'tarn' ? this.s.bore : undefined, voiceLine: s => audio.say(s, this.id === 'tarn' ? 2 : this.id === 'mars' ? 6 : this.id === 'jupiter' ? 4 : this.id === 'lyravia' ? 2 : 1, true) }; }
   lost: [string, string] | null = null;
   /* ------------------------------------------------------------- the three rides */
-  *board(): Gen { const g = this.g, w = this.hold(); if (w || this.riding) { if (w) { g.ui.toast(w, 'bad'); audio.play('deny'); } return; } this.start(); this.fetch(); try { yield* this.down(); if (!this.dive?.ready) { yield* this.ready(); } if (this.failed || !this.dive) { g.ui.toast('The place below could not be built: ' + (this.failed || 'unknown') + '. ' + (this.id === 'jupiter' ? 'Nan winds you in again.' : 'The hoist brings you back.'), 'bad'); yield* this.up(); return; } } finally { this.stop(); } g.dive0(this); }
+  *board(): Gen { const g = this.g, w = this.hold(); if (w || this.riding) { if (w) { g.ui.toast(w, 'bad'); audio.play('deny'); } return; } this.start(); this.fetch(); try { yield* this.down(); if (!this.dive?.ready) { yield* this.ready(); } if (this.failed || !this.dive) { g.ui.toast('The place below could not be built: ' + (this.failed || 'unknown') + '. ' + (this.id === 'jupiter' ? 'Nan winds you in again.' : this.id === 'lyravia' ? 'The lift brings you back.' : 'The hoist brings you back.'), 'bad'); yield* this.up(); return; } } finally { this.stop(); } g.dive0(this); }
   protected *ready(): Gen { this.g.ui.black(1); let t = 0; while (!this.dive?.ready && !this.failed) { t += yield; this.g.ui.card(t > .8 ? (this.id === 'jupiter' ? 'Falling' : 'Going under') : '', this.note); } this.g.ui.card('', ''); }
   *back(): Gen { this.start(); try { yield* this.up(); } finally { this.stop(); } }
   *wake(): Gen { this.start(); try { yield* this.wakes(); } finally { this.stop(); this.lost = null; } }
-  private start() { this.riding = true; this.skip = false; this.outside = false; this.eyeYaw = this.eyePitch = 0; const p = this.g.p; p.frozen = true; p.third = false; this.g.ride = this; this.dress(); }
-  private stop() { this.riding = false; this.g.ride = null; this.g.cine = null; this.g.p.frozen = false; this.g.status = ''; this.g.ui.card('', ''); for (const k of ['ride.a', 'ride.b']) audio.set(k, 'motor', 0); }
+  protected start() { this.riding = true; this.skip = false; this.outside = false; this.eyeYaw = this.eyePitch = 0; const p = this.g.p; p.frozen = true; p.third = false; this.g.ride = this; this.dress(); }
+  protected stop() { this.riding = false; this.g.ride = null; this.g.cine = null; this.g.p.frozen = false; this.g.status = ''; this.g.ui.card('', ''); for (const k of ['ride.a', 'ride.b']) audio.set(k, 'motor', 0); }
   /** puts the player down there, on their feet */
   protected land(p: THREE.Vector3, look: THREE.Vector3) { const g = this.g, w = this.world(p), d = this.world(look).sub(w); g.p.enter(this.s.space, w, Math.atan2(-d.x, -d.z)); g.p.frozen = this.riding; g.trail = []; }
   /* ------------------------------------------------------------- cameras */
@@ -68,7 +70,7 @@ export abstract class Entry {
   protected *dark(o: boolean, s: number, f?: () => void): Gen { let t = 0; while (t < s) { t += yield; f?.(); this.g.ui.black(o ? clamp(t / s) : 1 - clamp(t / s)); } this.g.ui.black(o ? 1 : 0); }
   /** the player stands before it */ arrive() { const a = this.stand; this.land(V(a.x, a.y + .03, a.z + 3.5), V(0, 1.6, a.z)); }
   /** another save has been loaded: nothing from the old one is kept */ forget() { try { this.dive?.dispose(); } catch { /* */ } this.dive = null; this.prep = null; }
-  dispose() { this.spray.pts.geometry.dispose(); try { this.dive?.dispose(); } catch { /* nothing to put away */ } this.dive = null; this.root.removeFromParent(); }
+  dispose() { this.spray.pts.geometry.dispose(); this.glass?.dispose(); try { this.dive?.dispose(); } catch { /* nothing to put away */ } this.dive = null; this.root.removeFromParent(); }
 }
 /** Tarn: a crane on the cliff lowers COOT sixty metres into the sea */
 export class Hoist extends Entry {
@@ -260,5 +262,3 @@ export class Boom extends Entry {
 }
 const _q0 = new THREE.Quaternion(), _q1 = new THREE.Quaternion(), YAW = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), -Math.PI / 2);
 
-/** which way down there is on this world */
-export const entryFor = (g: Game, s: Surface): Entry | null => s.b.id === 'tarn' ? new Hoist(g, s) : s.b.id === 'mars' ? new PitHead(g, s) : s.b.id === 'jupiter' ? new Boom(g, s) : null;

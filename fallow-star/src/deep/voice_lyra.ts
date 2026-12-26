@@ -1,11 +1,9 @@
 import { SFX, VOX } from './voice';
+import { PEEPS } from './peeps';
 /** The Understorey, heard: wet wood, breath in hollow stems, silk, and a hammer a long way down. All of it is worked out, none of it is recorded */
 const R = Math.random, seq = (n: number, f: (i: number) => void) => { for (let i = 0; i < n; i++) f(i); };
 /* five stems: a chord that is nearly a chord */ [65.4, 98, 130.8, 164.8, 220].forEach((f, k) => SFX['pipe' + k] = (T, B, v) => { T(f, .7, 3.4, v * .55, 'sine', f * 1.003); T(f * 2.004, .9, 2.8, v * .20, 'triangle', f * 2); T(f * 3.01, 1.1, 2.0, v * .10, 'sine', f * 3); T(f * 1.004, 1.0, 3.0, v * .22, 'sine', f * .998, .1); B(f * 6, 3, .25, 3.0, v * .34, 'bandpass', false, f * 5.4); B(f * 14, 1.6, .02, .35, v * .20, 'bandpass', false, f * 9); });
-Object.assign(SFX, {
-  /* what a car says, if it was never told that cars say nothing */ peep: (T, B, v) => { T(1480, .006, .09, v * .30, 'sine', 2350); T(2960, .006, .07, v * .06, 'sine', 4100); B(3600, 5, .004, .05, v * .10, 'bandpass', false, 5200); },
-  yawn: (T, B, v) => { T(620, .22, .75, v * .20, 'sine', 1240); T(1240, .30, .60, v * .05, 'triangle', 2300); B(1500, 1.8, .25, .7, v * .22, 'bandpass', false, 2600); T(1180, .05, .30, v * .12, 'sine', 520, .72); B(700, 3, .01, .05, v * .16, 'bandpass', true, 500, 1.05); B(760, 3, .01, .05, v * .12, 'bandpass', true, 520, 1.20); },
-  chitter: (T, B, v) => { seq(9, i => { const f = 2100 + R() * 700; T(f, .002, .035, v * .16, 'triangle', f * .72, i * .058 + R() * .012); B(4300, 6, .001, .018, v * .22, 'bandpass', false, 3300, i * .058); }); },
+Object.assign(SFX, PEEPS, {
   husk: (T, B, v) => { B(1700, 3, .002, .05, v * .8, 'bandpass', false, 900); T(520, .002, .16, v * .2, 'triangle', 360); seq(4, i => B(2600 + R() * 900, 4, .003, .04, v * .3, 'bandpass', false, 1900, .06 + i * .05)); },
   fruit: (T, B, v) => { T(174, .003, .34, v * .55, 'sine', 118); B(520, 2.2, .003, .12, v * .6, 'bandpass', true, 260); T(392, .002, .20, v * .12, 'triangle', 330); },
   drawer: (T, B, v) => { B(430, 3, .10, .7, v * .8, 'bandpass', true, 620); seq(5, i => B(1500 + R() * 500, 6, .001, .02, v * .4, 'bandpass', false, 1100, .08 + i * .13)); T(146, .001, .18, v * .5, 'triangle', 118, .74); },
