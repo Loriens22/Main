@@ -44,7 +44,7 @@ export class Posts {
       }
       this.things(S);
     }
-    s.root.add(this.root); this.root.updateMatrixWorld(true); s.space.addStatic(cols, 'posts');
+    s.root.add(this.root); this.root.updateMatrixWorld(true); s.space.addStatic(cols, 'posts'); s.lighten(...this.list.map(q => q.g));
   }
   /** glass, print and little screens */
   private dress(o: THREE.Object3D, P: Post) {

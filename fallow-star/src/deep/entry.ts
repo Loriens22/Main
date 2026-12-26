@@ -26,7 +26,7 @@ export abstract class Entry {
   abstract load(): Promise<void>; abstract move(dt: number): void; protected abstract down(): Gen; protected abstract up(): Gen; protected abstract wakes(): Gen;
   /** why one cannot go just now, or nothing */ hold(): string { return ''; }
   protected async bring(rig: string, at: THREE.Vector3, yaw = 0) {
-    const [r, b] = await Promise.all([model(rig), model(this.craft)]); if (this.g.surf !== this.s) return false; this.rig = r; this.boat = b; this.root.position.copy(at); this.root.rotation.y = yaw; this.root.add(r.root, this.body, this.spray.pts); this.body.add(b.root); this.s.root.add(this.root); this.root.updateMatrixWorld(true); this.s.space.addStatic(r.cols);
+    const [r, b] = await Promise.all([model(rig), model(this.craft)]); if (this.g.surf !== this.s) return false; this.rig = r; this.boat = b; this.root.position.copy(at); this.root.rotation.y = yaw; this.root.add(r.root, this.body, this.spray.pts); this.body.add(b.root); this.s.root.add(this.root); this.root.updateMatrixWorld(true); this.s.space.addStatic(r.cols); this.s.lighten(r.root, b.root);
     const n = b.nodes; const tie = (a: string, p: string) => { if (n[a] && n[p]) n[p].attach(n[a]); }; tie('A_claw_a', 'A_arm2'); tie('A_claw_b', 'A_arm2'); tie('P_claw', 'A_arm2'); tie('A_arm2', 'A_arm1'); for (const k in n) if (/^T_/.test(k)) tie(k, 'A_turret'); this.dress(); this.glass = new Rest(this.id, b.root, this.g.deep[this.id]?.frame || 1); return true;
   }
   /** builds what stands there, for a place that waits until somebody comes close */ async come() { }

@@ -61,7 +61,7 @@ export abstract class Beast {
   }
   update(dt: number, E: Env) {
     this.born += dt; this.ts += dt; this.dP = Math.hypot(this.p.x - E.me.x, this.p.z - E.me.z, (this.p.y - E.me.y) * .8); this.dC = this.mid(_a).distanceTo(E.cam); this.tell = Math.max(0, this.tell - dt); this.hush = Math.max(0, this.hush - dt); if (!E.on) this.dP = 1e9; this.mind(dt, E); if (this.v < .02 && this.tv < .02 && !this.goal) this.v = 0; this.move(dt, E); if (!this.ready) return; const u = this.b.mat.userData.u; u.uFade.value = Math.min(1, u.uFade.value + dt * .9); this.place(dt, E);
-    /* far off, bones are moved less often */ this.acc += dt; const ev = this.dC < 34 ? 1 : this.dC < 80 ? 2 : 4; this.tick++; if (this.tick % ev) return; const d = Math.min(.12, this.acc); this.acc = 0; const e = E.s.e; this.b.detail(this.tall / Math.max(1, this.dC) * e.h / (2 * Math.tan(e.cam.fov * Math.PI / 360))); _a.copy(this.p).sub(E.cam); const behind = this.dC > 26 && _a.dot(E.look) < -4 - this.rad; if (behind) return; this.b.rest(); this.pose(d, E); this.blink(d);
+    /* far off, bones are moved less often */ this.acc += dt; const ev = this.dC < 34 ? 1 : this.dC < 80 ? 2 : 4; this.tick++; if (this.tick % ev) return; const d = Math.min(.12, this.acc); this.acc = 0; const e = E.s.e; this.b.detail(this.tall / Math.max(1, this.dC) * e.h / (2 * Math.tan(e.cam.fov * Math.PI / 360)), this.dC); _a.copy(this.p).sub(E.cam); const behind = this.dC > 26 && _a.dot(E.look) < -4 - this.rad; if (behind) return; this.b.rest(); this.pose(d, E); this.blink(d);
   }
   /** its feet, after the rest has been posed */
   walkOn(dt: number, E: Env, busy: Set<string> | null = null) { if (this.legs && this.dC < 120) this.legs.step(dt, E.soil as any, this.vel, this.up, busy); }
