@@ -5,6 +5,7 @@ const native = () => { if (own === undefined) try { new DecompressionStream('bro
 const crew = () => W ||= Array.from({ length: (navigator.hardwareConcurrency || 4) > 4 ? 2 : 1 }, () => { const w = new Worker(new URL('./unbr.worker.ts', import.meta.url), { type: 'module' }); w.onmessage = e => { const q = wait.get(e.data.id); wait.delete(e.data.id); if (q) e.data.b ? q[0](e.data.b) : q[1](new Error(e.data.x)); }; w.onerror = e => { const L = [...wait.values()]; wait.clear(); W = null; for (const q of L) q[1](new Error('unpacking: ' + e.message)); }; return w; });
 export async function unbr(b: ArrayBuffer): Promise<ArrayBuffer> {
   if (native()) try { return await new Response(new Blob([new Uint8Array(b, 4)]).stream().pipeThrough(new DecompressionStream('brotli' as CompressionFormat))).arrayBuffer(); } catch { own = false; }
-  /* the original stays here, so that a helper that falls over can be done without */ try { return await new Promise<ArrayBuffer>((ok, no) => { const id = ++n, c = b.slice(0); wait.set(id, [ok, no]); const L = crew(); L[turn++ % L.length].postMessage({ id, b: c }, [c]); }); }
-  catch { const m = await import('brotli-dec-wasm/web'); await m.default(); return m.decompress(new Uint8Array(b, 4)).buffer as ArrayBuffer; }
+  /* the original stays here, so that a helper that falls over can be done without. A busy server may refuse the helper itself: it is asked for again before the work is done in the open */
+  for (let k = 0; k < 4; k++) try { return await new Promise<ArrayBuffer>((ok, no) => { const id = ++n, c = b.slice(0); wait.set(id, [ok, no]); const L = crew(); L[turn++ % L.length].postMessage({ id, b: c }, [c]); }); } catch (e) { if (!String(e).includes('unpacking')) break; await new Promise(r => setTimeout(r, 250 * (k + 1))); }
+  const m = await import('brotli-dec-wasm/web'); await m.default(); return m.decompress(new Uint8Array(b, 4)).buffer as ArrayBuffer;
 }

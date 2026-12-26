@@ -51,5 +51,5 @@ def silt():
     big=noise(3,41,4); med=noise(8,42,4); fine=noise(80,43,3); d1,d2,ci=cells(210,44); cr=ss(.02,.12,d2-d1); e1,e2,ei=cells(1500,45); c2=ss(.02,.14,e2-e1); rip=np.sin((Y*26+.55*big+.22*med)*2*np.pi)*.5+.5; h=.40*cr+.12*c2+.16*rip+.10*med+.05*fine+.10*(ci-.5); c=mix(hx('d59a86')[None,None],hx('f7d9c2'),np.clip(.5+.5*med+.35*(ci-.5)+.15*rip,0,1)); c=mix(c,hx('9a5a58')[None,None],(1-cr)*.60); c=mix(c,hx('b87c74')[None,None],(1-c2)*.22); p=Pile(c*(1+.06*fine)[...,None],h); r=np.random.default_rng(8)
     for i in range(520): x,y=r.uniform(size=2); s=.006+.018*r.uniform()**3; q=[('8a4a48','c58a78'),('f2e2d6','ffffff'),('5f9aa0','a8dede'),('b06a70','e8a8a8')][int(r.integers(0,4))]; p.put(x,y,r.uniform(0,6.28),s*1.3,s,float(h[int(y*N),int(x*N)])+.05,hx(q[0]),hx(q[1]),.35,'dot')
     save('ly_silt',p.c,gf(p.h,.5,mode='wrap'),np.where(p.r<.5,p.r,.72+.06*fine-.10*(1-cr)),8.)
-w=sys.argv[1:] or['pink','teal','rock','silt']
-for k in w: globals()[k]()
+if __name__=='__main__':
+    for k in sys.argv[1:] or['pink','teal','rock','silt']: globals()[k]()
