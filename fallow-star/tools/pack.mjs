@@ -3,7 +3,7 @@ import { NodeIO } from '@gltf-transform/core'; import { ALL_EXTENSIONS, EXTMesho
 // models people can walk into get collision made from what is drawn
 const SOLID = { base: {}, silo: { move: /^(S1|S2|ADP)$/ }, farmhouse: {}, yard: { each: true }, truck: { all: true }, tractor: { all: true }, combine: { all: true }, kestrel: {}, drover: {}, perennial: {}, o_aero: {}, o_loam: {}, o_rime: {}, o_tarn: {}, sola: {}, solm: {}, solx: {}, yardi: {}, ladybird: {} };
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; const root = path.resolve(import.meta.dirname, '..'), io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
-const LEAN = /^(sola|solm|solx|solstice|solstice_lo|yardi|yardo|ladybird)$/;
+const LEAN = /^(sola|solm|solx|solstice|solstice_lo|yardi|yardo|ladybird|ladybird_lo)$/;
 /** still parts: corners as 16-bit whole numbers within the part's own box (about 0.2 mm in a room of 14 m); the node carries size and place */
 function short(doc) {
   const use = new Map(); for (const n of doc.getRoot().listNodes()) if (n.getMesh()) use.set(n.getMesh(), (use.get(n.getMesh()) || []).concat(n)); doc.createExtension(KHRMeshQuantization).setRequired(true);
