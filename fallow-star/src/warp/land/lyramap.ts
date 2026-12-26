@@ -27,7 +27,7 @@ function smoothLand(x: number, z: number) {
   const r = region(x, z), d = Math.hypot(x, z), lo = fbm(x / 430, z / 430, 3), v = r.v; let h = lo * 15 + smooth(110, 560, v) * 30 * (r.meadow + r.wood) + r.far * (ridged(x / 2300 + 4, z / 2300 + 1, 4) * 620 + 30);
   if (r.hills > 0) h += r.hills * (18 + ridged(x / 820 + 6, z / 820, 4) * 128 + lo * 24 - chan(x, z) * 13 * smooth(700, 1100, x));
   if (r.deep > 0) { const m = fbm(x / 150 + 9, z / 150, 3); h += r.deep * (6 + smooth(.12, .20, m) * 9 + smooth(.27, .33, m) * 11 - smooth(-.12, -.30, m) * 6); }
-  if (r.isles > 0) { /* a wide bowl; its eastern wall climbs in a hundred steps */ const e = smooth(60, 520, x + (z + 1580) * .18 + lo * 60), w = smooth(-420, -760, x), n = smooth(-1900, -2350, z); h += r.isles * (e * 118 + w * 46 + n * 74 - 4 + lo * 6); }
+  if (r.isles > 0) { /* a wide bowl; its eastern wall climbs in a hundred steps */ const u = x + (z + 1580) * .18 + lo * 46, e = smooth(96, 330, u) * .78 + smooth(300, 640, u) * .34, w = smooth(-420, -760, x), n = smooth(-1900, -2350, z); h += r.isles * (e * 118 + w * 46 + n * 74 - 4 + lo * 6); }
   if (r.flats > 0) h = lerp(h, 3 + lo * 6, r.flats * .8); return h + 0 * d;
 }
 let ready = false;
@@ -38,9 +38,9 @@ export function land(x: number, z: number): number {
   if (!ready) { ready = true; for (const f of FLATS) { f.y = smoothLand(f.x, f.z); } for (const p of POOLS) { let m = 1e9; for (let i = 0; i < 24; i++) { const a = i * .2618; m = Math.min(m, smoothLand(p.x + Math.cos(a) * p.a * .9, p.z + Math.sin(a) * p.b * .9)); } p.y = m - .25; } }
   let h = smoothLand(x, z); const r = R, e = 3, gx = (smoothLand(x + e, z) - h) / e, gz = (smoothLand(x, z + e) - h) / e, g = Math.hypot(gx, gz); region(x, z);
   /* steps: low and broad in the meadow, close together on the hills and on the wall of the bowl */
-  const S = stepOf(r), k = (1 - r.far) * smooth(1.1, .6, g); const o = n2(x / 23, z / 23) * .16 + n2(x / 7, z / 7) * .05, q = h / S + o, f = Math.floor(q), t = q - f, wd = clamp(.72 * g / S, .015, .7), st = (f + smooth(1 - wd, 1, t)) * S; h = lerp(h, st, k * .94);
+  const S = stepOf(r), k = (1 - r.far) * smooth(lerp(1.1, 2.6, r.isles), lerp(.6, 1.5, r.isles), g); const o = n2(x / 23, z / 23) * .16 + n2(x / 7, z / 7) * .05, q = h / S + o, f = Math.floor(q), t = q - f, wd = clamp(.72 * g / S, .015, .7), st = (f + smooth(1 - wd, 1, t)) * S; h = lerp(h, st, k * .94);
   h += fbm(x / 9, z / 9, 2) * .07 + r.far * 0;
-  for (const p of POOLS) { if (Math.abs(x - p.x) > p.a * 2.2 + 12 || Math.abs(z - p.z) > p.a * 2.2 + 12) continue; const q = poolAt(p, x, z); if (q < 1.75) { const bank = p.y + .22 + (q - 1) * p.b * .045, bed = p.y - p.deep * smooth(1.0, .55, q) + n2(x / 5, z / 5) * .05; const inn = lerp(bed, bank, smooth(.96, 1.05, q)); const b = smooth(1.75, 1.12, q); h = lerp(h, inn, b); } }
+  for (const p of POOLS) { if (Math.abs(x - p.x) > p.a * 2.2 + 12 || Math.abs(z - p.z) > p.a * 2.2 + 12) continue; const q = poolAt(p, x, z); if (q < 1.75) { const bank = p.y + .22 + (q - 1) * p.b * .045, bed = p.y - .13 * smooth(1.03, .97, q) - (p.deep - .1) * smooth(.98, .55, q) + n2(x / 5, z / 5) * .04; const inn = lerp(bed, bank, smooth(.96, 1.05, q)); const b = smooth(1.75, 1.12, q); h = lerp(h, inn, b); } }
   for (const f of FLATS) { const d = Math.hypot(x - f.x, z - f.z); if (d < f.r * 2.3) { const b = smooth(f.r * 2.3, f.r, d); h = lerp(h, f.y + fbm(x / 11, z / 11, 2) * .10, b); } }
   return h;
 }
@@ -49,7 +49,7 @@ export function riserOf(x: number, z: number, h: number, r = region(x, z)) { con
 const stepOf = (r: typeof R) => r.hills * 1.5 + r.isles * 1.35 + r.deep * 1.15 + (r.meadow + r.wood) * .95 + r.flats * .6 || 1;
 /** cover: teal, rock, silt; the rest is pink */
 export function cover(x: number, z: number, h: number, ny: number, w: Float32Array) {
-  const r = region(x, z), rs = riserOf(x, z, h, r), a = n2(x / 470 + 3, z / 470 + 6) * .55 + fbm(x / 130 + 5, z / 130, 3) * .75, b = n2(x / 26, z / 26 + 4), [p, q] = pool(x, z); let teal = r.wood * smooth(-.04, .12, a + b * .08 + .06) * .95 + r.meadow * smooth(.30, .42, a + b * .10) * .5 + r.hills * smooth(-.16, -.02, a + b * .16 + .05) + r.deep * smooth(-.30, -.12, a + b * .2) + r.isles * smooth(.20, .34, a + b * .1) * .7, silt = r.flats * smooth(-.15, .12, a + b * .3 + .1) + r.meadow * smooth(.27, .36, -a + b * .12) * .8, rock = r.hills * chan(x, z) * smooth(700, 1100, x) * .95 + r.deep * smooth(.20, .36, -a + b * .3) * .5;
+  const r = region(x, z), rs = riserOf(x, z, h, r) * smooth(.992, .95, ny), a = n2(x / 470 + 3, z / 470 + 6) * .55 + fbm(x / 130 + 5, z / 130, 3) * .75, b = n2(x / 26, z / 26 + 4), [p, q] = pool(x, z); let teal = r.wood * smooth(-.04, .12, a + b * .08 + .06) * .95 + r.meadow * smooth(.30, .42, a + b * .10) * .5 + r.hills * smooth(-.16, -.02, a + b * .16 + .05) + r.deep * smooth(-.30, -.12, a + b * .2) + r.isles * smooth(.20, .34, a + b * .1) * .7, silt = r.flats * smooth(-.15, .12, a + b * .3 + .1) + r.meadow * smooth(.27, .36, -a + b * .12) * .8, rock = r.hills * chan(x, z) * smooth(700, 1100, x) * .95 + r.deep * smooth(.20, .36, -a + b * .3) * .5;
   if (p) { silt = Math.max(silt, smooth(1.5, 1.08, q)); } rock = Math.max(rock, smooth(.80, .62, ny), r.far * smooth(.94, .80, ny)); /* steps of the hills and the forest are dark moss, those of the meadow and the bowl red earth */ const rk = rs * (r.meadow + r.isles + r.flats + r.wood * .6 + r.hills * .25 + r.deep * .35); rock = Math.max(rock, rk); silt *= 1 - rs; teal = Math.max(teal * (1 - rk), rs * (r.hills * .75 + r.deep * .5)); const far = r.far; teal = lerp(teal, smooth(.0, .25, a + .1), far); teal *= 1 - rock; silt *= (1 - rock) * (1 - .6 * teal); w[0] = clamp(teal * (1 - silt)); w[1] = clamp(rock); w[2] = clamp(silt); w[3] = 0;
 }
 /** what a pod's radar warns of, 0 safe .. 1 hopeless */
