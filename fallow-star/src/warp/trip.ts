@@ -21,6 +21,7 @@ import { Pods } from './pods';
 import './scr';
 import './scryd';
 import './panel';
+import './land/fieldui';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), QQ = () => new THREE.Quaternion(), UP = V(0, 1, 0), ONE = V(1, 1, 1);
 type Gen = Generator<void, void, number>;
 /** a stretch of free fall, and a place held beside the yard: both known for all time, so any clock rate will do */

@@ -1,0 +1,42 @@
+import { SFX } from '../../deep/voice';
+/** Every voice of Lyravia, made of tones and breath on the spot. T: tone (pitch, rise, fall, loudness, shape, pitch at the end, when). B: noise through a filter (pitch, narrowness, rise, fall, loudness, shape, dark?, pitch at the end, when) */
+export const ARG = { f: 110 };
+Object.assign(SFX, {
+  /* Azure Blub */
+  ly_squeak: (T, _B, v, R) => { const k = .9 + R() * .35, n = 1 + Math.floor(R() * 3); for (let i = 0; i < n; i++) { T(980 * k * (1 + i * .08), .012, .085, v * .30, 'sine', 1560 * k * (1 + i * .1), i * .13); T(1960 * k, .010, .05, v * .07, 'triangle', 3000 * k, i * .13); } },
+  ly_chirp: (T, B, v, R) => { const k = .95 + R() * .2; for (let i = 0; i < 3; i++) { T(2100 * k, .003, .05, v * .32, 'sine', 2900 * k, i * .085); B(3600, 6, .002, .03, v * .25, 'bandpass', false, 4200, i * .085); } },
+  ly_boing: (T, B, v, R) => { const k = .85 + R() * .4; T(170 * k, .003, .13, v * .55, 'sine', 420 * k); T(340 * k, .003, .07, v * .12, 'triangle', 780 * k, .01); B(520, 1.2, .002, .05, v * .7, 'lowpass', true, 200); },
+  ly_plip: (T, B, v, R) => { const k = .8 + R() * .5; T(560 * k, .002, .08, v * .40, 'sine', 1350 * k); T(760 * k, .002, .06, v * .20, 'sine', 1700 * k, .07); B(1500, 1, .002, .10, v * .35, 'bandpass', false, 700); },
+  /* Bloomback Grazer */
+  ly_bleat: (T, B, v, R) => { const f = 84 + R() * 26, d = .5 + R() * .35; for (let i = 0; i < 7; i++) { const t = i * d / 7, a = Math.sin((i + .5) / 7 * Math.PI); T(f * (1 + .06 * Math.sin(i * 2.2)), .03, d / 7 + .05, v * .55 * a, 'triangle', f * (.96 + .04 * i / 7), t); T(f * 2.02, .03, d / 7 + .04, v * .24 * a, 'triangle', f * 1.98, t); B(f * 5.2, 5, .02, d / 7 + .03, v * .8 * a, 'bandpass', true, f * 4.4, t); } B(420, 1.6, .05, .35, v * .25, 'bandpass', false, 260, d * .8); },
+  ly_tongue: (T, B, v, R) => { for (let i = 0; i < 2; i++) { const t = i * (.16 + R() * .1); B(1500 + R() * 500, 4, .002, .035, v * .9, 'bandpass', false, 700, t); T(420, .002, .04, v * .20, 'sine', 210, t); } B(700, 1.4, .05, .22, v * .35, 'bandpass', true, 380, .3); },
+  ly_lap: (T, B, v, R) => { for (let i = 0; i < 3; i++) { const t = i * .21 + R() * .03; B(900, 2, .02, .09, v * .8, 'bandpass', false, 420, t); T(300, .01, .06, v * .2, 'sine', 480, t); } },
+  ly_hoof: (T, B, v, R) => { B(210 + R() * 60, 1.1, .001, .065, v * 1.4, 'lowpass', true, 90); T(96, .001, .05, v * .5, 'sine', 60); B(1300, 1.5, .001, .02, v * .16, 'bandpass', false, 900); },
+  /* Antlered Chorister: a long low note, the octave and the fifth above it breathing in and out, and the wind in its antlers */
+  ly_song: (T, B, v, R) => { const f = ARG.f, d = 1.75; T(f, .45, d, v * .46, 'sine', f * (1 + (R() - .5) * .02)); T(f * 2.004, .6, d * .9, v * .22, 'sine', f * 2.01); T(f * 3.0, .8, d * .7, v * .10, 'sine', f * 2.99); T(f * 4.02, .9, d * .5, v * .045, 'triangle', f * 4.0); T(f * .5, .4, d, v * .20, 'triangle', f * .5); B(f * 6, 14, .5, d * .8, v * .55, 'bandpass', false, f * 6.4); B(f * 2, 9, .3, d, v * .5, 'bandpass', true, f * 2); },
+  ly_bellow: (T, B, v) => { T(72, .10, 1.5, v * .75, 'sawtooth', 58); T(145, .12, 1.3, v * .30, 'triangle', 112); T(218, .15, 1.0, v * .16, 'triangle', 170); B(330, 3, .08, 1.3, v * 1.5, 'bandpass', true, 190); B(760, 5, .12, .8, v * .5, 'bandpass', false, 480); },
+  ly_pad: (_T, B, v, R) => { B(260 + R() * 80, 1, .004, .10, v * 1.0, 'lowpass', true, 110); B(2300, 1.4, .006, .07, v * .10, 'bandpass', false, 1500); },
+  /* Lumen Monolith */
+  ly_stone: (T, B, v, R) => { const k = .9 + R() * .25; B(300 * k, 1.6, .001, .10, v * 1.6, 'bandpass', true, 150); T(132 * k, .001, .07, v * .5, 'triangle', 84); B(1900 * k, 7, .001, .035, v * .45, 'bandpass', false, 1500); B(900, 3, .02, .16, v * .25, 'bandpass', false, 600, .05); },
+  ly_glass: (T, _B, v, R) => { const f = [523.25, 587.33, 659.25, 783.99, 880][Math.floor(R() * 5)]; T(f, .02, 1.8, v * .22, 'sine', f * .999); T(f * 2.76, .01, .9, v * .07, 'sine', f * 2.75); T(f * 5.4, .005, .35, v * .03, 'sine', f * 5.38); T(f * .5, .05, 1.2, v * .10, 'sine', f * .5); },
+  ly_hum: (T, B, v) => { T(98, 1.9, .4, v * .40, 'sawtooth', 392); T(147, 1.9, .4, v * .22, 'triangle', 588); T(784, 1.7, .5, v * .08, 'sine', 1568); B(1200, 8, 1.8, .4, v * .6, 'bandpass', false, 4200); },
+  ly_zap: (T, B, v) => { B(2600, .7, .001, .22, v * 1.7, 'bandpass', false, 700); for (let i = 0; i < 6; i++) B(3800 + i * 300, 3, .001, .03, v * .9, 'bandpass', false, 1600, i * .035); T(1568, .001, 1.4, v * .18, 'sine', 1174); T(64, .001, .5, v * 1.0, 'sine', 36); T(2349, .001, .8, v * .08, 'sine', 2093); },
+  ly_off: (T, B, v) => { T(392, .02, 1.4, v * .22, 'sine', 98); T(784, .02, .8, v * .10, 'sine', 196); B(220, 2, .2, .9, v * .7, 'bandpass', true, 120, .4); },
+  /* Veilwalker */
+  ly_flutter: (T, B, v, R) => { const n = 11, d = .062 + R() * .02; for (let i = 0; i < n; i++) { const a = Math.sin((i + .5) / n * Math.PI); B(170, 1.6, .012, d * .8, v * 1.9 * a, 'lowpass', true, 90, i * d); T(54, .01, d * .8, v * .5 * a, 'sine', 46, i * d); } },
+  ly_moan: (T, B, v, R) => { const f = 58 + R() * 12; T(f, 1.1, 2.3, v * .60, 'sine', f * .80); T(f * 2.98, 1.3, 1.7, v * .16, 'triangle', f * 2.3); T(f * 4.1, 1.5, 1.3, v * .07, 'sine', f * 3.3); B(f * 7, 9, 1.0, 1.9, v * .9, 'bandpass', true, f * 5); },
+  ly_crackle: (T, B, v, R) => { let t = 0; for (let i = 0; i < 9; i++) { t += .02 + R() * .10; B(3000 + R() * 3500, 5, .001, .018, v * .55, 'bandpass', false, 1800, t); } T(1244, .2, .6, v * .025, 'sine', 1396); },
+  ly_lash0: (T, B, v) => { T(62, .75, .3, v * .8, 'sine', 128); B(500, 3, .7, .3, v * 1.0, 'bandpass', false, 2300); T(620, .8, .2, v * .08, 'triangle', 1500); },
+  ly_lash: (T, B, v) => { B(2600, .8, .012, .16, v * 2.0, 'bandpass', false, 480); B(900, 1, .10, .22, v * 1.1, 'bandpass', false, 260, .05); T(110, .004, .22, v * .7, 'triangle', 48); for (let i = 0; i < 5; i++) B(4600, 4, .001, .02, v * .6, 'bandpass', false, 2200, .06 + i * .03); },
+  ly_field: (T, B, v) => { T(41, .9, 2.2, v * 1.0, 'sawtooth', 47); T(83, .9, 2.0, v * .35, 'square', 95); B(2900, 6, 1.0, 1.6, v * .5, 'bandpass', false, 3700); for (let i = 0; i < 14; i++) B(3600 + (i * 773) % 2400, 6, .001, .016, v * .5, 'bandpass', false, 2000, .9 + i * .11); },
+  /* Cerulean Slabber */
+  ly_croak: (T, B, v, R) => { const n = 5 + Math.floor(R() * 5), f = 108 + R() * 30; for (let i = 0; i < n; i++) { const t = i * .068, a = .5 + .5 * Math.sin((i + .5) / n * Math.PI); T(f * (1 + i * .012), .004, .045, v * .5 * a, 'triangle', f * .8, t); B(f * 6.4, 7, .003, .05, v * 1.6 * a, 'bandpass', true, f * 5.2, t); } T(f * 2.1, .03, .3, v * .14, 'sine', f * 1.5, n * .068); },
+  ly_click: (_T, B, v, R) => { for (let i = 0; i < 4; i++) B(1700 + R() * 500, 11, .001, .022, v * 1.1, 'bandpass', false, 1400, i * (.05 + R() * .05)); },
+  ly_wet: (T, B, v, R) => { B(480 + R() * 160, 1.2, .006, .11, v * 1.2, 'bandpass', true, 200); T(230, .004, .06, v * .24, 'sine', 430, .03); B(1900, 2, .01, .06, v * .25, 'bandpass', false, 900, .05); },
+  ly_slurp: (T, B, v) => { B(620, 5, .16, .10, v * .9, 'bandpass', false, 1700); T(260, .12, .08, v * .14, 'sine', 620); },
+  ly_gurgle: (T, B, v, R) => { for (let i = 0; i < 8; i++) { const t = i * .12 + R() * .04; T(150 + i * 22, .01, .08, v * .35, 'sine', 260 + i * 34, t); B(420 + i * 60, 5, .02, .08, v * .7, 'bandpass', true, 700, t); } },
+  ly_spray: (T, B, v) => { B(1100, .7, .012, .34, v * 2.0, 'bandpass', false, 420); B(420, 1, .02, .25, v * 1.5, 'lowpass', true, 150); for (let i = 0; i < 6; i++) T(300 + (i * 131) % 260, .003, .05, v * .16, 'sine', 640, .10 + i * .06); },
+  /* the visor and the notebook */
+  ly_splat: (T, B, v, R) => { for (let i = 0; i < 5; i++) B(500 + R() * 500, 1.6, .003, .08, v * 1.0, 'bandpass', true, 240, i * .05); T(170, .004, .10, v * .5, 'sine', 90); }, ly_wipe: (_T, B, v) => { B(900, 2, .10, .22, v * .8, 'bandpass', false, 1700); B(1500, 2, .08, .2, v * .6, 'bandpass', false, 800, .28); },
+  ly_note: (T, B, v) => { B(2600, 1.2, .01, .10, v * .35, 'bandpass', false, 3600); B(3000, 1.2, .01, .08, v * .3, 'bandpass', false, 2200, .13); T(1318, .004, .25, v * .07, 'sine', 1318, .16); }, ly_scan: (T, _B, v) => { T(740, .01, .10, v * .12, 'sine', 988); T(1480, .01, .06, v * .04, 'sine', 1976); }, ly_done: (T, _B, v) => { [784, 988, 1175].forEach((f, i) => { T(f, .006, .5, v * .13, 'sine', f, i * .09); T(f * 2, .006, .25, v * .04, 'sine', f * 2, i * .09); }); },
+} as typeof SFX);

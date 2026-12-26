@@ -1,0 +1,18 @@
+import * as THREE from 'three';
+/** What is on the outside of the visor. Drops of mucus that run together, slide down slowly, dry, and come off under a glove. The picture behind them is bent by their thickness (see the last pass in core/post.ts) */
+interface Drop { x: number; y: number; r: number; v: number; k: number; w: number; }
+const W = 256, H = 144;
+export class Visor {
+  amt = 0; tex: THREE.CanvasTexture | null = null; wiping = false; private c: HTMLCanvasElement | null = null; private L: Drop[] = []; private hand: (() => [number, number]) | null = null; private px = -1; private py = -1; private t = 0; private dry = 0;
+  clear() { this.L = []; this.amt = 0; this.end(); }
+  splash(v: number) { const n = Math.round(10 + 26 * v), cx = .35 + Math.random() * .3, cy = .5 + Math.random() * .15; for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, q = Math.pow(Math.random(), .7) * .46, r = (.018 + .075 * Math.pow(Math.random(), 2.2)) * (1.1 - q * .6); this.L.push({ x: cx + Math.cos(a) * q, y: cy + Math.sin(a) * q * .9, r, v: 0, k: .7 + Math.random() * .3, w: Math.random() * 9 }); } for (let i = 0; i < 5; i++) this.L.push({ x: cx + (Math.random() - .5) * .3, y: cy + (Math.random() - .5) * .3, r: .09 + Math.random() * .07, v: 0, k: 1, w: Math.random() * 9 }); this.L = this.L.slice(-90); this.dry = 0; }
+  /** a glove goes over it; `f` says where on the glass the palm is, null: gone in one stroke */
+  wipe(f: (() => [number, number]) | null) { if (!f) { this.L = this.L.filter(d => d.r < .025 && Math.random() < .3); return; } this.wiping = true; this.hand = f; this.px = -1; }
+  end() { this.wiping = false; this.hand = null; this.px = -1; }
+  tick(dt: number, on: boolean) {
+    if (!on || !this.L.length) { if (this.amt > 0) this.amt = Math.max(0, this.amt - dt * 2); return; } this.t += dt; this.dry += dt; if (!this.c) { this.c = document.createElement('canvas'); this.c.width = W; this.c.height = H; this.tex = new THREE.CanvasTexture(this.c); this.tex.minFilter = this.tex.magFilter = THREE.LinearFilter; this.tex.generateMipmaps = false; }
+    if (this.hand) { const [x, y] = this.hand(); if (this.px >= 0) for (const d of this.L) { const vx = x - this.px, vy = y - this.py, l = vx * vx + vy * vy, u = l > 1e-7 ? Math.min(1, Math.max(0, ((d.x - this.px) * vx + (d.y - this.py) * vy) / l)) : 0, e = Math.hypot((d.x - this.px - vx * u) * 1.2, d.y - this.py - vy * u); if (e < .19) { d.r *= .52; d.x += vx * .35; d.k *= .8; } } this.px = x; this.py = y; }
+    let a = 0; for (const d of this.L) { if (d.r > .03) { d.v = Math.min(.05, d.v + dt * d.r * .16); d.y -= d.v * dt; d.x += Math.sin(d.w + this.t * .7) * d.v * dt * .4; d.r -= dt * .0011; if (Math.random() < dt * 3 * d.v / .05 && this.L.length < 110) this.L.push({ x: d.x + (Math.random() - .5) * d.r * .4, y: d.y + d.r * .6, r: d.r * .24, v: 0, k: .6, w: d.w }); } else d.r -= dt * .0006; if (this.dry > 45) d.r -= dt * .003; a += d.r; } this.L = this.L.filter(d => d.r > .0045 && d.y > -.15); this.amt = this.L.length ? Math.min(1, .25 + a * 1.2) : 0;
+    const x = this.c.getContext('2d')!; x.globalCompositeOperation = 'source-over'; x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'lighter'; for (const d of this.L) { const X = d.x * W, Y = (1 - d.y) * H, R = d.r * W * 1.25, sy = 1 + d.v * 9; x.save(); x.translate(X, Y); x.scale(1, sy); const g = x.createRadialGradient(0, 0, 0, 0, 0, R); const c = Math.round(255 * d.k * .8); g.addColorStop(0, `rgb(${c},${c},${c})`); g.addColorStop(.55, `rgb(${c * .62 | 0},${c * .62 | 0},${c * .62 | 0})`); g.addColorStop(1, 'rgb(0,0,0)'); x.fillStyle = g; x.beginPath(); x.arc(0, 0, R, 0, 6.2832); x.fill(); x.restore(); } this.tex!.needsUpdate = true;
+  }
+}

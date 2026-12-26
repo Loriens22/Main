@@ -8,6 +8,8 @@ const FAR = DEPTH.rev ? 'gl_Position.z=max(gl_Position.z,1.2e-9*gl_Position.w);'
 const add = { transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
 export class Heaven {
   group = new THREE.Group(); private ring: THREE.Mesh | null = null; private veil: THREE.Mesh; private u = { sun: { value: new THREE.Vector3(0, 1, 0) }, day: { value: 1 }, nt: { value: 0 }, t: { value: 0 }, amp: { value: 1 } };
+  /** does this look meet the rings? The eye stands on the ground at its latitude, the rings lie over the equator */
+  on(_o: THREE.Vector3, d: THREE.Vector3) { const b = this.s.b; if (!b.ring || d.y < .02) return false; const la = (sites[b.id]?.lat ?? b.site[0]) * Math.PI / 180, S = Math.sin(la), C = Math.cos(la), dn = -d.z * C + d.y * S; if (Math.abs(dn) < 1e-4) return false; const t = -S / dn; if (t <= 0) return false; const x = d.x * t, y = 1 + d.y * t, z = d.z * t, r = Math.hypot(x, y, z); return r > b.ring[0] * .985 && r < b.ring[1] * 1.015; }
   constructor(public s: Surface) {
     const b = s.b; if (b.ring) {
       const la = (sites[b.id]?.lat ?? b.site[0]) * Math.PI / 180, R = 1, N = 220, M = 1, P: number[] = [], U: number[] = [], I: number[] = [], e1 = new THREE.Vector3(1, 0, 0), e2 = new THREE.Vector3(0, Math.cos(la), Math.sin(la)), q = new THREE.Vector3();
