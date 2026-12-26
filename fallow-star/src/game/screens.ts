@@ -76,10 +76,11 @@ for (const i of [0, 1, 2, 3, 4, 5]) { DRAW['SCR_cryo' + i] = cryo; if (i < 4) DR
 interface S { c: HTMLCanvasElement; g: CanvasRenderingContext2D; t: THREE.CanvasTexture; n: string; f: D; last: number; }
 const made = new Map<string, S>(); let it = 0, clk = 0;
 const paint = (s: S, t: number) => { s.g.save(); s.g.fillStyle = C.bg; s.g.fillRect(0, 0, s.c.width, s.c.height); try { s.f(s.g, s.c.width, s.c.height, t, s.n); } catch { } s.g.restore(); s.g.fillStyle = 'rgba(0,0,0,.14)'; for (let y = 0; y < s.c.height; y += 4) s.g.fillRect(0, y, s.c.width, 1); s.t.needsUpdate = true; };
-const FAST = /pfd|dock|gps|rot$|sol_(quad|field$|warp|path|radar)/;
+const FAST = /pfd|dock|gps|rot$|sol_(quad|field$|warp|path|radar)|pod_[lr]$/;
 export function installScreens() { hooks.screen = n => { if (extra.has(n)) return extra.get(n)!; let s = made.get(n); if (!s) { const c = document.createElement('canvas'); const sign = /^SCR_(s_|m_|sign|lobby)/.test(n); [c.width, c.height] = SIZE[n] || (n.startsWith('SCR_sol_') ? [640, 360] : [512, sign ? 128 : 320]); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4; t.generateMipmaps = true; made.set(n, s = { c, g: c.getContext('2d')!, t, n, f: DRAW[n] || txt(n.slice(4).toUpperCase(), ''), last: 0 }); paint(s, 0); } return s.t; }; }
 /** one slow screen per frame plus the flight instruments when `cockpit` */
 export function drawScreens(dt: number, cockpit: string, want: (n: string) => boolean) { clk += dt; const L = [...made.values()]; if (!L.length) return; if (cockpit) for (const s of L) if (FAST.test(s.n) && s.n.startsWith(cockpit) && clk - s.last > .066) { s.last = clk; paint(s, clk); } for (let k = 0; k < L.length; k++) { const s = L[it++ % L.length]; if (clk - s.last > .8 && want(s.n) && !/^SCR_(s_|m_|x_|sign|lobby)/.test(s.n)) { s.last = clk; paint(s, clk); break; } } }
 /** test pages: what is being shown */ export const screensMade = () => [...made.keys()];
+/** paints one display right now */ export const paintScr = (n: string) => { const s = made.get(n); if (s) { s.last = clk; paint(s, clk); } };
 export function redrawAll() { made.forEach(s => paint(s, clk)); }
 void fmtDist;

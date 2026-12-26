@@ -44,7 +44,7 @@ export class Story {
   samplesNew() { return this.f.samples.some((s: any) => !s.done); }
   /* ---- objective text ---- */
   objective(): { t: string; d: string; at?: { s: Space; p: THREE.Vector3 } } {
-    if (this.g.trip?.on) return this.g.trip.ab.objective();
+    if (this.g.trip?.on || this.g.trip?.over) return this.g.trip.ab.objective();
     if (this.mute) return { t: 'Free flight', d: 'The story waits where you left it. Open the Creative panel to go anywhere.' };
     const g = this.g, E = g.earth.space, A = g.la.anchors, w = (n: string, y = 1.3) => A[n] ? { s: E, p: g.la.w(A[n].clone().add(V(0, y, 0))) } : undefined, near = (id: string) => { const n = this.npc(id); return n.space && n.mode !== 'gone' ? { s: n.space, p: n.pos.clone().addScaledVector(n.up, 2.1) } : undefined; }; const W = (n: string) => g.per.anchors[n] ? { s: g.per.wspace, p: g.per.anchors[n].clone().multiplyScalar(.95) } : undefined; const D = this.f.done;
     switch (this.f.stage) {
