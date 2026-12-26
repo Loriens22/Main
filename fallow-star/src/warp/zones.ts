@@ -3,7 +3,7 @@ import { clamp } from '../core/globals';
 /** Places where a landing pod may come down. Each world has a handful with names; what the ground there is like is measured, not written down. */
 export interface Zone { id: string; n: string; x: number; z: number; /** which way the windows should look, radians, 0 = north */ yaw?: number; note?: string; }
 export const ZONES: Record<string, Zone[]> = {
-  lyravia: [{ id: 'sift', n: 'Sift Meadow', x: 0, z: 0, note: 'Pink grass over a teal floor. Grazers.' }],
+  lyravia: [{ id: 'sift', n: 'Sift Meadow', x: 0, z: 0, note: 'A valley of pink petal-crust between walls of white trees. Bloombacks and Blubs.' }, { id: 'rib', n: 'Rib Hills', x: 1390, z: -240, yaw: 1.2, note: 'A shelf above the rust rivers. Long views, cap towers, monoliths.' }, { id: 'lantern', n: 'Lantern Hollow', x: -1010, z: 190, yaw: .4, note: 'A clearing in the deep forest. Beautiful after dark. Choristers.' }, { id: 'still', n: 'Stillwater', x: -372, z: -1392, yaw: -.5, note: 'Firm shore beside the drifting islands. Weight is less than half beyond the cairns.' }, { id: 'oil', n: 'Oilglass Shallows', x: 236, z: 872, yaw: 2.6, note: 'Warm pools the colour of a soap bubble. Slabbers.' }],
   cindervale: [{ id: 'red', n: 'Redglass Basin', x: 0, z: 0, note: 'Black glass and brine under a low sun.' }],
   verdantis: [{ id: 'mist', n: 'Mistroot Marsh', x: 0, z: 0, note: 'Warm fog, still water, tall fronds.' }],
   nivalith: [{ id: 'mirror', n: 'Mirror Glacier', x: 0, z: 0, note: 'Old ice as clear as a window.' }],
