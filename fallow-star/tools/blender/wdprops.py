@@ -25,7 +25,7 @@ def vis(p,c,w,h,scr,bez=WH,d=.07,ry=0): # little screen box, face to -y
 def cable(p,pts,r=.008,m=RU,n=6): p.tube(pts,r,m,8,smoothn=n)
 # ---------------------------------------------------------------- the beacon tower of Faint Horizon
 def mast():
-    p=P_('mast',6); H=7.0; rb,rt=.92,.17; N=8; R=lambda z:rb+(rt-rb)*(z/H)**.86; A=[2*pi*i/3+pi/6 for i in range(3)]; Q=lambda i,z:(R(z)*cos(A[i%3]),R(z)*sin(A[i%3]),z)
+    p=P_('mast',6); H=7.0; rb,rt=.92,.17; N=8; R=lambda z:rb+(rt-rb)*(z/H)**.86; A=[2*pi*i/3+pi/2 for i in range(3)]; Q=lambda i,z:(R(z)*cos(A[i%3]),R(z)*sin(A[i%3]),z)
     for i in range(3):
         p.tube([Q(i,H*t/12) for t in range(13)],.031,YE,12); foot(p,(Q(i,0)[0],Q(i,0)[1],-.02),.17,.20); p.tube([Q(i,.55),(Q(i,0)[0]*1.55,Q(i,0)[1]*1.55,.02)],.013,DM,8); p.lathe([(0,-.2),(.012,-.1),(.022,.03),(.034,.045),(0,.05)],ST,10,c=(Q(i,0)[0]*1.55,Q(i,0)[1]*1.55,.0))
         for k in range(1,N+1): # rings and diagonals, with a plate at every knot

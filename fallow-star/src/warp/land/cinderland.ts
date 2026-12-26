@@ -8,14 +8,18 @@ import { kit } from './flora';
 import { cinderMats } from './cindermats';
 import { Brine } from './brine';
 import { CI } from './cindervale';
-import { land, region, cover, levelAt, FLATS, STATION, POSTS2, RINGS, riftZ, BRINE, RIFT_Y } from './cindermap';
+import { land, region, cover, levelAt, FLATS, STATION, POSTS2, RINGS, riftZ, wayD, BRINE, RIFT_Y } from './cindermap';
+import { Dust } from './dust';
+import { Fumes } from './fumes';
 /** Everything that stands on the face of Cindervale, put together when the world is entered. Nothing here is alive */
 const W4 = new Float32Array(4), frac = (x: number) => x - Math.floor(x), H = Math.PI / 2;
 /** distance to the nearest place kept free: landing flats, the station, viewpoints */
-const clear = (x: number, z: number) => { let d = Math.hypot(x - STATION.x, z - STATION.z) - STATION.r; for (const f of FLATS) d = Math.min(d, Math.hypot(x - f.x, z - f.z) - f.r); for (const f of POSTS2) d = Math.min(d, Math.hypot(x - f.x, z - f.z) - 5); return d; };
+const clear = (x: number, z: number) => { let d = Math.hypot(x - STATION.x, z - STATION.z) - STATION.r; for (const f of FLATS) d = Math.min(d, Math.hypot(x - f.x, z - f.z) - f.r); for (const f of POSTS2) d = Math.min(d, Math.hypot(x - f.x, z - f.z) - 5); return Math.min(d, wayD(x, z) - 1.6); };
 /** the view from the landing place to the suns is kept as it was found: a horn on the left, a beak on the right, and the double peak in the light */
 const VIEW: [string, number, number, number, number, number?][] = [['horn_a', -131, 41, 1.0, H], ['horn_b', -254, 9, 1.16, H], ['horn_c', -148, -44, 1, H], ['horn_f', -372, 48, .72, H + .3], ['horn_d', -384, -60, .62, H], ['horn_f', -352, -76, .42, 1.1], ['horn_d', -330, 70, .45, 2.2], ['horn_e', -430, 96, .60, H + .5], ['horn_d', -455, -30, .55, .3], ['horn_f', -236, -83, .34, 2.4], ['horn_e', -420, -128, .66, H - .4]];
 const inView = (x: number, z: number) => x < -20 && x > -470 && Math.abs(z) < 34 + (-x) * .36;
+/** cold air that comes over from the night side when enough of it has piled up */
+const GUST = { calm: [380, 760] as [number, number], warn: 32, last: [85, 150] as [number, number], fog: [.021, .0118] as [number, number], wind: [2.6, 26] as [number, number], push: 3.4, sky: .85, grain: { n: 2400, s: [.006, .034] as [number, number], long: 16, c: ['c8837a', 'a35a55', 'e0b0a0'] as [string, string, string], rest: .10, fall: .10 }, roll: { rest: .10, full: .95, s: [4, 13] as [number, number], tint: [1.10, .92, .88] as [number, number, number], h: 2.4 }, from: Math.PI, snd: .62 };
 export async function cinderLand(s: Surface): Promise<LandLike> {
   const height = s.height, mt = cinderMats(s.w.layers), brine = new Brine(s); CI.uLv.value.set(BRINE - s.base, RIFT_Y - s.base);
   const big = await kit('cirock', mt, { horn_a: { d: [85, 380], shade: 2 }, horn_b: { d: [100, 440], shade: 2 }, horn_c: { d: [80, 340], shade: 2 }, horn_d: { d: [62, 260], shade: 2 }, horn_e: { d: [70, 320], shade: 2 }, horn_f: { d: [60, 260], shade: 2 }, arch_a: { d: [90, 420], shade: 2 }, crag_a: { d: [110, 520], shade: 2 }, vent_a: { d: [26, 120], shade: 2 }, vent_b: { d: [22, 100], shade: 2 }, salt_c: { d: [30, 130], shade: 2 }, slab_a: { d: [30, 130], shade: 2 } });
@@ -54,15 +58,17 @@ export async function cinderLand(s: Surface): Promise<LandLike> {
   });
   brine.twin(spires); s.e.before = (r, c) => brine.mirror(r, c); const F = [spires, blocks, grit]; F.forEach(f => s.root.add(f.group)); for (let i = 0; i < 40 && !spires.grow(s.focus, 24); i++) await new Promise(r => setTimeout(r));
   s.space.water = q => { const y = brine.level(q.x, q.z); return y > -1e8 && q.y < y + 3 ? y : -1e9; }; const at = new THREE.Vector3(), D = new THREE.Vector3();
+  const haze = new Dust(s, GUST), fumes = new Fumes(s, { up: 34, wide: 9, tint: [1.02, .98, .92], dens: .62 }); let vt = 0, who: Player | null = null; const mouths: [number, number, number, number][] = [], ME = new THREE.Vector3();
   const L_: LandLike = {
-    brine, spires, blocks, grit,
+    brine, spires, blocks, grit, haze, giants: spires, shrubs: blocks, meadow: grit, pools: brine, work: null as any, posts: null as any, /** instruments and jobs, once there is somebody to do them */ open: async (g: any) => { const { CinderWork } = await import('./cinderwork'); return new CinderWork(g, s, haze, () => mouths); },
     update(dt, cam, _yaw, p: Player) {
       const on = p.space === s.space; at.copy(on ? p.pos : cam); CI.uLt.value += dt; /* the puffs hang high up in the haze: from below one hardly sees them */ s.sky.cover = .33 * smooth(300, 2600, s.sky.camH); D.set(0, 0, -1).applyQuaternion(s.e.cam.quaternion);
       const high = cam.y - height(cam.x, cam.z), half = Math.atan(Math.tan(s.e.cam.fov * Math.PI / 360) * s.e.cam.aspect); spires.group.visible = high < 1.6e4; blocks.group.visible = high < 420; grit.group.visible = high < 60; if (spires.group.visible) spires.update(cam, D, half); if (blocks.group.visible) blocks.update(cam, D, half); if (grit.group.visible) grit.update(cam, D, half);
+      const gy = height(cam.x, cam.z); haze.update(dt, cam, gy, on && L_.posts?.ready ? L_.posts.shut(p.pos) : 0, on); CI.uGu.value = haze.k; who = p; if (on) haze.lean(p.wind); else p.wind.set(0, 0, 0); if ((vt -= dt) < 0) { vt = 1.2; mouths.length = 0; if (high < 900) spires.each(cam.x, cam.z, 460, (k, x, y, z, sc) => { if (k.n.startsWith('vent')) mouths.push([x, y + k.h * sc * .90, z, k.r * sc * .55]); }); mouths.sort((a, b) => Math.hypot(a[0] - cam.x, a[2] - cam.z) - Math.hypot(b[0] - cam.x, b[2] - cam.z)); fumes.at(mouths.map(m => [m[0], m[1], m[2]])); } fumes.update(dt, ME.copy(haze.dir).multiplyScalar(.35 + haze.speed * .10)); L_.work?.update(dt);
       const wet = brine.level(at.x, at.z); brine.update(dt, at, on && at.y < wet && at.y > wet - 1.5, CI.uGu.value); { const L = s.sky.cor.cB.value; CI.uB.value.set(L.x, L.y, L.z); CI.uBc.value.copy(s.sky.sunColor).multiplyScalar(L.w * smooth(-.02, .06, L.y)); }
       if (high < 400) { spires.solids(s.space, at, 30); blocks.solids(s.space, at, 9); }
     },
-    dispose() { s.e.before = null; F.forEach(f => f.dispose()); brine.dispose(); }
+    dispose() { L_.work?.dispose(); haze.dispose(); fumes.dispose(); who?.wind.set(0, 0, 0); s.e.before = null; F.forEach(f => f.dispose()); brine.dispose(); }
   };
   void G; void clamp; void fbm; void riftZ; return L_;
 }
