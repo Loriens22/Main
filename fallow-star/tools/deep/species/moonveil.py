@@ -1,0 +1,27 @@
+"""Moon Veil, 18 m across the wings: a moth cut out of a wedding. Lace wings with a moon on each, long streamers behind, feelers like ferns, a coat of white down, and a face that is nearly not there"""
+import os,sys; sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
+from leafy import *
+from sculpt import rc,noise,smin,smax,ell
+b=Beast('moonveil'); rg=np.random.default_rng(6); b.bone('root',(0,-.2,0),(0,.8,0)); b.bone('head',(0,1.45,.02),(0,2.1,.0),'root'); K=[(0,-.35,0),(0,-1.3,-.10),(0,-2.3,-.32),(0,-3.2,-.62),(0,-3.9,-.95)]; b.chain('spine',K,'root'); al=b.along('spine')
+def f(x,y,z):
+    d=ell(x,y,z,(0,.55,.0),(.78,1.12,.80)); d=smin(d,ell(x,y,z,(0,1.75,.02),(.44,.42,.40)),.22); t=np.clip((-y-.1)/3.7,0,1); cz=-.95*t**1.7; r=.62*(1-t)**.6*(1+.07*np.abs(np.cos(t*pi*7)))+.02; d=smin(d,np.maximum(np.sqrt(x*x+(z-cz)**2)-r,np.maximum(-3.85-y,y-.3))*.85,.22); return smin(d,ell(np.abs(x),y,z,(.20,2.12,-.05),(.10,.13,.09)),.06)
+b.sculpt('skin',lambda x,y,z:f(x,y,z)+.02*noise(x,y,z,4.5,3),(-1.,-4.0,-1.5),(1.,2.4,.95),.058,9000,True,w=lambda v:{**{a:c*ss(.2,-.5,v[:,1]) for a,c in al(v).items()},'root':ss(-.5,.2,v[:,1])*(1-ss(1.3,1.6,v[:,1])),'head':ss(1.3,1.6,v[:,1])})
+P,N=scatter(f,(-.95,-3.7,-1.4),(.95,2.1,.9),900,rg); 
+for p,n in zip(P,N): L=(.52 if -.2<p[1]<1.5 else .26)*rg.uniform(.6,1.2); w='head' if p[1]>1.45 else 'root' if p[1]>-.35 else f'spine_{min(3,int((-p[1]-.35)/.95)):02d}'; d=unit(n+A(0,-.55,0)+rg.normal(0,.2,3)); b.spike('fur',p-n*.03,p+d*L+A(0,0,-.05*L),.060*rg.uniform(.7,1.2),A(0,-.06*L,0),4,2,w,.6,.35)
+n0=len(b.parts); b.ball('eye',(.34,1.90,.10),.165,24,16,'head',1.3,ax=(.9,.45,.15)); LL=lambda t,a: t
+def wing(nm,span,le,te,nb,rows,cols,cup,zz,ph):
+    v=np.linspace(0,1,rows)[:,None]; u=np.linspace(0,1,cols)[None]; x=span(v)*np.ones_like(u); L,T_=le(v),te(v); y=L+(T_-L)*u; z=zz(v)+cup*np.sin(v*pi*.9)*np.cos((u-.4)*2.2)+.10*np.sin(v*38+ph)*(u**5)*np.clip(v*5,0,1)+.05*np.sin(u*9+v*7+ph)*v; P=np.stack([x,y,z*np.ones_like(u)],-1); m=int(cols*.42); C=[P[int(round(k*(rows-1)/nb)),m] for k in range(nb+1)]; b.chain(nm,C,'root'); b.sheet('wing',P,.030*(1-.7*v)*np.ones_like(u),b.along(nm),1.5,np.stack(np.broadcast_arrays(u,v),-1)); return P
+wing('wing_R',lambda v:.35+8.6*v,lambda v:1.15+3.5*v**.9-1.9*v**3.2,lambda v:.05-1.3*np.sin(np.clip(v*1.1,0,1)*pi*.62)+1.5*v**2.2+.22*np.sin(v*20)*v**1.5,5,44,33,.45,lambda v:.32+.35*v,0.)
+HW=wing('hind_R',lambda v:.35+5.6*np.sin(np.clip(v,0,1)*pi*.56)/np.sin(pi*.56),lambda v:.35-.3*v-1.4*v**2,lambda v:-.6-4.6*np.sin(np.clip(v,0,1)*pi*.55)**1.1+2.9*v**2.4+.24*np.sin(v*17)*v,4,36,27,.30,lambda v:.05-.05*v,2.)
+# streamers from the corner of the hind wing
+r=HW[21,-2]+A(0,.25,0); Q=path([r,r+A(.35,-1.8,-.25),r+A(.1,-3.7,-.7),r+A(.7,-5.6,-1.0)],40); t=np.linspace(0,1,40)[:,None]; u=np.linspace(-1,1,9)[None]; Wd=(.55*(1-t)**1.4+.13+.42*np.exp(-((t-.90)/.07)**2)); PP=Q[:,None]+np.stack([u*Wd,0*u*Wd,.16*np.sin(t*14+u*1.5)*np.ones_like(u)*t],-1); b.chain('stream_R',path(Q,7),'hind_R_02'); b.sheet('wing',PP,.016*np.ones((40,9)),b.along('stream_R'),1.1,np.stack(np.broadcast_arrays((u+1)/2,.75+.25*t),-1))
+K=[(.17,2.05,.26),(.55,2.75,.85),(1.25,3.45,1.05),(2.05,3.85,.85),(2.6,3.9,.45)]; b.chain('ant_R',K,'head'); Q=path(K,48); al2=b.along('ant_R'); b.tube('fur',Q,.045*(1-.7*np.linspace(0,1,48)),6,al2,.6)
+for i in range(3,47): q=i/47; l=.62*math.sin(q*pi)**.65; d_=unit(Q[min(i+1,47)]-Q[i-1]); s_=unit(np.cross(d_,[0,0,1.])); [b.spike('fur',Q[i],Q[i]+(s_*s+d_*.5+A(0,0,-.12))*l,.022,k=4,n=3,w=al2,power=.5,dens=.35) for s in(-1,1)]
+for i,(y,dx,dy) in enumerate([(1.1,.9,.9),(.6,1.1,.1),(.05,1.0,-.9)]): c=A(.42,y,-.55); K=[c,c+A(dx*.6,dy*.4,-.05),c+A(dx,dy,-.75),c+A(dx*1.05,dy*1.25,-1.35)]; seglimb(b,'leg',f'leg{i}_R',K,[.11,.085,.06,.03],'root',k=7,cuff=.15,neck=.7,seed=i,dens=.5)
+mirror_bones(b); b.mirror(n0)
+def paint(T):
+    P=T.p; s,t=T.s,T.t; med=fbm(P,1.1,5); fin=fbm(P,6,7,4); c=mix(np.broadcast_to(hx('d8d4e4'),(len(P),3)),hx('ffffff'),np.clip(.5+med,0,1)); h=.01*ridged(P,5,11,3); ro=.75+0*h; em=0*h; tr=.45+0*h; f_=T.is_('fur'); c[f_]=mix(np.broadcast_to(hx('b8b0cc'),c.shape),hx('ffffff'),ss(.0,.7,s))[f_]; ro=np.where(f_,.9,ro)
+    k=T.is_('wing'); x,y=np.abs(P[:,0]),P[:,1]; ve=np.abs(((s*8+.25*np.sin(t*5)+.5)%1)-.5)*2; vn=np.exp(-((1-ve)/.10)**2); d1,d2,ci=cell(P*A(1,1,.2).astype(F),1.25,13); lace=np.exp(-((d2-d1)/.10)**2); d3,d4,_=cell(P*A(1,1,.2).astype(F),4.2,17); fl=np.exp(-((d4-d3)/.14)**2); wc=mix(np.broadcast_to(hx('cfd4ea'),c.shape),hx('f6f2ff'),np.clip(.5+med,0,1)); wc=lay(wc,'ffffff',np.maximum(lace,vn)*.8); hole=(1-np.clip(lace*1.3+vn*1.2+fl*.75,0,1))*ss(.25,.55,t)*ss(1.,.93,t)*ss(.02,.10,s)*ss(1.,.92,s)
+    for cx,cy,r_ in((5.4,2.15,1.15),(2.9,-2.2,.95)): e=np.hypot((x-cx),(y-cy)*1.15)/r_; ph=np.hypot((x-cx-.34*r_),(y-cy-.12*r_)*1.15)/r_; hole=hole*ss(1.15,1.35,e); wc=lay(wc,'2a2440',ss(1.22,1.12,e)*ss(1.0,1.06,e)*.85); wc=lay(wc,'8f8ac8',ss(1.05,.98,e)*.75); mo=ss(.98,.92,e)*ss(.72,.80,ph); wc=lay(wc,'fff6d8',mo); em=np.maximum(em,np.where(k,mo*.6,0))
+    wc=lay(wc,'7a6ab0',np.exp(-((t-.93)/.03)**2)*.45); em=np.where(k,np.maximum(em,.10*np.maximum(lace,vn)),em); c[k]=wc[k]; h=np.where(k,.012*np.maximum(vn,lace*.7)+.004*fl,h); ro=np.where(k,.5,ro); tr=np.where(k,np.clip(.62+.38*hole,0,1),tr); g=T.is_('leg'); c[g]=hx('8a7fa8'); c,h,ro=eyepaint(T,c,h,ro,'eye',iris='7a5ac0',pupil=.10); return c,h,ro,em,tr
+run(b,paint,[((13.,15.,12.),(0,-.6,0),46),((1.6,8.2,1.8),(0,1.2,.1),40),((1.5,-3,-22),(0,-1.2,0),48)],size=2048,ao=.6,light=dict(sky=(.18,.17,.24),sky_e=1.5))
