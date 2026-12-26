@@ -14,7 +14,7 @@ import type { Rover } from './craft';
 /** The calm rooms of the Understorey, furnished: the Taproot, JUNIPER's yard, the Rootway, the Lamp Orchard, the Quilt, Lily Water, the Bathhouse, and the river of sap */
 const V3 = THREE.Vector3, M4 = THREE.Matrix4, PI = Math.PI, ONE = new V3(1, 1, 1), _m = new M4(), _p = V(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), UP = V(0, 1, 0);
 export const KIT_A = 'under1';
-const mat = (p: THREE.Vector3, yaw = 0, s = 1, tilt = 0, dir = 0) => new M4().compose(p, YA(yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(Math.cos(dir), 0, Math.sin(dir)), tilt)), V(s, s, s));
+export const mat = (p: THREE.Vector3, yaw = 0, s = 1, tilt = 0, dir = 0) => new M4().compose(p, YA(yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V(Math.cos(dir), 0, Math.sin(dir)), tilt)), V(s, s, s));
 /** ways of water, all of them: height of the surface at a place, or null */
 export const WET: ((x: number, y: number, z: number) => number | null)[] = [];
 export const waterL = (x: number, y: number, z: number) => { for (const f of WET) { const l = f(x, y, z); if (l !== null) return l; } return null; };
@@ -22,8 +22,8 @@ export const waterL = (x: number, y: number, z: number) => { for (const f of WET
 { const r = R_.bath; WET.push((x, y, z) => Math.abs(y - BATH_Y) < 7 && Math.hypot(x - r.x, z - r.z) < 37 ? BATH_Y : null); }
 export const LAKE_Y = R_.lily.y - 1.2, BATH_Y = R_.bath.y - .55;
 /** her lamps: a stake, a flame in a glass, a small warm light */
-const lamp = (C: Ctx, p: THREE.Vector3, yaw: number, S: Stand[], i = 5) => { S.push({ k: 'lampstake', m: mat(p, yaw) }); return C.L.glow(p.clone().add(V(0, 2.55, 0)), 0xffc070, i, 24, 1.1); };
-/** the great soft lights: little of it in the air, most of it on things */ const WS = (L: Ctx['L'], p: THREE.Vector3, c: number, i: number, r: number, on: number) => L.wash(p, c, i * .15, r, on * 7);
+export const lamp = (C: Ctx, p: THREE.Vector3, yaw: number, S: Stand[], i = 5) => { S.push({ k: 'lampstake', m: mat(p, yaw) }); return C.L.glow(p.clone().add(V(0, 2.55, 0)), 0xffc070, i, 24, 1.1); };
+/** the great soft lights: little of it in the air, most of it on things */ export const WS = (L: Ctx['L'], p: THREE.Vector3, c: number, i: number, r: number, on: number) => L.wash(p, c, i * .15, r, on * 7);
 const clear = (C: Ctx, x: number, y: number, z: number, r: number) => C.d.view.realm.d(x, y, z) > r;
 
 /* ---------------- the way in */

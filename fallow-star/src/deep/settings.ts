@@ -6,6 +6,7 @@ import type { Animal } from './minds';
 import './minds_mars';
 import './gaits_mars';
 import './voice_mars';
+import './voice_lyra';
 import { MARS_HERDS } from './herds_mars';
 import { household } from './household';
 import { MARS, MARS_OWN } from './species/mars';
