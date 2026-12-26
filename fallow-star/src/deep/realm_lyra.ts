@@ -170,6 +170,7 @@ export class LyraRealm extends Realm {
     } else if (k === Y.gill && y > R.gill.y + 14) return null; else if (k === Y.bath && wall) return null;
     const p = n2(x / 21, z / 21), t = smooth(-300, -1000, y), L = up ? B[0] : ceil ? B[1] : B[2]; let a = 0;
     for (let i = 0; i < L.length; i++) { const e = L[i], g = e[3]; if (g === 1 ? p < .02 : g === -1 ? p > -.02 : g === 2 ? t < .35 : g === -2 && t > .45) continue; a += e[1] * (g === 1 || g === -1 ? 1.6 : 1); if (r < a) return [e[0], e[2] * (.65 + q * .8)]; }
+    /* and in between, what is waiting for the seed to beat by itself */ { const v = (r - a) / (1 - a), m = n2(x / 13 + 7, z / 13 + y / 17), g = clamp(.70 + m * 1.2), w = (v * 961.7) % 1; if (ceil) return v < .09 * g ? ['trail', 1.0 + q * .9] : null; if (wall) return v < .15 * g ? [w < .66 ? 'trumpet' : 'mat', .9 + q * .9] : null; if (v < .32 * g) return w < .74 ? ['mat', .9 + q * .8] : w < .91 ? ['poppy', .9 + q * .7] : w < .955 ? ['spray', 1.0 + q * 1.2] : ['crown', .7 + q * 1.0]; }
     return null;
   }
 }
