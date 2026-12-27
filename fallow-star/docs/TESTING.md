@@ -67,8 +67,8 @@ The letters are those of the directive the second part was built from. "Play" me
 | B | After launch: PERENNIAL or HIGH YARD | Pass | `trip:walk`, `p2` |
 | C | The shuttle berths by itself; from the seat to the bridge on foot, no teleporting | Pass | `trip:walk` |
 | D | Two separate rings, red stripe, cyan inner light, saucer bow, spine, stern engine | Looked at, from ten sides | pictures 04 and 05 of the directive never arrived, so the stern follows its text |
-| E | Engine room and field core start up; machines, light and sound follow | Pass, looked at | `trip:cross`, `trip:hand`, `trip:stop`, `hear` |
-| F | By hand and by autopilot, with safety checks | Pass | `trip:hand`, `trip:cross`, `trip:faults` |
+| E | Engine room and field core start up; machines, light and sound follow | Pass, looked at | `trip:cross`, `trip:stop`, `hear` |
+| F | By hand and by autopilot, with safety checks | Pass | `trip:hand`, `trip:moor` (the ship into her cradle), `trip:deck` (the shuttle onto the deck), `trip:cross`, `trip:faults` |
 | G | 4.24 light-years, positions, elapsed time, the state of things on Earth kept | Pass | `trip:cross`, `trip:save` |
 | H | To bed and up again while she travels, clocks stay together | Pass | `trip:sleep` |
 | I | Both red suns and exactly four planets on the chart | Pass | `wren:orders` |
