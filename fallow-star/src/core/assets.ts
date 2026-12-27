@@ -82,10 +82,10 @@ export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.
     const def = `#define BK_${bk.toUpperCase()}\n`;
     s.vertexShader = def + s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWPos;uniform float uTime,uCurve;uniform vec4 uWind;varying vec3 vWN;
       #if defined(BK_AO)||defined(BK_VERT)
-      attribute vec4 aBake;varying vec3 vBk;
+      attribute vec4 aBake;centroid varying vec3 vBk;
       #endif
       #ifdef BK_VERT
-      attribute vec4 aBake1;varying vec3 vBk1;
+      attribute vec4 aBake1;centroid varying vec3 vBk1;
       #endif
       #ifdef BK_LM
       attribute vec2 aLm;varying vec2 vLm;
@@ -128,10 +128,10 @@ export function patch(m: THREE.MeshStandardMaterial, o: MatOpt & { tint?: THREE.
       mvPosition=viewMatrix*wpp; gl_Position=projectionMatrix*mvPosition;`);
     s.fragmentShader = def + s.fragmentShader.replace('#include <common>', `#include <common>\n${FOG_PARS}\nvarying vec3 vWN;uniform vec3 uTint,uDay,uSunCol;uniform float uGrp,uDust,uTime;
       #if defined(BK_AO)||defined(BK_VERT)
-      varying vec3 vBk;
+      centroid varying vec3 vBk;
       #endif
       #ifdef BK_VERT
-      varying vec3 vBk1;
+      centroid varying vec3 vBk1;
       #endif
       #ifdef BK_LM
       varying vec2 vLm;uniform sampler2D lmDay,lmLamp;

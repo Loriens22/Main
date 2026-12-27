@@ -12,7 +12,7 @@ export const edgeZ = (x: number) => -770 + 58 * Math.sin(x / 263 + .3) + 23 * Ma
 /** the way up: a tongue of old ice that has crept down over the edge */
 export const RAMP = { x: -286, w: 74, z0: -432, z1: -980 };
 /** where the machine sat down */
-export const NIM = { x: 74, z: edgeZ(74) - 8.5 };
+export const NIM = { x: 74, z: edgeZ(74) - 14.5 };
 /** a splinter of pressure ice as high as a house of fifteen floors: the thing one steers by */
 export const KEEL = { x: 92, z: 176, yaw: .5, s: 1 };
 export const POSTS2: { id: string; x: number; z: number; vx: number; vz: number; y: number }[] = ([['keel', 17, 40, KEEL.x, KEEL.z], ['blue', -172, -243, -120, -238], ['fins', 470, -34, 660, -60], ['rim', 1046, 92, 1190, 60], ['edge', NIM.x - 7, NIM.z + 2, 60, 0]] as [string, number, number, number, number][]).map(([id, x, z, vx, vz]) => ({ id, x, z, vx, vz, y: 0 }));

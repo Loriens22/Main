@@ -127,9 +127,19 @@ def sint_a():
             u,v=x-cx-.10*z*math.sin(k*2+1),y-cy-.09*z*math.cos(k*3); a=np.arctan2(v,u); q=np.sqrt(u*u+v*v+1e-9); t=np.clip(z/h,-.3,1.1); n=6 if h>1.2 else 3; s=t*n+.18*np.sin(a*3+ph[k]); f=s-np.floor(s); rr=R0*(.34+.78*np.abs(1-np.minimum(t,1))**1.5)*(1+.16*(1-f)**3*np.where(t<1,1,0))*(1+.05*np.sin(a*7+ph[k+1]+z*3)+.035*np.sin(a*15-z*7)); e=np.maximum((q-rr)*.7,(z-h-.05*np.sin(a*4+ph[k]))*.9); e=smx(e,-(q-R0*(.17+.09*t))*.8,.06) ; o=e if o is None else smn(o,e,.22)
         return o
     return Ice('sint_a',NIL(r),(-2.9,-2.7,-.4),(3.1,2.8,2.95),121,.2,((.6,.02,1.2),(.25,.008,1.)),None,(.085,.012,(.03,.02)),extra=body)
+POOL=[(0,0,1.45,1.05)]+[(2.0*math.cos(a)*q,2.0*math.sin(a)*q,h,R) for a,q,h,R in((.3,1.,.98,.62),(1.15,1.05,.82,.50),(2.2,1.0,.90,.66),(3.2,1.1,.70,.55),(4.0,1.0,.86,.5),(5.0,1.06,.74,.64),(.75,1.62,.46,.6),(1.75,1.6,.38,.66),(2.75,1.62,.42,.55),(3.65,1.68,.30,.62),(4.5,1.6,.36,.6),(5.55,1.66,.34,.66))]
+def pools(n):
+    """the water in the basins: a disc in each, bent like its rim. Shade tells how far it is from the rim"""
+    V,T,A=[],[],[]
+    for k,(cx,cy,ht,R) in enumerate(POOL):
+        b=len(V); V.append((cx,cy,ht-.05)); A.append(1.)
+        for rg,q in((1,.5),(2,1.)):
+            for i in range(n): a=i/n*2*math.pi; rr=q*R*.915/(1+.10*math.sin(a*3+k)+.05*math.sin(a*7+k*2)); V.append((cx+math.cos(a)*rr,cy+math.sin(a)*rr,ht-.05)); A.append(1-q)
+        for i in range(n): j=(i+1)%n; p,q_=b+1+i,b+1+j; T+=[(b,p,q_),(p,p+n,q_+n),(p,q_+n,q_)]
+    return np.array(V,F),np.array(T),np.array(A,F)
 def sint_b():
     """a cone with a pool in it, and smaller pools down its side, each held by a rim as thin as a cup's"""
-    r=np.random.default_rng(127); P=[(0,0,1.45,1.05)]+[(2.0*math.cos(a)*q,2.0*math.sin(a)*q,h,R) for a,q,h,R in((.3,1.,.98,.62),(1.15,1.05,.82,.50),(2.2,1.0,.90,.66),(3.2,1.1,.70,.55),(4.0,1.0,.86,.5),(5.0,1.06,.74,.64),(.75,1.62,.46,.6),(1.75,1.6,.38,.66),(2.75,1.62,.42,.55),(3.65,1.68,.30,.62),(4.5,1.6,.36,.6),(5.55,1.66,.34,.66))]
+    r=np.random.default_rng(127); P=POOL
     def body(d,x,y,z):
         rr=np.sqrt(x*x+y*y); h=1.30*np.exp(-(rr/2.3)**2)-.03*rr-.60*ss(2.4,4.3,rr); o=(z-h)*.72
         for k,(cx,cy,ht,R) in enumerate(P):
@@ -169,6 +179,9 @@ def join():
         if n.startswith('face'): # the wall leans back a little, as such walls do
             for k in('_0','_1','_2','_c'): d['v'+k]=d['v'+k]+np.array([0,.14,0],F)*d['v'+k][:,2:3]
             for k in('_0','_1','_2'): q=d['n'+k]-np.array([0,0,.14],F)*d['n'+k][:,1:2]; d['n'+k]=q/np.linalg.norm(q,axis=1,keepdims=True)
+        if n=='sint_b':
+            for k,m in(('_0',28),('_1',16),('_2',8)): wv,wt,wa=pools(m); b=len(d['v'+k]); d['v'+k]=np.vstack([d['v'+k],wv]); d['t'+k]=np.vstack([d['t'+k],wt+b]); d['n'+k]=np.vstack([d['n'+k],np.tile(np.array([0,0,1],F),(len(wt)*3,1))]); d['a'+k]=np.concatenate([d['a'+k],wa]); d['b'+k]=np.concatenate([d['b'+k],np.ones(len(wv),F)])
+            d['uv']=np.vstack([d['uv'],np.full((len(d['t_0'])*3-len(d['uv']),2),.002,F)])
         I=d['I']; N=int(sz*1024); x0,y0=int(cx*1024),int(cy*1024); img[y0:y0+N,x0:x0+N]=I; mt=K[n][4]
         for k in('_0','_1','_2','_c'):
             o=mesh(n+k,d['v'+k],d['t'+k]); me=o.data; tris+=len(d['t'+k])

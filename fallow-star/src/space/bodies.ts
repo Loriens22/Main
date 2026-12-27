@@ -52,6 +52,8 @@ export const ASTERION: Body[] = [
 export const DWARF: Record<string, Dwarf> = { astA: { lum: .022, hot: [1, .56, .30], rim: [1, .20, .05], T: 3480 }, astB: { lum: .0055, hot: [1, .46, .22], rim: [.95, .13, .03], T: 3190 } };
 /** unit vector from the Sun to Asterion, in the axes of the charts */
 export const TO_ASTERION = new THREE.Vector3(-.3646, -.7043, .6091).normalize();
+/** the flares of one sun between two moments: when each began, and how strong it was */
+export function flares(a: number, b: number, i = 0) { const L = 5200, o: [number, number][] = []; for (let k = Math.floor(a / L) - 1; k <= Math.floor(b / L); k++) { const h = (n: number) => { const x = Math.sin(k * 12.9898 + i * 78.233 + n * 37.719) * 43758.5453; return x - Math.floor(x); }; if (h(1) > .42) continue; const t = k * L + h(2) * L * .5; if (t >= a && t <= b) o.push([t, .25 + .75 * h(3) ** 2]); } return o; }
 /** how hard a dwarf is flaring, 0 to 1: a quick rise, a slow fade, a few times a day, always at the same moments */
 export function flare(t: number, i = 0) { const L = 5200; let s = 0; for (let k = Math.floor(t / L) - 1; k <= Math.floor(t / L); k++) { const h = (n: number) => { const x = Math.sin(k * 12.9898 + i * 78.233 + n * 37.719) * 43758.5453; return x - Math.floor(x); }; if (h(1) > .42) continue; const d = t - k * L - h(2) * L * .5; if (d < 0) continue; s += (.25 + .75 * h(3) ** 2) * (1 - Math.exp(-d / 45)) * Math.exp(-d / (420 + 900 * h(4))); } return Math.min(1, s); }
 export const PLANETS4 = ['lyravia', 'cindervale', 'verdantis', 'nivalith'];

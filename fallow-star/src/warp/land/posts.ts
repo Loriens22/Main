@@ -92,6 +92,8 @@ export class Posts {
   sight(o: THREE.Vector3, d: THREE.Vector3) { const c = this.g.cine; if (!this.eye || !c) return false; o.copy(c.p); d.copy(c.t).sub(c.p).normalize(); return true; }
   dispose() { this.leave(); this.g.things.remove(t => t.id.startsWith('post.')); this.pics.forEach(p => p.t.dispose()); this.root.removeFromParent(); this.mask?.remove(); }
 }
+/** sine of the height of the suns at some other time */
+export function sunY(g: Game, t: number) { const b = g.b, F = g.frameOf(b), t0 = g.clock.t, o = V(); F.at(t); sunAt(b.sys, posOf(b, t).clone(), o, t); const y = o.applyQuaternion(F.q).y; F.at(t0); return y; }
 /** seconds until the sun next stands as asked: at a height, going up or down; `noon` and `midnight` are the extremes */
 export function until(g: Game, what: 'dawn' | 'noon' | 'dusk' | 'night') {
   const b = g.b, F = g.frameOf(b), t0 = g.clock.t, T = Math.abs(b.rot), y = (t: number) => { F.at(t); const p = posOf(b, t).clone(), o = V(); sunAt(b.sys, p, o, t); return o.applyQuaternion(F.q).y; }; const N = 480; let best = 0, bv = what === 'night' ? 9 : -9, y0 = y(t0); let hit = -1; for (let i = 1; i <= N; i++) { const t = t0 + i / N * T * 1.02, a = y(t); if (what === 'dawn' && y0 < .05 && a >= .05 || what === 'dusk' && y0 > .03 && a <= .03) { hit = t; break; } if (what === 'noon' && a > bv || what === 'night' && a < bv) { bv = a; best = t; } y0 = a; } F.at(t0); return Math.max(60, (hit > 0 ? hit : best || t0 + T * .5) - t0);
