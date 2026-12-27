@@ -1,0 +1,1 @@
+var e=[`loam`,`bark`,`moss`,`=ly_teal`,`=ly_pink`,`=ly_rock`,`gill`,`resin`,`felt`,`litter`,`leaf`,`wood`,`fluff`,`mould`,`petal`,`tallow`];export{e as t};
