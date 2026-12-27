@@ -2,7 +2,7 @@
 lace: a sheet of four cards side by side, each hanging from its upper edge: crown plate, crown fringe, weeping veil, cap fringe (alpha in _a)."""
 import sys,os; sys.argv,A_=[sys.argv[0],'none'],sys.argv[1:]
 import numpy as np
-exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'lyraground.py')).read().split("w=sys.argv[1:]")[0])
+exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'lyraground.py')).read().split("if __name__")[0])
 from scipy.ndimage import distance_transform_edt as edt
 def out(name,c,h,ro,em=None,tr=None,k=9.,al=None,wrap='wrap',aoK=1.,q=86):
     H,W=h.shape; em=np.zeros_like(h) if em is None else em; tr=np.zeros_like(h) if tr is None else tr; gx=(np.roll(h,-1,1)-np.roll(h,1,1))*k; gy=(np.roll(h,-1,0)-np.roll(h,1,0))*k; l=1/np.sqrt(gx*gx+gy*gy+1); n=np.stack([-gx*l*.5+.5,-gy*l*.5+.5,np.clip(em,0,1)],-1); ao=np.clip(1-aoK*(np.clip(gf(h,5,mode=wrap)-h,0,1)*2.2+np.clip(gf(h,20,mode=wrap)-h,0,1)*1.6),.15,1); a=np.clip(c,0,1)

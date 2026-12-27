@@ -56,7 +56,7 @@ function raw(x: number, z: number): number {
   if (r.vent > 0) h += r.vent * (2.6 + fbm(x / 60, z / 60, 3) * 7);
   if (r.ring > 0) { let k = .95 + sk * .22 + fbm(x / 70, z / 70, 2) * .5; for (const [a, b, R, is] of RINGS) { const e = Math.hypot(x - a, z - b); if (e > R * 1.9) continue; const n = 1 + .14 * n2(x / (R * .5) + a, z / (R * .5)) + .05 * n2(x / (R * .13), z / (R * .13)), q = e / R * n, rim = .62 * Math.exp(-(((q - 1.06) / .13) ** 2)) + .24 * Math.exp(-(((q - 1.34) / .11) ** 2)); const bed = -.55 - .5 * smooth(.92, .55, q) + is * 1.75 * smooth(.42, .14, q); k = lerp(k, q < 1.0 ? lerp(bed, k * .3, smooth(.88, 1.02, q)) : k, smooth(1.9, 1.5, q)) + rim; } h = lerp(h, k, r.ring); }
   if (r.scarp > 0) h = lerp(h, scarpH(x, z, r), r.scarp); else r.up = 0;
-  if (r.rift > 0) h = riftH(x, z, r.d, lerp(h, Math.max(h, 1.6) + 1, r.rift)); if (r.far > 0) h += r.far * (ridged(x / 2100 + 4, z / 2100 + 1, 4) * 480 + 14) * smooth(-.55, .35, (x + z * .2) / Math.hypot(x, z)); return h;
+  if (r.rift > 0) h = riftH(x, z, r.d, lerp(h, Math.max(h, 1.6) + 1, r.rift)); if (r.far > 0) h += r.far * (ridged(x / 2100 + 4, z / 2100 + 1, 4) * 480 + 14) * smooth(-.55, .35, (x + z * .2) / (Math.hypot(x, z) + 1e-6)); return h;
 }
 export function land(x: number, z: number): number {
   if (!ready) { ready = true; for (const f of FLATS) if (!f.y) f.y = Math.max(1.2, raw(f.x, f.z)); for (const p of POSTS2) p.y = Math.max(p.id === 'peaks' ? .42 : .9, raw(p.x, p.z)); }

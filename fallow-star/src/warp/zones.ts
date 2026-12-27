@@ -5,7 +5,13 @@ export interface Zone { id: string; n: string; x: number; z: number; /** which w
 export const ZONES: Record<string, Zone[]> = {
   lyravia: [{ id: 'sift', n: 'Sift Meadow', x: 0, z: 0, note: 'A valley of pink petal-crust between walls of white trees. Bloombacks and Blubs.' }, { id: 'rib', n: 'Rib Hills', x: 1390, z: -240, yaw: 1.2, note: 'A shelf above the rust rivers. Long views, cap towers, monoliths.' }, { id: 'lantern', n: 'Lantern Hollow', x: -1010, z: 190, yaw: .4, note: 'A clearing in the deep forest. Beautiful after dark. Choristers.' }, { id: 'still', n: 'Stillwater', x: -372, z: -1392, yaw: -.5, note: 'Firm shore beside the drifting islands. Weight is less than half beyond the cairns.' }, { id: 'oil', n: 'Oilglass Shallows', x: 236, z: 872, yaw: 2.6, note: 'Warm pools the colour of a soap bubble. Slabbers.' }],
   cindervale: [{ id: 'red', n: 'Redglass Basin', x: 0, z: 0, yaw: Math.PI / 2, note: 'Black glass and brine under two low suns. Stakes lead from here to the station.' }, { id: 'faint', n: 'Faint Horizon', x: -655, z: 372, yaw: 1.3, note: 'A shelf of basalt beside the survey station, at the edge of the Needle Sea.' }, { id: 'scarp', n: 'Twinflare Heights', x: 1392, z: -262, yaw: Math.PI / 2, note: 'On top of the escarpment, 160 metres up. The whole basin lies in front of you.' }, { id: 'rift', n: 'Rift of Mirrors', x: -196, z: 1004, yaw: Math.PI + .1, note: 'On the rim. A slide of old rubble leads down to the white lakes.' }, { id: 'ring', n: 'Ring Flats', x: -716, z: -1126, yaw: .9, note: 'Round ponds in walls of salt. Firm ground between them.' }],
-  verdantis: [{ id: 'mist', n: 'Mistroot Marsh', x: 0, z: 0, note: 'Warm fog, still water, tall fronds.' }],
+  verdantis: [
+    { id: 'mist', n: 'Mistroot Marsh', x: 0, z: 0, yaw: -1.69, note: 'Black water, root mats, warm fog. Trees with split horns stand in it.' },
+    { id: 'cathedral', n: 'Spirefern Cathedral', x: -150, z: -1150, yaw: 0, note: 'Towers of thorn and frond in two rows, sixty metres high. Firm ground.' },
+    { id: 'glen', n: 'Lumen Glen', x: -1050, z: 620, yaw: 1.62, note: 'A sheltered valley. Spores and bells glow along a slow stream.' },
+    { id: 'fen', n: 'Glassleaf Fen', x: 950, z: 780, yaw: -2.0, note: 'Trees with leaves like window panes, over open water. It always drips.' },
+    { id: 'lookout', n: 'Crescent Lookout', x: -1322, z: -420, yaw: -1.55, note: 'The crest of the ridge. Both moons, and the whole marsh below.' },
+  ],
   nivalith: [{ id: 'mirror', n: 'Mirror Glacier', x: 0, z: 0, note: 'Old ice as clear as a window.' }],
 };
 export const zonesOf = (id: string): Zone[] => ZONES[id] || [{ id: 'pad', n: 'Landing site', x: 0, z: 0 }];
