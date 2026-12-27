@@ -50,7 +50,7 @@ export function lyraMats(layers: string[]) {
 export async function kit(name: string, mt: Record<string, THREE.Material>, want: Record<string, Partial<Kind>>): Promise<Record<string, Kind>> {
   const g = await prime(name), by: Record<string, THREE.Mesh[]> = {}; g.updateMatrixWorld(true); g.children.forEach(c => { const L: THREE.Mesh[] = []; c.traverse(o => { if ((o as THREE.Mesh).isMesh) L.push(o as THREE.Mesh); }); by[c.name] = L; }); const out: Record<string, Kind> = {};
   for (const k in want) {
-    const gr = [0, 1, 2].map(i => (by[`${k}_${i}`] || []).map(o => { const e = o.geometry; if (e.attributes.color) { e.setAttribute('aBake', e.attributes.color); e.deleteAttribute('color'); } const m = new THREE.Mesh(e, mt[(o.material as THREE.Material).name] || Object.values(mt)[0]); m.name = `${k}_${i}`; return m; })); if (!gr[0].length) { console.warn('no plant', k); continue; }
+    const gr = [0, 1, 2].map(i => (by[`${k}_${i}`] || []).map(o => { const e = o.geometry; if (e.attributes.color) { e.setAttribute('aBake', e.attributes.color); e.deleteAttribute('color'); } if (e.attributes.uv1) { e.setAttribute('aLm', e.attributes.uv1); e.deleteAttribute('uv1'); } const m = new THREE.Mesh(e, mt[(o.material as THREE.Material).name] || Object.values(mt)[0]); m.name = `${k}_${i}`; return m; })); if (!gr[0].length) { console.warn('no plant', k); continue; }
     const bx = new THREE.Box3(); gr[0].forEach(m => { m.geometry.computeBoundingBox(); bx.union(m.geometry.boundingBox!); }); const c = by[k + '_c']?.map(o => o.geometry) || []; out[k] = { n: k, g: gr, d: [14, 45], r: Math.max(bx.max.x, -bx.min.x, bx.max.z, -bx.min.z), h: bx.max.y, solid: c.length ? merge(c) : null, ...want[k] };
   }
   return out;
