@@ -126,7 +126,7 @@ Around the ship: a cradle of gantry frames with clear gaps for both rings, servi
 |---|---|---|---|---|---|
 | Cindervale | .135 AU | 5,200 km | 6.9 m/s² | 61 h | thin, dusty |
 | Lyravia | .175 AU | 7,100 km | 8.8 m/s² | 31 h | dense, pink haze, rings |
-| Verdantis | .222 AU | 6,050 km | 8.1 m/s² | 40 h | wet, teal |
+| Verdantis | .222 AU | 6,050 km | 8.1 m/s² | 23 h | wet, teal |
 | Nivalith | .36 AU | 4,700 km | 5.6 m/s² | 22 h | thin, clear, polar light |
 
 The nearest planet is three times as far out as the stars are apart, which is outside the zone where a pair of stars throws planets away.

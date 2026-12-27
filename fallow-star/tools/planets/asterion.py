@@ -38,12 +38,30 @@ def cindervale():
     A=G.shade(A,b*3+r*1.2,1.5); pl=ss(.60,.70,fbm(2.6,6,1131,.5,P+.5*v3(2,4,1141))); A=mix(A,col('04060f'),pl*.8) # glass flats
     s=P*np.array([1,1.9,1])[:,None,None]; w=P+.55*v3(1.7,5,1151,s); c=fbm(2.6,8,1161,.60,w*np.array([1,1.8,1])[:,None,None]); c2=fbm(8,6,1171,.58,w*np.array([1,2.6,1])[:,None,None]); cv=.10*np.sin(LA*2+.4)**2+.30*ss(.85,1.35,np.abs(LA)); d=ss(.55-cv,.80-cv,c*.72+c2*.28+.06*np.sin(LO+3*LA))
     curl=np.clip(1-np.abs(fbm(3.2,7,1181,.58,P+.9*v3(2.2,5,1191))*2-1)*5.5,0,1)**1.6; d=np.clip(d+curl*.34*ss(.40,.62,c),0,1); A=mix(A,col('b9c8e0')*(.62+.5*c2)[...,None],d*.80); save('cindervale',A)
+def carried(steps,dt,seed,cyc=(),f=1.35,k=4):
+    """where the air over each place came from: points carried backwards along a flow without sources, slowly and on a coarse grid, then made fine again"""
+    w,h=W//k,H//k; lo=(np.arange(w)+.5)/w*2*np.pi-np.pi; la=np.pi/2-(np.arange(h)+.5)/h*np.pi; lo,la=np.meshgrid(lo,la); q=np.stack([np.cos(la)*np.cos(lo),np.sin(la),np.cos(la)*np.sin(lo)]).astype(np.float32); e=.02
+    C=[(np.array([np.cos(np.radians(b))*np.cos(np.radians(a)),np.sin(np.radians(b)),np.cos(np.radians(b))*np.sin(np.radians(a))],np.float32),r,m) for a,b,r,m in cyc]
+    def psi(p):
+        v=fbm(f,4,seed,.52,p*np.array([1,1.5,1],np.float32)[:,None,None])*1.0-.16*np.sin(p[1]*5.2+.6)
+        for c,r,m in C: v=v+m*np.exp(-((p-c[:,None,None])**2).sum(0)/(r*r))
+        return v
+    for _ in range(steps):
+        a=psi(q); g=np.stack([psi(q+e*np.eye(3,dtype=np.float32)[i][:,None,None])-a for i in range(3)])/e; q=q-dt*np.cross(q,g,axis=0); q/=np.linalg.norm(q,axis=0)
+    from scipy import ndimage as ndi
+    pad=np.concatenate([q[:,:,-4:],q,q[:,:,:4]],2); yy=np.clip((np.arange(H)+.5)/k-.5,0,h-1); xx=(np.arange(W)+.5)/k-.5+4; Y,X=np.meshgrid(yy,xx,indexing='ij'); o=np.stack([ndi.map_coordinates(c,[Y,X],order=3,mode='nearest') for c in pad]).astype(np.float32); return o/np.linalg.norm(o,axis=0)
 def verdantis():
-    # everything on this world is drawn out by wet winds and tides: coasts, mats of floating growth, cloud
-    a=P*np.array([1,1.55,1])[:,None,None]; sw=P+.80*v3(1.15,5,1201,a); sw2=sw+.22*v3(3.1,5,1207,a); h=fbm(1.8,8,1211,.57,sw2*np.array([1,1.35,1])[:,None,None]); land=ss(.47,.56,h); r=fbm(7,7,1221,.6,sw2)
-    sea=ramp(ss(.26,.50,h+.10*(r-.5)),[(0,'073a5c'),(.4,'0c5f8c'),(.75,'1f93b0'),(1,'4cbfc6')]); L=ramp(ss(.30,.70,fbm(4.2,8,1231,.60,sw)),[(0,'0c3a38'),(.3,'1a5348'),(.55,'3f6d55'),(.78,'7d8f69'),(1,'b0ad84')]); L=G.shade(L,h*4+r*2.2,1.5); A=mix(sea,L,land*.92)
-    fl=np.clip(1-np.abs(fbm(3.4,7,1271,.62,sw)*2-1)*4.2,0,1)**1.5; c=fbm(2.6,8,1251,.63,sw2*np.array([1,1.8,1])[:,None,None]); f=fbm(18,5,1261,.62,sw2)
-    d=np.clip(ss(.48,.74,c*.78+f*.22)*.9+fl*.60*ss(.36,.58,c),0,1); C=mix(col('9fc9b4'),col('f0ecd0'),ss(.3,.8,c*.45+f*.55))*(.62+.66*f)[...,None]; A=mix(A,C,d*.80); A=mix(A,col('0e6d78'),.10); save('verdantis',A)
+    # everything on this world is drawn out by wet winds and tides: mats of floating growth and cloud wound into long strands, the sea blue between them
+    q=carried(15,.021,1201,((40,18,.42,.34),(-75,-28,.50,-.36),(150,40,.30,.26),(-150,-12,.34,.30),(95,-46,.34,-.28),(-20,52,.26,-.24)))
+    wl=.050*v3(7,5,1205)+.020*v3(26,4,1206); q=q+wl; a=q*np.array([1,1.3,1],np.float32)[:,None,None]; h=fbm(2.0,8,1211,.57,a); st=fbm(6.5,7,1221,.60,q+.05*v3(5,3,1225,q)); rd=fbm(9,6,1231,.60,q,True); tex=fbm(30,5,1241,.60,q*.45+P*.55)
+    x=h*.72+st*.28; land=ss(.462,.562,x+.06*(tex-.5)); deep=ss(.30,.50,x)
+    sea=ramp(deep,[(0,'031c34'),(.35,'06406f'),(.7,'0f6fae'),(1,'2f9ec6')]); sea=sea*(1+.35*(rd-.35)*ss(.2,.8,deep))[...,None]
+    dark=fbm(1.25,5,1251,.5,q); L=ramp(ss(.26,.74,st*.55+dark*.45),[(0,'10302d'),(.25,'1f4a3f'),(.5,'4c6a4a'),(.72,'8b9560'),(.88,'c0b980'),(1,'ece2b4')])
+    # ripples across the strands, like sand or wool: what makes the mats look thick
+    t=fbm(46,3,1261,.55,P*.7+q*.3); L=G.shade(L*(.52+.96*tex)[...,None],x*6+st*2.0+tex*1.6+t*1.3,1.9); A=mix(sea,L,land)
+    c=fbm(3.0,8,1271,.62,q+.10*v3(3,4,1275,q)); fl=np.clip(1-np.abs(fbm(4.4,7,1281,.60,q)*2-1)*4.6,0,1)**1.4; d=np.clip(ss(.56,.78,c*.8+tex*.2)*.95+fl*.55*ss(.44,.62,c),0,1); C=mix(col('8fae86'),col('f4ecc6'),ss(.35,.75,tex*.6+c*.4)); C=G.shade(C*(.58+.72*tex)[...,None],d*1.6+tex*1.6+t*1.3,1.9); A=mix(A,C,d*.85)
+    v=fbm(1.7,7,1291,.58,q*.6+P*.4); v=ss(.50,.80,v*.8+tex*.2); A=mix(A,mix(col('7fa58c'),col('dfe4c4'),tex),v*.50) # soft veils over all of it, not wound up
+    g=A.mean(-1,keepdims=True); A=np.clip(g+(A-g)*1.10,0,1); save('verdantis',A,72)
 def nivalith():
     b=fbm(1.7,8,1301,.55,P+.5*v3(1.6,4,1311)); r=fbm(4,8,1321,.58,P+.12*v3(3,4,1325),True); h,br=G.craters(90,.02,.26,1331,1.6,0); A=ramp(ss(.28,.74,b),[(0,'2c2a58'),(.30,'5d609a'),(.55,'9aa4cc'),(.8,'c9d3e8'),(1,'eef1fa')])
     A=G.shade(A,b*3+r*2.0+h*1.6,1.7); k=ss(.66,.80,fbm(2.2,6,1341,.55,P+.5*v3(2.4,4,1345))); A=mix(A,col('15132f'),k*.82) # obsidian country
