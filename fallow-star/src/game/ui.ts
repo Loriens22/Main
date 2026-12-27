@@ -36,6 +36,7 @@ export class UI {
   loadAgain(s: string) { const L = this.el.load; L.classList.remove('hide'); L.style.opacity = '1'; this.load(s, .5); }
   /* ---- small feedback ---- */
   toast(s: string, k = '') { const T = this.el.toasts; if ([...T.children].some(c => c.textContent === s)) return; const e = h('div', 'toast ' + k, s); T.append(e); while (T.children.length > 4) T.firstChild!.remove(); setTimeout(() => e.classList.add('out'), k === 'log' ? 6500 : 4200); setTimeout(() => e.remove(), k === 'log' ? 7000 : 4700); if (k === 'bad') audio.play('warn', .5); }
+  /** somebody's words are on the screen */ get subbing() { return this.subT > 0; }
   sub(n: string, s: string) { if (!s) { this.el.sub.replaceChildren(); this.subT = 0; return; } if (!settings.subtitles) return; this.el.sub.replaceChildren(h('b', '', n), s); this.subT = 2.2 + s.length * .062; } goal(t: string, d: string) { this.goalT = 9; this.el.goal.replaceChildren(h('b', '', t), h('span', '', d)); this.el.goal.classList.remove('dim'); audio.play('note', .3); }
   black(k: number) { this.el.black.style.opacity = String(k); } bars(o: boolean) { this.el.bars.classList.toggle('on', o); this.root.classList.toggle('film', o); } card(t: string, s: string, d?: Date) { const c = this.el.card; c.classList.toggle('on', !!t); if (t) c.replaceChildren(h('h2', '', t), s ? h('p', '', s) : '', d ? h('div', 'mono', d.toISOString().slice(0, 16).replace('T', '  ') + ' UTC') : ''); }
   /* ---- dialogue ---- */
