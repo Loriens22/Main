@@ -11,7 +11,7 @@ The runner needs Playwright with Chromium (`npx playwright install chromium`). I
 
 Most playthroughs drive the real game with drawing switched off, so minutes of play take seconds. They press the game's own controls and buttons. `visit`, `phone` and `phone-layout` draw everything and use real clicks, keys and touches.
 
-**Last full run: all 82 passed**, in one go on one build. That build was then compressed and published, and `people`, `pod:voyage`, `way:x1000`, both phone runs with the pods, the visit and the runs below the surface were made again on the published address.
+**Last full run: all 112 passed**, in one go, on the compressed copy that is published. The run before it had one failure (`way:x1000`: a crew member leapt several metres into bed); the cause was found and repaired, and `bunk` now guards it. After publishing, every file is fetched back and compared, and a selection of the playthroughs is made again on the published address.
 
 ## The fourteen acceptance paths
 
@@ -43,6 +43,7 @@ More, added after the first release:
 | Spoke lift of the ring ship, and the crew who use it | `l1` |
 | Machinery in the base: fans, clocks, hoist, tape drives | `m1` |
 | On foot all the way round the ring and back, in orbit, coasting, and with the clock at 1000x; every place aboard reached on foot | `ring` |
+| The bunks of the ring ship: the crew walk to bed, get in, draw the blanket over and sleep; woken by an order, called back half way, spoken to in bed; nobody moves faster than a body can | `bunk` |
 | Everything aboard that can be used, used one after the other in orbit, during a burn, under way and at the wormhole; after each the player can walk again | `aboard` |
 | Long legs: crew, third person, jumping, crouching, stopping the wheel, saving and loading on the way | `way` |
 | Nobody walks through anybody; the lamps outside the ship light nobody inside it | `people` |
@@ -76,7 +77,7 @@ The letters are those of the directive the second part was built from. "Play" me
 | L | Verdantis: teal globe, mist, plants, no animals | Pass, looked at | `survey:verd`, `survey:verd2`, `pods:verdantis` |
 | M | Nivalith: violet and white, playable, no animals | Pass, looked at | `survey:nival`, `survey:nival2`, `pods:nivalith` |
 | N | Four real pods with their own numbers, insides and screens | Pass, looked at | `pods`, `wren:pods` |
-| O | Ten seconds of countdown; on the ground within 120 seconds of confirming | Pass, 85 s on Lyravia, 107 on Cindervale, 104 on Verdantis and Nivalith | `pods:lyravia` and the three others |
+| O | Ten seconds of countdown; on the ground within 120 seconds of confirming | Pass, 85 to 104 s on Lyravia, 107 on Cindervale, 104 on Verdantis and Nivalith | `pods:lyravia` and the three others |
 | P | The ship stays in orbit; back aboard within 120 seconds of confirming | Pass, 90 s from every world | the same |
 | Q | Save on a planet, reload: ship in orbit, the same pod waiting | Pass | `pods:save`, `trip:save` |
 | R | Damage and empty tanks in Creative Mode: repair, refuel, rescue | Pass | `trip:faults`, `pods:help` |

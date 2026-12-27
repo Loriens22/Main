@@ -205,6 +205,8 @@ export function material(name: string, o: MatOpt = {}): THREE.MeshStandardMateri
 export function setScreen(name: string, t: THREE.Texture) { screens.set(name, t); mats.forEach(m => { if (m.name === name) { m.emissiveMap = t; m.needsUpdate = true; } }); }
 const models = new Map<string, Promise<THREE.Group>>();
 export interface Model { root: THREE.Group; nodes: Record<string, THREE.Object3D>; cols: THREE.Mesh[]; groups: Record<string, { value: number }>; /** collision shape of each moving part, by the part's name */ shapes: Record<string, THREE.Mesh>; /** where the collision meshes hang, if not under `root` */ home?: THREE.Object3D; }
+/** How much of a picture laid on from three sides comes from which side: a vec3 `b` for the normal `n`. On rocks with big flat faces the smooth normals point elsewhere than the faces do, and a picture chosen by them is drawn out into streaks, so near by the face itself has most of the say. */
+export const TRIW = (pow = 5) => `b=normalize(cross(dFdx(vWPos),dFdy(vWPos))+1e-12);b=pow(abs(normalize(mix(n,b*sign(dot(b,n)+1e-6),.75*smoothstep(170.,60.,length(vWPos-cameraPosition))))),vec3(${pow}.));b/=b.x+b.y+b.z;`;
 /** An array nobody will read again. The graphics card has its copy, and a lost card means a new page anyway */
 const spent = (a: any) => new a.constructor(0), gone = function (this: any) { this.array = spent(this.array); };
 /** Fixed things (walls, decks, machines) need not lie in memory twice: as soon as the graphics card has a mesh, the page's own copy goes. Only for what nobody measures, bends or clones afterwards. `cols`: collision meshes that are already built into the tree of their place */

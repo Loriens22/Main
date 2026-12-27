@@ -10,9 +10,9 @@ import { BAR0, BAR1 } from '../space/pods';
  *  Everything is said in the axes of the pod: x to the head, y up, z to the sleeper's left. */
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), PI = Math.PI;
 type Gen = Generator<void, void, number>;
-const K = (t: number, k: [number, number][]) => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) return lerp(k[i - 1][1], k[i][1], smooth(k[i - 1][0], k[i][0], t)); return k[k.length - 1][1]; };
+export const K = (t: number, k: [number, number][]) => { if (t <= k[0][0]) return k[0][1]; for (let i = 1; i < k.length; i++) if (t < k[i][0]) return lerp(k[i - 1][1], k[i][1], smooth(k[i - 1][0], k[i][0], t)); return k[k.length - 1][1]; };
 /** a path that does not stop at its keys: Catmull-Rom through them */
-const KV = (t: number, k: [number, number, number, number][], o = V()) => { const n = k.length; if (t <= k[0][0]) return o.set(k[0][1], k[0][2], k[0][3]); if (t >= k[n - 1][0]) return o.set(k[n - 1][1], k[n - 1][2], k[n - 1][3]); let i = 1; while (t >= k[i][0]) i++; const a = k[i - 1], b = k[i], h = b[0] - a[0], u = (t - a[0]) / h, p = k[i - 2], q = k[i + 1], r = (c: number) => { const ma = p ? (b[c] - p[c]) / (b[0] - p[0]) * h : 0, mb = q ? (q[c] - a[c]) / (q[0] - a[0]) * h : 0, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a[c] + (u3 - 2 * u2 + u) * ma + (3 * u2 - 2 * u3) * b[c] + (u3 - u2) * mb; }; return o.set(r(1), r(2), r(3)); };
+export const KV = (t: number, k: [number, number, number, number][], o = V()) => { const n = k.length; if (t <= k[0][0]) return o.set(k[0][1], k[0][2], k[0][3]); if (t >= k[n - 1][0]) return o.set(k[n - 1][1], k[n - 1][2], k[n - 1][3]); let i = 1; while (t >= k[i][0]) i++; const a = k[i - 1], b = k[i], h = b[0] - a[0], u = (t - a[0]) / h, p = k[i - 2], q = k[i + 1], r = (c: number) => { const ma = p ? (b[c] - p[c]) / (b[0] - p[0]) * h : 0, mb = q ? (q[c] - a[c]) / (q[0] - a[0]) * h : 0, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a[c] + (u3 - 2 * u2 + u) * ma + (3 * u2 - 2 * u3) * b[c] + (u3 - u2) * mb; }; return o.set(r(1), r(2), r(3)); };
 /** where a sleeper lies: the crown towards +x, face up */
 export const BED = { x: -.81, y: .484 };
 export const bedMatrix = (o = new THREE.Matrix4()) => o.makeBasis(V(0, 0, -1), V(1, 0, 0), V(0, -1, 0)).setPosition(BED.x, BED.y, 0);

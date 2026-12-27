@@ -32,11 +32,11 @@ export async function cinderLand(s: Surface): Promise<LandLike> {
   for (const [x, z, r, is] of RINGS) if (is > .45) put('vent_b', x + r * .03, z, .8 + is * .6, r, { sink: .2 });
   const spires = new Field({
     name: 'spires', kinds: BK, bed: 200, step: 31, range: 1750, height, thin: false, fixed, caps: 900, budget: 2.4, grow: (x, z, a, b) => {
-      const r = region(x, z), c = clear(x, z); if (c < 26 || inView(x, z)) return null; const L = land(x, z) - levelAt(x, z), cl = n2(x / 190 + 3, z / 150) + .35 * n2(x / 70, z / 70 + 2);
+      const r = region(x, z), c = clear(x, z); if (c < 26 || inView(x, z)) return null; const h = land(x, z), L = h - levelAt(x, z), wall = Math.hypot(land(x + 4, z) - h, land(x, z + 4) - h) > 4.4, cl = n2(x / 190 + 3, z / 150) + .35 * n2(x / 70, z / 70 + 2);
       if (r.vent > .35) { if (a < .24) return S('vent_a', .7 + frac(b * 13) * .9, { sink: .1 }); if (a < .52) return S('vent_b', .6 + frac(b * 17) * 1.1, { sink: .1 }); return null; }
       if (r.rift > .5) { if (r.d < 100 && a < .30) return S('salt_c', .5 + frac(b * 13) * 1.05, { sink: .3, lean: .7 }); if (r.d > 150 && a > .95) return S('slab_a', .8 + b, { sink: .3, lean: .8 }); return null; }
       if (r.needle > .45 && Math.hypot(x - STATION.x + 60, z - STATION.z) > 74) { const p = .10 + .62 * smooth(-.02, .36, cl) * r.needle; if (a > p || c < 30) return null; const g = frac(b * 29.7), k = b < .16 ? 'horn_a' : b < .24 ? 'horn_b' : b < .37 ? 'horn_c' : b < .62 ? 'horn_d' : b < .79 ? 'horn_e' : 'horn_f'; const sz = .20 + .30 * frac(b * 53.1) + .78 * g * g * g + .28 * smooth(.2, .5, cl); return S(k, k === 'horn_b' ? sz * .8 : sz, { sink: .8, yaw: frac(b * 7.3) * 6.283 }); }
-      if (r.scarp > .5) { if (r.up > .9 && a < .018) return S(b < .5 ? 'horn_f' : 'horn_e', .3 + frac(b * 9) * .4, { sink: .8 }); if (a > .975) return S('slab_a', .8 + b, { sink: .3, lean: .8 }); return null; }
+      if (r.scarp > .5) { if (r.up > .9 && a < .018) return S(b < .5 ? 'horn_f' : 'horn_e', .3 + frac(b * 9) * .4, { sink: .8 }); if (a > .975 && !wall) return S('slab_a', .8 + b, { sink: .3, lean: .8 }); return null; }
       if (r.ring > .4) return null; if (a < .012 && L > .5) return S(b < .5 ? 'horn_f' : 'horn_d', .22 + frac(b * 9) * .4, { sink: .8 }); if (a > .972) return S('slab_a', .7 + b * 1.1, { sink: .35, lean: .8 }); return null;
     }
   });
@@ -44,7 +44,7 @@ export async function cinderLand(s: Surface): Promise<LandLike> {
   const MK = [mid.slab_a, mid.boul_a, mid.boul_b, mid.pane_a, mid.pane_c, mid.salt_a, mid.horn_f].filter(Boolean), foot = (x: number, z: number) => { let k = 0; spires.each(x, z, 46, (q, X, _y, Z, sc) => { if (/^salt|^vent/.test(q.n)) return; const d = Math.hypot(X - x, Z - z) / (q.r * sc); k = Math.max(k, smooth(2.0, .8, d)); }); return k; };
   const blocks = new Field({
     name: 'blocks', kinds: MK, bed: 48, step: 4.6, range: 300, height, caps: 1300, budget: 1.6, grow: (x, z, a, b) => {
-      const r = region(x, z), c = clear(x, z); if (c < 2) return null; const h = land(x, z), L = h - levelAt(x, z), e = 1.5, ny = 1 / Math.hypot(1, (land(x + e, z) - h) / e, (land(x, z + e) - h) / e); cover(x, z, h, ny, W4); const gl = W4[0], ro = W4[1], sa = W4[2], f = foot(x, z), g = n2(x / 31 + 1, z / 31 + 6), q = frac(b * 13.7);
+      const r = region(x, z), c = clear(x, z); if (c < 2) return null; const h = land(x, z), L = h - levelAt(x, z), e = 1.5, ny = 1 / Math.hypot(1, (land(x + e, z) - h) / e, (land(x, z + e) - h) / e); cover(x, z, h, ny, W4); if (ny < .70) return null; /* nothing loose lies on a wall */ const gl = W4[0], ro = W4[1], sa = W4[2], f = foot(x, z), g = n2(x / 31 + 1, z / 31 + 6), q = frac(b * 13.7);
       if (L < -.35) return null; if (r.vent > .3) return a < .05 ? { k: 2, s: .3 + q * .5, lean: .5, sink: .2 } : null; if (f > .1 && a < f * .34) return { k: b < .34 ? 0 : b < .7 ? 1 : 2, s: (b < .34 ? .16 + q * .34 : .25 + q * q * 1.15), lean: .7, sink: .25 };
       if (ro > .5 && a < .10) return { k: b < .5 ? 1 : 2, s: .3 + q * q * 1.1, lean: .4, sink: .3 }; if (gl > .45 && L > .1) { if (a < .055 + .13 * Math.max(0, g)) return { k: 3, s: .35 + q * .8, sink: .05, lean: .6 }; if (a > .987) return { k: 4, s: .5 + q * .7, sink: .1, lean: .5 }; }
       if (sa > .5) { if (r.rift > .5 && a < .16 + .2 * Math.max(0, g)) return { k: 5, s: .5 + q * 1.1, sink: .04, lean: .9 }; if (a < .02) return { k: 5, s: .25 + q * .4, sink: .04, lean: .9 }; } if (a > .985 && L > .2 && MK[6]) return { k: 6, s: .045 + q * .10, sink: 2, lean: .4 }; if (a > .955) return { k: b < .3 ? 0 : b < .65 ? 1 : 2, s: b < .3 ? .12 + q * .2 : .14 + q * .4, lean: .8, sink: .25 }; return null;
@@ -52,7 +52,7 @@ export async function cinderLand(s: Surface): Promise<LandLike> {
   });
   const grit = new Field({
     name: 'grit', kinds: [low.boul_a, low.boul_b, low.pane_b, low.salt_b], bed: 13, step: .92, range: 52, height, caps: 2600, budget: 1.6, grow: (x, z, a, b) => {
-      const h = land(x, z), L = h - levelAt(x, z); if (L < -.2) return null; const e = .6, ny = 1 / Math.hypot(1, (land(x + e, z) - h) / e, (land(x, z + e) - h) / e); cover(x, z, h, ny, W4); const gl = W4[0], sa = W4[2], as = W4[3], g = n2(x / 7.5 + 2, z / 7.5), q = frac(b * 13.7), c = clear(x, z); if (c < -6 && a > .06) return null;
+      const h = land(x, z), L = h - levelAt(x, z); if (L < -.2) return null; const e = .6, ny = 1 / Math.hypot(1, (land(x + e, z) - h) / e, (land(x, z + e) - h) / e); cover(x, z, h, ny, W4); if (ny < .74) return null; const gl = W4[0], sa = W4[2], as = W4[3], g = n2(x / 7.5 + 2, z / 7.5), q = frac(b * 13.7), c = clear(x, z); if (c < -6 && a > .06) return null;
       if (sa > .45) { if (a < .10 + .22 * g) return { k: 3, s: .22 + q * q * .9, lean: .9, sink: .02 }; return a > .985 ? { k: 1, s: .03 + q * .06, sink: .2 } : null; } if (gl > .5 && a < .05 + .14 * g) return { k: 2, s: .16 + q * q * .62, lean: .7, sink: .05 }; if (a > .88 - .15 * g - .25 * as) return { k: b < .5 ? 0 : 1, s: .018 + q * q * .085 + (b > .96 ? .1 : 0), lean: .8, sink: .3 }; return null;
     }
   });

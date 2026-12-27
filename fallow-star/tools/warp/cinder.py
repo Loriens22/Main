@@ -37,17 +37,19 @@ def crag_a():
     for i in range(10): S.append(Shard(r,(-40+i*9.0+r.normal()*2,-7.0+r.normal()*1.6),30,7.2,5,(r.normal()*.04,.12),0,0,.9,as_=.55,ro=0,top=(r.uniform(7,17),r.uniform(-.5,.5),.6)))
     return Rock('crag_a',S,(-56,-17,-2.4),(56,13,50),44,.3,((9.,.95,2.2),(3.5,.26,2.2),(1.2,.05,1.8)),(5.2,.44,3.2))
 def slab_a():
-    """a broken table: plates one on another, their edges sharp"""
+    """a broken table: thin plates one on another. Every plate is a stack of beds that broke off at different places, so its rim goes down in ledges; the rim is bitten, and no corner is left square"""
     r=np.random.default_rng(51); L=[]
-    for i in range(6): L.append((r.normal()*3.0*(1-i*.1),r.normal()*2.6*(1-i*.1),i*.62-.5,7.2-i*.85+r.normal()*.5,5.4-i*.7+r.normal()*.4,.50+r.uniform(0,.35),r.uniform(0,3.1),r.normal()*.05,r.normal()*.05,r.uniform(0,6.28)))
+    for i in range(7):
+        n=9; an=np.sort((np.arange(n)+r.uniform(-.32,.32,n))/n*2*pi)+r.uniform(0,6.28); L.append((r.normal()*2.3*(1-i*.09),r.normal()*2.0*(1-i*.09),i*.54-.5,7.0-i*.78+r.normal()*.4,5.6-i*.62+r.normal()*.35,.46+r.uniform(0,.34),r.uniform(0,3.1),r.normal()*.045,r.normal()*.045,[(math.cos(q),math.sin(q),r.uniform(.70,1.02)) for q in an],r.uniform(-.24,.24,8)))
     def body(d,x,y,z):
-        o=None
-        for cx,cy,cz,a,b,h,ro,tx,ty,ph in L:
-            u,v=(x-cx)*math.cos(ro)+(y-cy)*math.sin(ro),-(x-cx)*math.sin(ro)+(y-cy)*math.cos(ro); w=z-cz-tx*u-ty*v; e=None
-            for k in range(6): an=ph+k*pi/3+.3*math.sin(k*2+ph); q=u*math.cos(an)+v*math.sin(an)-(abs(math.cos(an))*a+abs(math.sin(an))*b)*(.82+.2*math.sin(k*3.1+ph)); e=q if e is None else np.maximum(e,q)
-            q=smx(e,np.abs(w)-h*.5,.08); o=q if o is None else smn(o,q,.10)
-        return o
-    return Rock('slab_a',[Shard(r,(0,0),1,1,5)],(-13,-12,-1.2),(13,12,4.6),51,.3,((2.6,.16,1.),(.9,.07,1.),(.35,.025,1.)),(1.7,.16,1.),(.62,.05,(.05,.03)),extra=body)
+        o=None; b0=np.abs(noise(x,y,z*.25,.085,511)); fine_=noise(x,y,z,.9,517)
+        for i,(cx,cy,cz,a,b,h,ro,tx,ty,C,J_) in enumerate(L):
+            c_,s_=math.cos(ro),math.sin(ro); u,v=(x-cx)*c_+(y-cy)*s_,-(x-cx)*s_+(y-cy)*c_; w=z-cz-tx*u-ty*v+.10*noise(x,y,z*0+i*9.,.16,521+i); e=None
+            for p,q_,k in C: q=u*p+v*q_-math.hypot(p*a,q_*b)*k; e=q if e is None else smx(e,q,.35)
+            t=np.clip((w/h+.5)*4,0,7.999); j=np.floor(t).astype(int); f=t-j; J0=np.asarray(J_); led=J0[j]+(J0[np.minimum(j+1,7)]-J0[j])*np.clip((f-.86)/.14,0,1)
+            bite=.95*np.abs(noise(x+i*31.,y,z*.2,.17,531+i))+.42*np.abs(noise(x,y+i*17.,z*.3,.46,541+i))-.42; q=e+led+bite+.07*fine_+.22*w; q=smx(q,np.abs(w)-h*.5,.045); o=q if o is None else smn(o,q,.06)
+        return smn(o,d+9.,.1) if d is not None else o
+    return Rock('slab_a',[Shard(r,(0,0),1,1,5)],(-13,-12,-1.2),(13,12,4.8),51,.3,((2.4,.10,1.),(.85,.055,1.),(.33,.022,1.)),(1.9,.15,1.),(.40,.045,(.05,.03)),extra=body)
 def boul(seed,R,name,sq=.8):
     r=np.random.default_rng(seed); A=unit(r.normal(size=(15,3))*[1,1,.9]); Q=r.uniform(.70,1.0,15)
     def body(d,x,y,z):
@@ -77,7 +79,7 @@ def vent(seed,H,R,name,two=False):
     return Rock(name,[Shard(r,(0,0),1,1,5)],(-R*2.6,-R*2.4,-.6),(R*3.0,R*2.6,H*1.10),seed,.2,((R*.55,.05*R,1.2),(R*.22,.028*R,1.)),None,(.16,.020,(.05,.03)),extra=body)
 def vent_a(): return vent(81,6.4,1.9,'vent_a')
 def vent_b(): return vent(87,3.4,1.5,'vent_b',True)
-K={'horn_a':(horn_a,.13,(15000,3600,520,170),1024),'horn_b':(horn_b,.17,(16000,3800,560,190),1024),'horn_c':(horn_c,.13,(13000,3200,460,150),1024),'horn_d':(horn_d,.09,(9000,2200,300,100),1024),'horn_e':(horn_e,.11,(12000,2900,420,150),1024),'horn_f':(horn_f,.10,(11000,2700,400,150),1024),'crag_a':(crag_a,.18,(17000,4200,640,240),1024),'slab_a':(slab_a,.075,(5200,1300,200,90),512),'boul_a':(boul_a,.05,(2600,640,110,60),512),'boul_b':(boul_b,.045,(2200,560,100,60),512),'arch_a':(arch_a,.15,(16000,4000,620,260),1024),'vent_a':(vent_a,.055,(7000,1700,240,90),512),'vent_b':(vent_b,.045,(6500,1600,230,90),512)}
+K={'horn_a':(horn_a,.13,(15000,3600,520,170),1024),'horn_b':(horn_b,.17,(16000,3800,560,190),1024),'horn_c':(horn_c,.13,(13000,3200,460,150),1024),'horn_d':(horn_d,.09,(9000,2200,300,100),1024),'horn_e':(horn_e,.11,(12000,2900,420,150),1024),'horn_f':(horn_f,.10,(11000,2700,400,150),1024),'crag_a':(crag_a,.18,(17000,4200,640,240),1024),'slab_a':(slab_a,.066,(8200,2000,280,110),1024),'boul_a':(boul_a,.05,(2600,640,110,60),512),'boul_b':(boul_b,.045,(2200,560,100,60),512),'arch_a':(arch_a,.15,(16000,4000,620,260),1024),'vent_a':(vent_a,.055,(7000,1700,240,90),512),'vent_b':(vent_b,.045,(6500,1600,230,90),512)}
 SKIN={'vent_a':'S','vent_b':'S'}
 def make(n):
     t0=time.time(); fn,h,(a,b,c,e),N=K[n]; rk=fn(); kit.reset(); v,t=rk.grid(h); v=relax(v,t,1); print(n,len(t),'faces',round(time.time()-t0,1),'s',flush=True); hi=mesh('hi',v,t); o0=less(hi,n+'_0',a); uv=unwrap(o0,.005); sm=mesh('sm',relax(v,t,5),t); o1=less(sm,n+'_1',b); o2=less(o1,n+'_2',c); o3=less(o1,n+'_c',e); nn={}
@@ -139,7 +141,7 @@ def panes(seed,n,R,q):
 PLAIN={'salt_a':('CIGEM',lambda q:blades(5,15,3.4,.36,.42,q)),'salt_b':('CIGEM',lambda q:blades(9,20,.62,.075,.55,q)),'salt_c':('CIGEM',lambda q:blades(13,8,6.4,.62,.30,q)),'pane_a':('CIGLASS',lambda q:panes(3,6,1.7,q)),'pane_b':('CIGLASS',lambda q:panes(7,9,.55,q)),'pane_c':('CIGLASS',lambda q:panes(11,3,3.1,q))}
 def flat(name,v,t,a,mat,smooth_=False):
     o=mesh(name,v,t); me=o.data; tt=fa(me); fn=np.cross(v[tt[:,1]]-v[tt[:,0]],v[tt[:,2]]-v[tt[:,0]]); L=me.color_attributes.new('Color','FLOAT_COLOR','CORNER'); li=tt.ravel(); q=np.ones((len(li),4),F); q[:,0]=np.clip(.35+.9*v[li,2]/max(.3,.35*v[:,2].max()),.35,1); q[:,1]=0; q[:,2]=a[li]; L.data.foreach_set('color',q.ravel()); N_=np.repeat(unit(fn),3,0); me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool)); me.normals_split_custom_set(N_.tolist()); me.materials.append(bpy.data.materials.get(mat) or bpy.data.materials.new(mat)); return o
-ATL=[('horn_a',0,0,1),('horn_b',1,0,1),('horn_c',2,0,1),('horn_d',3,0,1),('horn_e',0,1,1),('horn_f',1,1,1),('crag_a',2,1,1),('arch_a',3,1,1),('slab_a',0,2,.5),('boul_a',.5,2,.5),('boul_b',0,2.5,.5),('vent_a',.5,2.5,.5),('vent_b',1,2,.5)]
+ATL=[('horn_a',0,0,1),('horn_b',1,0,1),('horn_c',2,0,1),('horn_d',3,0,1),('horn_e',0,1,1),('horn_f',1,1,1),('crag_a',2,1,1),('arch_a',3,1,1),('slab_a',2,2,1),('boul_a',.5,2,.5),('boul_b',0,2.5,.5),('vent_a',.5,2.5,.5),('vent_b',1,2,.5)]
 def join():
     """the kit: raw/cirock.glb with every rock in its grades, and the picture of slopes they share"""
     from PIL import Image

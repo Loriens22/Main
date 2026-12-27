@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TRIW } from '../../core/assets';
 import { groundArrays } from '../../core/terrain';
 import { plantMat, type Look } from './flora';
 import { VE } from './verdantis';
@@ -14,7 +15,7 @@ const WIDE = `{vec3 wp=vWPos+uOrg;float g=texture2D(map,vec2(wp.x+wp.z,wp.y)*.02
 const TRI = (L: string, s: string) => `(texture(gA,vec3(P.zy*${s},${L}))*b.x+texture(gA,vec3(P.xz*${s},${L}))*b.y+texture(gA,vec3(P.xy*${s},${L}))*b.z)`;
 const RP = `precision highp sampler2DArray;uniform sampler2DArray gA,gP;uniform float uLv;float gRo=.8,gCv=1.;vec3 gDn=vec3(0.);
 vec3 triN(vec3 P,vec3 b,float L){vec4 x=texture(gP,vec3(P.zy,L)),y=texture(gP,vec3(P.xz,L)),z=texture(gP,vec3(P.xy,L));gRo=x.z*b.x+y.z*b.y+z.z*b.z;gCv=x.w*b.x+y.w*b.y+z.w*b.z;vec2 a=x.xy*2.-1.,c=y.xy*2.-1.,d=z.xy*2.-1.;return vec3(0.,-a.y,a.x)*b.x+vec3(c.x,0.,-c.y)*b.y+vec3(d.x,-d.y,0.)*b.z;}`;
-const ROCK = `{vec3 P=vWPos+uOrg,n=normalize(vWN+1e-5),b=pow(abs(n),vec3(5.));b/=b.x+b.y+b.z;float ds=length(vWPos-cameraPosition),L=vWPos.y+uOrg.y-uLv;
+const ROCK = `{vec3 P=vWPos+uOrg,n=normalize(vWN+1e-5),b;${TRIW(5)}float ds=length(vWPos-cameraPosition),L=vWPos.y+uOrg.y-uLv;
   vec4 c=${TRI('3.', '.31')},c2=${TRI('3.', '.047')},m=${TRI('1.', '.42')};vec3 q=c.rgb*(.40+1.5*c2.g);gDn=triN(P*.31,b,3.)*(1.-smoothstep(40.,160.,ds)*.6);
   /* crisp pale faces where it broke, moss on what looks up, slime where the water has stood */ float mo=smoothstep(.30,.62,vBk.g*1.15+(m.a-.5)*.55+(c2.a-.5)*.4);q=mix(q*1.12,m.rgb*vec3(.85,1.,.88),mo);gRo=mix(gRo*.55+.10,.72,mo);float w=smoothstep(.55,.06,L+(c.a-.5)*.35);q*=mix(1.,.34,w);gRo=mix(gRo,.12,w);diffuseColor.rgb=q*mix(1.,gCv,.8);gEm=0.;}`;
 const RNOR = '{vec3 wn=inverseTransformDirection(normal,viewMatrix);wn=normalize(wn+gDn*.80);normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}';

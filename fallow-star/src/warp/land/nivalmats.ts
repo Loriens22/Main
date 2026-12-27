@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { tex } from '../../core/assets';
+import { TRIW, tex } from '../../core/assets';
 import { groundArrays } from '../../core/terrain';
 import { plantMat } from './flora';
 import { NI, SEE_GL, IN_GL } from './nivalith';
@@ -11,7 +11,7 @@ vec3 triN(vec3 P,vec3 n,vec3 b,float L){vec4 x=texture(gP,vec3(P.zy,L)),y=textur
 ${SEE_GL}${IN_GL}${CRACK_GL}
 /* old snow in beds: how white the ice is at this height, 0..1 */ float beds(vec3 P){float y=P.y+sin(P.x*.031)*1.3+sin(P.z*.027+1.)*1.3+P.x*.012;float a=textureLod(uCk,vec2(y*.0113,.31),3.).w,c=textureLod(uCk,vec2(y*.047,.77),2.).w,d=textureLod(uCk,vec2(y*.21,.13+P.x*.0004),2.).w;return smoothstep(.36,.66,a*.35+c*.40+d*.25);}
 /* what lies beyond the ground's edge, seen from inside of something */ vec3 round_(vec3 d,float sf){vec3 g=vec3(.42,.47,.60)*(uDay*.85+uSunCol*(.05+.22*max(uSunDir.y,0.))+uBc*.1+uAuC*.8);float k=smoothstep(-.03,.03,d.y);return k<=0.?g:mix(g,seen(normalize(vec3(d.x,max(d.y,.004),d.z)),sf),k);}`;
-const HEAD = 'vec3 P=vWPos+uOrg,n=normalize(vWN+1e-5),b=pow(abs(n),vec3(5.));b/=b.x+b.y+b.z;float ds=length(vWPos-cameraPosition);';
+const HEAD = `vec3 P=vWPos+uOrg,n=normalize(vWN+1e-5),b;${TRIW(5)}float ds=length(vWPos-cameraPosition);`;
 const BAKE = (bake: boolean) => bake ? 'vec3 bk=texture2D(uBake,vUb).xyz;gHo=bk.z;' : '';
 const NOR = (bake: boolean, k = .85, wet = false) => `{${bake ? `vec3 bk=texture2D(uBake,vUb).xyz;vec2 xy=bk.xy*2.-1.;vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition);vec2 s0=dFdx(vUb),s1=dFdy(vUb);vec3 a=cross(q1,normal),e=cross(normal,q0);vec3 T=a*s0.x+e*s1.x,B=a*s0.y+e*s1.y;float dt=max(dot(T,T),dot(B,B)),k=dt==0.${wet ? '||vBk.b>.975' : ''}?0.:inversesqrt(dt);normal=normalize(T*k*xy.x+B*k*xy.y+normal*sqrt(max(1.-dot(xy,xy),.04)));` : ''}vec3 wn=inverseTransformDirection(normal,viewMatrix);wn=normalize(wn+gDn*${k.toFixed(2)});normal=normalize((viewMatrix*vec4(wn,0.)).xyz);}`;
 /** after the slopes are known: nw what the face looks to, n0 the face without its small slopes, V the way one looks, fp size of a pixel, ao shade */
