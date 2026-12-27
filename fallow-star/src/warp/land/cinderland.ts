@@ -6,7 +6,7 @@ import type { Player } from '../../core/player';
 import { Field, type Kind, type Seed } from './field';
 import { kit } from './flora';
 import { cinderMats } from './cindermats';
-import { Brine } from './brine';
+import { Brine, sheet } from './brine';
 import { CI } from './cindervale';
 import { land, region, cover, levelAt, FLATS, STATION, POSTS2, RINGS, riftZ, wayD, BRINE, RIFT_Y } from './cindermap';
 import { Dust } from './dust';
@@ -20,6 +20,14 @@ const VIEW: [string, number, number, number, number, number?][] = [['horn_a', -1
 const inView = (x: number, z: number) => x < -20 && x > -470 && Math.abs(z) < 34 + (-x) * .36;
 /** cold air that comes over from the night side when enough of it has piled up */
 const GUST = { calm: [380, 760] as [number, number], warn: 32, last: [85, 150] as [number, number], fog: [.021, .0118] as [number, number], wind: [2.6, 26] as [number, number], push: 3.4, sky: .85, grain: { n: 2400, s: [.006, .034] as [number, number], long: 16, c: ['c8837a', 'a35a55', 'e0b0a0'] as [string, string, string], rest: .10, fall: .10 }, roll: { rest: .10, full: .95, s: [4, 13] as [number, number], tint: [1.10, .92, .88] as [number, number, number], h: 2.4 }, from: Math.PI, snd: .62 };
+const SALT: [number, number, number] = [.50, .40, .375];
+/** the land as the brine shows it: the walls of the rift for the lake down there, and all that rises round the flats for the pools on them */
+function walls(base: number, mu: any) {
+  const row = (P: number[], C: number[], x: number, z: number, e: number) => { const h = land(x, z), ny = 1 / Math.hypot(1, (land(x + e, z) - h) / e, (land(x, z + e) - h) / e); cover(x, z, h, ny, W4); const o = Math.max(0, 1 - W4[0] - W4[1] - W4[2] - W4[3]); P.push(x, h - base, z); const u = lit(x, h, z); for (let k = 0; k < 3; k++) C.push([.028, .025, .030][k] * W4[0] + [.082, .066, .066][k] * W4[1] + [.52, .42, .40][k] * W4[2] + [.105, .072, .064][k] * W4[3] + [.092, .060, .053][k] * o); L.push(u); }; const L: number[] = []; /* the suns hang low in the west for ever: does the land before it leave them in sight of this place */ const lit = (x: number, h: number, z: number) => { let k = 1; for (const d of [14, 40, 100, 240, 520, 1000]) k = Math.min(k, 1 - (land(x - d, z) - h - d * .10) / (d * .10)); return Math.max(0, Math.min(1, k)); };
+  const D = [12, 26, 38]; for (let d = 48; d < 176; d += 7) D.push(d); D.push(190, 220, 262, 320); const Q = [...D.slice().reverse().map(d => -d), 0, ...D], P: number[] = [], C: number[] = []; for (let x = -1980; x <= 2010; x += 21) { const z = riftZ(x); for (const d of Q) row(P, C, x, z + d, 3); }
+  const A = 180, R = 52, P2: number[] = [], C2: number[] = []; for (let j = 0; j <= R; j++) { const r = 130 * Math.pow(5400 / 130, j / R); for (let i = 0; i < A; i++) { const a = i / A * Math.PI * 2; row(P2, C2, Math.cos(a) * r, Math.sin(a) * r, Math.max(2, r * .012)); } }
+  return [sheet(P, C, Q.length, mu, { second: CI, level: RIFT_Y, low: .5, lit: L.slice(0, P.length / 3) }), sheet(P2, C2, A, mu, { second: CI, level: BRINE, round: true, lit: L.slice(P.length / 3) })];
+}
 export async function cinderLand(s: Surface): Promise<LandLike> {
   const height = s.height, mt = cinderMats(s.w.layers), brine = new Brine(s); CI.uLv.value.set(BRINE - s.base, RIFT_Y - s.base);
   const big = await kit('cirock', mt, { horn_a: { d: [85, 380], shade: 2 }, horn_b: { d: [100, 440], shade: 2 }, horn_c: { d: [80, 340], shade: 2 }, horn_d: { d: [62, 260], shade: 2 }, horn_e: { d: [70, 320], shade: 2 }, horn_f: { d: [60, 260], shade: 2 }, arch_a: { d: [90, 420], shade: 2 }, crag_a: { d: [110, 520], shade: 2 }, vent_a: { d: [26, 120], shade: 2 }, vent_b: { d: [22, 100], shade: 2 }, salt_c: { d: [30, 130], shade: 2 }, slab_a: { d: [30, 130], shade: 2 } });
@@ -56,7 +64,7 @@ export async function cinderLand(s: Surface): Promise<LandLike> {
       if (sa > .45) { if (a < .10 + .22 * g) return { k: 3, s: .22 + q * q * .9, lean: .9, sink: .02 }; return a > .985 ? { k: 1, s: .03 + q * .06, sink: .2 } : null; } if (gl > .5 && a < .05 + .14 * g) return { k: 2, s: .16 + q * q * .62, lean: .7, sink: .05 }; if (a > .88 - .15 * g - .25 * as) return { k: b < .5 ? 0 : 1, s: .018 + q * q * .085 + (b > .96 ? .1 : 0), lean: .8, sink: .3 }; return null;
     }
   });
-  brine.twin(spires); s.e.before = (r, c) => brine.mirror(r, c); const F = [spires, blocks, grit]; F.forEach(f => s.root.add(f.group)); for (let i = 0; i < 40 && !spires.grow(s.focus, 24); i++) await new Promise(r => setTimeout(r));
+  brine.twin(spires); /* salt is as pale down there as up here */ brine.twin(spires, /^salt/, SALT); brine.twin(blocks, /^salt/, SALT); for (const m of walls(s.base, brine.mu)) { brine.scene.add(m); brine.still.push(m); } s.e.before = (r, c) => brine.mirror(r, c); const F = [spires, blocks, grit]; F.forEach(f => s.root.add(f.group)); for (let i = 0; i < 40 && !spires.grow(s.focus, 24); i++) await new Promise(r => setTimeout(r));
   s.space.water = q => { const y = brine.level(q.x, q.z); return y > -1e8 && q.y < y + 3 ? y : -1e9; }; const at = new THREE.Vector3(), D = new THREE.Vector3();
   const haze = new Dust(s, GUST), fumes = new Fumes(s, { up: 34, wide: 9, tint: [1.02, .98, .92], dens: .62 }); let vt = 0, who: Player | null = null; const mouths: [number, number, number, number][] = [], ME = new THREE.Vector3();
   const L_: LandLike = {
