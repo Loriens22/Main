@@ -46,8 +46,8 @@ Ship axes in Blender: x to starboard, y to the bow, z up; metres. In the game: x
 | Command disc | centre y 57, radius 23.4 |
 | Neck | radius 9.75, y 14 to 36, oval hatches at y 31 on both sides |
 | Core | radius 13, y −42 to 10 |
-| Field rings | outer radius 36, inner 30.5, 9.2 wide, at y 22 and y −61 |
-| Side cradles | tanks of radius 4.2 at x ±19, y −36 to 8 |
+| Field rings | outer radius 36, inner 30.5, 13 wide, at y 22 and y −61 |
+| Side cradles | tanks of radius 4.6 at x ±19, y −36 to 8 |
 | Nozzle | y −76 to −86 |
 
 ### Decks and rooms
@@ -164,36 +164,99 @@ The nearest planet is three times as far out as the stars are apart, which is ou
 
 Nivalith has no picture and is an own design.
 
-## 9. Room on the server
+## 9. Where things are in the code
 
-GitHub Pages carries about 1 GB per site. Before this part the whole site held 994 MB, 448 of them this game, the rest other projects that must not be touched. So:
+| File | Holds |
+|---|---|
+| `src/warp/trip.ts` | The loop of the second part: ship, yard, frames of reference, views, coming and going, what is saved |
+| `route.ts` | The long moves: shuttle to deck, out of the cradle, crossing, parking orbit, berthing. Each can be watched, walked about in, skipped or taken over |
+| `drive.ts`, `glow.ts`, `shade.ts` | The field drive step by step, the light it makes, the bend of the sky |
+| `aboard.ts`, `solstice.ts`, `yard.ts`, `hull.ts` | Everything a hand can touch; rooms, doors, lamps; the yard; the outside of the ship near and far |
+| `crew.ts` | Ruth Abara and the yard crew, Emi Tanaka who comes along |
+| `pods.ts`, `pod.ts`, `podui.ts`, `podart.ts`, `zones.ts` | The four LADYBIRDs, how they fly, their switches and screens, the landing places |
+| `computer.ts`, `library.ts` | WREN: orders, star chart, crew and pods, the ship, library, log |
+| `scr.ts`, `scryd.ts`, `panel.ts` | What the screens show, helm and desks |
+| `sounds.ts` | The small sounds and where they come from |
+| `land/` | The four worlds: map (`…map.ts`), ground and rocks (`…land.ts`, `…mats.ts`), plants (`flora.ts`, `field.ts`), animals (`herd.ts`, `kinds.ts`, `cry.ts`), weather, aurora, brine, pools, springs, stations and camps, surveys (`survey.ts`, `…work.ts`), notebook (`notes.ts`, `fieldui.ts`, `ranger.ts`) |
+| `src/deep/…lyra…` | The Understorey, below Lyravia, on the engine of the other deep worlds |
 
-- models in the published copy are packed with Brotli instead of gzip (about a seventh smaller) and unpacked by a small decoder; nothing about them changes,
+Blender scripts are in `tools/blender` (ship, yard, pods, props), `tools/warp` (rocks, plants, crystals, ice of the four worlds) and `tools/deep` (animals). The globes are painted by `tools/planets/asterion.py`.
+
+## 10. The pods
+
+Four, numbered on hull, bay floor and screens. Seen from outside a round-shouldered capsule on four legs with a big round window of spokes; inside two seats, side windows, a curved console and real switches.
+
+- *Confirm* starts a count of ten, spoken and shown. During it the hatch shuts, the pressure is checked and the bay is pumped out.
+- From *confirm* to the ground at most 120 seconds of the player's time. The way down is a real flight path of about forty minutes, run faster in the middle, where nothing changes; close to the ground and in the bay the clock runs one to one.
+- The way back: count, climb, rendezvous, docking, pressure, hatch, again at most 120 seconds.
+- By hand: the same path with the stick in your hand, and the autopilot takes over when asked or when it must.
+- Empty pods can be sent down to a landing place, called to where you stand, and called home.
+- While any pod is out, SOLSTICE keeps her orbit and the drive is locked.
+- If something goes wrong: Recover pod, Repair now, Return to starship, Restore safe orbit. Nobody can be stranded.
+
+## 11. The four worlds
+
+Each is a square of about 3 km worked out in detail, inside a wide land for the view from the air, on a globe that matches it. Colours, height of the sun and phase of the moons agree between orbit, descent and ground.
+
+| World | Landing places | What there is to do |
+|---|---|---|
+| Lyravia | Sift Meadow, Rib Hills, Lantern Hollow, Stillwater, Oilglass Shallows | Six kinds of animal with bands, moods, food, calls and memory; islands where you weigh less than half; auroras; a notebook that fills as you watch; a lift to the Understorey |
+| Cindervale | Redglass Basin, Faint Horizon, Twinflare Heights, Rift of Mirrors, Ring Flats | Always evening. Black glass, needles of rock, brine. Survey for the station NIMBUS 1 built |
+| Verdantis | Mistroot Marsh, Spirefern Cathedral, Lumen Glen, Glassleaf Fen, Crescent Lookout | Fog that breathes with the light, plants with windows. Survey for DRY FOOT |
+| Nivalith | Mirror Glacier, Amethyst Scar, Aurora Shelf, Shiver Dunes, Thermal Halo | Clear ice, crystals, auroral ovals, hot springs in frost. Survey for COLD LANTERN |
+
+On the last three nothing walks, swims or flies, and there are no ruins. The only things made are the forerunner machines sent from Earth.
+
+A survey is a chain of measurements with real instruments in the hand: drill cores, light meter, sounding line, balloon, stakes, seismic shots. What they show is computed from the world, not written down.
+
+### The Understorey
+
+Below Lyravia one plant has grown for longer than there have been people, and everything under the ground is some part of it. You go down in the lift and drive DORMOUSE. Calm, strange and frightening places lie side by side; several hundred species, missions, letters, and things that hunt.
+
+## 12. WREN
+
+Tab, or View on a gamepad, or Comp on a phone. Six pages.
+
+- **Orders**: every order of the bridge, each with the reason if it cannot be given now.
+- **Star chart**: two systems, two suns, four planets. Positions are computed for the present moment; sizes and gaps are not to scale and the chart says so. Every world has its own page.
+- **Crew and pods**, **The ship** (with *show me the way to*), **Log**.
+- **Library**: every sentence is marked as measured, estimate, this story, or speculation.
+
+## 13. Sound
+
+Everything is made by the game while it runs; there are no recordings and no music from elsewhere. Nine sliders: master, music, effects, engines, animals, alarms, interface, voices, surroundings.
+
+- About fifty small sounds have a place: consoles, relays, pumps that keep time with the heat of the reactor, cranes, a set in the corner with somebody talking on it. They come from their side, get duller with distance and through doors, and ring according to the room: cabin, corridor or hall.
+- Outside there is no air and no sound, apart from what comes through your own suit. On the worlds the air carries sound, thinner on Nivalith.
+- Each of the four worlds has its own music, and the crossing has a theme of seven notes that climbs when the field closes and comes home when it is let down.
+
+## 14. Room on the server
+
+GitHub Pages is meant for about 1 GB per site. Before this part the whole site held 994 MB, 448 of them this game, the rest other projects that must not be touched. So:
+
+- models in the published copy are packed with Brotli instead of gzip and unpacked by a small decoder; nothing about them changes,
+- the flat pictures on surfaces (colour, roughness, light and shade, relief) are published as AVIF instead of WebP, at a quality at which no difference can be seen side by side,
 - new worlds share the ground, rock and bark textures that are already there,
 - new textures are painted at the size at which they are seen.
 
-The published total must stay below 1,000 MB.
-
-## 10. Tests
+## 15. Tests
 
 | Test in the directive | Script |
 |---|---|
-| A old game | the 82 jobs that were there before |
-| B two choices after launch | `tests/plays/trip_choice.js` |
-| C walk from seat to bridge | `trip_walk.js` |
-| D ship outside | `trip_hull.js` with pictures from eight sides |
-| E engine room | `trip_engine.js` |
-| F by hand and by autopilot | `trip_fly.js` |
-| G 4.24 light-years, clocks | `trip_cross.js` |
-| H hibernation | `trip_sleep.js` |
-| I two suns, four planets | `trip_system.js` |
-| J, K, L, M worlds | `trip_lyravia.js`, `trip_cindervale.js`, `trip_verdantis.js`, `trip_nivalith.js` |
-| N, O, P pods | `trip_pods.js`, `trip_land.js`, `trip_return.js` |
-| Q save on the ground | `trip_save.js` |
-| R faults and rescue | `trip_faults.js` |
-| S sound, phone, pad | `trip_phone.js` |
-| T records | this file, section 11 |
+| A old game | all jobs that were there before the second part |
+| B, C two choices after launch; from the seat to the bridge on foot | `trip.js` (walk) |
+| D ship outside | pictures from all sides, looked at |
+| E, F engine room, by hand and by autopilot | `trip.js` (cross, hand, stop), `pad.js` |
+| G 4.24 light-years, clocks | `trip.js` (cross) |
+| H hibernation | `trip.js` (sleep) |
+| I two suns, four planets | `wren.js` (orders) |
+| J Lyravia | `lyra.js` (wild, down, up, jobs) |
+| K, L, M | `survey.js` (cinder, verd, verd2, nival, nival2), `pods.js` |
+| N, O, P pods | `pods.js` (four worlds, hand, help), `wren.js` (pods, call) |
+| Q save on the ground | `pods.js` (save), `trip.js` (save) |
+| R faults and rescue | `trip.js` (faults), `pods.js` (help) |
+| S sound, phone, gamepad | `hear.js`, `pad.js`, `phone.cjs`, `phone-layout.cjs` |
+| T records | `docs/TESTING.md` |
 
-## 11. State of the work
+## 16. State of the work
 
-See the end of this file; every stage is entered when it is finished and tested, not before.

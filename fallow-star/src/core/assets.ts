@@ -16,6 +16,8 @@ export const track = <T>(p: Promise<T>) => { load.total++; return p.finally(() =
 /** a dropped connection or a busy server must not leave a blank wall: try again after .5, 1.5 and 4 s */
 const WAIT = [500, 1500, 4000]; const nap = (ms: number) => new Promise(r => setTimeout(r, ms));
 export async function again<T>(f: () => Promise<T>): Promise<T> { for (let i = 0; ; i++) try { return await f(); } catch (e) { if (i >= WAIT.length) throw e; await nap(WAIT[i]); } }
+/** a picture that did not come although it was asked for four times (a tunnel, a lift): the game goes on without it and asks again after 10 s, 20 s, 40 s … for as long as ten minutes */
+export const later = (missed: number, f: () => void) => { if (missed < 8) setTimeout(f, Math.min(1e4 * 2 ** (missed - 1), 12e4)); };
 const sheet = (href: string) => new Promise<void>((ok, no) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.onload = () => ok(); l.onerror = () => { l.remove(); no(new Error('no ' + href)); }; document.head.append(l); });
 /** the same for a part of the program. Some browsers remember that a part did not come and never ask for it twice, so it is asked for under another name */
 export async function part<T>(f: () => Promise<T>): Promise<T> { let u = ''; for (let i = 0; ; i++) try { return await (u && i % 2 === 0 ? import(/* @vite-ignore */ `${u}?again=${i}`) as Promise<T> : f()); } catch (e) { /* a style sheet that failed is not asked for again by the loader either */ const s = /CSS for (\S+\.css)/.exec(String((e as Error)?.message))?.[1]; if (s) await again(() => sheet(s)).catch(() => 0); u ||= /https?:\/\/[^\s'"?]+\.js/.exec(String((e as Error)?.message))?.[0] || ''; if (i >= 5) throw e; console.warn('a part did not come, asking again', String((e as Error)?.message).slice(0, 160)); await nap(WAIT[i >> 1]); } }
@@ -30,12 +32,12 @@ async function plate(path: string, full: string): Promise<ImageBitmap | HTMLImag
 }
 export const texLo = () => settings.texture === 'auto' ? profile().texLo : settings.texture === 'low';
 /** a picture on the shelf: how much room it takes on the graphics card, who is wearing it, and when it was last worn */
-interface Plate { t: THREE.Texture; path: string; from: string; bytes: number; on: Promise<void> | null; users: number; held: boolean; at: number; }
+interface Plate { t: THREE.Texture; path: string; from: string; bytes: number; on: Promise<void> | null; users: number; held: boolean; at: number; /** how often it was asked for in vain */ missed: number; }
 const plates = new Map<string, Plate>();
-function hang(p: Plate) { return p.on ||= track(plate(p.from, p.path).then(im => { p.bytes = im.width * im.height * 5.34; p.t.image = im; p.t.needsUpdate = true; /* once it is on the card this copy is only in the way */ p.t.onUpdate = () => { (im as ImageBitmap).close?.(); p.t.onUpdate = null; }; }, () => { })); }
+function hang(p: Plate) { return p.on ||= track(plate(p.from, p.path).then(im => { p.bytes = im.width * im.height * 5.34; p.t.image = im; p.t.needsUpdate = true; /* once it is on the card this copy is only in the way */ p.t.onUpdate = () => { (im as ImageBitmap).close?.(); p.t.onUpdate = null; }; }, () => later(++p.missed, () => { if (!p.t.image) { p.on = null; hang(p); } }))); }
 export function tex(path: string, srgb = false, repeat = true): THREE.Texture {
   const k = path + srgb; const h = plates.get(k); if (h) { if (!h.on) hang(h); return h.t; }
-  const from = path.startsWith('tex/') && texLo() && !path.includes('card_') ? path.replace('tex/', 'tex/lo/') : path; const t = new THREE.Texture(), p: Plate = { t, path, from, bytes: 0, on: null, users: 0, held: false, at: 0 }; plates.set(k, p); hang(p);
+  const from = path.startsWith('tex/') && texLo() && !path.includes('card_') ? path.replace('tex/', 'tex/lo/') : path; const t = new THREE.Texture(), p: Plate = { t, path, from, bytes: 0, on: null, users: 0, held: false, at: 0, missed: 0 }; plates.set(k, p); hang(p);
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = texLo() ? 2 : 8; t.flipY = false; return t;
 }
 /** The skins of the great animals would fill any graphics card if every one ever met were kept. Whoever puts one on says so (`wear`, and waits until it is there), and says so again when it comes off (`shed`); above `limit` bytes the ones longest off go back to the shelf */
