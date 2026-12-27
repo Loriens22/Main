@@ -10,7 +10,7 @@ html,body{margin:0;height:100%;background:var(--soot);color:var(--bone);overflow
 #ui{position:fixed;inset:0;pointer-events:none;z-index:2}
 #ui>*{position:absolute}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer;pointer-events:auto;letter-spacing:.01em}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--ochre);outline-offset:2px}.padon :is(button,input,select):focus{outline:3px solid var(--ochre);outline-offset:2px}
 .mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.82em;font-variant-numeric:tabular-nums}
 /* black, letterbox, cards */
 #black{inset:0;background:#000;opacity:0;z-index:5}
@@ -109,3 +109,8 @@ body.podc #sub{bottom:auto;top:17%}
 /* an eye at the telescope */
 .lens{position:fixed!important;inset:0;pointer-events:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent min(44vh,44vw),rgba(0,0,0,.55) min(45.4vh,45.4vw),#000 min(47vh,47vw))}.lens i,.lens b{position:absolute;background:rgba(235,228,211,.34)}.lens i{left:50%;top:calc(50% - min(44vh,44vw));width:1px;height:min(88vh,88vw)}.lens b{top:50%;left:calc(50% - min(44vh,44vw));height:1px;width:min(88vh,88vw)}
 /* a phone on its side: the list beside what it opens, not above it */@media (max-height:460px) and (min-width:600px){.sp{grid-template-columns:minmax(170px,30%) minmax(0,1fr);gap:16px}.ls{max-height:none;border-bottom:0}.pn>header{padding:6px 16px 2px}.pn>header h2{font-size:24px}.tabs button{padding-top:4px;padding-bottom:6px}.ls button{min-height:44px}}
+/* the ship's computer: portraits of worlds, two columns of numbers, and marks for what is measured and what is not */
+.who{display:grid;grid-template-columns:minmax(150px,230px) minmax(0,1fr);gap:18px;align-items:start;margin-bottom:8px}.globe{margin:0}.globe img{display:block;width:100%;height:auto;aspect-ratio:1}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:4px 26px;align-items:start}.two>*{min-width:0}.pn .help h4{margin:20px 0 4px}.pn .help>div>div:first-child h4{margin-top:0}.gr+.two{margin-top:18px}.ls button{flex:none}
+.ls h5{margin:12px 10px 4px;font-size:15px;font-weight:600;color:var(--ash)}.ls h5:first-child{margin-top:2px}.list{margin:4px 0 10px;padding-left:20px;font-size:17.5px;line-height:1.42;color:#d6d1c1}.pn.wide .wchart{margin-bottom:14px}
+.src{padding:9px 0 9px 14px;border-left:3px solid var(--k,#888);margin:0 0 10px}.src b,.how b{color:var(--k,#888);font-size:15.5px;font-weight:600}.src p{margin:2px 0 0;font-size:18px;line-height:1.42}.fact{--k:#8fd6a0}.est{--k:#8fbcff}.tale{--k:#dc9f45}.spec{--k:#e08a7a}.how{display:flex;gap:12px;align-items:baseline;font-size:16.5px;padding:3px 0}.how b{min-width:92px}.how span{color:var(--ash)}
+@media (max-width:760px){.who{grid-template-columns:104px minmax(0,1fr);gap:12px}}

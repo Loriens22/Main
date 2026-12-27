@@ -44,7 +44,7 @@ export class Ranger {
   }
   /** keys, called when the player walks and no window is open */
   keys() {
-    const I = this.g.input; if (!this.on) return; const P = this.land?.posts as Posts | null; if (P && P.keys(1 / 60)) { if (I.pressed('photo')) this.snap(); return true; } if (P?.seated) this.food = false; this.scanning = I.held('scan') && !this.food; if (this.scanning) this.gauge = false; if (I.pressed('photo')) this.snap(); if (I.pressed('ping')) this.g.acts.wrist(() => this.g.ui.open('field')); if (I.pressed('gear')) { if (this.work) this.raise(); else this.offer(); } if (I.pressed('thrCut') && this.visor.amt > .03) this.wipe(); return !!P?.seated;
+    const I = this.g.input; if (!this.on) return; const P = this.land?.posts as Posts | null; if (P && P.keys(1 / 60)) { if (I.pressed('photo')) this.snap(); return true; } if (P?.seated) this.food = false; this.scanning = I.held('scan') && !this.food; if (this.scanning) this.gauge = false; if (I.pressed('photo')) this.snap(); if (I.pressed('ping')) this.g.acts.wrist(() => this.g.ui.open('field')); if (I.pressed('gear')) { if (this.work) this.raise(); else this.offer(); } if ((I.pressed('thrCut') || I.enabled && I.pad.b[1] && !I.pad.pb[1]) && this.visor.amt > .03) this.wipe(); return !!P?.seated;
   }
   /* ---------------------------------------------------------------- looking */
   /** the animal nearest the middle of the picture that nothing stands in front of */

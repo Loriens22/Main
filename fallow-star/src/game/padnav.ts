@@ -1,0 +1,20 @@
+import type { Input } from '../core/input';
+import { audio } from '../core/audio';
+/** Panels, talks and menus with a gamepad in the hands: the cross or the left stick goes to the nearest thing in that direction, A presses, sliders move sideways, the shoulder buttons turn the pages, the right stick scrolls. A page that redraws itself does not lose the place. */
+export class PadNav {
+  private was: { t: string; i: number } | null = null; private hold = 0; private dir = -1; private box: Element | null = null; private title = '';
+  update(I: Input, box: HTMLElement, dt: number, back: () => void) {
+    const p = I.pad; document.body.classList.toggle('padon', I.lastDevice === 'pad'); if (!p.on) return; const hit = (i: number) => p.b[i] && !p.pb[i], B = ([...box.querySelectorAll('button:not(:disabled),input:not(:disabled),select')] as HTMLElement[]).filter(e => e.offsetParent !== null); if (!B.length) return; const t = (box.querySelector('h2,h3')?.textContent || '') + (box.querySelector('.tabs .on')?.textContent || ''); if (box !== this.box || t !== this.title) { this.box = box; this.title = t; if (I.lastDevice === 'pad') this.was = null; }
+    let i = B.indexOf(document.activeElement as HTMLElement); if (i < 0 && I.lastDevice === 'pad' && this.was) { /* redrawn: the same words, or the same place in the row */ const w = this.was; i = B.findIndex(b => this.name(b) === w.t); if (i < 0) i = Math.min(w.i, B.length - 1); B[i].focus({ preventScroll: true }); }
+    const stick = Math.hypot(p.lx, p.ly) > .55, d = p.b[12] || stick && p.ly < -Math.abs(p.lx) ? 0 : p.b[13] || stick && p.ly > Math.abs(p.lx) ? 1 : p.b[14] || stick && p.lx < 0 ? 2 : p.b[15] || stick ? 3 : -1; let go = false; if (d !== this.dir) { this.dir = d; this.hold = .42; go = d >= 0; } else if (d >= 0 && (this.hold -= dt) <= 0) { this.hold = .11; go = true; }
+    if (go) { const e = B[i] as HTMLInputElement; if (e?.type === 'range' && d > 1) { const s = Math.max(+e.step || 1, (+e.max - +e.min) / 50); e.value = String(+e.value + (d === 3 ? s : -s)); e.dispatchEvent(new Event('input', { bubbles: true })); } else { const n = i < 0 ? this.first(B) : this.next(B, i, d); if (n >= 0) { B[n].focus({ preventScroll: true }); B[n].scrollIntoView({ block: 'nearest', inline: 'nearest' }); audio.play('ui', .25); i = n; } } }
+    { const T = [...box.querySelectorAll('.tabs button')] as HTMLElement[], k = T.findIndex(b => b.classList.contains('on')), s = (hit(5) ? 1 : 0) - (hit(4) ? 1 : 0); if (s && T.length) { this.was = null; T[(k + s + T.length) % T.length].click(); return; } }
+    if (Math.abs(p.ry) > .1) { const b = box.querySelector('.bd') as HTMLElement | null; if (b) b.scrollTop += p.ry * dt * 1100; } const e = B[i]; if (e) this.was = { t: this.name(e), i }; if (hit(0)) { if (e) e.click(); else { const n = this.first(B); B[n]?.focus(); } } if (hit(1)) back();
+  }
+  private name(e: HTMLElement) { return e.tagName + (e.firstChild?.textContent || e.getAttribute('aria-label') || ''); }
+  /** the first thing on the page itself, not the cross that closes it and not the tabs */ private first(B: HTMLElement[]) { const k = B.findIndex(b => !b.closest('header,.tabs')); return k < 0 ? 0 : k; }
+  private next(B: HTMLElement[], i: number, d: number) {
+    const a = B[i].getBoundingClientRect(), ax = (a.left + a.right) / 2, ay = (a.top + a.bottom) / 2; let best = -1, bs = 1e9; B.forEach((b, k) => { if (k === i) return; const r = b.getBoundingClientRect(), x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2; /* how far on, edge to edge, and how far off the line */ const on = d === 0 ? a.top - r.bottom : d === 1 ? r.top - a.bottom : d === 2 ? a.left - r.right : r.left - a.right, off = d < 2 ? Math.max(0, r.left - a.right, a.left - r.right) + Math.abs(x - ax) * .12 : Math.max(0, r.top - a.bottom, a.top - r.bottom) * 3 + Math.abs(y - ay) * .3, by = d === 0 ? ay - y : d === 1 ? y - ay : d === 2 ? ax - x : x - ax; if (on < -6 || by <= 1) return; const s = Math.max(0, on) + off * 1.6; if (s < bs) { bs = s; best = k; } });
+    if (best < 0 && d === 3 && i + 1 < B.length) best = i + 1; if (best < 0 && d === 2 && i > 0) best = i - 1; return best;
+  }
+}
