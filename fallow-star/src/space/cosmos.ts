@@ -25,6 +25,8 @@ const WARP = `uniform vec4 wq;uniform vec3 wo,wc;uniform float wk,wt,wn;
           float k=wk*(i==0?-1.:1.);v=normalize(v+n*(.10+.62*fr)*k+gr*(.030+.050*wn+.05*fr)*wk);
           float ca=pow(clamp(1.-abs(f.x*2.-1.)*2.6,0.,1.),5.);add+=(vec3(.10,.55,.80)*fr*.55+mix(vec3(.14,.62,.86),vec3(.58,.36,.95),smoothstep(-.7,.7,p.z))*(ca*(.05+.55*fr)+hold*(.03+.30*fr)))*wk*(.35+.65*wn+.25);}}
        /* the sky ahead (-z) is drawn together */ float ct=-v.z,D=1.+wk*wk*1.9;vec2 q=v.xy;float s=length(q),th=atan(s,ct),t2=2.*atan(min(tan(min(th,3.1414)*.5)*D,1e5));vec3 nv=vec3(s>1e-6?q/s*sin(t2):vec2(0.),-cos(t2));vec4 iq=vec4(-wq.xyz,wq.w);float aft=smoothstep(2.1,3.1,t2)*wk;add+=vec3(.05,.10,.20)*pow(max(ct,0.),18.)*wk*.55;wcol=mix(vec3(1.),mix(vec3(.80,.95,1.30)*(1.+.7*wk),vec3(1.2,.55,.30)*(1.-.92*aft),smoothstep(.8,2.4,t2)),wk);return qr(iq,nv);}`;
+/** the path of the sun on open water: seen from high up it is not a disc but a crowd of sparks, thicker where the wind has roughened the sea and thin along the slicks */
+const GLIT = `float glit(vec3 q,float fp){vec3 w=q*vec3(38.,74.,38.);w+=(vec3(vn(w*.7),vn(w*.7+9.),vn(w*.7+17.))-.5)*3.2;/* slicks, drawn out by the currents */float r=vn(w)*.6+vn(w*vec3(2.3,4.4,2.3))*.4,sl=smoothstep(.34,.60,r)*(1.-.55*smoothstep(.90,1.,1.-abs(r*2.-1.)));float s=0.,k0=0.,f=1100.,a=1.;for(int i=0;i<5;i++){float k=smoothstep(.62,.16,fp*f);if(k<=0.)break;s+=(vn(q*f+float(i)*7.3)-.5)*a*k;k0+=a*k;f*=2.6;a*=.95;}float g=exp(s*4.2/max(sqrt(k0),1.));return (.30+.95*sl)*mix(1.,g,clamp(k0,0.,1.));}`;
 export class Cosmos {
   scene: THREE.Scene; t = 0; sys: Sys = 'sol'; cam = new THREE.Vector3(); bg: THREE.ShaderMaterial; globes = new Map<string, Globe>(); sun: THREE.Mesh; /** the two suns of Asterion, and what is seen of them now */ dwarfs: THREE.Mesh[] = []; seen: Seen[] = []; /** the field round the ship: strength, unrest, the camera in the ship's axes and how the ship lies */ warp = { k: 0, n: 0, t: 0, q: new THREE.Quaternion(), o: new THREE.Vector3() }; sunDir = new THREE.Vector3(1, 0, 0); sunK = 1; fq = new THREE.Quaternion(); fqi = new THREE.Quaternion(); hidden = new Set<string>(); wh = { on: false, l: 60, a: 2.4, side: 0 }; near: Body | null = null; spinBH = 0; private sysWas: Sys = 'sol';
   constructor(scene: THREE.Scene) {
@@ -68,13 +70,14 @@ export class Cosmos {
   }
 }
 /** what each surface is made of when seen from low orbit: CRT crater density, CRK ice fractures, PAT volcanic paterae, RDG eroded ridges, TURB cloud turbulence */
-const LOOK: Record<string, any> = { mercury: { CRT: '.62', CRS: '1.' }, moon: { CRT: '.55', CRS: '1.', MARE: 1 }, mars: { CRT: '.30', CRS: '.62', RDG: '.30' }, io: { PAT: 1, RDG: '.12' }, europa: { CRK: 'vec3(.56,.36,.25)', CRT: '.03', CRS: '.4' }, enceladus: { CRK: 'vec3(.50,.72,.80)', CRT: '.24', CRS: '.45' }, triton: { CRT: '.92', CRS: '.24', RDG: '.10' }, rime: { CRK: 'vec3(.30,.58,.68)', CRT: '.05', CRS: '.4', RDG: '.22' }, loam: { CRT: '.10', CRS: '.45', RDG: '.24' }, jupiter: { TURB: '1.' }, saturn: { TURB: '.34' }, uranus: { TURB: '.12' }, neptune: { TURB: '.55', WISP: 1 }, lyravia: { TURB: '.30', RINGL: 1, DECK: 1 }, cindervale: { RDG: '.045', VEIL: 'vec3(.62,.74,.96)' }, verdantis: { RDG: '.075', VEIL: 'vec3(.62,.66,.44)', SEAB: 1 }, nivalith: { CRK: 'vec3(.26,.30,.60)', CRKF: '420.', CRKM: 'smoothstep(.42,.22,A.g)', CRT: '.03', CRS: '.20', RDG: '.030', VEIL: 'vec3(.80,.83,.94)', AUR: 1 }, halm: { CRT: '.6', CRS: '1.' }, spelt: { CRT: '.6', CRS: '1.' } };
+const LOOK: Record<string, any> = { mercury: { CRT: '.62', CRS: '1.' }, moon: { CRT: '.55', CRS: '1.', MARE: 1 }, mars: { CRT: '.30', CRS: '.62', RDG: '.30' }, io: { PAT: 1, RDG: '.12' }, europa: { CRK: 'vec3(.56,.36,.25)', CRT: '.03', CRS: '.4' }, enceladus: { CRK: 'vec3(.50,.72,.80)', CRT: '.24', CRS: '.45' }, triton: { CRT: '.92', CRS: '.24', RDG: '.10' }, rime: { CRK: 'vec3(.30,.58,.68)', CRT: '.05', CRS: '.4', RDG: '.22' }, loam: { CRT: '.10', CRS: '.45', RDG: '.24' }, jupiter: { TURB: '1.' }, saturn: { TURB: '.34' }, uranus: { TURB: '.12' }, neptune: { TURB: '.55', WISP: 1 }, lyravia: { TURB: '.30', RINGL: 1, DECK: 1 }, cindervale: { RDG: '.045', VEIL: 'vec3(.62,.74,.96)', SMOKE: 1 }, verdantis: { RDG: '.045', HIDE: 1, VEIL: 'vec3(.62,.66,.44)', SEAB: 1 }, nivalith: { CRK: 'vec3(.26,.30,.60)', CRKF: '420.', CRKM: 'smoothstep(.42,.22,A.g)', CRT: '.03', CRS: '.20', RDG: '.030', VEIL: 'vec3(.80,.83,.94)', AUR: 1 }, halm: { CRT: '.6', CRS: '1.' }, spelt: { CRT: '.6', CRS: '1.' } };
 /** air as it shows from far away: how much higher and thinner than the plain figures */ const AIRS: Record<string, [number, number]> = { verdantis: [2.4, .55], cindervale: [3.7, .26] };
 export class Globe {
   mesh: THREE.Mesh; u: any; alt = 0; fade = 1;
   constructor(public b: Body, public co: Cosmos) {
     const a = b.atmo, bg = co.bg.uniforms; const T = tex(`tex/planets/${b.map}.webp`, true); T.wrapT = THREE.ClampToEdgeWrapping; T.anisotropy = 4; const er = b.id === 'earth'; this.u = { iP: bg.iP, iV: bg.iV, C: { value: new THREE.Vector3() }, c2: { value: 1 }, nr: { value: 0 }, M: { value: new THREE.Matrix3() }, map: { value: T }, cl: { value: er || b.id === 'tarn' || b.id === 'loam' ? tex('tex/planets/earth_c.webp') : T }, hm: { value: er ? tex('tex/planets/earth_h.webp') : T }, tx: { value: (er ? 652 : 326) * (texLo() ? .5 : 1) }, S: { value: new THREE.Vector3() }, I: { value: 1 }, px: bg.px, AC: { value: new THREE.Vector4(...(a?.col || [0, 0, 0]), (a?.dens || 0) * (AIRS[b.id]?.[1] ?? 1)) }, AH: { value: (a?.h || 1) / b.R * (AIRS[b.id]?.[0] ?? 1) }, rg: { value: new THREE.Vector2(...(b.ring || [0, 0])) }, tm: { value: 0 }, vis: { value: 1 } };
     const m = new THREE.ShaderMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: this.u, defines: { KIND: b.kind === 'gas' || b.id === 'lyravia' ? 1 : 0, ...(er ? { EARTH: 1 } : {}), ...(er || b.id === 'tarn' || b.id === 'loam' ? { CLD: 1 } : {}), ...(LOOK[b.id] || {}), CN: settings.quality === 'performance' ? 3 : settings.quality === 'medium' ? 5 : 7, ...(b.id === 'tarn' || b.id === 'titan' ? { SEA: 1 } : {}), ...(b.ring ? { RING: 1 } : {}), ...(a ? { ATM: 1 } : {}), OCT: settings.quality === 'performance' ? 4 : 7 }, vertexShader: VERT, fragmentShader: `precision highp float;varying vec3 rd;uniform vec3 C,S;uniform float c2,nr,I,px,AH,tm,vis,tx;uniform mat3 M;uniform sampler2D map,cl,hm;uniform vec4 AC;uniform vec2 rg;${HASH}
+      ${GLIT}
       vec4 smp(sampler2D t,vec3 q,float fp){vec2 uv=vec2(atan(-q.z,q.x)/6.2831853+.5,.5-asin(clamp(q.y,-1.,1.))/3.14159265);return textureLod(t,uv,max(0.,log2(fp*tx)));}
       #ifdef CLD
       float smpC(vec3 q,float fp){vec2 uv=vec2(atan(-q.z,q.x)/6.2831853+.5,.5-asin(clamp(q.y,-1.,1.))/3.14159265);return textureLod(cl,uv,max(0.,log2(fp*652.))).r;}
@@ -122,6 +125,25 @@ if(rg.y-rg.x<.2)return vec4(vec3(.5,.55,.58),.25*smoothstep(0.,.3,x)*smoothstep(
          A*=1.+s*.85;
          #endif
         
+         #ifdef HIDE
+         /* what the map is too coarse for: coasts frayed by the currents, the folded hide of the land with its worn golden crests, shallows, and threads of plankton out at sea */
+         {float nk=smoothstep(.0040,.0011,fp);if(nk>0.){vec3 w=q;float f=52.,am=.0052;for(int i=0;i<OCT-1;i++){float fd=smoothstep(.55,.14,fp*f);if(fd<=0.)break;vec4 v=vd(w*f+float(i)*5.3);w+=cross(q,v.yzw)*am*fd;f*=2.35;am*=.45;}w=normalize(w);
+          vec3 B=smp(map,w,fp).rgb;float fr=0.;f=130.;am=.5;for(int i=0;i<OCT-1;i++){float fd=smoothstep(.55,.14,fp*f);if(fd<=0.)break;fr+=(vn(w*f+float(i)*3.1)-.5)*am*fd;f*=2.4;am*=.62;}
+          float m=B.b-B.r+fr*.13,wd=clamp(fp*26.,.010,.06),ld=smoothstep(.085+wd,.085-wd,m);
+          float h=0.;vec3 hg=vec3(0.);f=88.;am=.55;vec3 p=w*vec3(1.,1.55,1.);for(int i=0;i<OCT;i++){float fd=smoothstep(.50,.13,fp*f*1.3);if(fd<=0.)break;vec4 v=vd(p*f+float(i)*9.7);float e=v.x*2.-1.,r=1.-abs(e);h+=(r*r-.42)*am*fd;hg+=-e/sqrt(e*e+.03)*v.yzw*am*fd;p+=v.yzw*.30/f;f*=2.15;am*=.80;}
+          float gr=0.;f=190.;am=.42;for(int i=0;i<OCT-1;i++){float fd=smoothstep(.52,.13,fp*f*1.6);if(fd<=0.)break;vec4 v=vd(mix(q,w,.45)*vec3(f,f*1.6,f)+float(i)*4.9);float e=v.x*2.-1.,r=abs(e);gr+=(r-.30)*am*fd;hg+=e/sqrt(e*e+.02)*v.yzw*vec3(1.,1.6,1.)*am*fd*1.15;f*=2.05;am*=.90;}h+=gr*.75;
+          vec3 L=B*mix(vec3(.50,.66,.50),vec3(1.30,1.20,.84),smoothstep(-.34,.52,h));L=mix(L,vec3(.022,.052,.040),smoothstep(-.12,-.72,h)*.58);L*=1.+fr*.55;
+          float sh=smoothstep(.19,.09,m);vec3 W=B*mix(vec3(.62,.80,.94),vec3(.86,1.12,1.02),sh);float th=abs(vn(w*210.+fr*2.6)-.5);W+=vec3(.05,.13,.09)*smoothstep(.055,.0,th)*smoothstep(.45,.70,vn(w*46.+4.))*smoothstep(.45,.12,fp*210.);W*=1.+fr*.32;
+          A=mix(A,mix(W,L,ld),nk);g=mix(g,g*.35+hg*.46*ld,nk);}}
+         #endif
+         #ifdef SMOKE
+         /* fine ice and smoke, combed out by the wind that always blows from the hot side: rolls and streamers with lit crests, and holes through which the rust and the rivers of black glass show */
+         {float nk=smoothstep(.0044,.0010,fp);if(nk>0.){vec3 w=q;float f=9.,am=.030;for(int i=0;i<OCT-1;i++){float fd=smoothstep(.55,.14,fp*f);if(fd<=0.)break;vec4 v=vd(w*vec3(f,f*1.5,f)+float(i)*5.3);w+=cross(q,v.yzw)*am*fd;f*=2.4;am*=.40;}
+          float h=0.;vec3 hg=vec3(0.);f=24.;am=.5;vec3 p=w*vec3(1.,2.3,1.);for(int i=0;i<OCT+1;i++){float fd=smoothstep(.50,.13,fp*f*2.);if(fd<=0.)break;vec4 v=vd(p*f+float(i)*9.7);h+=(v.x-.5)*am*fd;hg+=v.yzw*vec3(1.,2.3,1.)*am*fd;p+=v.yzw*.16/f;f*=2.3;am*=.66;}
+          float hole=smoothstep(-.06,-.46,h)*smoothstep(.0011,.00012,fp);vec3 A2=A*(1.+h*1.5)+vec3(.20,.25,.34)*smoothstep(.02,.44,h)*.42;
+          float gl=abs(vn(q*vec3(300.,360.,300.)+vn(q*900.)*.8)-.5),gr=vn(q*1300.)*.5+vn(q*4100.)*.5;vec3 G=mix(vec3(.080,.034,.024),vec3(.034,.022,.024),gr);G=mix(G,vec3(.012,.013,.018),smoothstep(.075,.045,gl));
+          A=mix(A,mix(A2,G+A*.10,hole*.86),nk);g+=hg*.17*nk*(1.-hole);}}
+         #endif
          #ifdef RDG
          {float rf=26.,ra=RDG;vec3 rp=q;for(int i=0;i<5;i++){float fd=smoothstep(.5,.12,fp*rf);if(fd<=0.)break;vec4 v=vd(rp*rf+float(i)*9.1);float e=v.x*2.-1.,r=1.-abs(e);g+=-e/sqrt(e*e+.05)*v.yzw*ra*fd;A*=1.+(r*r-.42)*ra*.5*fd;rp+=v.yzw*.12/rf;rf*=2.6;ra*=.86;}}
          #endif
@@ -165,9 +187,9 @@ if(rg.y-rg.x<.2)return vec4(vec3(.5,.55,.58),.25*smoothstep(0.,.3,x)*smoothstep(
          #ifdef EARTH
          float sea=1.-landK;nl=mix(nl,max(ndl,0.),sea);vec3 hv=normalize(S-d);float hn=max(dot(n,hv),0.);float sw=vn(q*vec3(260.,420.,260.))*.6+vn(q*1500.)*.4;float sp=(pow(hn,300.)*.55+pow(hn,70.)*.10)*(.45+1.1*sw)*sea*smoothstep(.0,.15,ndl);
          #elif defined(SEAB)
-         float sea=smoothstep(.02,.14,A.b-A.r)*smoothstep(.62,.40,A.g);A=pow(A,vec3(1.42,1.36,1.30))*vec3(.92,.92,.96);vec3 hv=normalize(S-d);float sp=(pow(max(dot(n,hv),0.),160.)*.55+pow(max(dot(n,hv),0.),24.)*.035)*sea;
+         float sea=smoothstep(.02,.14,A.b-A.r)*smoothstep(.62,.40,A.g);A=pow(A,vec3(1.42,1.36,1.30))*vec3(.92,.92,.96);vec3 hv=normalize(S-d);float hn=max(dot(n,hv),0.);float sp=(hn>.93?(pow(hn,420.)*.34+pow(hn,95.)*.13)*glit(q,fp):0.)*sea+pow(hn,24.)*.026*sea;
          #elif defined(SEA)
-         float sea=smoothstep(.16,.06,A.r);vec3 hv=normalize(S-d);float sp=pow(max(dot(n,hv),0.),120.)*sea*1.4;
+         float sea=smoothstep(.16,.06,A.r);vec3 hv=normalize(S-d);float hn=max(dot(n,hv),0.);float sp=(hn>.93?(pow(hn,380.)*.42+pow(hn,85.)*.16)*glit(q,fp):0.)*sea+pow(hn,30.)*.03*sea;
          #else
          float sp=0.;
          #endif
