@@ -205,6 +205,15 @@ export function material(name: string, o: MatOpt = {}): THREE.MeshStandardMateri
 export function setScreen(name: string, t: THREE.Texture) { screens.set(name, t); mats.forEach(m => { if (m.name === name) { m.emissiveMap = t; m.needsUpdate = true; } }); }
 const models = new Map<string, Promise<THREE.Group>>();
 export interface Model { root: THREE.Group; nodes: Record<string, THREE.Object3D>; cols: THREE.Mesh[]; groups: Record<string, { value: number }>; /** collision shape of each moving part, by the part's name */ shapes: Record<string, THREE.Mesh>; /** where the collision meshes hang, if not under `root` */ home?: THREE.Object3D; }
+/** An array nobody will read again. The graphics card has its copy, and a lost card means a new page anyway */
+const spent = (a: any) => new a.constructor(0), gone = function (this: any) { this.array = spent(this.array); };
+/** Fixed things (walls, decks, machines) need not lie in memory twice: as soon as the graphics card has a mesh, the page's own copy goes. Only for what nobody measures, bends or clones afterwards. `cols`: collision meshes that are already built into the tree of their place */
+export function letGo(root: THREE.Object3D, cols: THREE.Mesh[] = []) {
+  const skip = new Set(cols), of = (g: THREE.BufferGeometry) => ([...Object.values(g.attributes), g.index] as any[]).filter(Boolean).map(a => a.isInterleavedBufferAttribute ? a.data : a), ripe = new Set<THREE.BufferGeometry>(), kept = new Set<any>();
+  root.traverse(o => { const m = o as THREE.Mesh, g = m.geometry; if (!m.isMesh || skip.has(m) || !g?.attributes.position) return; /* the index lists of a whole file lie in one piece, which would stay as long as any of them is needed */ if (g.index && g.index.array.buffer.byteLength > g.index.array.byteLength * 1.2) g.index.array = g.index.array.slice(); if ((m as any).isSkinnedMesh || (m as any).isInstancedMesh || !m.visible || Object.keys(g.morphAttributes).length) of(g).forEach(d => kept.add(d)); else ripe.add(g); });
+  for (const g of ripe) { if (g.userData.free) continue; g.userData.free = 1; if (!g.boundingBox) g.computeBoundingBox(); if (!g.boundingSphere) g.computeBoundingSphere(); g.computeBoundingBox = g.computeBoundingSphere = () => { }; for (const d of of(g)) if (d.array && d.usage === THREE.StaticDrawUsage && !d.isInstancedBufferAttribute && !kept.has(d)) d.onUploadCallback = gone; }
+  for (const g of ripe) of(g).forEach(d => kept.add(d)); for (const c of cols) for (const d of of(c.geometry)) if (d.array && !kept.has(d)) d.array = spent(d.array);
+}
 /** loads GLB, binds materials by name, splits collision meshes out */
 /** fetches a model without building one of it yet, so that what is built from several is built all at once or not at all */
 export function prime(name: string) { if (!models.has(name)) models.set(name, track(again(() => glb(name)).then(g => g.scene as unknown as THREE.Group).catch(e => { models.delete(name); throw e; }))); return models.get(name)!; }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { model, type Model } from '../core/assets';
+import { letGo, model, type Model } from '../core/assets';
 import { clamp, damp, smooth } from '../core/globals';
 import { glow, washed } from './glow';
 import { W } from './state';
@@ -12,6 +12,7 @@ class Shell {
     const bad = { value: 0 }; if (m.nodes.XRL) { glow(root, m.nodes.XRL, 'ring', { run: R.f, fld: R.fld, way: R.way, bad }); m.nodes.XRL2.traverse(o => { const q = o as THREE.Mesh; if (q.isMesh) q.geometry = q.geometry.clone(); }); glow(root, m.nodes.XRL2, 'ring', { run: R.a, fld: R.fld, way: R.way, bad }); }
     washed(root, m.root, R, /XRL/);
     for (const [n, o] of Object.entries(m.nodes)) if (/^A_/.test(n)) this.base.set(o, { p: o.position.clone(), q: o.quaternion.clone() });
+    letGo(m.root);
   }
 }
 export class Hull {

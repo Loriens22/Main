@@ -76,8 +76,8 @@ The letters are those of the directive the second part was built from. "Play" me
 | L | Verdantis: teal globe, mist, plants, no animals | Pass, looked at | `survey:verd`, `survey:verd2`, `pods:verdantis` |
 | M | Nivalith: violet and white, playable, no animals | Pass, looked at | `survey:nival`, `survey:nival2`, `pods:nivalith` |
 | N | Four real pods with their own numbers, insides and screens | Pass, looked at | `pods`, `wren:pods` |
-| O | Ten seconds of countdown; on the ground within 120 seconds of confirming | Pass, @DOWN@ | `pods:lyravia` and the three others |
-| P | The ship stays in orbit; back aboard within 120 seconds of confirming | Pass, @UP@ | the same |
+| O | Ten seconds of countdown; on the ground within 120 seconds of confirming | Pass, 85 s on Lyravia, 107 on Cindervale, 104 on Verdantis and Nivalith | `pods:lyravia` and the three others |
+| P | The ship stays in orbit; back aboard within 120 seconds of confirming | Pass, 90 s from every world | the same |
 | Q | Save on a planet, reload: ship in orbit, the same pod waiting | Pass | `pods:save`, `trip:save` |
 | R | Damage and empty tanks in Creative Mode: repair, refuel, rescue | Pass | `trip:faults`, `pods:help` |
 | S | Sound with a place, silence outside, phone, gamepad, presets | Pass by numbers, not by ear | `hear`, `pad`, `phone`, `phone-layout` |

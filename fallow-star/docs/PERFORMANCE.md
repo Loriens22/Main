@@ -14,18 +14,39 @@ High is the default on a computer, Performance on a phone or tablet. **Adaptive 
 
 ## Measured
 
-These are counts from the running game, in the farm yard, which is the heaviest place.
+These are counts from the running game, taken with `node tests/bench.cjs`. "Logic" is what one step of the game takes on the test machine's processor without drawing.
 
-| | Performance | High |
-|---|---|---|
-| Triangles per frame | 1.17 million | 1.94 million |
-| Draw calls | 580 to 720 | about 850 |
-| Textures in memory | 193 MB | 674 MB |
-| Geometry in memory | 77 MB | 108 MB |
-| Script memory | 188 MB | 225 MB |
-| First download | 34 MB | 64 MB |
+**High**
 
-Other places load when you travel there. The whole site is about 450 MB, most of it the animals of the two worlds below; a first dive downloads the region round you and the rest as you go.
+| Place | Triangles, million | Draw calls | Textures, MB | Geometry, MB | Logic, ms |
+|---|---|---|---|---|---|
+| Farm yard | 2.4 | 1,010 | 730 | 45 | 5 |
+| High Yard, landing deck | 2.5 | 1,150 | 1,210 | 105 | 11 |
+| SOLSTICE, bridge | 2.7 | 1,210 | 1,270 | 113 | 13 |
+| Orbit over Lyravia | 1.4 | 730 | 990 | 64 | 9 |
+| Lyravia | 2.8 | 770 | 1,080 | 79 | 9 |
+| Cindervale | 1.4 | 690 | 840 | 67 | 7 |
+| Verdantis | 1.5 | 950 | 980 | 93 | 5 |
+| Nivalith | 2.4 | 730 | 870 | 63 | 7 |
+
+**Performance**, which phones start with
+
+| Place | Triangles, million | Draw calls | Textures, MB | Geometry, MB | Logic, ms | Loaded so far, MB |
+|---|---|---|---|---|---|---|
+| Farm yard | 1.5 | 870 | 265 | 29 | 4 | 19 |
+| High Yard, landing deck | 2.1 | 1,010 | 480 | 87 | 6 | 54 |
+| SOLSTICE, bridge | 1.8 | 990 | 530 | 83 | 8 | 54 |
+| Orbit over Lyravia | 0.7 | 580 | 390 | 41 | 8 | 59 |
+| Lyravia | 1.2 | 580 | 420 | 53 | 6 | 30 |
+| Cindervale | 0.7 | 540 | 310 | 41 | 4 | 30 |
+| Verdantis | 0.6 | 760 | 370 | 63 | 6 | 32 |
+| Nivalith | 0.7 | 570 | 340 | 41 | 5 | 34 |
+
+So the four new worlds cost a phone about as much as the farm yard. The High Yard and the ship cost the most, because both stand in view of each other.
+
+The page used to keep its own copy of every mesh after the graphics card had it. For the yard, the ship and the ground textures it no longer does: buffers fell from 390 to 305 MB at the High Yard and from 139 to 108 MB on the farm (Performance).
+
+Other places load when you travel there. The whole site is about 500 MB, most of it the animals of the worlds below; a first dive downloads the region round you and the rest as you go.
 
 Colour and gloss maps are published as AVIF. That needs Chrome 85, Edge 121, Firefox 93 or Safari 16.4, or anything newer.
 

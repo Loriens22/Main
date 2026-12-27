@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { model, Probe, type Duo, prime } from '../core/assets';
+import { letGo, model, Probe, type Duo, prime } from '../core/assets';
 import { Space } from '../core/physics';
 import { clamp, damp, smooth } from '../core/globals';
 import { audio } from '../core/audio';
@@ -28,7 +28,7 @@ export class Yard {
     for (const [n, o] of Object.entries(this.N)) if (/^A_(yarm|yclamp|ycrane|crane|robot)/.test(n)) { this.base.set(o, o.position.clone()); const c = new THREE.Box3().setFromObject(o).getCenter(V()), k = this.roomOf(c); if (k && /^A_(crane|robot)/.test(n)) this.rooms[k].o.push(o); }
     for (const n in this.N) if (/^A_seat_y/.test(n)) this.rooms[n[8 + 1] === 'g' ? 'ygal' : 'yops'].o.push(this.N[n]);
     const seen = new Set<THREE.Material>(); this.root.traverse(o => { const q = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if (q?.userData?.duo && !seen.has(q)) { seen.add(q); this.lamps.push({ m: q, d: q.userData.duo, b: q.userData.setb }); } });
-    this.lock = new Airlock(this.D.yout, this.D.yin, 3.6, 1); return this;
+    letGo(this.root, [...out.cols, ...m.cols]); this.lock = new Airlock(this.D.yout, this.D.yin, 3.6, 1); return this;
   }
   roomOf(p: THREE.Vector3) { for (const [k, r] of Object.entries(this.rooms)) { const a = r.box.min, b = r.box.max; if (p.x > a.x && p.x < b.x && p.z > a.z && p.z < b.z && p.y > a.y - .3 && p.y < b.y + .3) return k; } return ''; }
   inside(p: THREE.Vector3) { return p.z > -79.9 && !!this.roomOf(p); }

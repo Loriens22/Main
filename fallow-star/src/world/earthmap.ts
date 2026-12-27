@@ -42,6 +42,6 @@ export function infraTexture() {
   const S = 2048, B = 8192, d = new Uint16Array(S * S * 4), H = THREE.DataUtils.toHalfFloat, far = H(40); for (let i = 0; i < d.length; i += 4) { d[i] = far; d[i + 1] = far; } const cx = 2048, cz = -1024, m = B / S; const box = new THREE.Vector4(cx - B / 2, cz - B / 2, B, 0);
   const put = (x: number, z: number, R: number, f: (px: number, pz: number, i: number) => void) => { const a = Math.floor((x - box.x) / m), b = Math.floor((z - box.y) / m), r = Math.ceil(R / m); for (let j = b - r; j <= b + r; j++)for (let i = a - r; i <= a + r; i++)if (i >= 0 && j >= 0 && i < S && j < S) f(box.x + (i + .5) * m, box.y + (j + .5) * m, (j * S + i) * 4); };
   const done = new Uint8Array(S * S); for (let k = 0; k < road.length; k += 2)put(road[k].x, road[k].z, 40, (x, z, i) => { if (done[i >> 2]) return; done[i >> 2] = 1; const r = roadAt(x, z); d[i] = H(clamp(r.d > 40 ? 40 * Math.sign(r.lat || 1) : r.lat, -40, 40)); });
-  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return { tex: t, box };
+  const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; t.onUpdate = () => { (t.image as any).data = new Uint16Array(0); (t as any).onUpdate = null; }; return { tex: t, box };
 }
 export const HARV = { x: -432, z: -342, s: 800, n: 1024 };
