@@ -40,6 +40,8 @@ export function tex(path: string, srgb = false, repeat = true): THREE.Texture {
   const from = path.startsWith('tex/') && texLo() && !path.includes('card_') ? path.replace('tex/', 'tex/lo/') : path; const t = new THREE.Texture(), p: Plate = { t, path, from, bytes: 0, on: null, users: 0, held: false, at: 0, missed: 0 }; plates.set(k, p); hang(p);
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = texLo() ? 2 : 8; t.flipY = false; return t;
 }
+/** waits until a picture already asked for has come, or until `ms` have gone by */
+export const onShelf = (path: string, srgb: boolean, ms: number) => Promise.race([plates.get(path + srgb)?.on, new Promise<void>(r => setTimeout(r, ms))]);
 /** The skins of the great animals would fill any graphics card if every one ever met were kept. Whoever puts one on says so (`wear`, and waits until it is there), and says so again when it comes off (`shed`); above `limit` bytes the ones longest off go back to the shelf */
 const of = (stem: string) => [...plates].filter(([k]) => k.startsWith(`tex/${stem}_`) && /^[amn]\.webp/.test(k.slice(stem.length + 5))).map(([, p]) => p);
 export async function wear(stem: string) { const L = of(stem); for (const p of L) { p.held = true; p.users++; } await Promise.all(L.map(hang)); }
