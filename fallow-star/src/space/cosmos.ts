@@ -68,7 +68,7 @@ export class Cosmos {
   }
 }
 /** what each surface is made of when seen from low orbit: CRT crater density, CRK ice fractures, PAT volcanic paterae, RDG eroded ridges, TURB cloud turbulence */
-const LOOK: Record<string, any> = { mercury: { CRT: '.62', CRS: '1.' }, moon: { CRT: '.55', CRS: '1.', MARE: 1 }, mars: { CRT: '.30', CRS: '.62', RDG: '.30' }, io: { PAT: 1, RDG: '.12' }, europa: { CRK: 'vec3(.56,.36,.25)', CRT: '.03', CRS: '.4' }, enceladus: { CRK: 'vec3(.50,.72,.80)', CRT: '.24', CRS: '.45' }, triton: { CRT: '.92', CRS: '.24', RDG: '.10' }, rime: { CRK: 'vec3(.30,.58,.68)', CRT: '.05', CRS: '.4', RDG: '.22' }, loam: { CRT: '.10', CRS: '.45', RDG: '.24' }, jupiter: { TURB: '1.' }, saturn: { TURB: '.34' }, uranus: { TURB: '.12' }, neptune: { TURB: '.55', WISP: 1 }, lyravia: { TURB: '.30', RINGL: 1 }, cindervale: { RDG: '.045', VEIL: 'vec3(.62,.74,.96)' }, verdantis: { RDG: '.075', VEIL: 'vec3(.62,.66,.44)', SEAB: 1 }, nivalith: { CRK: 'vec3(.26,.28,.56)', CRT: '.025', CRS: '.22', RDG: '.07', VEIL: 'vec3(.92,.93,1.)', AUR: 1 }, halm: { CRT: '.6', CRS: '1.' }, spelt: { CRT: '.6', CRS: '1.' } };
+const LOOK: Record<string, any> = { mercury: { CRT: '.62', CRS: '1.' }, moon: { CRT: '.55', CRS: '1.', MARE: 1 }, mars: { CRT: '.30', CRS: '.62', RDG: '.30' }, io: { PAT: 1, RDG: '.12' }, europa: { CRK: 'vec3(.56,.36,.25)', CRT: '.03', CRS: '.4' }, enceladus: { CRK: 'vec3(.50,.72,.80)', CRT: '.24', CRS: '.45' }, triton: { CRT: '.92', CRS: '.24', RDG: '.10' }, rime: { CRK: 'vec3(.30,.58,.68)', CRT: '.05', CRS: '.4', RDG: '.22' }, loam: { CRT: '.10', CRS: '.45', RDG: '.24' }, jupiter: { TURB: '1.' }, saturn: { TURB: '.34' }, uranus: { TURB: '.12' }, neptune: { TURB: '.55', WISP: 1 }, lyravia: { TURB: '.30', RINGL: 1 }, cindervale: { RDG: '.045', VEIL: 'vec3(.62,.74,.96)' }, verdantis: { RDG: '.075', VEIL: 'vec3(.62,.66,.44)', SEAB: 1 }, nivalith: { CRK: 'vec3(.26,.30,.60)', CRKF: '420.', CRKM: 'smoothstep(.42,.22,A.g)', CRT: '.03', CRS: '.20', RDG: '.030', VEIL: 'vec3(.80,.83,.94)', AUR: 1 }, halm: { CRT: '.6', CRS: '1.' }, spelt: { CRT: '.6', CRS: '1.' } };
 /** air as it shows from far away: how much higher and thinner than the plain figures */ const AIRS: Record<string, [number, number]> = { verdantis: [2.4, .55] };
 export class Globe {
   mesh: THREE.Mesh; u: any; alt = 0; fade = 1;
@@ -123,7 +123,11 @@ if(rg.y-rg.x<.2)return vec4(vec3(.5,.55,.58),.25*smoothstep(0.,.3,x)*smoothstep(
          {float rf=26.,ra=RDG;vec3 rp=q;for(int i=0;i<5;i++){float fd=smoothstep(.5,.12,fp*rf);if(fd<=0.)break;vec4 v=vd(rp*rf+float(i)*9.1);float e=v.x*2.-1.,r=1.-abs(e);g+=-e/sqrt(e*e+.05)*v.yzw*ra*fd;A*=1.+(r*r-.42)*ra*.5*fd;rp+=v.yzw*.12/rf;rf*=2.6;ra*=.86;}}
          #endif
          #ifdef CRK
-         {float rf=5.,rk=1.;for(int i=0;i<6;i++){float w=max(.016+.004*float(i),fp*rf*1.4);if(fp*rf>.5)break;vec4 v=vd(q*rf+float(i)*17.3+vn(q*rf*2.7)*.22);float e=(v.x-.5)/max(length(v.yzw),.12);float l=smoothstep(w,w*.25,abs(e))*step(.35,vn(q*rf*.8+40.+float(i)));A=mix(A,CRK*(.55+.5*A.g),l*.62*rk);g+=normalize(v.yzw+1e-4)*sign(e)*l*.22*smoothstep(w*.2,w*.8,abs(e));rf*=2.35;rk*=.88;}}
+         #ifndef CRKF
+         #define CRKF 5.
+         #define CRKM 1.
+         #endif
+         {float rf=CRKF,rk=CRKM;for(int i=0;i<6;i++){float w=max(.016+.004*float(i),fp*rf*1.4);if(fp*rf>.5)break;vec4 v=vd(q*rf+float(i)*17.3+vn(q*rf*2.7)*.22);float e=(v.x-.5)/max(length(v.yzw),.12);float l=smoothstep(w,w*.25,abs(e))*step(.35,vn(q*rf*.8+40.+float(i)));A=mix(A,CRK*(.55+.5*A.g),l*.62*rk);g+=normalize(v.yzw+1e-4)*sign(e)*l*.22*smoothstep(w*.2,w*.8,abs(e));rf*=2.35;rk*=.88;}}
          #endif
          #ifdef PAT
          {vec3 c=pater(q*7.);A=mix(A,A*vec3(.92,.46,.26),c.y*.75);A=mix(A,vec3(.045,.032,.028),c.x);A=mix(A,vec3(.92,.90,.78),c.z*.5);c=pater(q*17.+5.);A=mix(A,A*vec3(.95,.60,.34),c.y*.6);A=mix(A,vec3(.05,.035,.03),c.x);}
@@ -195,7 +199,7 @@ if(rg.y-rg.x<.2)return vec4(vec3(.5,.55,.58),.25*smoothstep(0.,.3,x)*smoothstep(
        #endif
        #ifdef AUR
        /* curtains over both magnetic poles: where the shell of glowing gas is seen edge-on it is brightest */
-       {float R1=1.034,h=b*b-((nr>.5?c2+1.:L*L)-R1*R1);if(h>0.){h=sqrt(h);vec3 em=vec3(0.);for(int i=0;i<2;i++){float tt=i==0?b-h:b+h;if(tt<0.||(hit>.5&&tt>t))continue;vec3 p=d*tt-C,nn=normalize(p),q=M*nn;q=normalize(q+vec3(.10,0.,.06)*sign(q.y));float co=acos(min(abs(q.y),1.)),an=atan(q.z,q.x);float n1=vn(vec3(cos(an)*2.4,sin(an)*2.4,tm*.0021)),n2=vn(vec3(cos(an)*17.+n1*3.,sin(an)*17.,tm*.006)),n3=vn(vec3(cos(an)*70.,sin(an)*70.,tm*.011+n1));float c0=.33+.10*(n1-.5),w=.020+.022*n1;float bd=exp(-pow((co-c0)/w,2.))+.45*exp(-pow((co-c0-.075-.04*n2)/(w*.7),2.));float ry=.35+1.5*n2*n2+.7*n3;float nt=.10+.90*smoothstep(.22,-.14,dot(nn,S));float ed=1./(abs(dot(nn,d))+.16);em+=mix(vec3(.10,.95,.62),vec3(.42,.28,1.),smoothstep(-.02,.05,co-c0)*.75+.2*n1)*bd*ry*nt*ed;}col+=em*.085;al=al+(1.-al)*clamp(dot(em,vec3(.03)),0.,.6);}}
+       {float R1=1.034,h=b*b-((nr>.5?c2+1.:L*L)-R1*R1);if(h>0.){h=sqrt(h);vec3 em=vec3(0.);for(int i=0;i<2;i++){float tt=i==0?b-h:b+h;if(tt<0.||(hit>.5&&tt>t))continue;vec3 p=d*tt-C,nn=normalize(p),q=M*nn;q=normalize(q+vec3(.10,0.,.06)*sign(q.y));float co=acos(min(abs(q.y),1.)),an=atan(q.z,q.x);float n1=vn(vec3(cos(an)*2.4,sin(an)*2.4,tm*.0021)),n2=vn(vec3(cos(an)*17.+n1*3.,sin(an)*17.,tm*.006)),n3=vn(vec3(cos(an)*70.,sin(an)*70.,tm*.011+n1));float c0=.33+.10*(n1-.5),w=.020+.022*n1;float bd=exp(-pow((co-c0)/w,2.))+.45*exp(-pow((co-c0-.075-.04*n2)/(w*.7),2.));float ry=.35+1.5*n2*n2+.7*n3;float nt=.012+.988*smoothstep(.05,-.17,dot(nn,S));float ed=1./(abs(dot(nn,d))+.16);em+=mix(vec3(.10,.95,.62),vec3(.42,.28,1.),smoothstep(-.02,.05,co-c0)*.75+.2*n1)*bd*ry*nt*ed;}col+=em*.13;al=al+(1.-al)*clamp(dot(em,vec3(.03)),0.,.6);}}
        #endif
        #ifdef EARTH
        if(b>0.||nr>.5){float r0=(b>0.?length(per):L)-1.;vec3 pn=normalize(b>0.?-per:-C);float nt=smoothstep(.12,-.12,dot(pn,S));float gl=hit>.5?0.:exp(-pow((r0-.0142)/.0016,2.))+.35*smoothstep(-.002,.013,r0)*smoothstep(.0142,.013,r0);col+=vec3(.50,.66,.38)*gl*nt*.0065;}

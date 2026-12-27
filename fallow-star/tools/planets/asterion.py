@@ -63,10 +63,22 @@ def verdantis():
     v=fbm(1.7,7,1291,.58,q*.6+P*.4); v=ss(.50,.80,v*.8+tex*.2); A=mix(A,mix(col('7fa58c'),col('dfe4c4'),tex),v*.50) # soft veils over all of it, not wound up
     g=A.mean(-1,keepdims=True); A=np.clip(g+(A-g)*1.10,0,1); save('verdantis',A,72)
 def nivalith():
-    b=fbm(1.7,8,1301,.55,P+.5*v3(1.6,4,1311)); r=fbm(4,8,1321,.58,P+.12*v3(3,4,1325),True); h,br=G.craters(90,.02,.26,1331,1.6,0); A=ramp(ss(.28,.74,b),[(0,'2c2a58'),(.30,'5d609a'),(.55,'9aa4cc'),(.8,'c9d3e8'),(1,'eef1fa')])
-    A=G.shade(A,b*3+r*2.0+h*1.6,1.7); k=ss(.66,.80,fbm(2.2,6,1341,.55,P+.5*v3(2.4,4,1345))); A=mix(A,col('15132f'),k*.82) # obsidian country
-    for f,s,wd in((2.0,1351,.020),(4.3,1361,.016),(9,1371,.014)): q=np.abs(fbm(f,5,s,.5,P+.25*v3(f*1.6,3,s+5))-.5); A=mix(A,col('3b3f86'),ss(wd,wd*.2,q)*.6)
-    gl=ss(.60,.74,fbm(3.1,7,1381,.55)); A=mix(A,col('f7f7ff'),gl*.55); yb=P*np.array([1,3.4,1])[:,None,None]; w=P+.5*v3(2,5,1391,yb); c=fbm(2.2,8,1395,.60,w*np.array([1,3.0,1])[:,None,None]); belt=np.exp(-((np.degrees(LA)-24)/9)**2)+np.exp(-((np.degrees(LA)+31)/8)**2)+.25; A=mix(A,col('eceef8')*(.8+.35*c)[...,None],ss(.46,.72,c)*np.clip(belt,0,1)*.78); save('nivalith',A)
+    # below: ice plains, seas of dark glass with bays and rings, seams that run half round the world. Above: dust of ice in two broad belts, wound up where storms turn
+    big=fbm(1.15,6,1301,.50,P+.42*v3(1.3,4,1311)); x=big*.70+fbm(3.6,7,1321,.56,P+.16*v3(3,4,1325))*.30; h,br=G.craters(46,.035,.24,1331,1.5,0); h2,b2=G.craters(420,.006,.03,1335,1.7,0); tex=fbm(34,5,1341,.60); fine=fbm(90,4,1343,.6); rg=fbm(7,7,1345,.58,P+.10*v3(5,3,1347),True)
+    dk=ss(.505,.565,x-.030*np.clip(h,-1,1)+.030*(tex-.5)); ice=ramp(ss(.30,.70,fbm(2.6,7,1351,.55,P+.2*v3(2.2,4,1353))),[(0,'7f92bd'),(.30,'a4b5d4'),(.60,'c3cfe4'),(1,'e4eaf5')]); gls=ramp(ss(.25,.75,fbm(5,7,1355,.60)*.6+rg*.4),[(0,'0c0d26'),(.35,'191b45'),(.70,'2b2f66'),(1,'4b4d8c')])
+    A=mix(ice,gls,dk*.94); A=G.shade(A*(.80+.40*tex)[...,None],h*1.1+h2*.55+(1-dk)*1.0+rg*1.0+tex*.35,1.35)
+    # glass ridges on the shores of the dark country, and rays of clean ice thrown out by the youngest basins
+    sh=np.exp(-((dk-.5)/.30)**2); A=mix(A,col('dfe6fb'),sh*ss(.58,.80,rg)*.65); A=mix(A,col('eef2fc'),np.clip(b2,0,1)*.5)
+    # seams: long arcs, dark blue in the middle, frost on both sides
+    rn=np.random.default_rng(1361); wv=.055*v3(3.2,4,1363)+.012*v3(14,3,1365)
+    for i in range(34):
+        n=rn.normal(size=3); n/=np.linalg.norm(n); c=rn.normal(size=3); c/=np.linalg.norm(c); d=np.abs(((P+wv*(.6+.8*rn.random()))*n[:,None,None]).sum(0)-rn.uniform(-.45,.45)); on=ss(-.10,.45,(P*c[:,None,None]).sum(0)+.35*(tex-.5)); w=rn.uniform(.0014,.0042); A=mix(A,col('e8eefb'),ss(w*3.4,w*1.2,d)*on*.38); A=mix(A,col('2f3f86'),ss(w*1.1,w*.35,d)*on*.72)
+    # salt flats that glisten
+    sl=ss(.615,.665,fbm(2.4,7,1381,.55,P+.25*v3(2.6,4,1383))+.02*(fine-.5))*(1-dk); A=mix(A,col('f6f3fb'),sl*.60)
+    q=carried(17,.022,1391,((35,27,.34,.30),(-70,22,.40,.30),(155,30,.30,.28),(-20,-33,.40,-.32),(95,-30,.32,-.30),(-140,-36,.36,-.30),(60,62,.24,.20))); la=np.degrees(LA); zo=np.array([1,2.6,1],np.float32)[:,None,None]
+    st=fbm(3.0,8,1395,.60,q*zo+.05*v3(4,4,1397,q)); th=fbm(9,6,1399,.60,q*zo,True); wob=11*(fbm(1.8,4,1393,.5,q)-.5)*2; belt=np.exp(-((la-25+wob)/11.)**2)+np.exp(-((la+31+wob)/12.)**2)+.10+.16*np.exp(-((la-63+wob)/6.)**2)
+    sf=fbm(1.9,5,1401,.52,q*.7*zo+P*.3); d=np.clip(ss(.33,.66,st*.52+sf*.36+th*.05+tex*.07)*np.clip(belt*1.15,0,1),0,1); from scipy import ndimage as ndi; dl=ndi.gaussian_filter(d,3.2,mode=('nearest','wrap')); sh_=np.roll(dl,(6,-6),(0,1)); A=A*(1-.32*np.clip(sh_-d*.6,0,1))[...,None]; C=mix(col('b9c0dc'),col('fbfaff'),ss(.30,.72,st*.6+th*.4)); C=G.shade(C*(.88+.22*tex)[...,None],dl*4.2+ndi.gaussian_filter(th,2.,mode=('nearest','wrap'))*.9+tex*.22,1.15); A=mix(A,C,ss(.02,.86,d)*.94)
+    g=A.mean(-1,keepdims=True); A=np.clip(g+(A-g)*1.10,0,1)**1.42; save('nivalith',A,76)
 ALL=dict(lyravia=lyravia,cindervale=cindervale,verdantis=verdantis,nivalith=nivalith)
 def run(n): ALL[n]()
 if __name__=='__main__':

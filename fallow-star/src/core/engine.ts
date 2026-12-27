@@ -8,6 +8,8 @@ import { G, settings, profile, clamp, damp } from './globals';
 /* and is filtered with a smooth 5x5 tent (nine hardware taps) in place of a turning five point disk, which left grain and steps */
 /* lamps with a soft falloff (helmet, headlamps) are wide sources: close by they do not grow without end, so the wearer's own hands are not burnt out */
 { const C = THREE.ShaderChunk as any, a = 'max( pow( lightDistance, decayExponent ), 0.01 )'; if (!C.lights_pars_begin.includes(a)) console.warn('light falloff changed'); C.lights_pars_begin = C.lights_pars_begin.replace(a, 'max( pow( lightDistance, decayExponent ), decayExponent < 1.7 ? 2.4 : 0.01 )'); }
+/* what lies beyond the far end of the shadow's box is not in shadow: with the depths reversed that end is nought (else a dark square travels over the ground under everything that comes down) */
+{ const C = THREE.ShaderChunk as any, a = 'bool frustumTest = inFrustum && shadowCoord.z <= 1.0;'; if (!C.shadowmap_pars_fragment.includes(a)) console.warn('shadow box changed'); C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replaceAll(a, 'bool frustumTest = inFrustum && shadowCoord.z <= 1.0 && shadowCoord.z >= 0.0;'); }
 { const C = THREE.ShaderChunk as any, re = /vec2 radius = shadowRadius \* texelSize;[\s\S]*?\) \* 0\.2;/; if (!re.test(C.shadowmap_pars_fragment)) console.warn('shadow filter changed'); C.shadowmap_pars_fragment = C.shadowmap_pars_fragment.replace(re, `vec2 uv_=shadowCoord.xy*shadowMapSize,b_=floor(uv_+.5),f_=uv_+.5-b_;b_-=.5;float z_=shadowCoord.z;
 vec2 w0=4.-3.*f_,w1=vec2(7.),w2=1.+3.*f_,o0=(3.-2.*f_)/w0-2.,o1=(3.+f_)/w1,o2=f_/w2+2.;
 #define SH_(X,Y) texture(shadowMap,vec3((b_+vec2(X,Y))*texelSize,z_))
