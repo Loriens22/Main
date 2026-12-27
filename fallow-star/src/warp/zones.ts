@@ -12,7 +12,13 @@ export const ZONES: Record<string, Zone[]> = {
     { id: 'fen', n: 'Glassleaf Fen', x: 950, z: 780, yaw: -2.0, note: 'Trees with leaves like window panes, over open water. It always drips.' },
     { id: 'lookout', n: 'Crescent Lookout', x: -1322, z: -420, yaw: -1.55, note: 'The crest of the ridge. Both moons, and the whole marsh below.' },
   ],
-  nivalith: [{ id: 'mirror', n: 'Mirror Glacier', x: 0, z: 0, note: 'Old ice as clear as a window.' }],
+  nivalith: [
+    { id: 'mirror', n: 'Mirror Glacier', x: 0, z: 0, yaw: -2.66, note: 'Old ice as clear as a window, and as flat. The Keel stands south of the pod.' },
+    { id: 'scar', n: 'Amethyst Scar', x: 1168, z: -260, yaw: .12, note: 'The floor of the canyon, 118 metres down. Crystals on both walls.' },
+    { id: 'shelf', n: 'Aurora Shelf', x: 150, z: -1080, yaw: .2, note: 'A plateau of ice, open to the north. Come after dark.' },
+    { id: 'dunes', n: 'Shiver Dunes', x: -1130, z: 470, yaw: 1.2, note: 'A frozen salt pan between blades of white sand.' },
+    { id: 'halo', n: 'Thermal Halo', x: 452, z: 1016, yaw: -2.38, note: 'Warm stone, steam, and frost in rings.' },
+  ],
 };
 export const zonesOf = (id: string): Zone[] => ZONES[id] || [{ id: 'pad', n: 'Landing site', x: 0, z: 0 }];
 export interface Survey { /** steepest tilt under the wheels, degrees */ slope: number; /** biggest bump, metres */ rough: number; water: number; /** 0 safe, 1 hopeless */ score: number; ok: boolean; why: string; }

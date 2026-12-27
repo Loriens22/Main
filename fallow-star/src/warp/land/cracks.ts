@@ -1,0 +1,28 @@
+import * as THREE from 'three';
+/** The fractures of clear ice, as a picture that repeats every thirty-six metres. Three families of them, each the line where some broken surface crosses zero: distance from the line in metres, less than nothing on one side and more on the other. A line of sight that goes down into the ice has crossed a fracture when the sign has changed; that is how the shader finds them.
+ *  In the fourth part: how deep they reach there and how milky they are. */
+export const TILE = 36; const N = 1024;
+let rt: THREE.WebGLRenderTarget | null = null;
+export function cracks(r: THREE.WebGLRenderer) {
+  if (rt) return rt.texture; rt = new THREE.WebGLRenderTarget(N, N, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, anisotropy: 4 });
+  const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `precision highp float;varying vec2 v;
+    float hs(vec2 p,float s){vec3 q=fract(vec3(p.xyx)*.1031+s*.137);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+    /* flat triangles between random heights: its lines of zero run straight and turn at sharp corners */
+    float tri(vec2 p,float n,float s){p*=n;vec2 i=floor(p),f=p-i;vec2 a=mod(i,n),b=mod(i+1.,n);float h00=hs(a,s),h11=hs(b,s),h10=hs(vec2(b.x,a.y),s),h01=hs(vec2(a.x,b.y),s);if(hs(a,s+9.)>.5)return(f.x>f.y?h00+f.x*(h10-h00)+f.y*(h11-h10):h00+f.y*(h01-h00)+f.x*(h11-h01))*2.-1.;f.x=1.-f.x;return(f.x>f.y?h10+f.x*(h00-h10)+f.y*(h01-h00):h10+f.y*(h11-h10)+f.x*(h01-h11))*2.-1.;}
+    float sm(vec2 p,float n,float s){p*=n;vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);vec2 a=mod(i,n),b=mod(i+1.,n);return mix(mix(hs(a,s),hs(vec2(b.x,a.y),s),f.x),mix(hs(vec2(a.x,b.y),s),hs(b,s),f.x),f.y)*2.-1.;}
+    vec2 wp(vec2 p,float s){return p+vec2(sm(p,6.,s),sm(p,6.,s+3.))*.016+vec2(sm(p,31.,s+5.),sm(p,31.,s+7.))*.0022;}
+    float F(int k,vec2 p){if(k==0){p=wp(p,1.);return tri(p,4.,1.)+.34*tri(p,11.,2.)+.10*tri(p,37.,3.);}if(k==1){p=wp(p,4.);return tri(p,7.,5.)+.34*tri(p,19.,6.)+.10*tri(p,61.,7.);}p=wp(p,8.);return tri(p,15.,11.)+.38*tri(p,41.,12.);}
+    float D(int k){float e=.0016,f=F(k,v);vec2 g=vec2(F(k,v+vec2(e,0.))-F(k,v-vec2(e,0.)),F(k,v+vec2(0.,e))-F(k,v-vec2(0.,e)))/(2.*e);float n=k==0?4.:k==1?7.:15.;return f/max(length(g),n*.8)*${TILE}.;}
+    void main(){float q=.5+.5*(sm(v,5.,21.)*.6+sm(v,13.,22.)*.3+sm(v,47.,23.)*.1);gl_FragColor=vec4(D(0),D(1),D(2),q);}` });
+  const s = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); q.frustumCulled = false; s.add(q); const old = r.getRenderTarget(); r.setRenderTarget(rt); r.render(s, new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)); r.setRenderTarget(old); m.dispose(); q.geometry.dispose(); return rt.texture;
+}
+/** what looks down into it: P where the eye meets the ice, V the way it looks, in the axes of the face (z into it); fp size of a pixel there; returns the light that comes up (rgb, per unit of light in the ice) and how much of the depth is hidden */
+export const CRACK_GL = /*glsl*/`uniform sampler2D uCk;
+vec4 inIce(vec2 P,vec3 V,float fp,float thick){const float K=1./${TILE}.;float lod=log2(max(fp*K*${N}.,1.));vec2 tv=V.xy*.763;float nz=sqrt(max(1.-dot(tv,tv),.2));vec2 s=tv/nz;vec3 ab=vec3(1.05,.30,.155)/nz;vec3 col=vec3(0.);float ac=0.,d0=0.;vec4 f0=textureLod(uCk,P*K,lod);float gg=1./(1.+fp*22.);
+ /* at the surface each is a thin white line */ {vec3 w=vec3(.012,.007,.0045)+fp*.75;vec3 l=smoothstep(w,w*.25,abs(f0.xyz))*vec3(.011,.0065,.004)/w*(.4+.9*f0.w);float a=clamp(max(l.x,max(l.y,l.z)),0.,1.);col+=vec3(.72,.86,.95)*a*.85;ac+=a*.8;}
+ for(int i=0;i<10;i++){float x=float(i+1)/10.,d1=thick*pow(x,2.2);vec2 q=P+s*d1;vec4 f1=textureLod(uCk,q*K,lod);vec3 h=vec3(lessThan(f0.xyz*f1.xyz,vec3(0.)));if(h.x+h.y+h.z>0.){vec3 k=f0.xyz/(f0.xyz-f1.xyz+1e-6);for(int j=0;j<3;j++){float hj=j==0?h.x:j==1?h.y:h.z;if(hj<.5)continue;float kj=j==0?k.x:j==1?k.y:k.z,dc=mix(d0,d1,clamp(kj,0.,1.)),mw=mix(f0.w,f1.w,kj);vec2 qc=P+s*dc;float re=(j==0?5.5:j==1?2.2:.75)*(.10+1.6*mw*mw);float m=textureLod(uCk,vec2(dot(qc,vec2(.31,.17)),dc*.42+float(j)*.3)*.55,0.).w,m2=textureLod(uCk,vec2(dot(qc,vec2(1.7,-1.1)),dc*2.3)*.6,0.).w;
+   float o=smoothstep(re,re*.30,dc)*(.10+1.05*smoothstep(.32,.72,m*.65+m2*.35))*(j==0?.80:j==1?.55:.34)*gg;col+=(1.-ac)*o*vec3(.62,.80,.90)*exp(-ab*dc);ac+=(1.-ac)*o;}}f0=f1;d0=d1;if(ac>.96)break;}
+ return vec4(col,ac);}
+/* gas that rose and was caught by the frost, year upon year: flat white coins, one below the other */
+float hc2(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec4 coins(vec2 P,vec3 V,float fp){float vis=1.-smoothstep(.008,.05,fp);if(vis<=0.)return vec4(0.);vec2 tv=V.xy*.763;vec2 s=tv/sqrt(max(1.-dot(tv,tv),.2));vec4 o=vec4(0.);for(int j=0;j<5;j++){float d=.07+.115*float(j)+.03*float(j*j);vec2 q=(P+s*d)/.52,i=floor(q);float r1=hc2(i),cl=textureLod(uCk,P*.0231+.37,3.).w;if(r1>smoothstep(.46,.74,cl)*.95)continue;vec2 c=i+.30+.40*vec2(hc2(i+7.1),hc2(i+3.7));float R=(.05+.23*hc2(i+1.3+float(j)*2.1)*hc2(i+5.))*step(hc2(i+float(j)*5.3),.82);vec2 e=q-c;float a=atan(e.y,e.x),l=length(e)*(1.+.07*sin(a*3.+r1*20.)+.04*sin(a*5.+float(j))),w=fp*1.5/.52+.006;float in_=smoothstep(R+w,R-w,l),rm=smoothstep(R*.55,R,l);float al=in_*(.30+.55*rm)*vis;o.rgb+=(1.-o.a)*al*mix(vec3(.55,.72,.80),vec3(.90,.97,1.),rm)*exp(-vec3(.95,.26,.14)*d*1.5);o.a+=(1.-o.a)*al;}return o;}`;
