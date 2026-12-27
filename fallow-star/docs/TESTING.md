@@ -2,7 +2,7 @@
 
 ```bash
 npm run build
-npm test                 # everything, about 30 minutes on four cores
+npm test                 # everything, about an hour and a half on four cores
 npm test p3 unit         # some of it
 BASE=https://… npm test visit    # against a running copy
 ```
@@ -50,9 +50,38 @@ More, added after the first release:
 | Tarn below: going down in the submarine, tools, being chased, being swallowed and coming back up, missions, docking | `deep1` |
 | Tarn's Census: more than a thousand kinds, each with a name, a note and a home; the far regions; letters | `deep2` |
 | Mars below: the same for the house underneath, a wedged rover getting loose, the dumbwaiter, one of the giants, letters | `deep3` |
+| Downloads that fail for a long time are asked for again until they come; nothing stays grey | `lost` |
+| Gamepad only, from the menu to the helm and the pods | `pad` |
 | Jupiter below: along the gangway and not off it, dropped off the hook, hands off and she stays, the first errand flown by hand, everybody at home, the giants, a round of weather, lost and put back on deck | `deep4` |
 
 Also covered: landing, walking and return on all twelve other Solar System sites (`p5`), docking by hand with thrusters only (`p7a`), recovery after a crash (`p7b`), launching by hand (`p7c`), key rebinding, gamepad input and free camera (`p8`), the abandoned lander flying itself home (`p9`), recovery when every fourth download fails (`flaky`), and the orbit and flight mathematics (`unit`).
+
+## The second part: tests A to T
+
+The letters are those of the directive the second part was built from. "Play" means a script pressed the game's own controls from start to end and checked what happened. "Looked at" means somebody looked at pictures of the running game.
+
+| | What | Result | How |
+|---|---|---|---|
+| A | Everything of the first part still works | Pass | all older jobs, on the same build |
+| B | After launch: PERENNIAL or HIGH YARD | Pass | `trip:walk`, `p2` |
+| C | The shuttle berths by itself; from the seat to the bridge on foot, no teleporting | Pass | `trip:walk` |
+| D | Two separate rings, red stripe, cyan inner light, saucer bow, spine, stern engine | Looked at, from ten sides | pictures 04 and 05 of the directive never arrived, so the stern follows its text |
+| E | Engine room and field core start up; machines, light and sound follow | Pass, looked at | `trip:cross`, `trip:hand`, `trip:stop`, `hear` |
+| F | By hand and by autopilot, with safety checks | Pass | `trip:hand`, `trip:cross`, `trip:faults` |
+| G | 4.24 light-years, positions, elapsed time, the state of things on Earth kept | Pass | `trip:cross`, `trip:save` |
+| H | To bed and up again while she travels, clocks stay together | Pass | `trip:sleep` |
+| I | Both red suns and exactly four planets on the chart | Pass | `wren:orders` |
+| J | Lyravia: rings, regions, auroras, six kinds of animal; the Blubs never attack | Pass, looked at | `lyra`, `pods:lyravia` |
+| K | Cindervale: blue from orbit, crimson spires, no animals | Pass, looked at | `survey:cinder`, `pods:cindervale` |
+| L | Verdantis: teal globe, mist, plants, no animals | Pass, looked at | `survey:verd`, `survey:verd2`, `pods:verdantis` |
+| M | Nivalith: violet and white, playable, no animals | Pass, looked at | `survey:nival`, `survey:nival2`, `pods:nivalith` |
+| N | Four real pods with their own numbers, insides and screens | Pass, looked at | `pods`, `wren:pods` |
+| O | Ten seconds of countdown; on the ground within 120 seconds of confirming | Pass, @DOWN@ | `pods:lyravia` and the three others |
+| P | The ship stays in orbit; back aboard within 120 seconds of confirming | Pass, @UP@ | the same |
+| Q | Save on a planet, reload: ship in orbit, the same pod waiting | Pass | `pods:save`, `trip:save` |
+| R | Damage and empty tanks in Creative Mode: repair, refuel, rescue | Pass | `trip:faults`, `pods:help` |
+| S | Sound with a place, silence outside, phone, gamepad, presets | Pass by numbers, not by ear | `hear`, `pad`, `phone`, `phone-layout` |
+| T | Pictures, counts, records, what is missing | this page, `docs/screens`, [Performance](PERFORMANCE.md), section 16 of [WARP.md](WARP.md) | `tests/bench.cjs` |
 
 ## The worlds below: checks by hand
 
@@ -68,11 +97,12 @@ These need a running copy of the workshop pages (`deep.html`, `dive.html`) and a
 - **Speed on a real graphics card.** The test machine has none.
 - **Real phones, tablets and gamepads.** Touch and gamepad were simulated in desktop Chromium.
 - **Safari and Firefox.**
-- **How it sounds.** The sound code runs without errors, but nobody has listened to it. Levels may need adjusting in Settings, Audio.
+- **How it sounds.** Which sound plays, where it comes from and how loud it is are checked by numbers, but nobody has listened to it. Levels may need adjusting in Settings, Audio.
+- **How long the way is.** Nobody has yet played the second part from launch to homecoming in one sitting; scripts have, in pieces.
 
 ## Known limits
 
-- Each world has one detailed landing area. You cannot set down anywhere on the globe.
+- Each world has one detailed landing area, on the Asterion planets with five landing places each. You cannot set down anywhere on the globe.
 - The four giant planets have no surface in reality, so their sites are floating stations.
 - Voices come from your browser. Without any, dialogue is text only.
 - The first drawing of a new place can pause for a moment while its shaders compile.

@@ -260,3 +260,14 @@ GitHub Pages is meant for about 1 GB per site. Before this part the whole site h
 
 ## 16. State of the work
 
+Everything named in this document can be played, from the launch to the way home. Test results are in [TESTING.md](TESTING.md).
+
+**Model sources.** Every model is made by a script. Ship, yard and pods: `solstice.py`, `sol*.py`, `yard*.py`, `lady*.py` in `tools/blender`. Plants, rocks, crystals and ice: `tools/warp`. The six animals and everything in the Understorey: `tools/deep`. The scripts write `raw/*.glb`, and `tools/lit.mjs` and `tools/pack.mjs` turn those into the files the game loads.
+
+**Not done, in the order in which it would help most:**
+
+1. Pictures 04 and 05 (the stern) were never received. The stern follows the directive's words and should be compared with the pictures when they arrive.
+2. Nobody has listened to the sound or measured frame rates on a real graphics card or phone.
+3. Each planet has one worked-out area of about 3 km with five landing places. The rest of the globe can be seen from the air, not walked on.
+4. Berthing SOLSTICE at the yard by hand is possible but has no guide lines like those of the pods.
+5. The faces and hands of the people aboard are simpler than the rooms they stand in.
