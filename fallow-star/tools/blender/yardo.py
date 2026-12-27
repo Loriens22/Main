@@ -1,6 +1,7 @@
 """HIGH YARD, outside: landing deck, hulls of the rooms, cradle of half hoops round the ship, arms, cranes, tanks, wings. Axes of yardi.py.  python yardo.py [ao] [shot vX]"""
 from solform import *
 from craftlib import rcs,dockring
+from carve import carve
 reset(); K=1.; LO=False; rn=random.Random(5); M0=-1.6; O=[]; MV=[]
 HL,HD,HG='hull#ddd6c6','hull#a8a496','hull#8a8f92'; TW='ceram#d3d6d2'; YL='paint#c9922a'; DK='darkmetal'; BK='PLAIN_0a0c0f_.28_0'; HOLE='PLAIN_050607_.85_0'; OR='PLAIN_c25a24_.42_0'; WARM='EMIT_ffd9a0_2'; FLOOD='EMIT_fff1dc_9'; CY='EMIT_86ecff_3'; LG='ceram#c3cad2'
 def P_(n,**k): p=Part(n,**k); O.append(p); return p
@@ -172,10 +173,13 @@ for x,y,z in((-29.,-18.,17.),(-28.,6.,16.),(-27.,-42.,-19.),(-29.,6.,-18.),(-16.
 for i,(y,xe,z,m) in enumerate(((38.,-9.95,.0,'n'),(6.,-23.9,0.,'t'),(-18.,-23.9,0.,'t'),(-42.,-13.2,0.,'n'))): # arms: sleeve on the hoop, boom, head with two pads
     C.box((-41.6,y,z),(3.4,3.0,3.0),YL,.25,2); L=xe+40.; A=Part(f'A_yarm{i}',origin=(-40.,y,z)); MV.append(A); truss(A,(0,0,0),(L-1.6,0,0),1.5,int(L/1.6),'ceram#d8b35a',.09,.05); A.box((L-1.3,0,0),(.8,2.6,2.6),HG,.15,2); [A.box((L-.55,s*1.0,0),(1.0,.5,2.0),YL,.10,2) for s in(-1,1)]; [A.box((L-.06,s*1.0,0),(.14,.7,2.3),'rubber',.05,2) for s in(-1,1)]; [A.tube([(.5,s*.5,.95),(L*.4,s*.5,.92),(L*.4+.6,s*.5,.2),(L-1.4,s*.6,.8)],.09,['PLAIN_c5763a_.4_0','PLAIN_2f6f8a_.4_0'][s>0],7) for s in(-1,1)]; A.box((L-1.3,0,1.45),(.5,.9,.3),DK,.05,1); A.box((L-1.02,0,1.45),(.02,.7,.18),'EMIT_ffb060_6',0)
 for i,y in enumerate((50.,-52.)): # two cranes on the keel
-    beam(C,(KX+4,y,KZ+2),(-46.,y,14.),1.1,TW); C.lathe([(1.7,0),(1.7,.8),(1.3,1.1)],HG,28,c=(-46.,y,14.)); A=Part(f'A_ycrane{i}',origin=(-46.,y,15.1)); MV.append(A); A.box((0,0,.9),(2.6,2.6,1.8),YL,.25,2); A.box((1.0,-.9,1.1),(1.2,.6,1.0),'GLASS_tug',.1,1); truss(A,(1.0,0,1.8),(25.,0,6.2),1.3,17,'ceram#d8b35a',.08,.045); truss(A,(-1.0,0,1.6),(-7.5,0,2.2),1.2,5,'ceram#d8b35a',.08,.045); A.box((-8.,0,2.0),(2.0,2.2,1.6),HG,.15,2); A.tube([(-1,0,2.2),(0,0,5.0),(24.,0,6.8)],.04,'steel',6,smoothn=0); [A.tube([(24.6,s*.12,6.),(24.6,s*.12,-2.)],.02,'steel',5) for s in(-1,1)]; A.box((24.6,0,-2.3),(.5,.4,.7),YL,.08,2); A.torus((24.6,0,-3.0),.24,.06,'steel',18,7,'x',a0=-2.4,a1=1.6); beacon(A,(25.,0,7.2),'ff3a2a',.16)
+    WAY=[(KX+4,y,KZ+2),(-48.4,y,-6.2),(-48.4,y,10.2),(-46.,y,14.)]; [beam(C,a_,b_,1.1,TW) for a_,b_ in zip(WAY,WAY[1:])]; [C.box(q_,(1.7,1.7,1.7),HG,.2,2) for q_ in WAY[1:3]]; C.lathe([(1.7,0),(1.7,.8),(1.3,1.1)],HG,28,c=(-46.,y,14.)); A=Part(f'A_ycrane{i}',origin=(-46.,y,15.1)); MV.append(A); A.box((0,0,.9),(2.6,2.6,1.8),YL,.25,2); A.box((1.0,-.9,1.1),(1.2,.6,1.0),'GLASS_tug',.1,1); truss(A,(1.0,0,1.8),(25.,0,6.2),1.3,17,'ceram#d8b35a',.08,.045); truss(A,(-1.0,0,1.6),(-7.5,0,2.2),1.2,5,'ceram#d8b35a',.08,.045); A.box((-8.,0,2.0),(2.0,2.2,1.6),HG,.15,2); A.tube([(-1,0,2.2),(0,0,5.0),(24.,0,6.8)],.04,'steel',6,smoothn=0); [A.tube([(24.6,s*.12,6.),(24.6,s*.12,-2.)],.02,'steel',5) for s in(-1,1)]; A.box((24.6,0,-2.3),(.5,.4,.7),YL,.08,2); A.torus((24.6,0,-3.0),.24,.06,'steel',18,7,'x',a0=-2.4,a1=1.6); beacon(A,(25.,0,7.2),'ff3a2a',.16)
 # ---------------------------------------------------------------- done
 for n,l in(('P_ysite',(cx,cy,M0)),('P_ysign',(-49.8,9.,M0+5.3)),*[(f'P_yflood{i}',(R0*.95*cos(a),y,R0*.95*sin(a))) for i,(y,a) in enumerate(((38.,2.0),(6.,4.2),(-18.,2.0),(-42.,4.2),(-78.,2.4)))]): empty(n,l)
-OB=[p.build(38) for p in O]+[p.build(38) for p in MV]; print('EXPORT tris',{o.name:sum(len(f.vertices)-2 for f in o.data.polygons) for o in OB}); build_cols('COL_yo')
+OB=[p.build(38) for p in O]+[p.build(38) for p in MV]
+for o in OB:
+    if o.name in('YMOD','YCRA','YKEEL'): carve(o,[(-70.02,-56.80,0.,14.,M0-.02,M0+3.54),(-70.02,-56.80,16.,34.,M0-.02,M0+5.24),(-54.98,-51.62,40.32,79.73,M0+.02,M0+2.88)]) 
+print('EXPORT tris',{o.name:sum(len(f.vertices)-2 for f in o.data.polygons) for o in OB}); build_cols('COL_yo')
 if arg('ao'): bake_ao(OB,int(os.environ.get('SPP',8)),3.0)
 if arg('shot'):
     V_={'a':((60,150,62),(-34,10,-2),30),'b':((-20,150,14),(-56,96,-2),34),'c':((-53.3,122,3.2),(-40,40,-1),22),'d':((-10,60,20),(-52,20,0),30),'e':((-110,-60,50),(-50,10,0),30),'f':((-44,20,8),(-52,31,0),24),'g':((30,-120,-30),(-40,-20,0),32)}

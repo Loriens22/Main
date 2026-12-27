@@ -448,6 +448,7 @@ def denoise(a,m=None):
     med=np.stack([nd.median_filter(f[...,c],5) for c in range(3)],-1); f=np.ascontiguousarray(np.minimum(f,med*4+.02))
     D=oi.Device(); D.commit(); F=oi.Filter(D,oi.OIDN_FILTER_TYPE_RT_LIGHTMAP); F.set_image(oi.OIDN_IMAGE_COLOR,f,oi.OIDN_FORMAT_FLOAT3,w,h); F.set_image(oi.OIDN_IMAGE_OUTPUT,out,oi.OIDN_FORMAT_FLOAT3,w,h); F.commit(); F.execute()
     return np.where((d<=8)[...,None],np.maximum(out,0),0)
+from calm import calm
 def denoise_basic(a):
     """edge-preserving: 3x3 median on fireflies then small bilateral in log space"""
     from scipy import ndimage as ndi
@@ -494,7 +495,7 @@ def _emis(on):
         if b is None: continue
         if 'es0' not in m: m['es0']=b.inputs['Emission Strength'].default_value
         b.inputs['Emission Strength'].default_value=m['es0'] if (on is True or (on and m.get('set','A')==on)) else 0
-def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vsamples=96,scale=4.0,world=(1,1,1),margin=.0012,dens=None,also=(),scount=None,own=False):
+def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vsamples=96,scale=4.0,world=(1,1,1),margin=.0012,dens=None,also=(),scount=None,own=False,surf=False):
     """passes: (suffix, world strength, lamps on)"""
     orient_all()
     sc=bpy.context.scene; t0=time.time(); sc.cycles.max_bounces=6; sc.cycles.diffuse_bounces=5; sc.cycles.use_denoising=False; sc.cycles.sample_clamp_indirect=5; sc.cycles.use_adaptive_sampling=False
@@ -516,13 +517,18 @@ def bake_lit(arch,props,name,size=1024,passes=(('lamp',0.0,True),),samples=64,vs
         for m in ms: n=m.node_tree.nodes.new('ShaderNodeTexImage'); n.image=im; n.name='LMB'; m.node_tree.nodes.active=n
     bk=sc.render.bake; bk.use_pass_direct=True; bk.use_pass_indirect=True; bk.use_pass_color=False; bk.margin=0; bk.use_clear=False # texels start at -1, so unlit surface is never mistaken for empty map
     from PIL import Image
+    if arch and surf: # where every texel of the map lies in the room, and which way it faces
+        for o in arch: o.data.uv_layers.active=o.data.uv_layers['LM']
+        bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in arch]; bpy.context.view_layer.objects.active=arch[0]; sc.cycles.samples=1; bk.target='IMAGE_TEXTURES'; bk.normal_space='OBJECT'; geo=[]
+        for ty in('POSITION','NORMAL'): im.pixels.foreach_set(np.zeros(size*size*im.channels,np.float32)); im.update(); bpy.ops.object.bake(type=ty); g=np.empty(size*size*im.channels,np.float32); im.pixels.foreach_get(g); geo.append(g.reshape(size,size,-1)[...,:3].copy())
+        geo[1]=geo[1]*2-1; print('  LM geometry',geo[0].min((0,1)).round(1),geo[0].max((0,1)).round(1),round(time.time()-t0,1),flush=True)
     for pi_,(suf,ws,lamps) in enumerate(passes):
         t=time.time(); bg.inputs[1].default_value=ws; _emis(lamps)
         for l in L: l.hide_render=not (lamps is True or (lamps and l.get('set','A')==lamps))
         if arch:
             for o in arch: o.data.uv_layers.active=o.data.uv_layers['LM']
             bpy.ops.object.select_all(action='DESELECT'); [o.select_set(True) for o in arch]; bpy.context.view_layer.objects.active=arch[0]; sc.cycles.samples=scount[pi_] if scount else samples; bk.target='IMAGE_TEXTURES'; im.pixels.foreach_set(np.full(size*size*im.channels,-1,np.float32)); im.update(); bpy.ops.object.bake(type='DIFFUSE',pass_filter={'DIRECT','INDIRECT'})
-            a=np.empty(size*size*im.channels,np.float32); im.pixels.foreach_get(a); a=a.reshape(size,size,-1)[...,:3]; cov=a.max(-1)>-.5; a=denoise(a,cov); print('  coverage',round(float(cov.mean()),3)); e=np.sqrt(np.clip(a/scale,0,1))[::-1]; os.makedirs(LM,exist_ok=True); Image.fromarray((e*255+.5).astype(np.uint8)).save(f'{LM}/{name}_{suf}.webp',quality=95,method=6)
+            a=np.empty(size*size*im.channels,np.float32); im.pixels.foreach_get(a); a=a.reshape(size,size,-1)[...,:3]; cov=a.max(-1)>-.5; a=denoise(a,cov); a=calm(a,cov,*geo) if surf else a; print('  coverage',round(float(cov.mean()),3)); e=np.sqrt(np.clip(a/scale,0,1))[::-1]; os.makedirs(LM,exist_ok=True); Image.fromarray((e*255+.5).astype(np.uint8)).save(f'{LM}/{name}_{suf}.webp',quality=95,method=6)
             print('  LM',name,suf,round(time.time()-t,1),'mean',a.mean().round(3),'max',a.max().round(1),flush=True)
         t=time.time(); sc.cycles.samples=vsamples; bk.target='VERTEX_COLORS'
         for o in props:

@@ -306,15 +306,30 @@ for i in range(8):
             x=-L/2+L*u; z=CZ0+(CZ1-CZ0)*v
             if stb and abs(x)<1.25 and -1.55<z<.95: return None
             return GN if abs(x)<L/2-.34 else BU
-        if not fwd:
+        gap=(-.45,2.0,M0,M0+2.25) if dr else (0.,3.4,M0+.72,M0+2.0) if abs(ang-45)<1 else None # centre, width, foot, head: the way in from the door to port, the opening behind the gallery's panes to starboard
+        if gap:
+            c_,w_,zl,zh=gap; xs=[-L/2,-L/2+.34,c_-w_/2,c_+w_/2,L/2-.34,L/2]; zs=[CZ0,zl,zh,CZ1]
+            for i0 in range(5):
+                for j0 in range(3):
+                    x0_,x1_,z0_,z1_=xs[i0],xs[i0+1],zs[j0],zs[j0+1]
+                    if (i0==2 and j0==1): continue
+                    for sd,y_ in((-1,0),(1,.12)):
+                        if sd>0 and j0!=1: continue # the far side is only seen from the lobby
+                        with p.look((0,4*sd,0)): p.grid(lambda u,v:(x0_+(x1_-x0_)*u,y_,z0_+(z1_-z0_)*v),max(1,round((x1_-x0_)/.3)),max(1,round((z1_-z0_)/.4)),BU if i0 in(0,4) else GN,smooth=False)
+            for q in(-1,1): p.box((c_+q*(w_/2+.05),.05,(zl+zh)/2),(.12,.32,zh-zl+.10),BU,.02,2); p.box((c_+q*(w_/2-.013),.05,(zl+zh)/2),(.008,.10,zh-zl),BU2,0)
+            p.box((c_,.05,zh+.06),(w_+.22,.32,.14),BU,.02,2); p.box((c_,-.117,zh+.05),(w_*.6,.012,.028),LB,0); p.box((c_,.217,zh+.05),(w_*.6,.012,.028),LB,0)
+            if dr: p.box((c_,.05,M0+.006),(w_,.34,.014),'steel',.004,1); [p.box((c_+(q-5)*w_/11.5,.05,M0+.0135),(.05,.24,.002),YEL,0,rot=(0,0,.6)) for q in range(11)]
+            else: p.box((c_,.05,zl-.04),(w_+.22,.34,.08),BU2,.015,2)
+            wallrect(p,'y',.06,-L/2-.05,L/2+.05,CZ0,CZ1,[(c_,w_,zl if dr else M0+.72,zh)],None,.12,.12)
+        elif not fwd:
             with p.look((0,-4,0)): p.grid(lambda u,v:(-L/2+L*u,0,CZ0+(CZ1-CZ0)*v),30,52,GN,smooth=False,mfn=wm,cut=True)
             p.colbox((0,.06,0),(L+.1,.12,13))
         for s in(-1,1): # blue pilasters at the corners, bevelled, with a dark joint
             if fwd: continue
             p.box((s*(L/2-.20),-.06,0),(.30,.16,13),BU,.03,1); p.box((s*(L/2-.02),-.05,0),(.10,.20,13),BU2,.02,1); p.box((s*(L/2-.40),-.02,0),(.05,.06,13),DK2,0)
         if not fwd and not stb:
-            for z in(-4.3,1.0,4.9): p.box((0,-.02,z),(.04,.03,3.0 if z!=1. else 4.6),DK2,0); [p.box((s*.98*(L/2-.42)/1.6*1.,-.015,z),(.02,.02,2.8),DK2,0) for s in(-1,1)]
-            p.box((.35*L,-.02,M0+.10),(.30,.012,.05),'PLAIN_cfd3d6_.4_0',0)
+            for z,h_ in((-4.3,3.0),(1.0,4.6),(4.9,3.0)) if not gap else ((-4.3,3.0),((zh+3.3)/2+.10,3.3-zh-.10),(4.9,3.0)): p.box((0,-.02,z),(.04,.03,h_),DK2,0); [p.box((s*.98*(L/2-.42)/1.6*1.,-.015,z),(.02,.02,min(2.8,h_)),DK2,0) for s in(-1,1)]
+            gap or p.box((.35*L,-.02,M0+.10),(.30,.012,.05),'PLAIN_cfd3d6_.4_0',0)
     # what hangs on each wall
     with facet(f,i)[0]:
         if abs(ang-45)<1 or abs(ang-315)<1: # stepped louvres
@@ -354,9 +369,18 @@ for z,ri,walk in((M0,3.45,True),(2.75,3.95,False),(-4.55,3.2,False)):
             mido=(V(O[k])+V(O[(k+1)%8]))/2; c=(mid+mido)/2; w=(mido-mid).length; p.colbox((c.x,c.y,z-.08),((V(O[k])-V(O[(k+1)%8])).length,w,.16),rot=(0,0,rz))
 # the way in from the door: the forward wall stands a little outside the octagon
 fl(p,-6.,-1.5,-64.5,-62.36,M0+.0,'rubberfloor#2c313c',.16) if 0 else None
-p.colbox((-4.4,-63.4,M0-.08),(3.2,2.1,.16)); 
-with p.look((-4,-63.4,M0+9)): p.grid(lambda u,v:(-6+3.6*u,-64.6+2.24*v,M0-.004),3,2,'rubberfloor#2c313c',smooth=False)
-with p.look((-4,-63.4,M0-9)): p.grid(lambda u,v:(-6+3.6*u,-64.6+2.24*v,M0-.164),3,2,DK2,smooth=False)
+LX,LY0,LY1=5.84,-62.38,-65.86; HL=M0+2.75 # lobby: the corner between the forward wall, the slanting wall and the ship's side
+p.colbox((-4.4,-63.4,M0-.08),(3.2,2.1,.16)); p.colbox((-5.2,-65.15,M0-.08),(1.6,1.6,.16)); p.colbox((-LX-.06,(LY0+LY1)/2,M0+1.4),(.12,LY0-LY1+.3,2.8)); p.colbox((-4.2,-63.9,HL+.1),(3.6,3.6,.2))
+def tri(P,sx,z,m,n=6): P.grid(lambda u,v:(sx*(2.36+(LX-2.36)*u),LY0+(LY1-LY0)*u*v,z),n,3,m,smooth=False)
+with p.look((-4.6,-63.4,M0+1.2)): tri(p,-1,M0-.004,'rubberfloor#2c313c'); tri(p,-1,HL,WG); p.grid(lambda u,v:(-LX,LY0+(LY1-LY0)*u,M0+(HL-M0)*v),8,6,GN,smooth=False)
+with p.look((-4.,-63.4,M0-9)): tri(p,-1,M0-.164,DK2,3)
+for y in(LY0-.13,(LY0+LY1)/2,LY1+.18): p.box((-LX+.04,y,(M0+HL)/2),(.14,.24,HL-M0),BU,.02,2)
+for q in(.30,.70): p.box((-LX+.012,LY0+(LY1-LY0)*(q*.94+.03),M0+1.02),(.016,.95,1.35),WG,.006,1); [p.box((-LX+.022,LY0+(LY1-LY0)*(q*.94+.03)+g*.40,M0+1.02+k*.60),(.010,.04,.04),'steel',.004,1) for g in(-1,1) for k in(-1,1)]
+p.box((-LX+.03,(LY0+LY1)/2,M0+1.80),(.03,LY0-LY1-.3,.05),RD,.006,1); p.box((-LX+.028,(LY0+LY1)/2,M0+.08),(.012,LY0-LY1-.3,.018),LB,0); p.box((-LX+.030,LY0+(LY1-LY0)*.312,M0+1.40),(.020,.86,.25),DK2,.004,1); p.box((-LX+.042,LY0+(LY1-LY0)*.312,M0+1.40),(.004,.72,.141),'DECAL_FIELD CORE^',0,uvr=(0,0,1,1),face='+x')
+[f.box((-LX+.10,LY0+(LY1-LY0)*.688+(i-1.5)*.20,M0+1.18),(.10,.13,.24),['PLAIN_d2cdc0_.5_0','PLAIN_c8622a_.42_0','PLAIN_d2cdc0_.5_0','PLAIN_d2cdc0_.5_0'][i],.012,2) for i in range(4)]; [f.box((-LX+.153,LY0+(LY1-LY0)*.688+(i-1.5)*.20,M0+1.23),(.006,.08,.05),'EMIT_9fe8b0_1',0) for i in range(4)]; f.box((-LX+.10,LY0+(LY1-LY0)*.688,M0+1.04),(.14,.90,.03),CH,.006,1) # dose meters on their rack
+p.box((-4.75,-63.45,HL-.04),(.42,1.35,.08),CH,.02,1); p.box((-4.75,-63.45,HL-.083),(.32,1.22,.008),LA,0); alight((-4.75,-63.45,HL-.12),30,.32,1.2); [p.box((x,LY0-.9-.45*k,HL-.05),(.06,1.9+.9*k,.10),BU2,.01,1) for k,x in enumerate((-4.2,-5.35))]
+# to starboard the same corner is a closed box behind the gallery's panes
+with p.look((4.4,-63.4,M0+1.4)): tri(p,1,M0+.66,DK2); tri(p,1,M0+2.45,DK2); p.grid(lambda u,v:(LX,LY0+(LY1-LY0)*u,M0+.6+1.9*v),6,3,GN,smooth=False)
 # rail: dark red band on pairs of bent posts
 for k,RI in[(k,octr(q,z)) for q,z in((3.52,M0),(4.02,2.75)) for k in range(8)]:
     a,b=V(RI[k]),V(RI[(k+1)%8]); L=(b-a).length; n=((a+b)/2-V((CX,CY,a.z))).normalized(); d=(b-a).normalized()

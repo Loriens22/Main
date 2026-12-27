@@ -16,7 +16,7 @@ class Shell {
   }
 }
 export class Hull {
-  root = new THREE.Group(); hi: Shell | null = null; lo: Shell | null = null; R = { f: { value: 0 }, a: { value: 0 }, fld: { value: 0 }, way: { value: 0 } }; /** outer hatches and the four pairs of belly doors: 0 shut, 1 open */ hatch = [0, 0]; hatchTo = [0, 0]; belly = [0, 0, 0, 0]; bellyTo = [0, 0, 0, 0]; private fan = 0; private fw = 0; private bub: THREE.Mesh; private bu = { k: { value: 0 }, w: { value: 0 }, n: { value: 0 }, p: { value: 0 } };
+  root = new THREE.Group(); hi: Shell | null = null; lo: Shell | null = null; /** from kilometres away: all of her in one piece */ far: Shell | null = null; private dist = 0; R = { f: { value: 0 }, a: { value: 0 }, fld: { value: 0 }, way: { value: 0 } }; /** outer hatches and the four pairs of belly doors: 0 shut, 1 open */ hatch = [0, 0]; hatchTo = [0, 0]; belly = [0, 0, 0, 0]; bellyTo = [0, 0, 0, 0]; private fan = 0; private fw = 0; private bub: THREE.Mesh; private bu = { k: { value: 0 }, w: { value: 0 }, n: { value: 0 }, p: { value: 0 } };
   constructor() { this.root.name = 'hull'; this.bub = this.bubble(); this.root.add(this.bub); }
   /** the skin of the field: next to nothing face on, a thin bright edge where one looks along it, and slow light crawling over it like the bottom of a pool */
   private bubble() {
@@ -29,9 +29,10 @@ void main(){\n#include <logdepthbuf_fragment>\nfloat c=abs(dot(normalize(vN),nor
   }
   /** how much of the skin is there, how restless, how fresh the stroke */ skin(k: number, unrest: number, pulse: number) { this.bu.k.value = k; this.bu.n.value = unrest; this.bu.p.value = pulse; this.bub.visible = k > .004; const g = .80 + .20 * Math.min(1, k * 1.3) + pulse * .06; this.bub.scale.set(47 * g, 47 * g, 118 * g); }
   async loadLo() { if (!this.lo) this.lo = new Shell(await model('solstice_lo', {}), this.root, this.R); return this; }
+  async loadFar() { if (!this.far) { this.far = new Shell(await model('solstice_far', {}), this.root, this.R); this.far.m.root.visible = false; } return this; }
   async loadHi() { if (!this.hi) { this.hi = new Shell(await model('solstice', {}), this.root, this.R); this.hi.m.root.visible = false; } return this; }
   /** d: how far the eye is from the nearest part of her */
-  show(on: boolean, fine: boolean) { this.root.visible = on; if (this.hi) this.hi.m.root.visible = fine || !this.lo; if (this.lo) this.lo.m.root.visible = !(this.hi && (fine)); }
+  show(on: boolean, fine: boolean, d = 0) { this.root.visible = on; const far = !!this.far && !fine && d > (this.dist ? 1500 : 1750); this.dist = far ? 1 : 0; if (this.far) this.far.m.root.visible = far; if (this.hi) this.hi.m.root.visible = fine || !this.lo; if (this.lo) this.lo.m.root.visible = !far && !(this.hi && fine); }
   /** the saucer's shell runs right through the spine: from the rooms behind it nothing of it may be drawn */ disc(on: boolean) { for (const S of [this.hi, this.lo]) if (S) for (const k of ['XB', 'XBC', 'XN']) { const o = S.nodes[k]; if (o) o.visible = on; } }
   get tight() { return this.hatch.every(h => h < .004) && this.belly.every(h => h < .004); }
   update(dt: number) {

@@ -1,5 +1,6 @@
 """Building kit for the rooms of the Solstice. Every wall is worked on in its own frame: x to the right as one looks at it, y into the wall, z up from the floor.
 Two sets of light are baked apart: A, the working lamps, and B, the blue-white guide lights, so that the ship can have a day, a night, an alarm and a drive of her own"""
+import os
 from solform import *
 from arch import PARTS,FURN,DOORS,ROOMS,rm,fu,tag_door,lamp
 WH,WG,BG,CH,CK='cabin#dfe1de','cabin#c3c8c9','cabin#8f9ba3','cabin#41474e','cabin#262a2f'
@@ -116,6 +117,7 @@ def ceiling(p,x0,x1,y0,y1,z,along='y',n=None,e=34,lw=.34,pitch=2.2,panel=WG,seed
                 elif t<.48: p.lathe([(.022,0),(.022,-.03),(.012,-.045),(.028,-.055),(0,-.056)],'brass',12,c=P(c,(b0+b1)/2,-.036))
         if frames: p.box(P(a0+.0 if i else .055,0,-.055),S_(.11,B,.11),CH,.010,1)
     if frames: p.box(P(L-.055,0,-.055),S_(.11,B,.11),CH,.010,1)
+    with p.look(((x0+x1)/2,(y0+y1)/2,z-1.)): p.grid(lambda u,v:(x0+(x1-x0)*u,y0+(y1-y0)*v,z+.008),2,2,CK,smooth=False) # tight behind the cassettes: no star and no sunbeam between them
 def cable(p,a,b,z,n=5,w=.26,seed=2,m='grate'):
     """open tray along the ceiling"""
     A,B=V((*a,z)),V((*b,z)); d=(B-A).normalized(); s=V((d.y,-d.x,0)); r=random.Random(seed); c=(A+B)/2; ry=atan2(-d.x,d.y); L=(B-A).length; p.box(tuple(c),(w+.05,L,.012),m,0,rot=(0,0,ry)); [p.box(tuple(c+s*(k*(w/2+.02))+V((0,0,.03))),(.010,L,.06),'steel',0,rot=(0,0,ry)) for k in(-1,1)]
@@ -135,13 +137,22 @@ def floor(p,x0,x1,y0,y1,z,along='y',lane=1.3,m=FL,guide=True,edge='tread#aab2ba'
     p.colbox((cx,cy,z-.1),(W_+.3,D+.3,.2))
 def glow(p,x0,x1,y0,y1,z,e=5.): # what the guide lights throw on the deck, for the bake
     W_,D=x1-x0,y1-y0; alight(((x0+x1)/2,(y0+y1)/2,z),e*max(W_,D)*.5,W_*.8,D*.8,col=GCOL,s='B')
+CORNERS=[]
+def corners(p,n,x0,x1,y0,y1,z0,z1,skip=''):
+    """the shells behind two walls end 13.5 cm short of each other: a leaf across every corner, or a hair of space shows there and lets the sun in"""
+    for sx,x in(('x-',x0),('x+',x1)):
+        for sy,y in(('y-',y0),('y+',y1)):
+            if sx in skip or sy in skip: continue
+            a,b=(-1 if sx=='x-' else 1),(-1 if sy=='y-' else 1); q=((x+a*.15,y-b*.03),(x-a*.03,y+b*.15)); CORNERS.append((n,q,z0-.05,z1+.02,(-a,-b)))
+            with p.look(((x0+x1)/2,(y0+y1)/2,(z0+z1)/2)): p.grid(lambda u,v:(q[0][0]+(q[1][0]-q[0][0])*u,q[0][1]+(q[1][1]-q[0][1])*u,z0-.05+(z1-z0+.07)*v),1,2,CK,smooth=False)
 def cell(n,x0,x1,y0,y1,z0,h,doors=(),seed=0,along='y',e=34,lines=2,lane=1.3,fix={},free={},cor=.42,bay=1.35,pitch=2.2,skip='',fl=FL,low=LOWER,up=UPPER,guide=5.,ceil=True,lampl=1.25,upm=WH,floor_=True,col=True):
     """a whole room. doors: (side, centre, width, height) with the centre in ship coordinates"""
     p=rm(n); f=fu(n); z1=z0+h; ROOMS.append((x0,x1,y0,y1,z0-.02,z1))
     for s,c,w,hh in doors: q=.32; ROOMS.append({'x-':(x0-q,x0,c-w/2,c+w/2),'x+':(x1,x1+q,c-w/2,c+w/2),'y-':(c-w/2,c+w/2,y0-q,y0),'y+':(c-w/2,c+w/2,y1,y1+q)}[s]+(z0-.02,z0+hh))
     if floor_: floor(p,x0,x1,y0,y1,z0,along,lane,fl)
     if ceil: ceiling(p,x0+cor*.0,x1-cor*.0,y0,y1,z1,along,lines,e,seed=seed,pitch=pitch,lampl=lampl)
-    with p.look(((x0+x1)/2,(y0+y1)/2,z0+h/2)): p.grid(lambda u,v:(x0+(x1-x0)*u,y0+(y1-y0)*v,z1+.01),2,2,CK,smooth=False)
+    if not ceil:
+        with p.look(((x0+x1)/2,(y0+y1)/2,z0+h/2)): p.grid(lambda u,v:(x0+(x1-x0)*u,y0+(y1-y0)*v,z1+.01),2,2,CK,smooth=False)
     for s,L,o,c0,sg in(('y+',x1-x0,(x0,y1,z0),x0,1),('y-',x1-x0,(x1,y0,z0),x1,-1),('x+',y1-y0,(x1,y1,z0),y1,-1),('x-',y1-y0,(x0,y0,z0),y0,1)):
         if s in skip: continue
         op=[((c-c0)*sg,w,hh) for q,c,w,hh in doors if q==s]; fr=[tuple(sorted(((a-c0)*sg,(b-c0)*sg))) for a,b in free.get(s,())]
@@ -150,6 +161,7 @@ def cell(n,x0,x1,y0,y1,z0,h,doors=(),seed=0,along='y',e=34,lines=2,lane=1.3,fix=
             # tight shell behind everything
             wallrect(p,'y',.135,0,L,0,h,[(c,w,0,hh) for c,w,hh in op],CK,.02); col and wallrect(p,'y',.0,0,L,0,h,[(c,w,0,hh) for c,w,hh in op],None,.12,.12)
             for c,w,hh in op: p.box((c,.10,-.012),(w+.02,.42,.034),'steel',.006,1); [p.box((c+(i-3)*w/7.5,.0,.0062),(.05,.12,.002),YEL,0,rot=(0,0,.6)) for i in range(7)]
+    corners(p,n,x0,x1,y0,y1,z0,z1,skip)
     if col: p.colbox(((x0+x1)/2,(y0+y1)/2,z1+.1),(x1-x0,y1-y0,.2))
     guide and glow(p,x0+.1,x1-.1,y0+.1,y1-.1,z0+.16,guide); return p,f
 def door(n,ax,pos,c,z0,w=1.2,h=2.1,m=WH,auto=2.4,win=True,label=None,big=False):
@@ -212,10 +224,10 @@ def crate(p,c,d,m='PLAIN_7d8790_.55_0',rz=0,lab=None):
 def straps(p,x0,x1,y,z,m='PLAIN_c08a2a_.8_0'): p.box(((x0+x1)/2,y,z),(x1-x0,.004,.045),m,0); p.box(((x0+x1)/2+.1,y-.01,z),(.08,.02,.06),'steel',.005,1)
 def handles(p,P,r=.018,m='paint#d6a52c'): p.tube(P,r,m,9)
 def smooth_all(): orient_all(); weigh([o for o in bpy.data.objects if o.type=='MESH' and not o.name.startswith('COL')])
-def bake_two(A,U,name,size=2048,spp=32,vs=40):
+def bake_two(A,U,name,size=2048,spp=int(os.environ.get('SPP',192)),vs=int(os.environ.get('VSPP',128))):
     """set B first (it takes the place of daylight), then set A"""
     for m in bpy.data.materials: m['set']='B' if m.name in GSET else 'A'
-    bake_lit(A,U,name,size,(('day',0.,'B'),('lamp',0.,'A')),samples=spp,vsamples=vs)
+    bake_lit(A,U,name,size,(('day',0.,'B'),('lamp',0.,'A')),samples=spp,vsamples=vs,surf=True)
 def shed(lim=.55,big=1.6):
     """small loose pieces leave the walls for the furniture of the same room: they carry their light in their corners, which frees the light map for what is large"""
     for R in list(PARTS):

@@ -91,7 +91,7 @@ with f.at(-63.6,25.,M0): # one twenty-fourth of a field ring, cut open
     R=33.; a=.13
     def sect(u,v,ri=0.): 
         t=(u-.5)*2*a; ang=2*pi*v; w,h=4.2-ri,2.55-ri; ca,sa=cos(ang),sin(ang); e=3.2; X=copysign(abs(ca)**(2/e),ca)*w/2; Z=copysign(abs(sa)**(2/e),sa)*h/2; r=R+Z; return (X,r*sin(t),r*cos(t)-R+2.15)
-    f.grid(lambda u,v:sect(u,v),14,40,'ceram#d4dce6'); f.grid(lambda u,v:sect(1-u,v,.18),14,40,CK)
+    f.grid(lambda u,v:sect(u,v),36,40,'ceram#d4dce6'); f.grid(lambda u,v:sect(1-u,v,.18),14,40,CK)
     for s in(-1,1): t=s*a; f.grid(lambda u,v:tuple(V(sect(.5+s*.5,v,0))*(1-u)+V(sect(.5+s*.5,v,.18))*u),1,40,'steel'); 
     for i in range(7): t=(-1+2*(i+.5)/7)*a*.94; f.torus((0,R*sin(t),R*cos(t)-R+2.15),.62,.10,'PLAIN_c5763a_.4_0',26,8,'y'); f.torus((0,R*sin(t),R*cos(t)-R+2.15),.86,.05,'steel',26,6,'y'); f.torus((1.15,R*sin(t),R*cos(t)-R+2.15),.34,.07,'brass',20,7,'y'); f.torus((-1.15,R*sin(t),R*cos(t)-R+2.15),.34,.07,'brass',20,7,'y')
     f.tube([(0,R*sin((-1+2*i/12)*a),R*cos((-1+2*i/12)*a)-R+2.15) for i in range(13)],.22,'copperk',14); f.grid(lambda u,v:((v-.5)*1.7,(R-1.29)*sin((u-.5)*2*a*.96),(R-1.29)*cos((u-.5)*2*a*.96)-R+2.15),14,2,'EMIT_86ecff_3'); f.grid(lambda u,v:((v-.5)*.5,(R+1.29)*sin((.5-u)*2*a*.96),(R+1.29)*cos((.5-u)*2*a*.96)-R+2.15),14,2,'PLAIN_9c1410_.34_0')

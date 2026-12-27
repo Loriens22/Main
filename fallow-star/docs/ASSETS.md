@@ -17,6 +17,10 @@ node tools/pack.mjs perennial        # compresses into public/models/perennial.g
 - `tools/remat.mjs MODEL old=new` renames a material.
 - `outposts.py` takes `tarn`, `rime`, `loam`, `aero` or `rocks`; `people.py` takes a person's name or `suit`.
 - A model and its lightmap must come from the same bake.
+- Light for rooms cut into many small panels: `bake_lit(..., surf=True)`. It also bakes where every texel lies in the room, and `calm()` then evens the light out along the real surface. A picture filter alone cannot: it stops at the edge of each little island of the map and leaves stains. `SPP` and `VSPP` set the samples for maps and corners.
+- `PY=/path/to/python-with-bpy tools/warp/hull.sh` takes SOLSTICE's hull the whole way from Blender to the game, in the right order: near and middle grade, even light on the rings (`ringlit.mjs`), and `solstice_far` (37,000 triangles, `far.mjs`).
+- `carve.py`: `carve(object, boxes)` cuts whatever part of a hull stands in a room. SOLSTICE's saucer and the yard's cladding need it.
+- `python holes.py MODEL[,MODEL] ROOMS.json` sends rays out of every room and lists where they reach open space without passing glass. With `OWN=1` it leaves the neighbouring rooms out, as the game does when their doors are shut. Run it after building or changing rooms.
 - Naming: `COL*` is collision only, `A_*` moves, `A_m_<room>_<name>` is machinery that runs by itself, `P_*` marks a place, `SCR_*` is a live screen, `R_` and `F_` are a room's shell and its furniture. Materials are named for the texture set they use (`steel`, `hull#cfcabb`), and the game supplies the shader. A plain material ending in `_live` gets no dust.
 
 ### Which script makes what

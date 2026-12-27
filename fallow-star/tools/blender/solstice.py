@@ -1,5 +1,6 @@
 """SOLSTICE, DRV-01, from outside. Pictures 01-03; the stern after the text. python solstice.py [ao] [shot] [lo]"""
 from solform import *
+from carve import carve
 reset(); LO=arg('lo'); K=.5 if LO else 1.
 W,WP,GR,LG='ceram','ceram#d4dce6','ceram#98a1ab','ceram#c3cad2'; BK='PLAIN_0a0c0f_.28_0'; HOLE='PLAIN_050607_.85_0'; RED='PLAIN_9c1410_.34_0'; NVY='PLAIN_16305e_.36_0'; SKY='PLAIN_a9c9dc_.35_0'; YG='PLAIN_a7a55c_.5_0'; CY='EMIT_86ecff_3'; WARM='EMIT_ffd9a0_2'
 N=lambda n:max(8,int(n*K)); rn=random.Random(77); O=[]
@@ -400,7 +401,11 @@ def cradle(p,sd):
 cradle(T,1); cradle(T2,-1)
 # ---------------------------------------------------------------- done
 for n,l in(('P_hatch_p',(-NR,31,-1.6)),('P_hatch_s',(NR,31,-1.6)),('P_bridge',(0,58,2.4)),('P_core',(0,-78,0)),('P_ring_f',(0,RY[0],0)),('P_ring_a',(0,RY[1],0)),*[(f'P_eng{i}',(e[0],-76.3,e[2])) for i,e in enumerate(ENG)],*[(f'P_pod{i+1}',(0,c,-CR)) for i,c in enumerate(PODY)],*[(f'P_rcs{i}',(sd*(TX+3.3),y,0)) for i,(sd,y) in enumerate(((1,9.3),(-1,9.3),(1,-41.9),(-1,-41.9)))]): empty(n,l)
-OB=[p.build(40) if p.name not in('XR','XB') else p.build(34) for p in O]; print('EXPORT tris',{o.name:sum(len(f.vertices)-2 for f in o.data.polygons) for o in OB})
+OB=[p.build(40) if p.name not in('XR','XB') else p.build(34) for p in O]
+# the saucer's skin passes under the casing of the bridge, right through the rooms there: bridge stair, bow spine, astrometry, field operations (boxes as in sola.py, doorways included)
+for o in OB:
+    if o.name in('XB','XBC'): carve(o,[(1.58,6.42,37.98,50.12,-1.62,5.02),(-1.62,1.62,34.13,50.17,-1.62,1.32),(-6.52,6.52,50.13,63.0,-1.62,1.52),(-8.22,-1.58,37.98,49.02,-1.62,1.42)])
+print('EXPORT tris',{o.name:sum(len(f.vertices)-2 for f in o.data.polygons) for o in OB})
 for n in('XR','XRL'): bpy.data.objects[n].location=(0,RY[0],0)
 if arg('ao'): R2=bpy.data.objects['XR'].copy(); bpy.context.scene.collection.objects.link(R2); R2.name='tmpR'; R2.location=(0,RY[1],0); bake_ao([o for o in OB if not o.name.startswith(('GLASS','XRL','XZH'))],int(os.environ.get('SPP',10)),3.0); bpy.data.objects.remove(R2)
 if arg('shot'):

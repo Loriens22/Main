@@ -35,6 +35,10 @@ def well(n,x0,x1,y0,y1,z0,h,doors,seed,plat,**k):
 p,f=rm('stf'),fu('stf'); X0,X1,Y0,Y1=1.9,6.4,38.,49.85; H=6.6; ROOMS+=[(X0,X1,Y0,Y1,M0-.02,M0+H)]
 floor(p,X0,X1,Y0,46.,M0,'y',1.4); floor(p,X0,X1,46.,Y1,UP,'y',1.4); p.box(((X0+X1)/2,45.99,UP-.14),(X1-X0,.10,.28),CH,.01,1); p.box(((X0+X1)/2,45.93,UP-.05),(X1-X0,.03,.10),YEL,.004,1)
 ceiling(p,X0,X1,Y0,Y1,M0+H,'y',1,46,seed=4,pitch=2.4)
+corners(p,'stf',X0,X1,Y0,Y1,M0,M0+H)
+# below the landing: the deck goes on to the wall, with a deck head of its own, a lamp and the emergency stores
+floor(p,X0,X1,46.,Y1,M0,'y',1.4); ceiling(p,X0,X1,46.05,Y1,UP-.27,'y',1,30,seed=8,pitch=1.9)
+with wl(p,'y+',X0,Y1,M0): L=X1-X0; wall(p,L,UP-.27-M0,[],26,cor=.36,low=[m_locker,m_vent,m_locker],up=[m_breaker,m_plain,m_pipes]); wallrect(p,'y',.135,0,L,0,UP-M0-.02,[],CK,.02); wallrect(p,'y',.0,0,L,0,UP-M0-.02,[],None,.12,.12)
 with wl(p,'y-',X1,Y0,M0): wall(p,X1-X0,H,[],21,1.5,cor=.4,fix={1:(None,scrn('SCR_sol_plan'))},upm=WH) if 0 else None
 def tall(p,ax,x,y,z,L,H,ops,seed,z2=None,**k):
     """wall two storeys high: the ordinary one, a belt, and pads above"""
@@ -43,10 +47,12 @@ tall(p,'x-',X0,Y0,M0,Y1-Y0,H,[(39.3-Y0,1.2,2.1)],22); tall(p,'x+',X1,Y1,M0,Y1-Y0
 with wl(p,'y+',X0,Y1,UP): wall(p,X1-X0,H-4.0,[(4.15-X0,1.2,2.1)],25,cor=.3); wallrect(p,'y',.135,0,X1-X0,0,H-4.0,[(4.15-X0,1.2,0,2.1)],CK,.02); wallrect(p,'y',.0,0,X1-X0,0,H-4,[(4.15-X0,1.2,0,2.1)],None,.12,.12); p.box((4.15-X0,.10,-.012),(1.22,.42,.034),'steel',.006,1)
 stairs(p,2.1,4.3,40.4,M0,46.,UP); glow(p,X0+.1,X1-.1,Y0+.1,40.4,M0+.16,5); glow(p,X0+.1,X1-.1,46.1,Y1-.1,UP+.16,5); [handles(p,[(4.40,45.95,UP),(4.40,45.95,UP+1.0),(X1-.12,45.95,UP+1.0),(X1-.12,45.95,UP)],.02,'steel'),p.tube([(4.40,45.95,UP+.52),(X1-.12,45.95,UP+.52)],.013,'steel',8)]; p.colbox(((4.40+X1)/2,45.95,UP+.5),(X1-4.4,.06,1.0))
 m_r=random.Random(5); crate(f,(5.55,42.2,M0),(1.1,.8,.7),lab='SPARES 2'); crate(f,(5.6,43.3,M0),(.8,.8,.5),'PLAIN_a86a34_.55_0',.1); crate(f,(5.5,42.2,M0+.7),(.8,.6,.45),'PLAIN_5d7f86_.55_0',-.1,'FILTERS'); straps(f,5.0,6.1,41.78,M0+.5)
+crate(f,(2.75,48.9,M0),(1.1,1.2,.8),lab='EMERGENCY 1'); crate(f,(2.75,48.9,M0+.8),(.9,.9,.5),'PLAIN_a86a34_.55_0',.06,'SEAL KITS'); crate(f,(2.6,47.5,M0),(.8,.9,.7),'PLAIN_5d7f86_.55_0',-.04,'LAMPS'); crate(f,(5.7,48.9,M0),(1.0,1.2,1.0),lab='EMERGENCY 2'); [f.lathe([(0,0),(.14,0),(.15,.03),(.15,1.05),(.09,1.20),(.035,1.22),(.035,1.30)],['PLAIN_d9d5c8_.5_0',TEAL,'PLAIN_a86a34_.5_0'][i],20,c=(6.12,47.95-.38*i,M0)) for i in range(3)]; f.box((6.28,47.57,M0+.72),(.03,1.2,.06),'steel',.006,1)
 door('bridge','y',50.,4.15,UP,label='BRIDGE')
 # down to the stores
 p,f=rm('stl'),fu('stl'); X0,X1,Y0,Y1=1.9,6.5,9.4,17.6; H=7.0; ROOMS+=[(X0,X1,Y0,Y1,LOW-.02,LOW+H)]
 floor(p,X0,X1,Y0,Y1,LOW,'y',1.4); floor(p,X0,X1,15.75,Y1,M0,'y',1.3); p.box(((X0+X1)/2,15.77,M0-.12),(X1-X0,.08,.24),CH,.01,1); ceiling(p,X0,X1,Y0,Y1,LOW+H,'y',1,46,seed=6,pitch=2.4)
+corners(p,'stl',X0,X1,Y0,Y1,LOW,LOW+H)
 tall(p,'x+',X1,Y1,LOW,Y1-Y0,H,[],31); tall(p,'y+',X0,Y1,LOW,X1-X0,H,[],33)
 with wl(p,'x-',X0,Y0,LOW): # door high up on this side
     L=Y1-Y0; c=16.6-Y0; wall(p,L,2.9,[],34,cor=0,cove=False); n=5; [m_pad(p,i*L/n+.05,(i+1)*L/n-.05,3.04,H-.06,PAD,None,.72) for i in range(n) if (i+1)*L/n<c-.6]; [p.box((i*L/n,-.05,(3.0+H)/2),(.10,.14,H-3.0),CH,.01,2) for i in range(1,n)]; p.box((L/2,-.05,2.94),(L,.12,.10),CH,.012,2); frame(p,c,1.2,0,H,0) if 0 else None; wallrect(p,'y',.135,0,L,0,H,[(c,1.2,4.2,6.3)],CK,.02); wallrect(p,'y',.0,0,L,0,H,[(c,1.2,4.2,6.3)],None,.12,.12)
@@ -64,6 +70,11 @@ for z,h,m in((M0+.56,.12,CH),(M0+2.80,.12,CH)): p.grid(lambda u,v:(R_*sin((u-.5)
 p.grid(lambda u,v:(R_*sin((u-.5)*2*an)*.98,54.05+R_*cos((u-.5)*2*an)*.93-.02,M0+.52*v),48,1,WG); p.grid(lambda u,v:(R_*sin((u-.5)*2*an)*.98,54.05+R_*cos((u-.5)*2*an)*.93-.05,M0+.10+.02*v),48,1,LB); p.grid(lambda u,v:(R_*sin((u-.5)*2*an)*.98,54.05+R_*cos((u-.5)*2*an)*.93+.02,M0+2.80+.32*v),48,1,WG)
 for i in range(13): a=(i/12-.5)*2*an; p.box((R_*sin(a)*.98,54.05+R_*cos(a)*.93-.045,M0+.27),(.05,.05,.52),CH,.008,1,rot=(0,0,-a))
 [p.colbox((R_*sin(a)*.98,54.05+R_*cos(a)*.93+.10,M0+1.55),(1.35,.2,3.1),rot=(0,0,-a)) for a in[(i/9-.5)*2*an for i in range(10)]]
+# between the ends of the display and the side walls: a closed corner post with a vent and a light line
+for sd in(-1,1):
+    x0_,y_=5.72,54.05+R_*cos(an)*.93+.02; xc=sd*(x0_+6.5)/2; w_=6.5-x0_; p.box((xc,y_+.03,M0+1.55),(w_,.06,3.1),WG,.006,1); p.box((sd*x0_,y_-.03,M0+1.55),(.09,.12,3.1),CH,.012,2); p.box((sd*6.44,y_-.03,M0+1.55),(.09,.12,3.1),CH,.012,2); p.box((sd*(x0_+.075),y_-.004,M0+1.70),(.014,.01,2.1),LB,0)
+    p.box((xc+sd*.03,y_-.008,M0+1.72),(.46,.016,1.5),WH,.006,1); [p.box((xc+sd*.03,y_-.018,M0+.30+.045*i),(.44,.022,.014),'darkmetal',0,1,rot=(.5,0,0)) for i in range(11)]; [p.box((xc+sd*.03,y_-.010,M0+zz),(.48,.02,.03),CH,.004,1) for zz in(.94,2.50)]
+    p.colbox((xc,y_+.05,M0+1.55),(w_,.2,3.1))
 # chart table with its projector
 p.lathe([(.86,0),(.86,.06),(.62,.10),(.52,.18),(.52,.62),(.70,.74),(1.12,.80),(1.18,.83),(1.18,.90),(1.12,.93),(.98,.93)],CH,48,c=(0,57.2,M0)); p.lathe([(.98,.925),(.94,.915),(0,.915)],'PLAIN_0a0d12_.08_0',48,c=(0,57.2,M0),cap=False); p.torus((0,57.2,M0+.934),1.05,.016,LB,56,6); p.torus((0,57.2,M0+.930),.40,.010,LB,40,5); [p.box((.80*cos(a),57.2+.80*sin(a),M0+.45),(.05,.34,.5),WG,.012,2,rot=(0,0,a)) for a in[i*pi/3 for i in range(6)]]; [p.box((1.08*cos(a),57.2+1.08*sin(a),M0+.945),(.11,.22,.014),'SCR_pad',0,uvr=(0,0,1,1),face='+z',rot=(0,0,a)) for a in[i*pi/2+pi/4 for i in range(4)]]
 p.lathe([(1.0,0),(1.0,-.10),(.90,-.16),(.30,-.18),(.24,-.30),(0,-.31)],CH,40,c=(0,57.2,M0+3.1)); p.torus((0,57.2,M0+2.97),.95,.012,LB,48,5); [p.cyl((.6*cos(a),57.2+.6*sin(a),M0+2.90),.05,.06,'PLAIN_0a0d12_.08_0',14) for a in[i*pi/3 for i in range(6)]]
