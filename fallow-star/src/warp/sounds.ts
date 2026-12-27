@@ -6,30 +6,35 @@ import { W } from './state';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), R = Math.random, pick = <T>(a: T[]) => a[Math.floor(R() * a.length)];
 type T = (f: number, a: number, d: number, v: number, ty?: OscillatorType, f2?: number, t?: number) => void;
 type B = (f: number, q: number, a: number, d: number, v: number, ty?: BiquadFilterType, brown?: boolean, f2?: number, t?: number) => void;
-type Make = (T: T, B: B, v: number) => void;
+/** a sound out of the workshop: which, how strong, how fast, how much later */
+type P = (n: string, v?: number, r?: number, t?: number) => void;
+/** somebody talking on a set */
+type Q = (f0: number, n: number, v: number) => void;
+type Make = (T: T, B: B, v: number, P: P, Q: Q) => void;
 interface Spot { s: 'sol' | 'yard'; r: string; p: THREE.Vector3; e: [number, number]; far: number; b: string; f: Make; v?: number; on?: () => number; next: number }
 /* ------------------------------------------------------------------ what there is to hear */
-const pips = (base: number, steps: number[], n: [number, number], gap: number): Make => (T, _B, v) => { const k = n[0] + Math.floor(R() * (n[1] - n[0] + 1)); for (let i = 0; i < k; i++) T(base * Math.pow(2, pick(steps) / 12), .003, .05, v * .055, 'sine', undefined, i * gap); };
-const relay: Make = (T, B, v) => { const k = 1 + Math.floor(R() * 3); for (let i = 0; i < k; i++) { const t = i * (.05 + R() * .16); B(2500 + R() * 700, 3, .001, .014, v * .32, 'bandpass', false, 1500, t); T(180 + R() * 60, .001, .022, v * .10, 'triangle', 120, t); } };
-const contactor: Make = (T, B, v) => { T(72, .001, .16, v * .42, 'triangle', 44); B(1300, 2, .001, .05, v * .42, 'bandpass', false, 500); B(2600, 3, .001, .02, v * .22, 'bandpass', false, 1900, .06); T(100, .02, .5, v * .03, 'sawtooth', 99, .05); };
-const drives: Make = (T, B, v) => { const n = 5 + Math.floor(R() * 9); let t = 0; for (let i = 0; i < n; i++) { t += .03 + R() * .09; B(3300 + R() * 900, 6, .001, .009, v * .15, 'bandpass', false, 2600, t); T(410 + R() * 160, .001, .012, v * .028, 'square', undefined, t); } };
+/** a desk that reports: small struck notes, never a bare tone */
+const pips = (base: number, steps: number[], n: [number, number], gap: number): Make => (_T, _B, v, P) => { const k = n[0] + Math.floor(R() * (n[1] - n[0] + 1)); for (let i = 0; i < k; i++) P('beep', v * .16, clamp(base / 1250, .6, 1.25) * Math.pow(2, pick(steps) / 24), i * gap * 1.4); };
+const relay: Make = (_T, _B, v, P) => { const k = 1 + Math.floor(R() * 3); for (let i = 0; i < k; i++) P('switch', v * .30, .92 + R() * .2, i * (.05 + R() * .16)); };
+const contactor: Make = (_T, _B, v, P) => { P('latch', v * .45, .72); P('switch', v * .35, .8, .06); };
+const drives: Make = (_T, _B, v, P) => { const n = 5 + Math.floor(R() * 9); let t = 0; for (let i = 0; i < n; i++) { t += .03 + R() * .09; P('scratch', v * (.16 + .16 * R()), .8 + R() * .3, t); } };
 /** a pump that turns over: a push, the valve, water going away through a pipe */
-const thump = (f: number): Make => (T, B, v) => { T(f, .018, .20, v * .42, 'sine', f * .66); B(240, .8, .02, .26, v * .42, 'lowpass', true, 110); B(1050, 4, .001, .018, v * .10, 'bandpass', false, 700, .19); B(620, 1.2, .09, .42, v * .09, 'bandpass', false, 420, .20); };
-const gurgle: Make = (T, B, v) => { const n = 3 + Math.floor(R() * 5); for (let i = 0; i < n; i++) { const t = i * (.07 + R() * .11), f = 230 + R() * 320; T(f, .008, .07, v * .10, 'sine', f * 1.7, t); } B(520, 1.4, .1, n * .1 + .2, v * .10, 'bandpass', true, 380); };
-const steam: Make = (_T, B, v) => { const d = .5 + R() * 1.2; B(3900, .7, .02, d, v * .22, 'bandpass', false, 2200); B(900, 1, .01, .12, v * .16, 'bandpass', false, 500, d * .9); };
-const groan: Make = (T, B, v) => { const f = 46 + R() * 26, d = 1.4 + R() * 1.6; T(f, .4, d, v * .20, 'sawtooth', f * (.82 + R() * .3)); T(f * 2.02, .5, d * .8, v * .07, 'triangle', f * 1.7); B(310, 9, .2, d, v * .5, 'bandpass', true, 190 + R() * 120); };
-const settle: Make = (T, B, v) => { const f = 900 + R() * 700; T(f, .001, .12, v * .07, 'triangle', f * .97); B(1700, 5, .001, .05, v * .22, 'bandpass', false, 1200); if (R() < .4) T(f * .8, .001, .09, v * .05, 'triangle', f * .78, .16 + R() * .3); };
-const chirp: Make = (T, _B, v) => { T(1720, .002, .05, v * .05, 'sine', 1880); T(1720, .002, .05, v * .04, 'sine', 1880, .16); };
-const monitor: Make = (T, _B, v) => T(988, .002, .07, v * .05, 'sine');
-const breathe: Make = (_T, B, v) => { B(620, .9, .9, .7, v * .17, 'bandpass', false, 900); B(480, .9, .2, 1.3, v * .13, 'bandpass', false, 330, 1.9); };
-const drip: Make = (T, _B, v) => { const f = 760 + R() * 300; T(f, .001, .05, v * .13, 'sine', f * 1.9); T(f * .5, .002, .07, v * .05, 'sine', f * .8, .015); };
-const spin: Make = (T, B, v) => { T(140, 1.4, 1.5, v * .07, 'sawtooth', 320); T(280, 1.4, 1.5, v * .035, 'triangle', 640); B(900, 2, 1.2, 1.7, v * .10, 'bandpass', false, 1500); T(320, .05, 1.8, v * .05, 'sawtooth', 120, 2.6); B(1900, 4, .001, .03, v * .3, 'bandpass', false, 900, 4.4); };
-const crane: Make = (T, B, v) => { const d = 1.6 + R() * 2.4, f = 66 + R() * 14; contactor(T, B, v * .8); T(f, .25, d, v * .13, 'sawtooth', f * 1.12, .10); T(f * 3.02, .25, d, v * .045, 'triangle', f * 3.4, .10); B(1150, 3, .3, d, v * .15, 'bandpass', false, 1300, .10); T(52, .001, .25, v * .4, 'sine', 32, d + .25); B(700, 1.4, .001, .10, v * .35, 'bandpass', false, 260, d + .25); };
-const impact: Make = (T, B, v) => { const n = 3 + Math.floor(R() * 5); for (let i = 0; i < n; i++) { T(210, .001, .05, v * .13, 'square', 150, i * .072); B(1900, 2, .001, .035, v * .30, 'bandpass', false, 800, i * .072); } };
-const clank: Make = (T, B, v) => { for (const [m, a] of [[1, 1], [2.41, .5], [3.9, .28]]) T(310 * m, .001, .5 / m, v * .13 * a, 'triangle', 306 * m); B(1400, 1.6, .001, .06, v * .4, 'bandpass', false, 500); };
-const vent: Make = (_T, B, v) => { B(1400, .8, .5, 1.8, v * .10, 'bandpass', false, 1000); B(330, .8, .4, 1.9, v * .16, 'bandpass', true, 300); };
-/** a voice on a set in the corner: the tune of speech and none of the words */
-const babble: Make = (T, B, v) => { B(1800, 1.2, .002, .05, v * .22, 'bandpass', false, 1200); let t = .10; const f0 = 105 + R() * 70, n = 7 + Math.floor(R() * 10); for (let i = 0; i < n; i++) { const d = .06 + R() * .12, f = f0 * (1.12 - .2 * i / n + (R() - .5) * .16); T(f * 4, .012, d, v * .040, 'sawtooth', f * 3.8, t); T(f * (7 + 6 * R()), .012, d * .9, v * .022, 'square', undefined, t); if (R() < .45) B(2700, 2, .005, .05, v * .07, 'bandpass', false, 2300, t + d); t += d + .025 + (R() < .18 ? .22 : 0); } B(1800, 1.2, .002, .04, v * .18, 'bandpass', false, 900, t + .05); };
+const thump = (f: number): Make => (_T, B, v, P) => { P('thud', v * .34, f / 62); P('jet', v * .22, .8, .05); P('tick', v * .25, .7, .19); B(420, 1, .09, .42, v * .05, 'bandpass', true, 300, .20); };
+const gurgle: Make = (_T, _B, v, P) => { P('blub', v * .5, .8 + R() * .2); if (R() < .6) P('boil', v * .35, .9, .3); };
+const steam: Make = (_T, _B, v, P) => P('steam', v * .26, .9 + R() * .25);
+const groan: Make = (_T, _B, v, P) => P(R() < .35 ? 'groan' : 'hcreak', v * .55, .75 + R() * .25);
+const settle: Make = (_T, _B, v, P) => { P('rivet', v * .16, 1 + R() * .3); if (R() < .4) P('tick', v * .4, .7, .16 + R() * .3); };
+const chirp: Make = (_T, _B, v, P) => { P('beep2', v * .12, .9); P('beep2', v * .10, .9, .17); };
+const monitor: Make = (_T, _B, v, P) => P('beep', v * .10, .82);
+const breathe: Make = (_T, B, v) => { B(520, .8, .9, .7, v * .10, 'bandpass', false, 760); B(420, .8, .2, 1.3, v * .08, 'bandpass', false, 300, 1.9); };
+const drip: Make = (_T, _B, v, P) => P('drip', v * .5);
+/** a rotor that runs up, holds, and is braked */
+const spin: Make = (T, B, v, P) => { T(62, 1.4, 1.5, v * .09, 'triangle', 148); T(148, .1, 1.6, v * .09, 'triangle', 150, 1.6); T(150, .05, 1.8, v * .08, 'triangle', 52, 3.2); B(520, .9, 1.2, 1.9, v * .06, 'bandpass', false, 900); P('switch', v * .5, .8, 5); };
+const crane: Make = (_T, B, v, P) => { const d = 1.6 + R() * 2.4; contactor(_T, B, v * .8, P, () => { }); P('motor:' + d.toFixed(2), v * .34, 1, .12); P('hook', v * .5, .8, d + .3); P('thud', v * .4, .8, d + .32); };
+const impact: Make = (_T, _B, v, P) => P('ratchet', v * .6, 1.1);
+const clank: Make = (_T, _B, v, P) => P(R() < .5 ? 'clunk' : 'hit', v * .4, .9 + R() * .2);
+const vent: Make = (_T, B, v) => { B(900, .7, .5, 1.8, v * .05, 'bandpass', false, 700); B(330, .8, .4, 1.9, v * .12, 'bandpass', true, 300); };
+const babble: Make = (_T, _B, v, _P, Q) => Q(95 + R() * 85, 7 + Math.floor(R() * 10), v * .5);
 /* ------------------------------------------------------------------ where */
 const hot = () => W.scram ? .1 : .25 + W.power, warp = () => W.field;
 const S = (s: 'sol' | 'yard', r: string, p: [number, number, number], e: [number, number], far: number, b: string, f: Make, v = 1, on?: () => number): Spot => ({ s, r, p: V(...p), e, far, b, f, v, on, next: R() * e[1] });
@@ -65,7 +70,7 @@ export class Sounds {
     this.i = (this.i + 1) % this.ch.length; const C = this.ch[this.i], end = C.p || C.f, t = c.currentTime, d = p.distanceTo(ear); if (C.o !== audio.bus[bus]) { if (C.o) end.disconnect(C.o); end.connect(audio.bus[bus]); C.o = audio.bus[bus]; } C.f.frequency.setValueAtTime(clamp(15000 * Math.exp(-d / (far * .7)) * wall, 240, 15000), t); C.p?.pan.setValueAtTime(d > .4 ? clamp(p.clone().sub(ear).normalize().dot(right) * .85, -.85, .85) : 0, t); C.s.gain.setValueAtTime(clamp(.25 + d / far * .5, .25, .8), t); return { b: 'sm' + this.i, v: Math.max(0, 1 - Math.pow(d / far, 1.3)) / (1 + d / far * 2) };
   }
   private make(s: Spot, ear: THREE.Vector3, right: THREE.Vector3, k: number, wall: number) {
-    const C = this.channel(s.p, s.far, s.b, ear, right, wall); if (C.v * k < .01) return; s.f((f, a, d, v, ty = 'sine', f2, t = 0) => audio.tone(f, a, d, v, ty, f2 ?? f, t, C.b), (f, q, a, d, v, ty = 'bandpass', br = false, f2, t = 0) => audio.burst(f, q, a, d, v, ty, br ? audio.brown : audio.noise, f2 ?? f, t, C.b), C.v * k * (s.v ?? 1)); this.count++; this.last = s.r;
+    const C = this.channel(s.p, s.far, s.b, ear, right, wall); if (C.v * k < .01) return; const near = C.v * k; s.f((f, a, d, v, ty = 'sine', f2, t = 0) => audio.tone(f, a, d, v * near, ty, f2 ?? f, t, C.b), (f, q, a, d, v, ty = 'bandpass', br = false, f2, t = 0) => audio.burst(f, q, a, d, v * near, ty, br ? audio.brown : audio.noise, f2 ?? f, t, C.b), s.v ?? 1, (n, v = 1, r = 1, t = 0) => { if (n.startsWith('motor:')) audio.run('servo', v * near, +n.slice(6), C.b); else audio.one(n, v, { b: C.b, r, t, k: near }); }, (f0, n, v) => audio.mumble(C.b, v * near, f0, n)); this.count++; this.last = s.r;
   }
   /** where: 'sol', 'yard' or '' (outside, or somewhere else altogether). `near`: the rooms whose doors stand open to yours */
   update(dt: number, where: 'sol' | 'yard' | '', room: string, ear: THREE.Vector3, right: THREE.Vector3, near: Set<string>) {

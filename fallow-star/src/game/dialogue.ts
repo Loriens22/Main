@@ -5,10 +5,11 @@ export type Choice = [string, string | null, ((x: Story) => void)?, ((x: Story) 
 export interface Node { s: string | ((x: Story) => string); c?: Choice[]; e?: (x: Story) => void; }
 export interface Talk { root: (x: Story) => string; n: Record<string, Node>; }
 const bye = (t = 'Later.'): Choice => [t, null];
+/** tray nine is in the hands, or stands within reach */ const here = (x: any): boolean => x.g.nine.near(x.g.earth.space);
 const yrs = (x: Story) => x.g.clock.slip / 3.156e7;
 export const TALK: Record<string, Talk> = {
   ada: {
-    root: x => x.f.tray9 && x.g.launched ? 'home' : x.f.stage === 'morning' ? 'hi' : x.m('ada').grain && !x.m('ada').thanked ? 'thanks' : 'again', n: {
+    root: x => x.f.end === 'home' ? 'planted' : x.f.tray9 && x.g.launched ? 'home' : x.f.stage === 'morning' ? 'hi' : x.m('ada').grain && !x.m('ada').thanked ? 'thanks' : 'again', n: {
       hi: { s: 'You slept through the siren again. The dust came off the Vandermeer place about four. Took my barn door with it.', c: [['Is the corn all right?', 'corn'], ['I can fix the door this afternoon.', 'door', x => { x.m('ada').door = true; x.trust('ada', .1); }], ['What time is it?', 'time']] },
       time: { s: 'Late enough that I have done my chores and half of yours. Sit down or walk with me, but listen either way.', c: [['Go on.', 'corn']] },
       door: { s: 'I will hold you to that. Bring the long hinges, not the ones you brought last year.', c: [['And the corn?', 'corn']] },
@@ -22,11 +23,13 @@ export const TALK: Record<string, Talk> = {
       watch: { s: 'I will. I will talk to them, too. They listen better than you.', c: [bye('Thank you, Ada.')] },
       again: { s: x => x.f.stage === 'rust' ? 'East side, first rows. Turn the leaf over.' : x.m('ada').door ? 'Long hinges. I have not forgotten.' : x.g.earth.stormPhase !== 'calm' ? 'Get indoors. Look at that sky and get indoors.' : 'Wind is backing. We will have dust by evening.', c: [['There may be somewhere I have to go. For a long time.', 'leaving', undefined, x => !!x.f.met && !x.m('ada').watch], bye()] },
       home: { s: x => yrs(x) > 15 ? 'Do I know you? You have the walk of someone who used to live here. I am ninety, so you will have to help me.' : `You look exactly the same. That is not a compliment, it is a complaint. I have counted ${Math.max(1, Math.round(yrs(x)))} harvests since you drove off.`, c: [['I brought something. It grew in rusted soil and stayed clean.', 'tray']] },
-      tray: { s: x => x.m('ada').grain ? 'Half of it is mine, then. That was the arrangement.' : 'Then do not stand there holding it. The ground is over there.', e: x => x.finish('home'), c: [['Show me where.', null]] },
+      tray: { s: x => !here(x) ? 'Then where is it? I have been told about a great many plants in my life. Go and get it.' : x.m('ada').grain ? 'Half of it is mine, then. That was the arrangement.' : 'Then do not stand there holding it. The ground is over there.', e: x => { if (here(x)) x.finish('home'); }, c: [['I know where that is.', null]] },
+      planted: { s: 'Fourteen. I count them every morning, so that they know somebody does.', c: [['Any of them taller than the others?', 'tall'], ['I will leave you to it.', null]] },
+      tall: { s: 'The one at the end. It gets the drips from the porch roof. It thinks it has done something clever.', c: [['Do not tell it.', null]] },
     }
   },
   joss: {
-    root: x => x.f.tray9 && x.g.launched ? 'home' : x.m('joss').met ? 'again' : 'hi', n: {
+    root: x => x.f.end === 'home' ? 'planted' : x.f.tray9 && x.g.launched ? 'home' : x.m('joss').met ? 'again' : 'hi', n: {
       hi: { s: 'Morning! Your combine threw a code overnight. I cleared it. Then it threw it again and I cleared it louder.', e: x => x.m('joss').met = true, c: [['How do I give the machines orders?', 'orders'], ['Did you hear about the corn?', 'corn'], ['Leave my combine alone, Joss.', 'alone', x => x.trust('joss', -.1)]] },
       orders: { s: 'Walk up to one and use the panel on its side, or use the field terminal in the kitchen. Harvest, stop, come home, follow the road, change field, refuel, repair. Or take it off automatic and drive it yourself. The big one steers from the back, so it swings its tail out. Mind the shed.', c: [['Start harvesting for me, would you?', 'start', x => { const r = x.g.earth.order('combine', 'harvest'); x.g.ui.toast(r); x.m('joss').helped = true; }], bye('Thanks.')] },
       start: { s: 'With pleasure. Listen to that. That is the best sound in the county.', c: [bye()] },
@@ -36,7 +39,8 @@ export const TALK: Record<string, Talk> = {
       again: { s: x => { const m = x.g.earth.machines[0]; return m.job === 'harvest' ? `Combine is cutting. ${(m.cut / 10000).toFixed(2)} hectares so far. I am not tired of watching it.` : x.g.earth.stormPhase === 'warning' ? 'See the brown line on the horizon? That is not a hill.' : 'Truck is fuelled. The GPS woke up on its own this morning, by the way. I did not touch it. Honestly.'; }, c: [['Start harvesting.', 'start', x => x.g.ui.toast(x.g.earth.order('combine', 'harvest')), x => x.g.earth.machines[0].job !== 'harvest'], ['The GPS woke up on its own?', 'gps'], bye()] },
       gps: { s: 'One pin. Six kilometres out on the county road, at the old grain store. Nobody has used that store since before I was born. Nobody mows there, either, and somebody has mown it.', c: [['I should drive out there.', null, x => x.gpsOn()], bye('Leave it alone.')] },
       home: { s: x => yrs(x) > 8 ? 'It is you. It is actually you. I am older than you now. That is horrible. Come here.' : 'You are back! The combine still throws that code.', c: [['I have a corn that rust cannot touch.', 'tray']] },
-      tray: { s: x => yrs(x) > 15 ? 'Ada said you would. She said it every spring, and she made me promise to keep one row turned over and empty. It is that one, there.' : 'Ada! Ada, get out here!', e: x => x.finish('home'), c: [['Then let us plant it.', null]] },
+      tray: { s: x => !here(x) ? 'And you left it where? No. Go. Go and get it, I will be standing here.' : yrs(x) > 15 ? 'Ada said you would. She said it every spring, and she made me promise to keep one row turned over and empty. It is that one, there.' : 'Ada! Ada, get out here!', e: x => { if (here(x)) x.finish('home'); }, c: [['Then let us plant it.', null]] },
+      planted: { s: 'I walk round it. I have been told not to come within a metre with anything that has an engine.', c: [['Good rule.', null]] },
     }
   },
   brandt: {
