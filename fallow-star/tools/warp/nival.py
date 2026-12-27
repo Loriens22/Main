@@ -141,11 +141,11 @@ def sint_b():
     """a cone with a pool in it, and smaller pools down its side, each held by a rim as thin as a cup's"""
     r=np.random.default_rng(127); P=POOL
     def body(d,x,y,z):
-        rr=np.sqrt(x*x+y*y); h=1.30*np.exp(-(rr/2.3)**2)-.03*rr-.60*ss(2.4,4.3,rr); o=(z-h)*.72
+        rr=np.sqrt(x*x+y*y); h=1.30*np.exp(-(rr/2.3)**2)-.03*rr-.55*ss(2.5,3.7,rr)-2.6*ss(3.2,4.7,rr); o=(z-h)*.72
         for k,(cx,cy,ht,R) in enumerate(P):
-            u,v=x-cx,y-cy; a=np.arctan2(v,u+1e-9); q=np.sqrt(u*u+v*v)*(1+.10*np.sin(a*3+k)+.05*np.sin(a*7+k*2)); b=np.maximum(q-R,np.abs(z-ht+.55)-.55)*.8; o=smn(o,b,.16); o=smx(o,-np.maximum(q-R*.90,ht-.16-z)*.9,.03)
+            u,v=x-cx,y-cy; a=np.arctan2(v,u+1e-9); q=np.sqrt(u*u+v*v)*(1+.10*np.sin(a*3+k)+.05*np.sin(a*7+k*2)); b=np.maximum(q-R-.10*np.clip(ht-z-.3,0,2),np.abs(z-ht+1.4)-1.4)*.8; o=smn(o,b,.16); o=smx(o,-np.maximum(q-R*.90,ht-.16-z)*.9,.03)
         return o
-    return Ice('sint_b',NIL(r),(-4.6,-4.6,-.55),(4.6,4.6,1.7),127,.2,((.5,.012,1.),),None,(.06,.008,(.0,.0)),extra=body,dim=((.16,.010,1.),))
+    return Ice('sint_b',NIL(r),(-4.8,-4.8,-2.2),(4.8,4.8,1.7),127,.2,((.5,.012,1.),),None,(.06,.008,(.0,.0)),extra=body,dim=((.16,.010,1.),))
 def stone(seed,name,R,sq): return C0.boul(seed,R,name,sq)
 def stone_a(): return stone(131,'stone_a',1.5,.72)
 def stone_b(): return stone(137,'stone_b',.8,.6)
@@ -153,7 +153,7 @@ def stone_b(): return stone(137,'stone_b',.8,.6)
 K={'face_a':(face_a,.30,(26000,5200,760,260),1024,'ICE'),'face_b':(face_b,.30,(26000,5200,760,260),1024,'ICE'),'keel':(keel,.17,(20000,4200,700,300),1024,'ICE'),'serac_a':(serac_a,.12,(10000,2400,380,150),512,'ICE'),'serac_b':(serac_b,.10,(9000,2200,360,150),512,'ICE'),'block_a':(block_a,.045,(3600,900,150,70),512,'ICE'),'block_b':(block_b,.028,(2600,640,110,50),512,'ICE'),'pen_a':(pen_a,.030,(7000,1700,300,60),512,'FRN'),
  'fin_a':(fin_a,.13,(22000,5200,800,340),1024,'GLA'),'fin_b':(fin_b,.11,(17000,4200,640,280),1024,'GLA'),'fin_c':(fin_c,.075,(9000,2200,360,150),512,'GLA'),'pin_a':(pin_a,.055,(7000,1700,260,110),512,'GLA'),'pin_b':(pin_b,.036,(5200,1300,220,90),512,'GLA'),
  'scarp_a':(scarp_a,.105,(22000,5200,780,300),1024,'OBS'),'scarp_b':(scarp_b,.115,(15000,3600,560,220),1024,'OBS'),'obs_a':(obs_a,.036,(2600,640,120,60),512,'OBS'),'obs_b':(obs_b,.018,(1800,440,90,50),512,'OBS'),'obs_c':(obs_c,.022,(3000,760,140,60),512,'OBS'),
- 'sint_a':(sint_a,.024,(8000,2000,300,110),512,'SIN'),'sint_b':(sint_b,.030,(9000,2200,340,130),512,'SIN'),'stone_a':(stone_a,.036,(2400,600,110,60),512,'STO'),'stone_b':(stone_b,.020,(1700,420,90,50),512,'STO')}
+ 'sint_a':(sint_a,.024,(8000,2000,300,110),512,'SIN'),'sint_b':(sint_b,.032,(12000,2800,400,150),512,'SIN'),'stone_a':(stone_a,.036,(2400,600,110,60),512,'STO'),'stone_b':(stone_b,.020,(1700,420,90,50),512,'STO')}
 def thin(rk,p,n,s0):
     """how much light gets through where one looks at it: 1 a rim as thin as a pane, 0 metres of stuff"""
     o=np.zeros(len(p)); hit=np.zeros(len(p),bool)
