@@ -2,10 +2,10 @@ import * as THREE from 'three';
 /** Ephemerides: J2000 Keplerian elements with secular rates (Standish) for the planets; mean circular orbits for moons.
  *  Units: km, s. Inertial axes are ecliptic J2000 mapped to Y-up: (x, y, z)ecl -> (x, z, -y). */
 export const AU = 149597870.7, DAY = 86400, J2000 = Date.UTC(2000, 0, 1, 12);
-/** where a place is: the Sun's family, the black hole's, the double star's, or nowhere at all, between the stars */
-export type Sys = 'sol' | 'thresher' | 'asterion' | 'void';
+/** where a place is: the Sun's family, the black hole's, the double star's, the made star's, or nowhere at all, between the stars */
+export type Sys = 'sol' | 'thresher' | 'asterion' | 'helion' | 'void';
 export interface Atmo { col: [number, number, number]; h: number; dens: number; }
-export interface Body { id: string; name: string; sys: Sys; R: number; GM: number; parent?: string; el?: number[]; rate?: number[]; a?: number; P?: number; inc?: number; ph?: number; rot: number; tilt: number; tiltAz?: number; w0?: number; /** keeps one face to its suns; how high they stand over the landing place, degrees */ lock?: number; /** its great moon stands still over it: which one, how high over the landing place (degrees, in the east), and how high the suns are when somebody first arrives */ twin?: [string, number, number]; kind: 'star' | 'rock' | 'gas' | 'hole' | 'gate'; atmo?: Atmo; ring?: [number, number]; map?: string; orbit: number; site: [number, number]; siteName: string; info: string; land: boolean; tint?: number; bump?: number; temp: string; air: string; g: number; dil?: number; }
+export interface Body { id: string; name: string; sys: Sys; R: number; GM: number; parent?: string; el?: number[]; rate?: number[]; a?: number; P?: number; inc?: number; ph?: number; rot: number; tilt: number; tiltAz?: number; w0?: number; /** keeps one face to its suns; how high they stand over the landing place, degrees */ lock?: number; /** its great moon stands still over it: which one, how high over the landing place (degrees, in the east), and how high the suns are when somebody first arrives */ twin?: [string, number, number]; kind: 'star' | 'rock' | 'gas' | 'hole' | 'gate' | /** built, not grown: no pull worth the name, a ship lies still beside it */ 'ark'; atmo?: Atmo; ring?: [number, number]; map?: string; orbit: number; site: [number, number]; siteName: string; info: string; land: boolean; tint?: number; bump?: number; temp: string; air: string; g: number; dil?: number; }
 const B = (b: Partial<Body> & { id: string; name: string; R: number; GM: number }): Body => ({ sys: 'sol', rot: 1e9, tilt: 0, kind: 'rock', orbit: Math.max(120, b.R! * .07), site: [12, 0], siteName: '', info: '', land: true, temp: '', air: 'none', map: b.id, g: b.GM / (b.R * b.R) * 1000, ...b }) as Body;
 const D2R = Math.PI / 180;
 export const BODIES: Body[] = [
@@ -34,6 +34,8 @@ export const BODIES: Body[] = [
 ];
 /* ---------------- Asterion: 4.24 light-years away, two red dwarfs and four planets that circle both. Kept in a list of its own: PERENNIAL cannot go there, so her charts do not show it ---------------- */
 export const LY = 9.4607304725808e12, FAR = 4.24 * LY;
+/** light-years from the Sun. Asterion's is a real distance, to a place where the game puts stars of its own; Helion Ark's is invented and may be changed here */
+export const FARS = { asterion: 4.24, helion: 86.0 };
 /** luminosity in suns, colour of the disc's middle and edge, temperature */
 export interface Dwarf { lum: number; hot: [number, number, number]; rim: [number, number, number]; T: number; }
 const SUNGM = 1.32712440018e11, AGM = SUNGM * .59, SEP = .045 * AU, pd = (a: number, gm = AGM) => 2 * Math.PI * Math.sqrt(a ** 3 / gm), gm = (g: number, R: number) => g * R * R / 1000;
@@ -49,15 +51,35 @@ export const ASTERION: Body[] = [
   B({ id: 'spelt', name: 'Spelt', parent: 'verdantis', sys: 'asterion', R: 1400, GM: gm(.86, 1400), a: 66000, P: pd(66000, VG + HG), ph: 20, inc: 11, rot: pd(66000, VG + HG), tilt: 34, land: false, map: 'moon', info: 'The farther moon of Verdantis. It goes round in two days and a bit, so it drifts slowly backwards past Halm.', orbit: 120 }),
   B({ id: 'nivalith', name: 'Nivalith', sys: 'asterion', R: 4700, GM: gm(5.6, 4700), a: .36 * AU, P: pd(.36 * AU), ph: 285, inc: 1.2, rot: 22 * 3600, tilt: 16, atmo: { col: [.60, .66, 1.05], h: 13, dens: .17 }, siteName: 'Mirror Glacier', site: [57, 0], temp: '−118 °C', air: 'N₂/Ar, 60 mbar', info: 'Glass, salt and very old ice. Its magnetic field catches the storms of both suns, and the poles burn blue-green.', orbit: 340 }),
 ];
+/* ---------------- Helion Ark: a star somebody made, a city somebody made, and two worlds nobody did. All of it is invented ---------------- */
+const HGM = SUNGM * .62;
+export const HELION: Body[] = [
+  B({ id: 'prime', name: 'HELION PRIME', sys: 'helion', R: 212000, GM: HGM, kind: 'star', land: false, rot: 3.1 * DAY, orbit: 4e6, temp: '9,800 K', info: 'A fusion fire kept burning round the heavy remnant of an old star. Some forty thousand collectors stand round it in a broken shell. What they take in, they pass on; nothing is got for nothing: the fuel is weighed every day.' }),
+  B({ id: 'vespera', name: 'Vespera', sys: 'helion', R: 6210, GM: gm(9.2, 6210), a: .31 * AU, P: pd(.31 * AU, HGM), ph: 152, inc: 1.4, rot: 27 * 3600, tilt: 21, land: false, atmo: { col: [1.05, .34, .46], h: 14, dens: 1.15 }, siteName: 'Red Ash Basin', site: [11, 0], temp: '61 °C, 240 °C at the vents', air: 'CO₂/SO₂ with iron and selenium dust, 310 mbar', info: 'Solid ground under a very deep layer of coloured dust. Something down there knocks on the rock, and something else knocks back.', orbit: 460 }),
+  B({ id: 'aurelia', name: 'AURELIA SPHERE', sys: 'helion', R: 5, GM: 2.4e-9, a: .40 * AU, P: pd(.40 * AU, HGM), ph: 38, inc: .3, rot: 137.5, tilt: 0, kind: 'ark', land: false, orbit: 7, temp: '21 °C inside', air: 'N₂/O₂ inside, 1 bar', info: 'A city of twelve thousand inside a glass sphere ten kilometres across. It turns once in two minutes and seventeen seconds, and that is what holds everybody to the floor.' }),
+  B({ id: 'serenara', name: 'Serenara', sys: 'helion', R: 6640, GM: gm(9, 6640), a: .47 * AU, P: pd(.47 * AU, HGM), ph: 266, inc: 1.9, rot: 38 * 3600, tilt: 13, land: false, atmo: { col: [.34, .86, 1.15], h: 15, dens: 1.1 }, siteName: 'Halcyon Platform', site: [6, 0], temp: '18 °C', air: 'N₂/O₂, breathable', info: 'One half of it is ocean and the other half is cloud. There is a round dark door in the sky that leads from the one to the other.', orbit: 520 }),
+];
+/** what the made star gives out, in suns, and how wide its shell of collectors is, km */
+export const PRIME = { lum: .16, T: 9800, shell: 1.9e6, keep: 2.9e6, /** share of the light that reaches a ship so many km out: close in, the way round it lies in the shade of the dark sectors */ shade: (d: number) => { const k = Math.min(1, Math.max(0, (d - 5e6) / 2e7)); return .03 + .97 * k * k * (3 - 2 * k); } };
+/** the systems by number, as the charts have them */
+export const SYSTEMS: { id: Sys; no: number; name: string; short: string; say: string }[] = [{ id: 'sol', no: 1, name: 'SOLAR SYSTEM', short: 'Solar System', say: 'Home' }, { id: 'asterion', no: 2, name: 'ASTERION', short: 'Asterion', say: 'Two red dwarfs, four worlds' }, { id: 'helion', no: 3, name: 'HELION ARK', short: 'Helion Ark', say: 'A made star, a made world, two others' }];
 export const DWARF: Record<string, Dwarf> = { astA: { lum: .022, hot: [1, .56, .30], rim: [1, .20, .05], T: 3480 }, astB: { lum: .0055, hot: [1, .46, .22], rim: [.95, .13, .03], T: 3190 } };
 /** unit vector from the Sun to Asterion, in the axes of the charts */
 export const TO_ASTERION = new THREE.Vector3(-.3646, -.7043, .6091).normalize();
+export const TO_HELION = new THREE.Vector3(.5210, .3712, -.7686).normalize();
+/** where a system lies, in light-years from the Sun */
+export const starAt = (s: Sys, o = new THREE.Vector3()) => s === 'asterion' ? o.copy(TO_ASTERION).multiplyScalar(FARS.asterion) : s === 'helion' ? o.copy(TO_HELION).multiplyScalar(FARS.helion) : o.set(0, 0, 0);
+/** light-years between two systems, and the way from one to the other */
+export const gapLY = (a: Sys, b: Sys) => starAt(a).distanceTo(starAt(b));
+export const headTo = (a: Sys, b: Sys) => starAt(b).sub(starAt(a)).normalize();
+/** the names a star chart gives to the places on the way */
+export const sysName = (s: Sys) => SYSTEMS.find(q => q.id === s)?.short || 'Between the stars';
 /** the flares of one sun between two moments: when each began, and how strong it was */
 export function flares(a: number, b: number, i = 0) { const L = 5200, o: [number, number][] = []; for (let k = Math.floor(a / L) - 1; k <= Math.floor(b / L); k++) { const h = (n: number) => { const x = Math.sin(k * 12.9898 + i * 78.233 + n * 37.719) * 43758.5453; return x - Math.floor(x); }; if (h(1) > .42) continue; const t = k * L + h(2) * L * .5; if (t >= a && t <= b) o.push([t, .25 + .75 * h(3) ** 2]); } return o; }
 /** how hard a dwarf is flaring, 0 to 1: a quick rise, a slow fade, a few times a day, always at the same moments */
 export function flare(t: number, i = 0) { const L = 5200; let s = 0; for (let k = Math.floor(t / L) - 1; k <= Math.floor(t / L); k++) { const h = (n: number) => { const x = Math.sin(k * 12.9898 + i * 78.233 + n * 37.719) * 43758.5453; return x - Math.floor(x); }; if (h(1) > .42) continue; const d = t - k * L - h(2) * L * .5; if (d < 0) continue; s += (.25 + .75 * h(3) ** 2) * (1 - Math.exp(-d / 45)) * Math.exp(-d / (420 + 900 * h(4))); } return Math.min(1, s); }
-export const PLANETS4 = ['lyravia', 'cindervale', 'verdantis', 'nivalith'];
-const ALL_ = new Map([...BODIES, ...ASTERION].map(b => [b.id, b]));
+export const PLANETS4 = ['lyravia', 'cindervale', 'verdantis', 'nivalith'], PLACES3 = ['aurelia', 'vespera', 'serenara', 'prime'];
+const ALL_ = new Map([...BODIES, ...ASTERION, ...HELION].map(b => [b.id, b]));
 export const body = (id: string) => ALL_.get(id)!;
 export const LANDABLE = BODIES.filter(b => b.land);
 /** where a landing place lies on its world, once somebody has come near. `turn`: how far the world and its moons have been turned on since (radians), so that it is early morning there */
@@ -88,7 +110,7 @@ export function moonsNear(t: number, p: THREE.Vector3): { b: Body; dir: THREE.Ve
 export function covered(a: number, b: number, s: number) { if (s >= a + b) return 0; if (s <= Math.abs(a - b)) return b >= a ? 1 : (b / a) ** 2; const p = Math.acos((s * s + a * a - b * b) / (2 * s * a)), q = Math.acos((s * s + b * b - a * a) / (2 * s * b)); return (a * a * (p - Math.sin(2 * p) / 2) + b * b * (q - Math.sin(2 * q) / 2)) / (Math.PI * a * a); }
 /** the light on the ground of a world with two suns: it comes from the stronger one that is up, and passes from one to the other as they set. `up` and both directions in the same axes */
 export function lead(L: Seen[], up: THREE.Vector3, o: THREE.Vector3) { const [a, b] = L, f = (w: Seen) => { const e = w.dir.dot(up); return w.k * (e < -.05 ? .02 : e > .03 ? 1 : .02 + .98 * ((e + .05) / .08) ** 2); }, x = f(a), y = f(b), p = x ** 3, q = y ** 3; o.copy(a.dir).multiplyScalar(p).addScaledVector(b.dir, q); return o.lengthSq() > 1e-30 ? o.normalize() : o.copy(a.dir); }
-export function sunAt(sys: string, p: THREE.Vector3, o: THREE.Vector3, t = 0) { if (sys === 'asterion') { const [a, b] = dwarfs(t, p); o.copy(a.dir).multiplyScalar(a.k).addScaledVector(b.dir, b.k); if (o.lengthSq() < 1e-12) o.copy(a.dir); o.normalize(); return a.k + b.k; } if (sys === 'void') { o.set(.3, .4, .86).normalize(); return 0; } o.copy(p).negate(); const d = o.length(); o.multiplyScalar(1 / Math.max(d, 1)); return sys === 'sol' ? (AU / d) ** 2 : .62; }
+export function sunAt(sys: string, p: THREE.Vector3, o: THREE.Vector3, t = 0) { if (sys === 'asterion') { const [a, b] = dwarfs(t, p); o.copy(a.dir).multiplyScalar(a.k).addScaledVector(b.dir, b.k); if (o.lengthSq() < 1e-12) o.copy(a.dir); o.normalize(); return a.k + b.k; } if (sys === 'void') { o.set(.3, .4, .86).normalize(); return 0; } if (sys === 'helion') { o.copy(p).negate(); const d = Math.max(3e5, o.length()); o.normalize(); return PRIME.lum * (AU / d) ** 2; } o.copy(p).negate(); const d = o.length(); o.multiplyScalar(1 / Math.max(d, 1)); return sys === 'sol' ? (AU / d) ** 2 : .62; }
 /* ---------------- Lambert (universal variables, single revolution) ---------------- */
 const C = (z: number) => z > 1e-6 ? (1 - Math.cos(Math.sqrt(z))) / z : z < -1e-6 ? (Math.cosh(Math.sqrt(-z)) - 1) / -z : .5 - z / 24, S = (z: number) => z > 1e-6 ? (Math.sqrt(z) - Math.sin(Math.sqrt(z))) / Math.sqrt(z) ** 3 : z < -1e-6 ? (Math.sinh(Math.sqrt(-z)) - Math.sqrt(-z)) / Math.sqrt(-z) ** 3 : 1 / 6 - z / 120;
 export function lambert(r1: THREE.Vector3, r2: THREE.Vector3, dt: number, mu: number, up = Y_): { v1: THREE.Vector3; v2: THREE.Vector3 } | null {

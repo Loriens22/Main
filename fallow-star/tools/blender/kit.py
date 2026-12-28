@@ -477,7 +477,7 @@ def export(name,objs=None,ao=True):
     bpy.ops.export_scene.gltf(filepath=p,export_format='GLB',export_yup=True,export_apply=False,export_materials='EXPORT',export_image_format='NONE',export_vertex_color='ACTIVE',export_all_vertex_colors=True,export_active_vertex_color_when_no_material=True,export_extras=True,export_animations=False,export_normals=True,export_tangents=False,export_cameras=False,export_lights=False,export_skins=True)
     tr=sum(len(p.vertices)-2 for o in bpy.data.objects if o.type=='MESH' for p in o.data.polygons); print('EXPORT',name,round(os.path.getsize(p)/1e6,2),'MB',tr,'tris',flush=True)
 def render(path,cam,look,lens=35,res=(720,405),samples=14,sun=(-.5,-.6,.8),sun_e=3.5,sky=(.62,.68,.72),sky_e=.7,expo=0):
-    sc=bpy.context.scene; c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); sc.collection.objects.link(o); c.lens=lens; c.clip_end=5000; c.clip_start=.02; o.location=cam; o.rotation_euler=(V(look)-V(cam)).to_track_quat('-Z','Y').to_euler(); sc.camera=o
+    sc=bpy.context.scene; c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); sc.collection.objects.link(o); c.lens=lens; c.clip_end=60000; c.clip_start=.02; o.location=cam; o.rotation_euler=(V(look)-V(cam)).to_track_quat('-Z','Y').to_euler(); sc.camera=o
     L=None
     if sun_e: l=bpy.data.lights.new('sun','SUN'); l.energy=sun_e; l.angle=.01; L=bpy.data.objects.new('sun',l); sc.collection.objects.link(L); L.rotation_euler=V(sun).to_track_quat('Z','Y').to_euler()
     if sc.world is None: sc.world=bpy.data.worlds.new('w')
