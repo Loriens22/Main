@@ -1,5 +1,5 @@
 import { clamp, lerp, smooth } from '../../core/globals';
-import { fbm, n2 } from './vespmap';
+import { fbm, n2 } from '../../core/terrain';
 /** SERENARA. Two places on opposite sides of one planet, and the door between them. x east, z south, metres; heights over the quiet sea (tide) and over the floor of the field (cloud).
  *  The far side has its own origin: everything there is OFF further south in the same space, so that one step through the door is one shift of the axes and nothing is loaded. */
 export const OFF = 16384;

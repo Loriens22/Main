@@ -1,0 +1,78 @@
+import * as THREE from 'three';
+import { G, profile, settings, clamp, smooth, rnd } from '../../core/globals';
+import { DEPTH } from '../../core/post';
+import type { Engine } from '../../core/engine';
+import { Swell, SWELL, N, LA, LB, LC, TB, TC, CHOP } from './swell';
+import { SWAY } from './seramap';
+/** THE SKIN OF THE SEA. Drawn last of all solid things, from a copy of the picture and of its depths made a moment before: what lies under the water is seen through it, bent, and swallowed by the metres in between. */
+const F = (x: number) => x.toFixed(4).replace(/\.?0+$/, m => m.startsWith('.') ? '.' : m) + (Number.isInteger(+x.toFixed(4)) ? '' : ''), f = (x: number) => { const s = x.toFixed(4); return s; }; void F;
+/** light under water: how much of each colour a metre takes away, and what the water itself gives back */
+export const WATER = { take: [.300, .062, .050] as const, back: [.006, .070, .088] as const };
+/** foam: cells that burst and leave threads, three grades of fineness in one picture */
+function foamTile(n = 256) {
+  const r = rnd(41), d = new Uint8Array(n * n * 4), cell = (c: number) => { const P = Array.from({ length: c * c }, () => [r(), r(), .55 + r() * .75]); return (x: number, y: number) => { x *= c; y *= c; const X = Math.floor(x), Y = Math.floor(y); let a = 9, b = 9; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const q = P[((Y + j + c) % c) * c + (X + i + c) % c], e = Math.hypot(X + i + q[0] - x, Y + j + q[1] - y) / q[2]; if (e < a) { b = a; a = e; } else if (e < b) b = e; } return [a, b - a]; }; }, A = cell(7), B = cell(17), C = cell(41);
+  const V = (c: number) => { const g = Array.from({ length: c * c }, () => r()); return (x: number, y: number) => { x *= c; y *= c; const X = Math.floor(x), Y = Math.floor(y); let u = x - X, v = y - Y; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const G_ = (i: number, j: number) => g[((Y + j) % c) * c + (X + i) % c]; return (G_(0, 0) * (1 - u) + G_(1, 0) * u) * (1 - v) + (G_(0, 1) * (1 - u) + G_(1, 1) * u) * v; }; }, v1 = V(5), v2 = V(11), v3 = V(29);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let u = x / n, v = y / n; const w = v1(u, v), z = v2(u, v), q = v3(u, v); u = (u + .035 * (w - .5) + 1) % 1; v = (v + .035 * (z - .5) + 1) % 1; const a = A(u, v), b = B(u, v), c = C(u, v); const o = (y * n + x) * 4, th = (e: number, k: number) => Math.max(0, 1 - e / k); d[o] = 255 * clamp(th(a[1], .17) * .75 + th(b[1], .20) * .55 + th(c[1], .3) * .25); d[o + 1] = 255 * clamp(th(b[1], .28) * .7 + th(c[1], .42) * .6); d[o + 2] = 255 * clamp(w * .5 + z * .3 + q * .2); d[o + 3] = 255 * clamp(.5 + (z - .5) * 1.1 + (q - .5) * .7); }
+  const t = new THREE.DataTexture(d, n, n, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+}
+/** where there is air below the level of the sea: rooms, shafts, the inside of a boat. x, z, half sizes, turned by, from, to */
+export interface Dry { m: THREE.Matrix4; on: boolean }
+export class SeaWater {
+  mesh: THREE.Mesh; mat: THREE.ShaderMaterial; grab: THREE.WebGLRenderTarget | null = null; u: Record<string, THREE.IUniform>; /** level of the sea at rest, in the terms of the scene */ level = 0; dry: THREE.Matrix4[] = []; wake: THREE.Texture | null = null; private foam = foamTile();
+  constructor(private e: Engine, public sw: Swell) {
+    const p = profile(), hi = p.msaa > 0 && p.water > 1, A = p.water > 1 ? 288 : p.water > 0 ? 208 : 152, R = p.water > 1 ? 250 : p.water > 0 ? 190 : 140; const r: number[] = [0]; { /* rings: half a step wide near the eye, and wider the farther out, so that every ring covers about the same strip of the picture */ let q = .35, s = .35; const far = 24000; const gr = Math.pow(far / .35, 1 / R) * 1.0; for (let i = 0; i < R; i++) { r.push(q); s = Math.max(.42, q * (gr - 1) * .82); q += s; if (q > far) break; } if (q < far) r.push(far); }
+    const nr = r.length, P = new Float32Array(nr * (A + 1) * 3), I = new Uint32Array((nr - 1) * A * 6); let o = 0; for (let i = 0; i < nr; i++) for (let j = 0; j <= A; j++) { const a = (j + (i & 1) * .5) / A * Math.PI * 2; P[o++] = Math.cos(a) * r[i]; P[o++] = 0; P[o++] = Math.sin(a) * r[i]; } o = 0; for (let i = 0; i < nr - 1; i++) for (let j = 0; j < A; j++) { const k = i * (A + 1) + j, m = k + A + 1; if (i & 1) { I[o++] = k; I[o++] = m + 1; I[o++] = m; I[o++] = k; I[o++] = k + 1; I[o++] = m + 1; } else { I[o++] = k; I[o++] = k + 1; I[o++] = m; I[o++] = k + 1; I[o++] = m + 1; I[o++] = m; } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(I, 1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e6);
+    this.u = { ...sw.uni, uC: { value: new THREE.Vector3() }, uOrg: G.uOrg, uLv: { value: 0 }, tG: { value: null }, tD: { value: null }, tF: { value: this.foam }, tS: { value: null }, uSx: { value: 6 }, Pi: { value: new THREE.Matrix4() }, uP: { value: new THREE.Matrix4() }, uPx: { value: new THREE.Vector2() }, sunD: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color() }, skyC: { value: new THREE.Color(.2, .3, .4) }, uTake: { value: new THREE.Vector3(...WATER.take) }, uBack: { value: new THREE.Vector3(...WATER.back) }, uFar: { value: 9000 }, uDry: { value: Array.from({ length: 4 }, () => new THREE.Matrix4()) }, nDry: { value: 0 }, tW: { value: null }, uWk: { value: new THREE.Vector4(0, 0, 1, 0) }, uIn: { value: 0 }, uLp: { value: [new THREE.Vector4(), new THREE.Vector4(), new THREE.Vector4()] }, uLc: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] } };
+    this.mat = new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, blending: THREE.NoBlending, depthWrite: true, side: THREE.DoubleSide, toneMapped: false, vertexShader: `${SWAY}${SWELL}uniform vec3 uC,uOrg;uniform float uLv;varying vec3 vW;varying vec2 vR;varying float vS,vH;
+      void main(){vec2 p=position.xz+uC.xz;float s;vec3 d=shift(p,s);float r=length(position.xz);float far=smoothstep(6000.,2600.,r);d*=far;vR=p;vS=s;vH=d.y;vec3 w=vec3(p.x+d.x,uLv+d.y-r*r*7.5e-8,p.y+d.z);vW=w;gl_Position=projectionMatrix*viewMatrix*vec4(w-uOrg,1.);}`, fragmentShader: `${DEPTH.rev ? '#define NZ(z) (z)\n#define SKY(z) (z<=1e-9)\n' : '#define NZ(z) (z*2.-1.)\n#define SKY(z) (z>=.9999999)\n'}${SWAY}${SWELL}
+      uniform sampler2D tG,tD,tF,tW;uniform samplerCube tS;uniform vec3 uC,uOrg,sunD,sunC,skyC,uTake,uBack;uniform mat4 Pi,uP;uniform vec2 uPx;uniform float uSx,uFar,uLv,uIn;uniform mat4 uDry[4];uniform int nDry;uniform vec4 uWk,uLp[3];uniform vec3 uLc[3];varying vec3 vW;varying vec2 vR;varying float vS,vH;
+      vec3 vp(vec2 u,float z){vec4 q=Pi*vec4(u*2.-1.,NZ(z),1.);return q.xyz/q.w;}
+      vec3 heaven(vec3 d,float r){return textureLod(tS,d,r*uSx).rgb;}
+      void main(){for(int i=0;i<4;i++){if(i>=nDry)break;vec3 q=(uDry[i]*vec4(vW,1.)).xyz;if(all(lessThan(abs(q),vec3(1.))))discard;}
+        vec3 E=uC,V=E-vW;float ds=length(V);V/=ds;vec2 uv=gl_FragCoord.xy*uPx;bool top=E.y>vW.y;top=gl_FrontFacing==top?top:top;
+        /* how the skin leans: swell, chop, ripples; what is too fine for this pixel goes into the roughness instead */ vec4 a2=cub(sA2,vR/${LA}.),a1=texture(sA,vR/${LA}.);float s=vS,s2=mix(.34,1.,clamp(s,0.,1.))*min(1.2,.5+.5*uSt),s3=mix(.55,1.,clamp(s,0.,1.));float gz=max(abs(V.y),.05),px=ds*uPx.y*1.3/gz;float kB=1.-smoothstep(1.2,9.,px),kC=1.-smoothstep(.10,.85,px),kD=1.-smoothstep(.03,.22,px);
+        vec3 b2=(texture(sB2,vec3(vR/${LB}.,uTs/${TB}.)).rgb*2.-1.)*vec3(uKb.y,uKb.y,uKb.z);vec2 rc=mat2(.86,.51,-.51,.86)*vR;vec2 c1=(texture(sC,vec3(vR/${f(LC)},uTs/${TC}.)).rg*2.-1.)*uKb.w,c2=(texture(sC,vec3(rc/${f(LC * .287)},uTs/${TC}.*1.9)).rg*2.-1.)*uKb.w*.62,c4=(texture(sC,vec3(rc.yx/${f(LC * 2.37)},uTs/${TC}.*.65+.3)).rg*2.-1.)*uKb.w*.8;c2=c2*mat2(.86,.51,-.51,.86);
+        float gust=.55+.9*texture(tF,vR/410.+vec2(uTs*.006,-uTs*.013)).b;vec2 g=a2.xy*s+b2.xy*s2*kB+(c1*kC+c2*kD*.8+c4*max(kC,.0))*s3*gust*.62;float var=(uKb.y*uKb.y*.10*s2*s2)*(1.-kB*kB)+.020*s3*s3*gust*gust*(1.-kC*kC)+.0016;
+        float wk=0.,wf=0.;if(uWk.w>0.){vec2 q=(vW.xz-uWk.xy)/uWk.z+.5;if(all(greaterThan(q,vec2(.004)))&&all(lessThan(q,vec2(.996)))){vec4 w=texture2D(tW,q);float e=1./${f(192)};wk=w.r;wf=w.g;vec2 dd=vec2(texture2D(tW,q+vec2(e,0.)).r-texture2D(tW,q-vec2(e,0.)).r,texture2D(tW,q+vec2(0.,e)).r-texture2D(tW,q-vec2(0.,e)).r);g+=dd*(1./(2.*e*uWk.z))*(1.-smoothstep(60.,260.,ds));}}
+        float cr=a1.a*s+b2.z*s2*kB;vec3 N=normalize(vec3(-g.x,1.-clamp(cr*.4,-.3,.5),-g.y));vec3 n=top?N:-N;float nv=dot(n,V);if(nv<.02){n=normalize(n+V*(.03-nv));nv=dot(n,V);}
+        /* what lies behind */ float dz=texture2D(tD,uv).r;vec3 vv=(viewMatrix*vec4(vW-uOrg,1.)).xyz;vec3 bp=vp(uv,dz);float th=SKY(dz)?uFar:max(length(bp)-ds,0.);
+        /* foam: where the water is drawn together it breaks; it stays for a while and is torn into threads; and it gathers wherever something stands in it */ vec4 ft=texture(tF,vR/7.3+g*.05),fu=texture(tF,vR.yx/23.7+vec2(uTs*.004,0.)),fw=texture(tF,vec2(dot(vR,vec2(-.34,.94))/88.,dot(vR,vec2(.94,.34))/11.));float fresh=smoothstep(.20,.46,cr+(fu.b-.5)*.10),old=a2.z*s*1.5;float streak=smoothstep(.56,.80,fw.b*.6+fu.b*.5)*smoothstep(.55,1.2,s)*.34;float cover=clamp(fresh*1.1+old*.85+streak+wf,0.,1.4);
+        if(!SKY(dz)&&top){float vt=th*max(V.y,.12);float sh=(1.-smoothstep(.0,.85,vt))*(1.-smoothstep(160.,420.,ds));cover=max(cover,sh*(.62+.35*sin(uTs*1.3+vt*7.+fu.b*9.)));}
+        float net=mix(ft.r,ft.g*.7+.2,smoothstep(.55,1.1,cover)),fo=smoothstep(1.-cover,1.-cover+.42,net*.82+ft.b*.34)*clamp(cover*1.9,0.,1.);fo=mix(clamp(cover*.62-.06,0.,1.)*(.6+.6*fu.b),fo,1.-smoothstep(.02,.16,px));
+        vec3 L=sunD,H=normalize(L+V);float lum=0.;
+        if(top){
+          /* bent view: the deeper, the more it wavers */ vec2 off=(viewMatrix*vec4(n.x,0.,n.z,0.)).xy*vec2(1.,1.)*min(th,7.)*.10/max(ds*.55,1.)*vec2(uPx.x/uPx.y,1.);vec2 u2=clamp(uv+off,uPx,1.-uPx);float z2=texture2D(tD,u2).r;vec3 q2=vp(u2,z2);float t2=SKY(z2)?uFar:length(q2)-ds;if(t2<0.){u2=uv;t2=th;}
+          vec3 under=texture2D(tG,u2).rgb;if(!(dot(abs(under),vec3(1.))<1e4))under=vec3(0.);vec3 Tr=exp(-uTake*min(t2,400.)*1.12);
+          /* the water's own light: sky and sun scattered back, more of it where a crest is thin and the sun stands behind it */ vec3 day=skyC*1.05+sunC*max(L.y,0.)*.55;vec3 own=uBack*day*(1.+.9*clamp(vH*.16+.1,-.35,1.2));float thin=pow(clamp(dot(V,-normalize(L+N*.55)),0.,1.),3.)*smoothstep(.05,2.6,vH+cr*2.);own+=vec3(.05,.42,.44)*(sunC*.10+skyC*.09)*thin;own+=vec3(.03,.25,.27)*skyC*smoothstep(.15,.55,cr)*.30;
+          vec3 body=under*Tr+own*(1.-Tr);
+          /* the sky in it */ float fr=.02+.98*pow(1.-nv,5.*exp(-2.69*sqrt(var)))/(1.+22.7*pow(var,.75));vec3 R=reflect(-V,n);R.y=abs(R.y)+.004;R=normalize(R);float ro=sqrt(sqrt(var*1.6));vec3 sk=heaven(R,ro);
+          #ifdef SSR
+          if(ds<220.){vec3 rv=(viewMatrix*vec4(R,0.)).xyz;float st=max(.6,ds*.03),tt=st*(.4+.6*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584)))));for(int i=0;i<14;i++){vec3 q=vv+rv*tt;vec4 c=uP*vec4(q,1.);if(c.w<=0.)break;vec2 u=c.xy/c.w*.5+.5;if(any(lessThan(u,vec2(0.)))||any(greaterThan(u,vec2(1.))))break;float z=texture2D(tD,u).r;if(!SKY(z)){float e=-q.z+vp(u,z).z;if(e>0.&&e<st*2.6+tt*.12){vec3 c2_=texture2D(tG,u).rgb;float ed=smoothstep(0.,.08,min(min(u.x,1.-u.x),min(u.y,1.-u.y)));sk=mix(sk,min(c2_,vec3(20.)),ed*(1.-smoothstep(.5,1.,float(i)/14.)*.6));break;}}tt+=st;st*=1.23;}}
+          #endif
+          vec3 c=mix(body,sk,clamp(fr,0.,1.));
+          float al=max(var*2.2,.0016),nh=max(dot(n,H),0.),d2=nh*nh*(al-1.)+1.,D=al/(3.14159*d2*d2),fh=.02+.98*pow(1.-max(dot(V,H),0.),5.);c+=sunC*min(D*fh*.25/max(nv*.8+.2,.05),900.)*max(dot(N,L),0.)*smoothstep(-.02,.06,L.y);
+          for(int i=0;i<3;i++)if(uLp[i].w>0.){vec3 l=uLp[i].xyz-vW;float r2=dot(l,l);l/=sqrt(r2);vec3 h=normalize(l+V);float m=max(dot(n,h),0.),q=m*m*(al*2.-1.)+1.;c+=uLc[i]*uLp[i].w/r2*(al*2./(3.14159*q*q)*.03+.012*max(l.y,0.));}
+          vec3 fl=vec3(.80,.86,.88)*(sunC*max(dot(normalize(N+vec3(0.,.5,0.)),L)*.8+.2*L.y,0.)*.42+skyC*.92)*(.72+.35*ft.a);c=mix(c,fl,clamp(fo,0.,1.)*.93);
+          vec3 fg=heaven(normalize(vec3(-V.x,.012,-V.z)),.32);float k=1.-exp(-pow(ds/uFar,1.25)*2.1);c=mix(c,fg,k);gl_FragColor=vec4(max(c,0.),1.);
+        }else{
+          /* from below: through the round window overhead one sees the sky, bent together; everywhere else the skin is a mirror of the deep */ vec3 I=-V;vec3 T=refract(I,n,1.333);float c0=nv;float fr=1.;if(dot(T,T)>.1){float ct=abs(dot(T,n)),rs=(1.333*c0-ct)/(1.333*c0+ct),rp=(1.333*ct-c0)/(1.333*ct+c0);fr=clamp(.5*(rs*rs+rp*rp),0.,1.);}
+          vec3 day=skyC*1.05+sunC*max(L.y,0.)*.55,deep=uBack*day*(.55+.6*smoothstep(-30.,0.,E.y-uLv));vec3 sk=vec3(0.);if(fr<1.){vec2 u2=clamp(uv+(viewMatrix*vec4(n.x,0.,n.z,0.)).xy*.10*vec2(uPx.x/uPx.y,1.),uPx,1.-uPx);float z2=texture2D(tD,u2).r;sk=SKY(z2)?heaven(normalize(vec3(T.x,abs(T.y)+.02,T.z)),.10):min(texture2D(tG,u2).rgb,vec3(20.));sk+=sunC*pow(max(dot(T,L),0.),900.)*40.;}
+          vec3 c=mix(sk*vec3(.80,.97,.98),deep,fr);c=mix(c,deep*1.6+day*.05,clamp(fo,0.,1.)*.75);gl_FragColor=vec4(max(c,0.),1.);
+        }
+        if(!(dot(abs(gl_FragColor.rgb),vec3(1.))<1e5))gl_FragColor=vec4(0.,0.,0.,1.);
+      }`, defines: hi ? { SSR: 1 } : {} });
+    const M = this.mesh = new THREE.Mesh(g, this.mat); M.frustumCulled = false; M.renderOrder = -6; M.name = 'sea'; M.castShadow = M.receiveShadow = false; M.userData.keep = true; M.onBeforeRender = (r, _s, c) => this.copy(r, c as THREE.PerspectiveCamera);
+  }
+  /** the picture as it stands, before the water goes over it */
+  private copy(r: THREE.WebGLRenderer, c: THREE.PerspectiveCamera) {
+    const M = this.e.post.main, cur = r.getRenderTarget(); if (cur !== M) return; const w = M.width, h = M.height; let g = this.grab; if (!g || g.width !== w || g.height !== h) { g?.depthTexture?.dispose(); g?.dispose(); const dt = new THREE.DepthTexture(w, h); dt.type = THREE.FloatType; dt.format = THREE.DepthFormat; g = this.grab = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthTexture: dt, depthBuffer: true, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); r.initRenderTarget(g); }
+    const gl = r.getContext() as WebGL2RenderingContext, P = r.properties as unknown as { get(o: object): any }, a = P.get(M), b = P.get(g), src = a.__webglMultisampledFramebuffer || a.__webglFramebuffer; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, src); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.__webglFramebuffer); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT, gl.NEAREST); gl.bindFramebuffer(gl.FRAMEBUFFER, src);
+    const u = this.u; u.tG.value = g.texture; u.tD.value = g.depthTexture; u.uPx.value.set(1 / w, 1 / h); u.Pi.value.copy(c.projectionMatrixInverse); u.uP.value.copy(c.projectionMatrix); this.mat.uniformsNeedUpdate = true;
+  }
+  update(cam: THREE.Vector3) { const u = this.u; u.uC.value.copy(cam); u.uLv.value = this.level; u.nDry.value = Math.min(4, this.dry.length); this.dry.slice(0, 4).forEach((m, i) => (u.uDry.value as THREE.Matrix4[])[i].copy(m)); this.mesh.position.set(0, 0, 0); }
+  /** height of the water in the terms of the scene */
+  at(x: number, z: number, fine = true) { return this.level + this.sw.height(x, z, fine); }
+  dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mat.dispose(); this.foam.dispose(); this.grab?.depthTexture?.dispose(); this.grab?.dispose(); this.sw.dispose(); }
+}
+void settings; void smooth; void N; void CHOP;
