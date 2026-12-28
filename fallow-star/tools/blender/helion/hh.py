@@ -148,11 +148,12 @@ def basin(b,x0,x1,y0,y1,z=.16,m=PV):
     """the pavement of the block with its kerb"""
     P=rr(x1-x0,y1-y0,3.,3,((x0+x1)/2,(y0+y1)/2)); wall(b,P,0,z,W2); ring(b,off(P,-.35),P,z,W2); b.poly(np.column_stack([off(P,-.35),np.full(len(P),z)]),m); return P
 def cmesh(name,cols):
-    """collision: boxes and upright prisms"""
+    """collision: boxes, upright prisms, and floors that are only a sheet"""
     c=Big('COL_'+name); M_='PLAIN_ff00ff_.5'
     for q in cols:
         if isinstance(q,tuple) and isinstance(q[0],str):
             if q[0]=='box': c.boxes([q[1]],[q[2]],M_,R=[Rz(q[3])])
+            elif q[0]=='flat': c.poly(np.column_stack([q[1],np.full(len(q[1]),q[2])]),M_)
             else: P=np.asarray(q[1]); wall(c,P,q[2],q[3],M_); c.poly(np.column_stack([P,np.full(len(P),q[3])]),M_)
         else: R,p,d=q; c.boxes([p],[d],M_,R=[R])
     o=c.build(); o.hide_render=True; return o

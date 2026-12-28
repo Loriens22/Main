@@ -1,10 +1,20 @@
 """A station of the Aurelia Maglev on its viaduct, one sector long. STB: ground, hall, platforms. RFA folded, RFB ribs of a whale, RFC blades: three roofs. CLO: closes the way out of a platform where no bridge joins. SEG: a length of free track.
 station.py [shot roof=B v=a] -> raw/hel_station.glb, src/helion/station.json"""
 from hf import *
-reset(); OUT=[]; L=2*4600*math.tan(.6*pi/180); H=L/2; P=17.5; K=RG/(RG-P); G0=.02; UP=P-G0; BOOK={}
+MAIN=__name__=='__main__'; MAIN and reset(); OUT=[]; L=2*4600*math.tan(.6*pi/180); H=L/2; P=17.5; K=RG/(RG-P); G0=.02; UP=P-G0; BOOK={}
 DOORS=[(c+d)*K for c in(-33.9,-11.3,11.3,33.9) for d in(-5.65,5.65)]
 def deck(b,x0,x1,y0,y1): b.poly([(x0,y0,P),(x1,y0,P),(x1,y1,P),(x0,y1,P)],STO); b.poly([(x0,y0,P-.55),(x1,y0,P-.55),(x1,y1,P-.55),(x0,y1,P-.55)],WD,True); b.col(((x0+x1)/2,(y0+y1)/2,P-.275),(x1-x0,y1-y0,.55))
-def half(b,q,s):
+def edgewall(b,q,P=P,tag=()):
+    """the wall of glass at the edge of a platform, open where the train's doors stand; tag: line and way, where more than one line calls"""
+    w=.85; Y=5.42; X=sorted(DOORS); E=[-H+.3]+[v for d in X for v in(d-w,d+w)]+[H-.3]
+    for x0,x1 in zip(E[0::2],E[1::2]):
+        c=(x0+x1)/2; l=x1-x0; b.sheet(A([(x0,Y,P+.12),(x0,Y,P+2.3)],[(x1,Y,P+.12),(x1,Y,P+2.3)]),GL,None,False); b.boxes([(c,Y,P+.06)],[(l,.12,.12)],W2); n=max(1,round(l/1.7)); b.boxes([(x0+(x1-x0)*i/n,Y,P+1.2) for i in range(n+1)],[(.07,.12,2.3)],W2); b.col((c,Y,P+1.3),(l,.12,2.6)); q==0 and b.boxes([(c,Y+.006*k,P+1.45) for k in(1,-1)],[(l-.1,.004,.05)],LIN)
+    b.boxes([(0,Y,P+2.48)],[(L-.6,.26,.36)],W2,bev=.03); b.boxes([(0,Y+.135,P+2.33)],[(L-.7,.02,.03)],CYA); b.col((0,Y,P+2.48),(L-.6,.26,.36))
+    for i,d in enumerate(X):
+        fx(b,'psd',(d,Y,P),pi/2,i,*tag)
+        if q==0: b.boxes([(d,Y+.72,P+.004)],[(1.7,.9,.008)],YEL); b.boxes([(d+k*.5,Y+1.55,P+.004) for k in(-1,1)],[(.10,.7,.006)],LIN); b.boxes([(d,Y+.134,P+2.50)],[(.9,.012,.16)],DK); fx(b,'scr',(d,Y+.142,P+2.50),pi/2,'car',.86,.12,i)
+    b.boxes([(0,Y+.55,P+.005)],[(L-.8,.10,.010)],LIN); b.boxes([(0,Y+2.4,P+.005)],[(L-6,.30,.010)],YEL)
+def half(b,q,s,inn=False):
     """the platform at y > 0 and its ways up; the other one is the same turned half round"""
     with b.at((0,0,0),Rz(0 if s>0 else pi)):
         y0,y1,ya,yb=5.23,14.8,10.05,13.55; xe,xs=-38.4,38.4; et=xe+escrun(UP); st=xs-strun(UP,2); E0,E1,S0,S1=-34.,et+1.24,st,34.
@@ -14,18 +24,11 @@ def half(b,q,s):
         if q==2: b.sheet(A([(xe,ya,0),(xe,yb,0)],[(et,ya,P),(et,yb,P)]),D,None,False); b.sheet(A([(xs,ya,0),(xs,yb,0)],[(st,ya,P),(st,yb,P)]),D,None,False); b.boxes([(0,5.42,P+1.3)],[(L,.10,2.6)],'GLASS_dark'); return
         # ways up: two moving stairs, a stone stair, a lift
         esc(b,q,(xe,11.02,G0),0,UP,1); esc(b,q,(xe,12.58,G0),0,UP,-1); stair(b,q,(xs,11.8,G0),pi,UP,3.0,2); well(b,E0,E1,ya,yb,P,'yYx'); well(b,S0,S1,ya,yb,P,'yYX'); lift(b,q,(-44.2,12.3,G0),0,[0.,UP],['Street','Platform'],top=3.2)
-        # the wall of glass at the edge, open where the train's doors stand
-        w=.85; Y=5.42; X=sorted(DOORS); E=[-H+.3]+[v for d in X for v in(d-w,d+w)]+[H-.3]
-        for x0,x1 in zip(E[0::2],E[1::2]):
-            c=(x0+x1)/2; l=x1-x0; b.sheet(A([(x0,Y,P+.12),(x0,Y,P+2.3)],[(x1,Y,P+.12),(x1,Y,P+2.3)]),GL,None,False); b.boxes([(c,Y,P+.06)],[(l,.12,.12)],W2); n=max(1,round(l/1.7)); b.boxes([(x0+(x1-x0)*i/n,Y,P+1.2) for i in range(n+1)],[(.07,.12,2.3)],W2); b.col((c,Y,P+1.3),(l,.12,2.6)); q==0 and b.boxes([(c,Y+.006*k,P+1.45) for k in(1,-1)],[(l-.1,.004,.05)],LIN)
-        b.boxes([(0,Y,P+2.48)],[(L-.6,.26,.36)],W2,bev=.03); b.boxes([(0,Y+.135,P+2.33)],[(L-.7,.02,.03)],CYA); b.col((0,Y,P+2.48),(L-.6,.26,.36))
-        for i,d in enumerate(X):
-            fx(b,'psd',(d,Y,P),pi/2,i)
-            if q==0: b.boxes([(d,Y+.72,P+.004)],[(1.7,.9,.008)],YEL); b.boxes([(d+k*.5,Y+1.55,P+.004) for k in(-1,1)],[(.10,.7,.006)],LIN); b.boxes([(d,Y+.134,P+2.50)],[(.9,.012,.16)],DK); fx(b,'scr',(d,Y+.142,P+2.50),pi/2,'car',.86,.12,i)
-        b.boxes([(0,Y+.55,P+.005)],[(L-.8,.10,.010)],LIN); b.boxes([(0,Y+2.4,P+.005)],[(L-6,.30,.010)],YEL)
+        edgewall(b,q)
         # the outer wall, with a way out in the middle
         for x0,x1 in((-H,-1.7),(1.7,H)): b.boxes([((x0+x1)/2,y1-.05,P+.45)],[(x1-x0,.16,.90)],W2,bev=.02); glasswall(b,q,(x0,y1-.05),(x1,y1-.05),P+.9,P+2.9,3.0,1,t=.07); b.col(((x0+x1)/2,y1-.05,P+.5),(x1-x0,.2,1.))
-        for sx in(1,-1): b.boxes([(sx*(H-.1),(Y+y1)/2,P+.45)],[(.16,y1-Y,.9)],W2,bev=.02); glasswall(b,q,(sx*(H-.1),Y+.1),(sx*(H-.1),y1),P+.9,P+2.9,3.0,1,t=.07); b.col((sx*(H-.1),(Y+y1)/2,P+.5),(.2,y1-Y,1.))
+        Y=5.42
+        for sx in(() if inn else(1,-1)): b.boxes([(sx*(H-.1),(Y+y1)/2,P+.45)],[(.16,y1-Y,.9)],W2,bev=.02); glasswall(b,q,(sx*(H-.1),Y+.1),(sx*(H-.1),y1),P+.9,P+2.9,3.0,1,t=.07); b.col((sx*(H-.1),(Y+y1)/2,P+.5),(.2,y1-Y,1.))
         # soffit light, light over the platform
         b.boxes([(x,7.6,P-.58) for x in np.arange(-42,43,12)],[(9,.16,.06)],WHT); b.boxes([(x,14.2,P-.58) for x in np.arange(-42,43,12)],[(9,.16,.06)],WHT)
         for x in(-36,-20,-4,12,28,42): bulb(b,(x,8.,P+3.6))
@@ -42,19 +45,22 @@ def half(b,q,s):
         # a pillar to ask for help at
         with b.at((-1.4,9.3,P)): b.prism(rr(.34,.34,.08,3),0,2.1,W2,top=STL); b.boxes([(0,-.175,1.30)],[(.22,.02,.42)],DK,bev=.008); b.boxes([(0,-.18,1.90)],[(.26,.02,.14)],CYA); b.lathe([(.035,0),(.03,.02),(0,.022)],'EMIT_ff5a3c_2',12,(0,-.186,1.16),Rx(pi/2)); fx(b,'scr',(0,-.19,1.36),-pi/2,'help',.18,.24); b.col((0,0,1.05),(.34,.34,2.1)); fx(b,'use',(0,-.8,0),pi/2,'help')
         for i,(x,y) in enumerate(((-26,7.),(-12.5,8.3),(-2.5,7.4),(7.5,7.2),(15,8.2),(24,7.),(33,8.),(39,7.1))): npc(b,(x,y,P),-pi/2,'wait')
-def base(q):
-    b=Big(f'STB_{q}',21); hx,hy=46.6,15.2
+def base(q,inn=False):
+    """inn: under the roof of Helix Central, without a front of its own and without the square"""
+    b=Big(f'{"STH" if inn else "STB"}_{q}',21); hx,hy=46.6,15.2
     # the ground, the floor of the hall
-    for x0,x1,y0,y1 in((-H,H,-40,-hy),(-H,H,hy,40),(-H,-hx,-hy,hy),(hx,H,-hy,hy)): b.poly([(x0,y0,0),(x1,y0,0),(x1,y1,0),(x0,y1,0)],PV)
-    b.poly([(-hx,-hy,G0),(hx,-hy,G0),(hx,hy,G0),(-hx,hy,G0)],STO); b.cols.append(('box',(0,0,-.5),(L+.1,80.1,1.+2*G0),0)); q<2 and b.boxes([(0,s*3.4,G0+.003) for s in(1,-1)],[(2*hx-.6,.5,.006)],STD)
+    for x0,x1,y0,y1 in((-H,H,-40,-hy),(-H,H,hy,40),(-H,-hx,-hy,hy),(hx,H,-hy,hy))[2 if inn else 0:]: b.poly([(x0,y0,0),(x1,y0,0),(x1,y1,0),(x0,y1,0)],PV)
+    b.poly([(-hx,-hy,G0),(hx,-hy,G0),(hx,hy,G0),(-hx,hy,G0)],STO); b.cols+=[('box',(i*L/8,0,-.5),(L/8+.05,2*hy if inn else 80.1,1.+2*G0),0) for i in np.arange(8)-3.5] if inn else [('box',(0,0,-.5),(L+.1,80.1,1.+2*G0),0)]; q<2 and b.boxes([(0,s*3.4,G0+.003) for s in(1,-1)],[(2*hx-.6,.5,.006)],STD)
     viabody(b,q,-H,H,par=False); [viapillar(b,q,x,16.,.72) for x in(-22,22)]
-    for s in(1,-1): half(b,q,s)
+    for s in(1,-1): half(b,q,s,inn)
     D3=[-4.2,0,4.2]; cut=[(x+hx-1.33,x+hx+1.33,2.88) for x in D3]
-    if q==2: wall(b,rect(2*hx,2*hy),0,P-.55,'GLASS_dark'); return b
+    if q==2: inn or wall(b,rect(2*hx,2*hy),0,P-.55,'GLASS_dark'); return b
+    ZT=3.0 if inn else P-.55; ro=1 if inn else 5
     for s in(1,-1):
-        glasswall(b,q,(-hx*s,-hy*s),(hx*s,-hy*s),G0,P-.55,(3.0 if q==0 else 6.),5,t=.14,cut=cut); glasswall(b,q,(s*hx,-hy*s),(s*hx,hy*s),G0,P-.55,3.0 if q==0 else 6.,5,t=.14)
-        for x in D3: sdoor(b,q,(x,s*hy,G0),s*pi/2,2.4,2.6)
-        b.boxes([(0,s*(hy+1.6),3.25)],[(14.6,3.4,.22)],W,bev=.06); b.boxes([(0,s*(hy+1.6),3.13)],[(13,.16,.03)],WHT); b.rods([(x,s*(hy+3.1),3.36) for x in(-6,-2,2,6)],[(x,s*(hy+.05),6.2) for x in(-6,-2,2,6)],.035,STL,6); plate(b,q,(0,s*(hy+3.32),3.62),s*pi/2,9.,.62,'name'); q==0 and b.boxes([(0,s*(hy+1.4),.012)],[(13,2.6,.024)],PD); bulb(b,(0,s*(hy+1.6),3.0))
+        glasswall(b,q,(-hx*s,-hy*s),(hx*s,-hy*s),G0,ZT,(3.0 if q==0 else 6.),ro,t=.14,cut=cut); glasswall(b,q,(s*hx,-hy*s),(s*hx,hy*s),G0,ZT,3.0 if q==0 else 6.,ro,t=.14)
+        for x in D3: inn or sdoor(b,q,(x,s*hy,G0),s*pi/2,2.4,2.6)
+        if inn: b.boxes([(0,s*hy,3.42)],[(13.,.24,.84)],DK,bev=.03); plate(b,q,(0,s*(hy+.17),3.42),s*pi/2,9.,.62,'name')
+        else: b.boxes([(0,s*(hy+1.6),3.25)],[(14.6,3.4,.22)],W,bev=.06); b.boxes([(0,s*(hy+1.6),3.13)],[(13,.16,.03)],WHT); b.rods([(x,s*(hy+3.1),3.36) for x in(-6,-2,2,6)],[(x,s*(hy+.05),6.2) for x in(-6,-2,2,6)],.035,STL,6); plate(b,q,(0,s*(hy+3.32),3.62),s*pi/2,9.,.62,'name'); q==0 and b.boxes([(0,s*(hy+1.4),.012)],[(13,2.6,.024)],PD); bulb(b,(0,s*(hy+1.6),3.0))
         # between the free part and the platforms: gates
         if q==0:
             with b.at((s*9.2,0,G0),Rz(0 if s>0 else pi)):
@@ -77,7 +83,7 @@ def base(q):
         for i in range(4): t=i*pi/2; board(b,q,(1.9*math.cos(t),1.9*math.sin(t),4.7),t,3.3,.95,'dep',2.6,False)
         npc(b,(0,.2,G0),pi/2,'info'); fx(b,'use',(0,2.6,G0),-pi/2,'info'); fx(b,'use',(0,-2.6,G0),pi/2,'info')
     # the square outside
-    for s in(1,-1):
+    for s in(() if inn else(1,-1)):
         for x in(-38,-24,24,38):
             bed(b,q,rr(8.4,5.2,1.6,4,(x,s*27)),0.); tree(x-1.9,s*27,.38,1,.95); tree(x+1.9,s*27.3,.38,0 if x>0 else 2,.8); [tree(x+dx,s*27+dy,.38,4,.9) for dx,dy in((-3.2,1.4),(0,-1.6),(3.1,1.2),(.3,1.7))]
             q==0 and bench(b,x,s*(30.6),0,pi if s<0 else 0)
@@ -148,7 +154,7 @@ def roofC(q):
     if q<2: [b.rods([(-H,*p)],[(H,*p)],.07,W2,6) for p in S]; b.rods([(x,*S[i]) for x in np.linspace(-H,H,n*2+1) for i in range(len(S)-1)],[(x,*S[i+1]) for x in np.linspace(-H,H,n*2+1) for i in range(len(S)-1)],.045,W2,4); b.boxes([(x,s*9.6,26.4) for x in np.linspace(-H+3,H-3,16) for s in(1,-1)],[(3.6,.14,.05)],WHT)
     return b
 def clo(q): b=Big(f'CLO_{q}',34); y=14.75; b.boxes([(0,y,P+.45)],[(3.4,.16,.90)],W2,bev=.02); glasswall(b,q,(-1.7,y),(1.7,y),P+.9,P+2.9,3.4,1,t=.07); b.col((0,y,P+1.),(3.4,.2,2.)); q==0 and plate(b,q,(0,y-.09,P+1.95),-pi/2,2.8,.62,'name'); return b
-NOW=[('STB',base),('RFA',roofA),('RFB',roofB),('RFC',roofC),('CLO',clo)]
+NOW=[] if not MAIN else [('STB',base),('RFA',roofA),('RFB',roofB),('RFC',roofC),('CLO',clo)]
 only=next((a[5:] for a in sys.argv if a.startswith('roof=')),None)
 for nm,fn in NOW:
     if arg('shot') and nm[0]=='R' and nm!='RF'+(only or 'B'): continue
@@ -158,7 +164,8 @@ for nm,fn in NOW:
         else: lumps(b,q,T0)
         b.cols=[]; OUT.append(fitb(b.build()))
         if q==0: OUT.append(fitb(cmesh(nm,col)))
-if arg('shot'):
+if not MAIN: pass
+elif arg('shot'):
     v=next((a[2:] for a in sys.argv if a.startswith('v=')),'a'); [setattr(o,'hide_render',o.name.startswith('COL')) for o in OUT]
     if arg('cull'): cullview()
     S_=dict(sun=(50,0,35),sun_e=3.4,sky=(.55,.68,.80),sky_e=1.0)

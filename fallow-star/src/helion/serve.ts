@@ -11,6 +11,15 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
 export interface Ware { n: string; c: number; s: string; /** how many there are when the shelf is full */ q?: number }
 export interface Shelf { k: string; w: Ware[] }
 export const SHOPS: Record<string, { by: string; shelves: Shelf[] }> = {
+  'Helix Provisions': { by: 'Between two trains', shelves: [
+    { k: 'For the way', w: [{ n: 'Nut mix', c: 4, s: 'Salted. Gone before the third stop.' }, { n: 'Oat biscuits', c: 3, s: 'They crumble. The robots do not mind.' }] },
+    { k: 'Kitchen', w: [{ n: 'Noodles, dried', c: 4, s: 'Wheat from the upper terraces.' }, { n: 'Red lentils', c: 5, s: 'A kilogram, enough for a week of soup.' }, { n: 'Canal salt', c: 3, s: 'From the ponds of the filter works. It really is.' }] },
+    { k: 'Household', w: [{ n: 'Soap, two bars', c: 4, s: 'It smells of pine.' }, { n: 'Dish cloths', c: 5, s: 'Four of them, one with a mistake in the weave.' }] },
+    { k: 'Paper', w: [{ n: 'Line map, folded', c: 3, s: 'All three lines, and where the sun stands at every stop.' }, { n: 'Notebook', c: 6, s: 'Ruled, with a pocket at the back.' }, { n: 'Pencils, three', c: 3, s: 'Cedar. Somebody grows cedar here.' }] },
+    { k: 'Toys', w: [{ n: 'Wooden train', c: 12, s: 'Four cars and a round station. The bell works.' }, { n: 'Kite, small', c: 9, s: 'It flies best near the axle, where nothing weighs much.' }] },
+    { k: 'Garden', w: [{ n: 'Tomato seeds', c: 3, s: 'For a balcony on the day side.' }, { n: 'Pot of basil', c: 5, s: 'Alive and hopeful.' }] },
+    { k: 'Cooler', w: [{ n: 'Water, half a litre', c: 1, s: 'From the canal, filtered four times.' }, { n: 'Cold barley tea', c: 3, s: 'The drink of everybody who works on the lines.' }, { n: 'Yoghurt', c: 3, s: 'With plums at the bottom.' }] },
+    { k: 'Bread', w: [{ n: 'Loaf, dark', c: 5, s: 'Baked this morning, still a little warm in the middle.' }, { n: 'Flat bread, four', c: 4, s: 'Folded in paper.' }] }] },
   'Orbit Provisions': { by: 'Everything one forgets to pack', shelves: [
     { k: 'Dry food', w: [{ n: 'Seed bars, six', c: 6, s: 'Sunflower and honey. They keep for a year.' }, { n: 'Rice crackers', c: 3, s: 'Loud in a quiet cabin.' }, { n: 'Soup cubes', c: 4, s: 'Eight evenings of soup.' }] },
     { k: 'For the cabin', w: [{ n: 'Lamp, small', c: 14, s: 'A reading lamp with a clamp. It fits the bunks of the Solstice.' }, { n: 'Hook tape', c: 5, s: 'Holds a mug to a wall when the weight goes away.' }, { n: 'Sewing kit', c: 7, s: 'Needles, thread, and a patch for a suit liner.' }] },

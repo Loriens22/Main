@@ -25,13 +25,14 @@ def rack(b,x,y,z,a):
             for y0 in(-.45,.45): R=Rz(pi/2)@Rx(pi/2); b.lathe([(.33,-.02),(.35,0),(.33,.02),(.30,.015),(.30,-.015),(.33,-.02)],DK,16,(X,y0,.35),Ry(pi/2)); b.lathe([(.06,-.02),(.30,-.004),(.30,.004),(.06,.02)],MT,8,(X,y0,.35),Ry(pi/2))
             b.boxes([(X,-.38,1.),(X,.08,.80)],[(.44,.05,.03),(.12,.24,.05)],DK,bev=.01)
         b.boxes([(0,-.8,.06)],[(3.6,.2,.12)],W2,bev=.02)
-def side(q):
-    b=Big(f'STR_{q}',5); 
+def side(q,inn=False):
+    """inn: only the outer half, where something round stands in the middle"""
+    b=Big(f'{"STV" if inn else "STR"}_{q}',5); v0=139.6 if inn else 40.
     for s in(1,-1):
-        y=lambda v:s*v; Y0,Y1=sorted((y(40),y(270))); flat(b,-H,H,Y0,Y1,0,PD)
+        y=lambda v:s*v; Y0,Y1=sorted((y(v0),y(270))); flat(b,-H,H,Y0,Y1,0,PD)
         a,c=sorted((y(251.5),y(268.6))); flat(b,-H,H,a,c,.05 if q else .04,PV)
         if q<2:
-            for v in(142.2,147.8,40.9): a,c=sorted((y(v),y(v+.25))); flat(b,-H,H,a,c,.012,W2)
+            for v in((142.2,147.8) if inn else(142.2,147.8,40.9)): a,c=sorted((y(v),y(v+.25))); flat(b,-H,H,a,c,.012,W2)
             b.ext([(-y(268.6),.0),(-y(268.6),.62),(-y(270.2),.62)][::1 if s<0 else -1],-H,H,CC) if False else b.boxes([(0,y(269.6),.31)],[(L,2.,.62)],CC); b.boxes([(0,y(268.5),.54)],[(L,.06,.05)],WHT if q==0 else W2)
         if q==0:
             rail(b,A((-H,y(270.4)),(0,y(270.4)),(H,y(270.4))),.62,closed=False); b.cols.append(('box',(0,y(270.6),1.2),(L,.8,2.4),0))
@@ -44,10 +45,10 @@ def side(q):
             for x in np.linspace(-36,36,4): lamp(b,q,x,y(141.),0,-s*pi/2,5.0) if False else None
             for i,x in enumerate((-36,-12,12,36)): lamp(b,q,x,y(141.6 if i%2 else 148.4),0,(s if i%2 else -s)*pi/2,5.6)
             # lids, drains, the slot of the goods line under the street
-            b.boxes([(x,y(145),.008) for x in(-33,-9,21,41)],[(1.5,1.5,.02)],DK); b.boxes([(0,y(v),.006) for v in(140.35,149.65)],[(L,.30,.016)],'MEGA_53585a_.6_.5_g'); b.boxes([(x,y(v),.006) for x in(-H+6.4,H-6.4) for v in(90,200)],[(.3,96,.016)],'MEGA_53585a_.6_.5_g')
-            for x,v,a in((H-3.4,60,pi),(H-3.4,120,pi),(H-3.4,170,pi),(H-3.4,230,pi),(-H+3.4,90,0),(-H+3.4,200,0)): lamp(b,q,x,y(v),0,a,6.2)
-            rack(b,-H+4.6,y(105),0,pi/2); rack(b,H-4.6,y(216),0,-pi/2)
-    if q==0: b.cols+= [('box',(0,s*155,-.5),(L+.1,231,1.),0) for s in(1,-1)]; b.cols+=[('box',(0,s*260,-.48),(L+.1,17.1,1.04),0) for s in(1,-1)]; b.cols+=[('box',(0,s*269.6,.1),(L+.1,2.,1.04),0) for s in(1,-1)]
+            b.boxes([(x,y(145),.008) for x in(-33,-9,21,41)],[(1.5,1.5,.02)],DK); b.boxes([(0,y(v),.006) for v in(140.35,149.65)],[(L,.30,.016)],'MEGA_53585a_.6_.5_g'); b.boxes([(x,y(v),.006) for x in(-H+6.4,H-6.4) for v in((200,) if inn else(90,200))],[(.3,96,.016)],'MEGA_53585a_.6_.5_g')
+            for x,v,a in((H-3.4,60,pi),(H-3.4,120,pi),(H-3.4,170,pi),(H-3.4,230,pi),(-H+3.4,90,0),(-H+3.4,200,0)): inn and v<140 or lamp(b,q,x,y(v),0,a,6.2)
+            inn or rack(b,-H+4.6,y(105),0,pi/2); rack(b,H-4.6,y(216),0,-pi/2)
+    if q==0: b.cols+= [('box',(0,s*(v0+270.5)/2,-.5),(L+.1,270.5-v0,1.),0) for s in(1,-1)]; b.cols+=[('box',(0,s*260,-.48),(L+.1,17.1,1.04),0) for s in(1,-1)]; b.cols+=[('box',(0,s*269.6,.1),(L+.1,2.,1.04),0) for s in(1,-1)]
     return b
 def mid_garden(q):
     b=Big(f'MD0_{q}',6); flat(b,-H,H,-40,40,.0,PV)
@@ -123,7 +124,7 @@ if arg('stalls'):
         for q in(0,1): o=solo(k,q).build(); o.location=((k-1.5)*9.5,-q*30,0); o.rotation_euler=(0,0,pi/2+.4); print(o.name,sum(len(f.vertices)-2 for f in o.data.polygons))
     b=Big('GR',1); flat(b,-30,30,-50,20,0,PV); b.build(); L=dict(sun=(48,0,20),sun_e=3.2,sky=(.6,.72,.82),sky_e=1.2)
     [render(SCR+f'/stall{i}.jpg',((i-1.5)*9.5-1.6,-6.4,2.),((i-1.5)*9.5+.2,0,1.25),30,(900,560),20,**L) for i in(1,2,3)]; render(SCR+'/stallf.jpg',(0,-52,3.),(0,-30,1.3),30,(1500,420),16,**L); sys.exit()
-PIECES=[('STR',side),('MD0',mid_garden),('MD1',mid_canal),('MD2',mid_plaza),('MD3',mid_market),('VIA',via),('SQR',lambda q:square.square(q,globals()))]
+PIECES=[('STR',side),('STV',lambda q: side(q,True)),('MD0',mid_garden),('MD1',mid_canal),('MD2',mid_plaza),('MD3',mid_market),('VIA',via),('SQR',lambda q:square.square(q,globals()))]
 if arg('sq'): PIECES=PIECES[-1:]
 for nm,fn in PIECES:
     for q in(0,1,2):
