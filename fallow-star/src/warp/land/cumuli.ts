@@ -3,6 +3,7 @@ import { profile } from '../../core/globals';
 import { Drift, FAR_, PASS, lumps } from '../../deep/clouds';
 import type { Sky } from '../../core/sky';
 import { DOOR, DOOR2, OFF } from './seramap';
+import { DEPTH } from '../../core/post';
 /** THE TWO SKIES OF SERENARA. One text for both: banks of cloud over the sea, the cloud that is a sea, the torn bands of light that turn round the door, and what lies between the two ends of it. The big picture walks through it at part size (Drift); the small round picture that the water and all shining things look at walks through the same, in bigger steps. */
 const v3 = (a: number, b: number, c: number) => `vec3(${a.toFixed(1)},${b.toFixed(1)},${c.toFixed(1)})`;
 /** floor of the held cloud near the haven: how deep below the deck, and how far out it is kept even */
@@ -76,7 +77,7 @@ export class Cumuli extends Drift {
     this.lid = new THREE.Mesh(new THREE.SphereGeometry(5, 32, 16), om); this.lid.frustumCulled = false; this.lid.renderOrder = 20; this.fm = new THREE.Mesh(sky.envDome.geometry, sky.envDome.material); this.fm.frustumCulled = false; this.fm.renderOrder = -1; this.cs.add(this.fm, this.lid); this.cs.add(this.cc); this.under_();
   }
   /** behind everything thin there is cloud: the open ground of the picture is painted with its mean, so that edges are not dark */
-  ground!: THREE.Mesh; private under_() { const m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: false, uniforms: { t: { value: this.cube.texture }, ...{ uSide: SKY_U.uSide } }, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*400.,1.);gl_Position=p;}', fragmentShader: 'uniform samplerCube t;uniform float uSide;varying vec3 d;void main(){if(uSide<.5)discard;gl_FragColor=vec4(textureLod(t,normalize(vec3(d.x,d.y-.05,d.z)),2.5).rgb,1.);}' }); this.ground = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 1.45, Math.PI - 1.45), m); this.ground.frustumCulled = false; this.ground.renderOrder = -90; this.ground.castShadow = this.ground.receiveShadow = false; this.ground.userData.keep = true; }
+  ground!: THREE.Mesh; private under_() { const m = new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, blending: THREE.NoBlending, depthWrite: false, toneMapped: false, uniforms: { t: { value: this.cube.texture }, ...{ uSide: SKY_U.uSide } }, vertexShader: `varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position*400.,1.);p.z=${DEPTH.rev ? '0.' : 'p.w*.9999999'};gl_Position=p;}`, fragmentShader: 'uniform samplerCube t;uniform float uSide;varying vec3 d;void main(){if(uSide<.5)discard;gl_FragColor=vec4(textureLod(t,normalize(vec3(d.x,d.y-.05,d.z)),2.5).rgb,1.);}' }); this.ground = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 1.45, Math.PI - 1.45), m); this.ground.frustumCulled = false; this.ground.renderOrder = 12; this.ground.castShadow = this.ground.receiveShadow = false; this.ground.userData.keep = true; }
   protected set() { }
   /** the sky's light and the eye for this picture; one side of the small picture is made anew every time */
   tick(r: THREE.WebGLRenderer, cam: THREE.Vector3, dt: number, sunC: THREE.Color, all = false) {

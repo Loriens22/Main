@@ -3,6 +3,10 @@ import { clamp } from '../core/globals';
 /** Places where a landing pod may come down. Each world has a handful with names; what the ground there is like is measured, not written down. */
 export interface Zone { id: string; n: string; x: number; z: number; /** which way the windows should look, radians, 0 = north */ yaw?: number; note?: string; }
 export const ZONES: Record<string, Zone[]> = {
+  serenara: [
+    { id: 'halcyon', n: 'Halcyon Platform', x: 0, z: 0, yaw: Math.PI, note: 'A deck fifteen metres above the sea, with a laboratory, a glass room under the water and a craft at the dock. The dark door stands in the north.' },
+    { id: 'haven', n: 'Quiet Haven', x: 0, z: 16384, yaw: Math.PI, note: 'The other side of the world and of the door: a round deck on a cloud. Early light, soft air, hares.' },
+  ],
   vespera: [
     { id: 'basin', n: 'Red Ash Basin', x: 0, z: 0, yaw: -.7, note: 'Recommended. A bare outcrop above the ash, away from vents and burrows. Shelter One is fifty metres off, and the way to the Stair begins here.' },
     { id: 'field', n: 'Behind the Hollow Field', x: 700, z: -96, yaw: Math.PI / 2, note: 'Pale pillars as high as a house between you and the Obsidian Throat. Some of them have feet.' },

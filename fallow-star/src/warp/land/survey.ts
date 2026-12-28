@@ -2,6 +2,7 @@ import type { Game } from '../../game/game';
 import { voice } from '../../deep/voice';
 import { W } from '../state';
 import { VESP_PLAN } from './vespplan';
+import { SERA_PLAN } from './seraplan';
 /** The survey of a world without animals: a handful of things to find out, in any order, with instruments that work. What has been measured stays in the notebook and goes home with the ship. */
 export interface Job { id: string; n: string; of: number; /** what to do */ how: string; /** the same in a few words, for the corner of the picture */ short: string; /** what it told us, once it is done */ told: string; /** nice to have */ extra?: boolean; }
 /** one reading: what or where, the value, and when (seconds of the mission clock) */
@@ -9,7 +10,7 @@ export interface Rec { n: string; v: string; t: number; k: string; x?: number; z
 export interface Book { r: Record<string, Rec[]>; done: Record<string, number>; end?: number; log?: string[]; }
 export interface Plan { t: string; intro: string; jobs: Job[]; /** said when everything is measured */ full: string; /** the finding, for the ship's records */ end: string; /** what the forerunner machine wrote down: day and line */ log: [string, string][]; }
 export const PLANS: Record<string, Plan> = {
-  vespera: VESP_PLAN,
+  vespera: VESP_PLAN, serenara: SERA_PLAN,
   cindervale: {
     t: 'Cindervale survey', intro: 'Nothing lives here and nothing has. That makes it a quiet place to find out how a small world under two red suns works. Every reading below was made with the instruments at Faint Horizon or with the meter in your hand.',
     jobs: [
