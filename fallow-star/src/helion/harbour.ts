@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, damp, smooth, settings, G } from '../core/globals';
 import { audio } from '../core/audio';
+import { letGoKits } from '../core/assets';
 import { Space } from '../core/physics';
 import { basisQ } from '../space/craft';
 import { vecArr } from '../space/sim';
@@ -15,6 +16,7 @@ import { wash } from './laundry';
 import * as B from './berth';
 import { City } from './city';
 import { mega } from './mega';
+import { PLACES } from './places';
 import { Metro } from './metro';
 import { Crowd } from './crowd';
 import { Stalls } from './stalls';
@@ -39,7 +41,7 @@ export class Harbour {
   get g() { return this.t.g; } /** held by the port, moving or not */ get on() { return this.t.way.k === 'port'; } /** at rest in the berth */ get moored() { return this.on && this.dock.s >= B.END && this.dock.go >= 0; } get moving() { return this.on && !this.moored; } get here() { return this.t.b.id === 'aurelia' && this.t.mode === 'local' && !this.t.stopped; }
   /** the gangway stands at an open hatch */ get joined() { return this.moored && B.gangK(this.dock.s) > .999; }
   radio(s: string) { this.t.go_.radio(s, 'Aurelia Traffic', 3); }
-  load() { return Promise.all([this.dock.load(), this.town.load().then(() => this.metro.load()).then(() => this.crowd.load().catch(e => console.error('the people', e)))]).then(() => { if (this.wired || !this.dock.ready) return; this.wired = true; const D = this.dock, c = this.city, e = this.g.e; e.warm?.ahead(e.near, e.cam, D.quay, ...D.roots()); c.addStatic(D.quayCols.q, 'quay'); for (const nn of B.HOOPS) { const cs = D.quayCols.c; if (!cs.length) break; const g = new THREE.Group(); g.position.set(0, B.PIT, B.NB + nn); D.quay.add(g); for (const m of cs) { const q = m.clone(); q.position.set(0, 0, 0); q.quaternion.identity(); g.add(q); } c.addStatic(g.children as THREE.Mesh[], 'quay'); D.quay.remove(g); } if (D.gangCols.length) { const at = D.gangCols[0].parent!; c.addMoverMesh(D.gang, D.gangCols, at.name === 'GMOV' || at === D.gang ? D.gang : at); } }); }
+  load() { return Promise.all([this.dock.load(), this.town.load().then(() => this.metro.load()).then(() => this.crowd.load().catch(e => console.error('the people', e)))]).then(() => { if (this.wired || !this.dock.ready) return; this.wired = true; const D = this.dock, c = this.city, e = this.g.e; e.warm?.ahead(e.near, e.cam, D.quay, ...D.roots()); c.addStatic(D.quayCols.q, 'quay'); for (const nn of B.HOOPS) { const cs = D.quayCols.c; if (!cs.length) break; const g = new THREE.Group(); g.position.set(0, B.PIT, B.NB + nn); D.quay.add(g); for (const m of cs) { const q = m.clone(); q.position.set(0, 0, 0); q.quaternion.identity(); g.add(q); } c.addStatic(g.children as THREE.Mesh[], 'quay'); D.quay.remove(g); } if (D.gangCols.length) { const at = D.gangCols[0].parent!; c.addMoverMesh(D.gang, D.gangCols, at.name === 'GMOV' || at === D.gang ? D.gang : at); } const city = ['hel_blocks', 'hel_street', 'hel_station', 'hel_train']; void letGoKits([...city, ...PLACES.map(p => p.kit), 'hel_frame', 'hel_bones', 'hel_grid', 'hel_port', 'hel_dock', 'hel_quay'], [e.world, e.far], city); }); }
   /** strength of the star's light outside */ private lum = 3;
   /* ------------------------------------------------------------------ where she is */
   /** the axes of the port that stand still, in those of the body */ aq(t = this.g.clock.t) { return arkQ(this.t.b, t, _q); }

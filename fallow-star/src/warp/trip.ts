@@ -1,3 +1,4 @@
+import { attic } from '../core/attic';
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import type { Craft } from '../space/craft';
@@ -152,7 +153,7 @@ export class Trip {
   /** wall-clock seconds the player wants a crossing between stars to take */ span = 150;
   get pace() { return this.run.far / Math.max(1, K.factor) / Math.max(8, this.run.span); }
   cruise(dt: number) {
-    const R = this.run; R.wall += dt; const near = clamp((R.far - R.gone) / (R.far * .02) * .9 + .1), up = smooth(0, 4, R.wall), yr = this.pace * this.hurry * dt * up * near, s = yr * YEAR; R.met += s; this.g.step(s); R.gone = Math.min(R.far, R.gone + K.factor * yr); W.rate = K.factor * this.pace * up * near / 8766 * 0 + K.factor / 8766; W.gone = R.gone; W.dist = R.far - R.gone; W.eta = W.dist / K.factor * YEAR; W.elapsed = R.met; R.dash = Math.min(1, R.dash + dt / 3.2); if (R.dash >= 1 && !R.out) { R.out = true; this.sys = this.local(R.to) ? this.b.sys : 'void'; } if (!this.local(R.to)) this.drive.odd(this.along); if (R.gone >= R.far * (1 - 1e-7) && !K.stop) { say(`${this.dest.name} ahead. Letting the field down.`); K.stop = true; }
+    const R = this.run; R.wall += dt; const near = clamp((R.far - R.gone) / (R.far * .02) * .9 + .1), up = smooth(0, 4, R.wall), /* the things of home come down from the attic on the way: nobody arrives before they are there */ wait = !attic.empty && R.gone > R.far * .97 && body(R.to).sys === 'sol' ? .01 : 1, yr = this.pace * this.hurry * dt * up * near * wait, s = yr * YEAR; R.met += s; this.g.step(s); R.gone = Math.min(R.far, R.gone + K.factor * yr); W.rate = K.factor * this.pace * up * near / 8766 * 0 + K.factor / 8766; W.gone = R.gone; W.dist = R.far - R.gone; W.eta = W.dist / K.factor * YEAR; W.elapsed = R.met; R.dash = Math.min(1, R.dash + dt / 3.2); if (R.dash >= 1 && !R.out) { R.out = true; this.sys = this.local(R.to) ? this.b.sys : 'void'; } if (!this.local(R.to)) this.drive.odd(this.along); if (R.gone >= R.far * (1 - 1e-7) && !K.stop) { say(`${this.dest.name} ahead. Letting the field down.`); K.stop = true; }
   }
   /** the field lets go: the ship falls out of it high over the planet, already on an ellipse whose low point is the parking height */
   arrive() {

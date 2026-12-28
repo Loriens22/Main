@@ -2,7 +2,8 @@ import * as THREE from 'three';
 /** The same piece many times over, each copy in the grade its distance asks for. A grade is a list of (shape, material); copies out of the picture are not handed to the graphics card at all */
 export type Bit = { geo: THREE.BufferGeometry; mat: THREE.Material; shade?: boolean };
 /** the meshes under one node of a model, ready to be used in numbers */
-export function bits(o: THREE.Object3D | undefined): Bit[] { const L: Bit[] = []; if (!o) return L; o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(); o.traverse(c => { const m = c as THREE.Mesh; if (!m.isMesh) return; const k = inv.clone().multiply(m.matrixWorld); let geo = m.geometry; if (!near1(k)) { geo = geo.clone(); geo.applyMatrix4(k); } L.push({ geo, mat: m.material as THREE.Material, shade: m.castShadow }); }); return L; }
+const got = new WeakMap<THREE.Object3D, Bit[]>();
+export function bits(o: THREE.Object3D | undefined): Bit[] { const L: Bit[] = []; if (!o) return L; const old = got.get(o); if (old) return old.map(b => ({ ...b })); got.set(o, L); o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(); o.traverse(c => { const m = c as THREE.Mesh; if (!m.isMesh) return; const k = inv.clone().multiply(m.matrixWorld); let geo = m.geometry; if (!near1(k)) { geo = geo.clone(); geo.applyMatrix4(k); geo.userData.cut = 1; } L.push({ geo, mat: m.material as THREE.Material, shade: m.castShadow }); }); return L.map(b => ({ ...b })); }
 const near1 = (m: THREE.Matrix4) => { const I = _i.elements; return m.elements.every((x, i) => Math.abs(x - I[i]) < 1e-7); };
 export class Lots {
   group = new THREE.Group(); private im: THREE.InstancedMesh[][] = []; private c: Float32Array; private last = new Int16Array(0); n: number; /** how many triangles went out with the last picture */ tris = 0; private keep: Uint8Array; hidden = new Set<number>();
