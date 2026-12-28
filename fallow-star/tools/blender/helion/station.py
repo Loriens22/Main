@@ -131,6 +131,9 @@ def roofA(q):
         if q<2:
             for Z,xx in((R_,x0),(V,xm)): e=np.column_stack([np.full(k,xx),Z]); b.rods(e[:-1],e[1:],.16 if Z is R_ else .11,W,6 if q==0 else 4)
     e=np.column_stack([np.full(k,H),R_]); b.rods(e[:-1],e[1:],.2,W,8)
+    # an opening for the bridge from the terminal, in the middle of the side towards the ships
+    b.cut(lambda c: ~((np.abs(c[:,0])<4.05)&(c[:,1]<-14.2)&(c[:,2]>17.6)&(c[:,2]<23.6)))
+    if q<2: v1,v2=[next(p for p in V if p[0]<0 and abs(p[1]-z)<3) for z in(17.2,24.)]; b.boxes([(0,-15.6,22.6)],[(8.2,.5,.6)],W,bev=.06); b.boxes([(s*2.9,-16.4,19.9) for s in(1,-1)],[(.4,2.2,5.6)],W,bev=.06); b.boxes([(0,-16.4,22.2)],[(6.2,2.2,.4)],W,bev=.06)
     for s in(1,-1): b.cols+=[('box',(-H+i*g,s*20.2,2),(1.,1.2,4),0) for i in range(n+1)]
     if q==0: b.boxes([(-H+(i+.5)*g,s*8.6,25.6) for i in range(n) for s in(1,-1)],[(.12,4.6,.06)],WHT,R=[Rx(-s*.52) for i in range(n) for s in(1,-1)])
     return b
