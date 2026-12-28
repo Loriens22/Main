@@ -54,6 +54,7 @@ export class Serve {
   /* ------------------------------------------------------------------ shops */
   /** the shelf of a kind in a shop: how many are left. A shelf is filled again when a new day of the city begins */
   private stock(shop: string, w: Ware): number { const S = list('stock', {} as Record<string, number>), k = shop + '|' + w.n; return S[k] ?? w.q ?? 6; }
+  /** for the robots that fetch things: how many there are, and one less */ left(shop: string, w: Ware) { return this.stock(shop, w); } out(shop: string, w: Ware) { this.take(shop, w, 1); }
   private take(shop: string, w: Ware, n: number) { const S = list('stock', {} as Record<string, number>); S[shop + '|' + w.n] = this.stock(shop, w) - n; }
   shelf(shop: string, i: number) {
     const S = SHOPS[shop]?.shelves[i], g = this.g; if (!S) return; const B = list('basket', [] as { shop: string; i: number; n: string; c: number }[]);
