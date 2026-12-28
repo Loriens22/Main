@@ -24,8 +24,8 @@ export const track = (_line: string, dir: 1 | -1, s: number) => { const m = gird
 interface Car { o: THREE.Group; kind: 'NOSE' | 'MID'; back: boolean; space: Space; seat: number; block: Mover[]; near: Mover[]; lamp: any[] }
 export class Metro {
   /** cafés and shops */ serve!: Serve;
-  rail = new Rail(LINES); ready = false; private p: Promise<void> | null = null; sites = new Map<string, Site>(); /** the train that is really there */ q: Train | null = null; cars: Car[] = []; private rake = new THREE.Group(); private leaves: THREE.InstancedMesh[][] = []; private lk = -1; private lots: { nose: Lots; mid: Lots; bell: Lots; leaf: Lots; leafm: Lots } | null = null; private list: Train[] = [...this.rail.all()]; private eye = V(1e9, 0, 0); /** the car the player is in */ car: Car | null = null; private tex: Record<string, { c: HTMLCanvasElement; t: THREE.CanvasTexture }> = {}; private st = 0; private acc = 0; private said = ''; private host: Host; private sway = 0; private bells: THREE.Object3D[] = [];
-  constructor(public h: Harbour) { this.host = this.hosting(); this.rail.inDoor = q => q === this.q && this.inTheDoor(); this.rail.say = (q, w) => this.told(q, w); }
+  rail = new Rail(LINES); ready = false; private p: Promise<void> | null = null; sites = new Map<string, Site>(); /** the train that is really there */ q: Train | null = null; cars: Car[] = []; private rake = new THREE.Group(); private leaves: THREE.InstancedMesh[][] = []; private lk = -1; private lots: { nose: Lots; mid: Lots; bell: Lots; leaf: Lots; leafm: Lots } | null = null; private list: Train[] = [...this.rail.all()]; eye = V(1e9, 0, 0); /** the car the player is in */ car: Car | null = null; private tex: Record<string, { c: HTMLCanvasElement; t: THREE.CanvasTexture }> = {}; private st = 0; private acc = 0; private said = ''; private host: Host; private sway = 0; private bells: THREE.Object3D[] = [];
+  constructor(public h: Harbour) { this.host = this.hosting(); this.rail.inDoor = q => q === this.q && this.inTheDoor() || this.h.crowd.inDoor(q); this.rail.say = (q, w) => { if (w === 'opened' && this.h.crowd.ready) this.h.crowd.lives.opened(q, this.g.clock.t); this.told(q, w); }; }
   get g() { return this.h.g; } get spaces() { return this.cars.map(c => c.space); } holds(s: Space) { return this.cars.some(c => c.space === s); }
   load() { return this.p ||= this.build().catch(e => { this.p = null; throw e; }); }
   private async build() {
@@ -45,6 +45,7 @@ export class Metro {
     this.rail.seed(this.g.clock.t); this.serve = new Serve(this); this.ready = true; const e = this.g.e; e.warm?.ahead(e.near, e.cam, this.rake);
   }
   /* ------------------------------------------------------------------ where the trains are */
+  /** the same for others */ carAt(q: Train, i: number) { return this.car_(q, i); } /** seats of a car */ seats(i: number) { return SEATS[i === 0 || i === CARS - 1 ? 'NOSE' : 'MID']; }
   private car_(q: Train, i: number) { const m = track(q.line.id, q.dir, q.s + (1.5 - i) * PITCH); return i === CARS - 1 ? m.multiply(TURNED) : m; }
   /** the side of a car on which the platform lies: always to the right of the way it runs */ private side(i: number) { return i === CARS - 1 ? -1 : 1; }
   private place(all: boolean) {
@@ -85,7 +86,7 @@ export class Metro {
   private boarded() { if (W.science['v.metro']) return; W.science['v.metro'] = 1; this.g.story.log.push('First ride on the Aurelia Maglev.'); this.g.acts.later(1.5, () => this.g.ui.toast('Equatorial Express: sit down, walk through, or stand at the front window')); }
   private out(q: Train) { W.where = STN[q.stop.id].name; }
   /* ------------------------------------------------------------------ seats */
-  private seatAt(c: Car) { const p = this.g.p, L = SEATS[c.kind]; let b = -1, bs = -9; for (let i = 0; i < L.length; i++) { const e = L[i], dx = e[0] - p.pos.x, dz = -e[1] - p.pos.z; if (dx * dx + dz * dz > 2.6) continue; const d = _v.set(e[0], .58, -e[1]).sub(p.eye), l = d.length(), s = d.dot(p.look) / Math.max(l, .01) * 2 - l * .25; if (s > bs) { bs = s; b = i; } } return b; }
+  private seatAt(c: Car) { const p = this.g.p, L = SEATS[c.kind]; let b = -1, bs = -9; for (let i = 0; i < L.length; i++) { const e = L[i], dx = e[0] - p.pos.x, dz = -e[1] - p.pos.z; if (dx * dx + dz * dz > 2.6 || this.h.crowd.satIn(this.q, this.cars.indexOf(c), i)) continue; const d = _v.set(e[0], .58, -e[1]).sub(p.eye), l = d.length(), s = d.dot(p.look) / Math.max(l, .01) * 2 - l * .25; if (s > bs) { bs = s; b = i; } } return b; }
   private sit(c: Car) { const e = SEATS[c.kind][c.seat]; if (!e) return; this.h.seat(c.space, V(e[0] - .04 * Math.cos(e[2]), 1.24, -e[1] + .04 * Math.sin(e[2])), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), e[2] - Math.PI / 2), 'metro'); }
   /* ------------------------------------------------------------------ what is said and heard */
   /** a quiet voice from the ceiling: words on the screen, spoken where the machine can speak */

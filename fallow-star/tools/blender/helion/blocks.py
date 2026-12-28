@@ -326,12 +326,12 @@ BO=[]
 for i in ONLY:
     nm,fn=KINDS[i]
     for q in(0,1,2):
-        TREES.clear(); CO.clear(); LAMPS.clear() if q==0 else None; b=Big(f'B{i:02d}_{q}',i*7+1); fn(b,q); 
+        TREES.clear(); CO.clear(); (LAMPS.clear(),SEATS.clear()) if q==0 else None; b=Big(f'B{i:02d}_{q}',i*7+1); fn(b,q); 
         if q==0: T0=[list(t) for t in TREES]; col=[c for c in b.cols]+list(CO)+[('prism',rr(84,100,3.,3),-1.,.16)]
         else:
             b.cols=[]; lumps(b,q,[t for j,t in enumerate(T0) if q==1 or (j%2==0)])
         b.cols=[]; o=b.build(); BO.append(o)
-        if q==0: OUT.append(cmesh(f'B{i:02d}',col)); BOOK[nm]={'t':T0,'l':[list(l) for l in LAMPS]}
+        if q==0: OUT.append(cmesh(f'B{i:02d}',col)); BOOK[nm]={'t':T0,'l':[list(l) for l in LAMPS],'s':[list(l) for l in SEATS if l[2]<1.3]}
 OUT+=BO
 s=arg('shot')
 if s:

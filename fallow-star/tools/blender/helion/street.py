@@ -1,6 +1,7 @@
 """Streets, the middle strip in four kinds, and the viaduct of line M1: pieces one sector (1.2 degrees, 96.34 m) long. street.py [shot N] -> raw/hel_street.glb, src/helion/street.json"""
 from hh import *
-import json
+import json, stalls, hf
+from stalls import stall, solo
 reset(); OUT=[]; BOOK={}; L=4600*math.radians(1.2); H=L/2
 def fit(o,R=4600.):
     me=o.data; n=len(me.vertices); a=np.empty(n*3,np.float32); me.vertices.foreach_get('co',a); a=a.reshape(-1,3); w=np.clip((a[:,2]-3)/10,0,1)*(1. if o.name.startswith('VIA') else 0.); x0=a[:,0].copy(); a[:,0]*=(R-a[:,2])/R; a[:,2]+=w*w*(3-2*w)*x0*x0/(2*R); me.vertices.foreach_set('co',a.reshape(-1)); me.update(); OUT.append(o); return o
@@ -9,10 +10,12 @@ def totem(b,x,y,z,a,k=0):
     """a way-post: white slab with a lit map"""
     with b.at((x,y,z),Rz(a)): b.boxes([(0,0,1.25)],[(.9,.16,2.5)],W,bev=.03); b.boxes([(0,0,.05)],[(1.1,.4,.1)],DK,bev=.02); [b.add([(-.38*s,-.085*s,.7),(.38*s,-.085*s,.7),(.38*s,-.085*s,2.2),(-.38*s,-.085*s,2.2)],[[0,1,2,3]],[(0,0),(1,0),(1,1),(0,1)],'SCR_helmap') for s in(1,-1)]
     b.cols.append(('box',(x,y,z+1.25),(1.,.3,2.5),a))
-def cone_seat(b,x,y,z,s=1.): b.lathe([(.30*s,0),(.26*s,.03),(.24*s,.22),(.42*s,.42),(.44*s,.46),(.40*s,.47),(0,.45)],W,18,(x,y,z)); b.cols.append(('box',(x,y,z+.23),(.7*s,.7*s,.46),0))
+def cone_seat(b,x,y,z,s=1.): b.lathe([(.30*s,0),(.26*s,.03),(.24*s,.22),(.42*s,.42),(.44*s,.46),(.40*s,.47),(0,.45)],W,18,(x,y,z)); b.cols.append(('box',(x,y,z+.23),(.7*s,.7*s,.46),0)); SEATS.append([round(x,2),round(y,2),round(z+.46*s,3),round((math.atan2(y-17,x+19) if x<-5 else math.atan2(y+17,x-19) if x>5 else x*2.1),3)])
 def parasol(b,x,y,z,c='MEGA_e9e4d6_.8_0_w'):
     b.rod((x,y,z),(x,y,z+2.7),.03,MT,8); b.lathe([(1.7,2.15),(.9,2.5),(.05,2.72)],c,12,(x,y,z),sharp=False); b.lathe([(.05,2.68),(.9,2.46),(1.7,2.12)],c,12,(x,y,z),sharp=False); b.lathe([(0,.73),(.46,.73),(.46,.70),(0,.70)],WD,16,(x,y,z),flip=True); b.lathe([(.26,0),(.05,.05),(.04,.7)],DK,12,(x,y,z)); b.cols.append(('box',(x,y,z+.37),(.8,.8,.74),0))
+    if x*7%2<1.4: [b.lathe([(.024,0),(.040,.055),(.037,.055),(.022,.006),(0,.006)],'PLAIN_f1f1ec_.12',10,(x+dx,y+dy,z+.731)) for dx,dy in((.22,.06),(-.18,.14))]; b.lathe([(.06,0),(.10,.014),(.097,.016),(.05,.006),(0,.006)],'PLAIN_f1f1ec_.12',14,(x-.04,y-.22,z+.731)); b.boxes([(x-.04,y-.22,z+.755)],[(.07,.05,.035)],'PLAIN_b5793c_.6',bev=.008)
 def chair(b,x,y,z,a,c=W):
+    SEATS.append([round(x+math.sin(a)*.02,2),round(y-math.cos(a)*.02,2),z+.47,round(a-pi/2,3)])
     with b.at((x,y,z),Rz(a)): b.boxes([(0,0,.45),(0,.20,.70)],[(.44,.42,.035),(.42,.035,.42)],c,bev=.012); b.rods([(sx*.19,sy*.17,0) for sx in(-1,1) for sy in(-1,1)],[(sx*.16,sy*.15,.44) for sx in(-1,1) for sy in(-1,1)],.014,MT,5)
 def rack(b,x,y,z,a):
     """little city wheels on their stand"""
@@ -49,13 +52,14 @@ def side(q):
 def mid_garden(q):
     b=Big(f'MD0_{q}',6); flat(b,-H,H,-40,40,.0,PV)
     for s in(1,-1):
-        for j,(x0,x1) in enumerate(((-H+7,-4.5),(4.5,H-7))):
+        for j,(x0,x1) in enumerate(((-H+7,-7.),(7.,H-7))):
             c=((x0+x1)/2,s*22); P=rr(x1-x0,15,5,4 if q==0 else 1,c); bed(b,q,P,0,.42)
             for i,x in enumerate(np.linspace(x0+4,x1-4,4)): tree(x,s*(19 if i%2 else 25),.4,(0,1,2,1)[(i+j)%4],1.+.15*((i*7)%3-1)); tree(x+3,s*22,.4,4,1.3+.3*(i%2))
             P=rr(x1-x0,6,2.6,3 if q==0 else 1,((x0+x1)/2,s*8.6)); (pool if j==0 else bed)(b,q,P,0); 
             if j: [tree(x,s*8.6,.4,4,1.2) for x in np.linspace(x0+3,x1-3,5)]
             if q==0: [bench(b,x,s*13.1,0,0 if s<0 else pi) for x in np.linspace(x0+6,x1-6,3)]; [lamp(b,q,x,s*33.5,0,-s*pi/2) for x in(x0+6,x1-6)]; [bench(b,x,s*31.2,0,pi if s<0 else 0) for x in(x0+13,x1-13)]
-    if q==0: bins(b,-2,30,0,0); bins(b,2,-30,0,0); totem(b,0,14,0,0); b.boxes([(0,s*37.6,.006) for s in(1,-1)],[(L,.3,.016)],'MEGA_53585a_.6_.5_g')
+    stall(b,q,0,24.5,0,pi/2); stall(b,q,0,-24.5,3,-pi/2)
+    if q==0: bins(b,-3.6,31.5,0,0); bins(b,3.6,-31.5,0,0); totem(b,0,14,0,0); b.boxes([(0,s*37.6,.006) for s in(1,-1)],[(L,.3,.016)],'MEGA_53585a_.6_.5_g')
     return b
 def mid_canal(q):
     b=Big(f'MD1_{q}',7); w=17.; 
@@ -97,15 +101,15 @@ def mid_plaza(q):
         b.boxes([(0,s*(37+.36*i),.08+.0*i) for s in(1,-1) for i in range(1)],[(70,.36,.16)],W2); [lamp(b,q,x,y,0,a,6.4) for x,y,a in((-27,-2,0),(27,2,pi),(-4,24,-pi/2),(4,-24,pi/2))]; totem(b,8,8,0,.5); bins(b,-9,-6,0,.3); bins(b,9,6,0,.3); [bench(b,x,y,0,a) for x,y,a in((-20,-21.6,0),(20,21.6,pi),(-27.6,-14,-pi/2),(27.6,14,pi/2))]
         b.boxes([(x,y,.012) for x in(-44,44) for y in(-20,0,20)],[(.5,12,.02)],CYA)
         for x in L_: X=off(x if area(x)>0 else x[::-1],.0); b.cols.append(('prism',X,-1.,-.7))
+    stall(b,q,-34,14,2,pi/2); stall(b,q,34,-14,1,-pi/2)
     b._holes=[x if area(x)>0 else x[::-1] for x in L_]
     return b
 def mid_market(q):
     # stalls under round roofs, tables, a playground of domes
     b=Big(f'MD3_{q}',9); flat(b,-H,H,-40,40,0,PV); T='MEGA_4fa79c_.38_.25_w'
     for i,(x,y) in enumerate(((-34,20),(-20,26),(-34,-18),(-19,-24),(20,24),(34,18))):
-        n=(24,10,6)[q]; b.lathe([(3.4,2.75),(3.7,2.95),(3.4,3.15),(1.2,3.6),(0,3.9)],W if i%2 else T,n,(x,y,0),sharp=q==2); 
-        if q<2: b.disc((x,y,2.8),3.5,WD,n,R=Rx(pi)); b.lathe([(2.2,0),(2.2,1.05),(2.5,1.05),(2.5,1.12),(1.7,1.12)],WD if i%2 else W2,n,(x,y,0),a0=.6,a1=2*pi-.6); b.rod((x,y,0),(x,y,3.6),.16,W,10)
-        if q==0: b.boxes([(x+math.cos(a)*2.1,y+math.sin(a)*2.1,1.25) for a in np.linspace(1,5.3,9)],[(.42,.34,.24)],['MEGA_8a6846_.6_0_o','PLAIN_b5552e_.7','PLAIN_d2a03c_.7','PLAIN_5c7f34_.8'][i%4],R=[Rz(a) for a in np.linspace(1,5.3,9)],bev=.04); b.lathe([(1.4,2.72),(1.4,2.66),(1.3,2.66)],WRM,20,(x,y,0),flip=True); sgn(b,A(x,y-3.75,2.95),A(1,0),A(0,-1),2.6,.34,(i*11)%64); b.cols.append(('prism',ell(2.5,2.5,14,(x,y)),0,1.1)); [(parasol(b,x+dx,y+dy,0),[chair(b,x+dx+math.cos(a)*.85,y+dy+math.sin(a)*.85,0,a-pi/2) for a in(.2,2.3,4.4)]) for dx,dy in((6.6,-3 if y>0 else 3),)]
+        k=(0,1,2,3,0,1)[i]; stall(b,q,x,y,k,(0. if x<0 else pi)+(.5 if y>0 else -.5)*(1 if x>0 else -1))
+        if q==0: [(parasol(b,x+dx,y+dy,0),[chair(b,x+dx+math.cos(a)*.85,y+dy+math.sin(a)*.85,0,a-pi/2) for a in(.2,2.3,4.4)]) for dx,dy in((6.6,-3 if y>0 else 3),)]
     for j,(x,y,r) in enumerate(((22,-20,4.2),(31,-26,3.),(30,-14,2.4),(16,-28,2.6))): k=(9,5,3)[q]; t=np.linspace(0,pi/2,k); b.lathe(np.column_stack([r*np.cos(t),r*.72*np.sin(t)]),['MEGA_d98a3a_.6_0_w',T,'MEGA_c9503a_.6_0_w','MEGA_e0c04a_.6_0_w'][j],(28,12,8)[q],(x,y,0),sharp=False); b.cols.append(('prism',ell(r*.9,r*.9,12,(x,y)),0,r*.5))
     P=ell(16,12,24 if q==0 else 10,(24,-21)); ring(b,P,off(P,.4),.05,CC); b.poly(np.column_stack([P,np.full(len(P),.02)]),'MEGA_9c6a48_.9_0_c') 
     for i,(x,y) in enumerate(((-6,30),(6,32),(-42,30),(42,32),(-6,-32),(4,-34),(-42,-32),(42,-34),(-8,12),(8,12),(-8,-10),(44,0),(-44,0))): Q=ell(1.5,1.5,14 if q==0 else 6,(x,y)); bed(b,q,Q,0,.46); tree(x,y,.45,(1,0,2,3)[i%4],.9)
@@ -114,10 +118,15 @@ def mid_market(q):
 def via(q):
     # the viaduct of M1: a white beam with a keel, a trough for each way, one bent pillar
     b=Big(f'VIA_{q}',12); viabody(b,q,-H,H); viapillar(b,q); return b
+if arg('stalls'):
+    for k in range(4):
+        for q in(0,1): o=solo(k,q).build(); o.location=((k-1.5)*9.5,-q*30,0); o.rotation_euler=(0,0,pi/2+.4); print(o.name,sum(len(f.vertices)-2 for f in o.data.polygons))
+    b=Big('GR',1); flat(b,-30,30,-50,20,0,PV); b.build(); L=dict(sun=(48,0,20),sun_e=3.2,sky=(.6,.72,.82),sky_e=1.2)
+    [render(SCR+f'/stall{i}.jpg',((i-1.5)*9.5-1.6,-6.4,2.),((i-1.5)*9.5+.2,0,1.25),30,(900,560),20,**L) for i in(1,2,3)]; render(SCR+'/stallf.jpg',(0,-52,3.),(0,-30,1.3),30,(1500,420),16,**L); sys.exit()
 PIECES=[('STR',side),('MD0',mid_garden),('MD1',mid_canal),('MD2',mid_plaza),('MD3',mid_market),('VIA',via)]
 for nm,fn in PIECES:
     for q in(0,1,2):
-        TREES.clear(); LAMPS.clear() if q==0 else None; b=fn(q); hl=getattr(b,'_holes',None)
+        TREES.clear(); (LAMPS.clear(),SEATS.clear(),hf.FX.clear(),stalls.PUT.clear()) if q==0 else None; b=fn(q); hl=getattr(b,'_holes',None)
         if q==0: T0=[list(t) for t in TREES]; col=list(b.cols)
         else: lumps(b,q,[t for j,t in enumerate(T0) if q==1 or j%2==0])
         b.cols=[]; o=b.build(); (fit(o) if nm!='x' else OUT.append(o))
@@ -128,11 +137,14 @@ for nm,fn in PIECES:
                 c=Big('COL_MD2'); hole(c,A([-H-.05,-40],[H+.05,-40],[H+.05,40],[-H-.05,40]),hl,0,'PLAIN_ff00ff_.5')
                 for x in hl: wall(c,x[::-1],-.75,0,'PLAIN_ff00ff_.5'); c.poly(np.column_stack([x,np.full(len(x),-.7)]),'PLAIN_ff00ff_.5')
                 for t in col:
-                    if t[0]=='box': c.boxes([t[1]],[t[2]],'PLAIN_ff00ff_.5',R=[Rz(t[3])])
+                    if not isinstance(t[0],str): c.boxes([t[1]],[t[2]],'PLAIN_ff00ff_.5',R=[t[0]])
+                    elif t[0]=='box': c.boxes([t[1]],[t[2]],'PLAIN_ff00ff_.5',R=[Rz(t[3])])
                     elif t[3]>0: wall(c,t[1],t[2],t[3],'PLAIN_ff00ff_.5'); c.poly(np.column_stack([t[1],np.full(len(t[1]),t[3])]),'PLAIN_ff00ff_.5')
                 oc=c.build(); oc.hide_render=True; OUT.append(oc)
             else: OUT.append(cmesh(nm,col))
-            BOOK[nm]={'t':T0,'l':[list(l) for l in LAMPS]}
+            BOOK[nm]={'t':T0,'l':[list(l) for l in LAMPS],'s':[list(l) for l in SEATS],'p':[list(l) for l in hf.FX.get('npc',[])],'k':[list(l) for l in stalls.PUT]}
+for k in range(4):
+    for q in(0,1,2): OUT.append(solo(k,q).build())
 if arg('shot'):
     k=next((int(a[2:]) for a in sys.argv if a.startswith('n=')),1)
     for o in OUT: o.hide_render=o.name not in('STR_0',f'MD{k}_0','VIA_0')

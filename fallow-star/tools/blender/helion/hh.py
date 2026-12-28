@@ -127,9 +127,11 @@ def pool(b,q,P,z,rim=.35,m=W2,deep=.5):
     """a basin with a rim to sit on, full to a hand below it"""
     if q==2: b.poly(np.column_stack([P,np.full(len(P),z+.03)]),WA); return
     h=.46; O=off(P,rim); ring(b,P,O,z+h,m); wall(b,O,z-.02,z+h,m); wall(b,P[::-1],z,z+h,PD); b.poly(np.column_stack([P,np.full(len(P),z+h-.14)]),WA); b.cols.append(('prism',O,z,z+h))
+SEATS=[]
 def bench(b,x,y,z,a,l=2.2):
     with b.at((x,y,z),Rz(a)): b.boxes([(0,.02*i-.15+.13*i,.46) for i in range(4)],[(l,.10,.05)],WD,bev=.012); b.boxes([(0,.33+.03*i,.62+.13*i) for i in range(3)],[(l,.04,.10)],WD,bev=.012); b.boxes([(-l*.38,.06,.22),(l*.38,.06,.22)],[(.08,.5,.44)],MT,bev=.02); b.boxes([(-l*.38,.36,.62),(l*.38,.36,.62)],[(.06,.05,.75)],MT)
     b.cols.append(('box',(x,y,z+.24),(l,.55,.48),a))
+    c_,s_=math.cos(a),math.sin(a); [SEATS.append([round(x+c_*d+s_*.02,2),round(y+s_*d-c_*.02,2),round(z+.47,3),round(a-pi/2,3)]) for d in((-.72,0,.72) if l>2 else (-.4,.4))]
 def lamp(b,q,x,y,z,a=0,h=5.4):
     """a street lamp: a bent white blade with the light under its beak"""
     if q==0: LAMPS.append([round(float(x+1.4*math.cos(a)),2),round(float(y+1.4*math.sin(a)),2),round(float(z+h*.945-.08),2)])

@@ -394,7 +394,22 @@ def orient_all(skip=()):
     R=sorted(rep.items(),key=lambda e:-e[1]); print('  LM ORIENT',len(R),'groups',round(sum(rep.values()),1),'m2',round(time.time()-t,1),'s',flush=True)
     for q,a in R[:int(os.environ.get('ORI_N',12))]: print('  LM   flip',*q,round(a,2),flush=True)
     if arg('ori'): os._exit(0)
-def bake_ao(objs,samples=24,dist=1.2,ground=None):
+def broad(o,dist,rays=28):
+    """The shade in a corner reaches a step or two, not over a slab ten metres wide: large faces take their light from what their middle sees"""
+    from mathutils.bvhtree import BVHTree
+    me=o.data; reach=max(.5,.12*dist); T=None; C=me.color_attributes[0].data; n=len(C); c=np.empty(n*4,np.float32); C.foreach_get('color',c); c=c.reshape(-1,4); R=random.Random(5)
+    for p in me.polygons:
+        L=math.sqrt(p.area)
+        if L<reach*1.5: continue
+        if T is None: T=BVHTree.FromPolygons([v.co for v in me.vertices],[tuple(q.vertices) for q in me.polygons])
+        N=p.normal; t=N.orthogonal().normalized(); b=N.cross(t); hit=0.; q0=p.center+N*.03
+        for k in range(rays):
+            u=(k+.5)/rays; f=k*2.39996; r=math.sqrt(u); d=t*(r*math.cos(f))+b*(r*math.sin(f))+N*math.sqrt(max(0,1-u)); h=T.ray_cast(q0,d,dist)
+            if h[0] is not None: hit+=1.
+        m=1-hit/rays; w=min(1.,reach/L)
+        for l in p.loop_indices: v=c[l,0]; c[l,:3]=m-(m-v)*w if v<m else v
+    C.foreach_set('color',c.ravel()); me.update()
+def bake_ao(objs,samples=24,dist=1.2,ground=None,alone=None):
     """Cycles AO into vertex colours (needs reasonably dense verts)"""
     orient_all()
     if os.environ.get('NOBAKE'): return # only the shapes, for checks: NOBAKE=directory
@@ -410,12 +425,20 @@ def bake_ao(objs,samples=24,dist=1.2,ground=None):
             out=next((n for n in m.node_tree.nodes if n.type=='OUTPUT_MATERIAL'),None)
             if not out: continue
             was=out.inputs['Surface'].links[0].from_socket if out.inputs['Surface'].links else None; tr=m.node_tree.nodes.new('ShaderNodeBsdfTransparent'); m.node_tree.links.new(tr.outputs[0],out.inputs['Surface']); ink.append((m,out,was,tr))
+    # the pieces of a city kit all lie at one place, one inside the other, together with their collision boxes: each of them must be lit by itself
+    if alone is None: alone='helion' in os.path.abspath(sys.argv[0])
+    rest=[(o,o.hide_render) for o in bpy.data.objects if o.type=='MESH' and o is not g] if alone else []
+    for o,_ in rest: o.hide_render=True
     for o in objs:
         if o.type!='MESH' or not len(o.data.polygons): continue
+        if alone:
+            for e,_ in rest: e.hide_render=e is not o
         if not o.data.color_attributes: o.data.color_attributes.new('Col','BYTE_COLOR','CORNER')
         o.data.color_attributes.active_color_index=0
         bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active=o
         bpy.ops.object.bake(type='AO')
+        if alone: broad(o,dist)
+    for o,h in rest: o.hide_render=h
     for m,out,was,tr in ink:
         m.node_tree.nodes.remove(tr)
         if was: m.node_tree.links.new(was,out.inputs['Surface'])
