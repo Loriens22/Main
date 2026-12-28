@@ -30,6 +30,14 @@ def mat(name,tint=None,rough=None,metal=None,emit=None,es=1.0,alpha=None,col=Non
         nn=nt.nodes.new('ShaderNodeTexImage'); nn.image=bpy.data.images.load(f'{TEX}/{base}_n.webp',check_existing=True); nn.image.colorspace_settings.name='Non-Color'; nm=nt.nodes.new('ShaderNodeNormalMap'); nt.links.new(nn.outputs[0],nm.inputs['Color']); nt.links.new(nm.outputs[0],b.inputs['Normal'])
         if base=='console':
             e=nt.nodes.new('ShaderNodeTexImage'); e.image=bpy.data.images.load(f'{TEX}/console_e.webp',check_existing=True); nt.links.new(e.outputs[0],b.inputs['Emission Color']); b.inputs['Emission Strength'].default_value=1.5
+    elif name.startswith('BLD_'): # a house front: panes in a wall, for pictures only
+        p=name.split('_'); nn=nt.nodes; uv=nn.new('ShaderNodeUVMap'); sp=nn.new('ShaderNodeSeparateXYZ'); nt.links.new(uv.outputs[0],sp.inputs[0]); w=[]
+        for i,(d,lo,hi) in enumerate(((float(p[3]),.12 if p[5]!='b' else -1,.94 if p[5]!='b' else 2),(float(p[4]),.2,.84))):
+            q=nn.new('ShaderNodeMath'); q.operation='DIVIDE'; nt.links.new(sp.outputs[i],q.inputs[0]); q.inputs[1].default_value=d; f=nn.new('ShaderNodeMath'); f.operation='FRACT'; nt.links.new(q.outputs[0],f.inputs[0])
+            for op,v in(('GREATER_THAN',lo),('LESS_THAN',hi)): g=nn.new('ShaderNodeMath'); g.operation=op; nt.links.new(f.outputs[0],g.inputs[0]); g.inputs[1].default_value=v; w.append(g)
+        k=w[0]
+        for g in w[1:]: mu=nn.new('ShaderNodeMath'); mu.operation='MULTIPLY'; nt.links.new(k.outputs[0],mu.inputs[0]); nt.links.new(g.outputs[0],mu.inputs[1]); k=mu
+        mx=nn.new('ShaderNodeMix'); mx.data_type='RGBA'; nt.links.new(k.outputs[0],mx.inputs[0]); mx.inputs[6].default_value=rgb(p[1]); mx.inputs[7].default_value=tuple(c*.25 for c in rgb(p[2])[:3])+(1,); nt.links.new(mx.outputs[2],b.inputs['Base Color']); ro=nn.new('ShaderNodeMix'); nt.links.new(k.outputs[0],ro.inputs[0]); ro.inputs[2].default_value=.6; ro.inputs[3].default_value=.06; nt.links.new(ro.outputs[0],b.inputs['Roughness'])
     else: # plain colour: 'PLAIN_hex_rough_metal'
         p=name.split('_'); b.inputs['Base Color'].default_value=rgb(p[1]); b.inputs['Roughness'].default_value=float(p[2]) if len(p)>2 else .5; b.inputs['Metallic'].default_value=min(.9,float(p[3])) if len(p)>3 else 0 # never a full metal: it has no diffuse part, and the light bake would come out black
     MATS[name]=m; return m

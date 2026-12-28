@@ -4,6 +4,7 @@ import { model } from '../core/assets';
 import { Lots, bits } from './lots';
 import { Shell } from './shell';
 import { mega } from './mega';
+import './bld';
 /** AURELIA SPHERE as a thing in space: what stands still, what turns, the glass round it and the collectors about it.
  *  City axes H: +Y is the axle and points to the port; a place on the equator at angle a is (R cos a, y, -R sin a), and a grows the way the city turns. */
 export const TURN = 137.5, OMEGA = Math.PI * 2 / TURN, FLOOR = 4600, BOUGH = 4380, LEAN = 50 * Math.PI / 180, SPOKES = [75, 120, 165, 210, 255, 300, 345, 30];
@@ -38,10 +39,10 @@ export class Ark {
     if (!this.ready) return; const root = this.root; root.updateWorldMatrix(true, false); this.city.updateWorldMatrix(false, false); const eyeW = cam.getWorldPosition(_a), inv = _m.copy(this.city.matrixWorld).invert(), eye = _b.copy(eyeW).applyMatrix4(inv); _pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); _f.setFromProjectionMatrix(_pm, THREE.WebGLCoordinateSystem, (cam as any).reversedDepth);
     const planes = _f.planes.map((p, i) => _pl[i].copy(p).applyMatrix4(inv)).slice(0, 4), k = (settings.quality === 'performance' ? .5 : settings.quality === 'cinematic' ? 1.5 : 1) * clamp(h / 1080, .6, 1.6) * 60 / Math.max(10, cam.fov); this.tris = 0; for (const l of this.lots) { l.update(eye, planes, k); this.tris += l.tris; }
     /* each collector shows its wings to the star and its dish to the south pole of the sphere */ const s = _c.copy(sunL); for (let i = 0; i < 24; i++) { const p = slotAt(i, t, _d), to = _e.set(0, -5200, 0).sub(p).normalize(), x = _x.crossVectors(to, s).normalize(), y = _y.crossVectors(x, to.negate()).normalize(); this.satM[i].makeBasis(x, y, to).setPosition(p); this.sats.move(i, this.satM[i]); }
-    _m2.copy(root.matrixWorld).invert(); this.sats.update(_b.copy(eyeW).applyMatrix4(_m2), _f.planes.slice(0, 4).map((p, i) => _pl[i].copy(p).applyMatrix4(_m2)), k); this.tris += this.sats.tris;
+    _m2.copy(root.matrixWorld).invert(); this.sats.update(_eS.copy(eyeW).applyMatrix4(_m2), _f.planes.slice(0, 4).map((p, i) => _pS[i].copy(p).applyMatrix4(_m2)), k); this.tris += this.sats.tris;
     const dist = eyeW.distanceTo(_a2.setFromMatrixPosition(root.matrixWorld)), in_ = dist < 5000; G.uArk.value.set(_a2.x, _a2.y, _a2.z, 4990); const L = col.r + col.g + col.b; const K = in_ ? .30 : .022; G.uArkH.value.set(.080 * L * K, .140 * L * K, .175 * L * K, in_ ? 1.15e-4 : 4.5e-5); G.uArkS.value.copy(col).multiplyScalar(in_ ? .05 : .010); mega.out.value = in_ ? 0 : 1;
     this.shell.update(2 * Math.tan(cam.fov * Math.PI / 360) / h, col, _col.setRGB(col.r * .16, col.g * .17, col.b * .175).multiplyScalar(in_ ? 1 : .22), 0); for (const f of this.more) f(eye, planes, k, dt);
   }
   hide() { this.root.visible = false; G.uArk.value.w = 0; }
 }
-const _a = V(), _a2 = V(), _b = V(), _c = V(), _d = V(), _e = V(), _x = V(), _y = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _pm = new THREE.Matrix4(), _f = new THREE.Frustum(), _pl = Array.from({ length: 6 }, () => new THREE.Plane()), _col = new THREE.Color();
+const _eS = V(), _pS = Array.from({ length: 4 }, () => new THREE.Plane()), _a = V(), _a2 = V(), _b = V(), _c = V(), _d = V(), _e = V(), _x = V(), _y = V(), _m = new THREE.Matrix4(), _m2 = new THREE.Matrix4(), _pm = new THREE.Matrix4(), _f = new THREE.Frustum(), _pl = Array.from({ length: 6 }, () => new THREE.Plane()), _col = new THREE.Color();
