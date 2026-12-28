@@ -3,6 +3,7 @@ import { letGo, model, type Model } from '../core/assets';
 import { clamp, damp, smooth } from '../core/globals';
 import { glow, washed } from './glow';
 import { W } from './state';
+import { launder } from '../helion/laundry';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _q = new THREE.Quaternion(), Z = V(0, 0, 1);
 /** SOLSTICE from outside. One ring was modelled; the second is the same ring again, eighty-three metres further aft. A plain copy stands in when she is far away or only seen past a window frame */
 class Shell {
@@ -10,7 +11,7 @@ class Shell {
   constructor(public m: Model, root: THREE.Object3D, R: { f: { value: number }; a: { value: number }; fld: { value: number }; way: { value: number } }) {
     root.add(m.root); this.nodes = m.nodes; const two: THREE.Object3D[] = []; for (const k of ['XR', 'XRL']) { const o = m.nodes[k]; if (!o) continue; const c = o.clone(true); c.position.z += 83; o.parent!.add(c); two.push(c); m.nodes[k + '2'] = c; } root.updateWorldMatrix(true, true); void two;
     const bad = { value: 0 }; if (m.nodes.XRL) { glow(root, m.nodes.XRL, 'ring', { run: R.f, fld: R.fld, way: R.way, bad }); m.nodes.XRL2.traverse(o => { const q = o as THREE.Mesh; if (q.isMesh) q.geometry = q.geometry.clone(); }); glow(root, m.nodes.XRL2, 'ring', { run: R.a, fld: R.fld, way: R.way, bad }); }
-    washed(root, m.root, R, /XRL/);
+    washed(root, m.root, R, /XRL/); launder(m.root);
     for (const [n, o] of Object.entries(m.nodes)) if (/^A_/.test(n)) this.base.set(o, { p: o.position.clone(), q: o.quaternion.clone() });
     letGo(m.root);
   }

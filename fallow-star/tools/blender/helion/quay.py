@@ -5,7 +5,7 @@ import re
 src=open(__import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)),'frame.py')).read(); exec(src[:src.index('for q in(0,1,2): girdle(q)')])
 from hk import *
 Y='MEGA_d99a2b_.48_.1_m'; Y2='MEGA_c9ccc6_.46_.1_m'; G='MEGA_4a5258_.5_.45_m'; O_='MEGA_c4551f_.5_.1_m'; F1='MEGA_7f878b_.6_.25_r'; F2='MEGA_9aa19f_.7_.1_r'; S='PLAIN_c9ced1_.22_.9'; S2='PLAIN_7d858b_.36_.75'; K='PLAIN_17191b_.75_.1'; RUB='PLAIN_1d1c1b_.92_0'; AMB='EMIT_ffb050_5'; GRN='EMIT_7dffb0_4'; YEL='PLAIN_e0a51e_.6'; WHI='PLAIN_e8e8e2_.6'; GRT='MEGA_3a4145_.6_.5_g'; GLS='GLASS_clear'
-BX,Y0,Y1,ZF=44.5,-70.,-285.,-37.5; SHIP=A(0,-175,16); HL=L/2
+BX,Y0,Y1,ZF,PD=44.5,-70.,-285.,-37.5,10.; SHIP=A(0,-175,16); HL=L/2
 _b=Big.build
 def rail(b,P,h=1.08,m=S,post=2.2,solid=True):
     """hand rail along a path, with glass or bars below"""
@@ -33,11 +33,22 @@ def quay():
     b.ext([(286,ZF),(287.4,ZF-1.2),(287.4,ZF-5),(285,ZF-7),(262,-60),(258,-61.5)],-BX-.4,BX+.4,W,mats=[W,W,W2,H,H2]); b.boxes([(x,-287.6,ZF-3.1) for x in np.linspace(-40,40,21)],[(1.6,.3,.7)],[CYA][0]); b.boxes([(x,-279,ZF-12) for x in np.linspace(-36,36,7)],[(3,14,9)],D2,bev=.6)
     # ---- floor of the basin: plates, gutters, painted lanes, the number
     xs=[-BX,-43.2,-36.6,-22,-9,9,22,36.6,43.2,BX]; mt=[D,F1,F2,F1,F2,F1,F2,F1,D]
-    for i in range(9): b.sheet(np.array([[[x,y,ZF] for y in np.linspace(Y0,Y1-1,2)] for x in xs[i:i+2]]),mt[i],flip=True,smooth=False)
-    b.col((0,(Y0+Y1)/2,ZF-.5),(2*BX,abs(Y1-Y0)+2,1)); z=ZF+.012
+    PX,PY=11.2,6.4; pit=[-137.5,-221.5]; ye=[Y0,pit[0]+PY,pit[0]-PY,pit[1]+PY,pit[1]-PY,Y1-1]
+    for i in range(9):
+        for j in range(5):
+            y0_,y1_=ye[j],ye[j+1]; a_,c_=xs[i],xs[i+1]
+            if j%2==0: b.sheet(np.array([[[x,y,ZF] for y in(y0_,y1_)] for x in(a_,c_)]),mt[i],flip=True,smooth=False); continue
+            for u0,u1 in((a_,min(c_,-PX)),(max(a_,PX),c_)):
+                if u1>u0+.01: b.sheet(np.array([[[x,y,ZF] for y in(y0_,y1_)] for x in(u0,u1)]),mt[i],flip=True,smooth=False)
+    for j in range(0,5,2): b.col((0,(ye[j]+ye[j+1])/2,ZF-.5),(2*BX,ye[j]-ye[j+1],1))
+    for yp in pit: # the pits of the cradles
+        [b.col((sx*(PX+BX)/2,yp,ZF-.5),(BX-PX,2*PY,1)) for sx in(1,-1)]; b.col((0,yp,ZF-PD-.5),(2*PX,2*PY,1)); b.boxes([(sx*(PX+.4),yp,ZF-PD/2) for sx in(1,-1)],[(.8,2*PY+1.6,PD)],D2); b.boxes([(0,yp+sy*(PY+.4),ZF-PD/2) for sy in(1,-1)],[(2*PX,.8,PD)],D2); b.box((0,yp,ZF-PD-.3),(2*PX,2*PY,.6),G); b.boxes([(sx*(PX+.35),yp,ZF+.02) for sx in(1,-1)],[(.7,2*PY+1.4,.12)],YEL); b.boxes([(0,yp+sy*(PY+.35),ZF+.02) for sy in(1,-1)],[(2*PX,.7,.12)],YEL); b.boxes([(sx*(PX-.1),yp+dy,ZF-1.4) for sx in(1,-1) for dy in(-4,0,4)],[(.12,1.6,.3)],AMB)
+        for sg in(1,-1): q=[(sg*(PX+1.),yp-PY-1.,ZF),(sg*(PX+1.),yp+PY+1.,ZF)]; rail(b,q); rail(b,[(-PX-1.,yp+sg*(PY+1.),ZF),(PX+1.,yp+sg*(PY+1.),ZF)])
+    z=ZF+.012
     for x in(-36.6,36.6,-22,22): b.boxes([(x,(Y0+Y1)/2,ZF+.02)],[(.7,Y0-Y1-2,.05)],GRT)
-    b.boxes([(sx*9,(Y0+Y1)/2,z) for sx in(1,-1)],[(.35,Y0-Y1-4,.02)],YEL); b.boxes([(sx*30,(Y0+Y1)/2,z) for sx in(1,-1)],[(.2,Y0-Y1-4,.02)],WHI)
+    b.boxes([(sx*13,(Y0+Y1)/2,z) for sx in(1,-1)],[(.35,Y0-Y1-4,.02)],YEL); b.boxes([(sx*30,(Y0+Y1)/2,z) for sx in(1,-1)],[(.2,Y0-Y1-4,.02)],WHI)
     for y in np.arange(-272,-84,9.): 
+        if min(abs(y+2.5-q) for q in pit)<12: continue
         for sx in(1,-1): b.add([(sx*4.6,y,z),(sx*4.6,y+1.7,z),(0,y+5.,z),(0,y+3.3,z)],[[0,1,2,3] if sx<0 else [3,2,1,0]],np.zeros((4,2)),YEL if not(-140<y<-120) else WHI)
     for y,r in((SHIP[1]+22,38),(SHIP[1]-61,38)): t=np.linspace(-.62,.62,25); b.boxes([(38*math.sin(q)*.93,y,z) for q in t],[(1.1,13,.02)],['PLAIN_8a2f1c_.7'][0])
     for y in(-104,-262): b.add([(-9.5,y-6.5,z+.01),(9.5,y-6.5,z+.01),(9.5,y+6.5,z+.01),(-9.5,y+6.5,z+.01)],[[0,1,2,3]],[(0,0),(1,0),(1,1),(0,1)],'DECAL_B07')
@@ -101,7 +112,7 @@ def quay():
         b.solid((0,0,2.1),(26,8.4,4.2),W,bev=.5); b.box((0,-4.25,2.7),(23,.2,2.),GL); b.boxes([(x,-4.4,2.7) for x in np.linspace(-11.5,11.5,9)],[(.25,.3,2.2)],W2); b.boxes([(x,-4.32,3.2) for x in(-7.2,1.4,8.6)],[(2.2,.06,.8)],WIN); b.box((0,0,4.5),(27.4,9.8,.6),W2,bev=.2); b.rod((-9,1,4.8),(-9,1,11),.16,S,8); b.lathe([(0,0),(1.6,.3),(2.2,1.0),(2.1,1.1),(1.5,.45),(0,.15)],W2,24,(-9,1,10),Rx(-1.1)); b.box((8,1,5.6),(3,2.4,1.6),G,bev=.2)
     b.solid((-30,Y0-2.4,ZF+1.6),(5,3.4,3.2),Y,bev=.3); b.box((-30,Y0-4.15,ZF+1.25),(1.3,.12,2.2),W2,bev=.03); b.boxes([(-30,Y0-4.2,ZF+2.65)],[(1.6,.06,.3)],GRN); b.add([(-32.2,Y0-4.12,ZF+2.0),(-30.9,Y0-4.12,ZF+2.0),(-30.9,Y0-4.12,ZF+2.6),(-32.2,Y0-4.12,ZF+2.6)],[[0,1,2,3]],[(0,0),(1,0),(1,1),(0,1)],'DECAL_REFUGE')
     # ---- the tower of the supply boom
-    with b.at((41.6,-205,0)): b.box((1.2,0,ZF/2+4),(3.4,5,-ZF+8),W2,bev=.4); girder_(b,(1.2,0,8),(1.2,0,17.),3.,3.,Y); b.box((1.2,0,7.6),(4.4,6,1.4),G,bev=.2); b.rod((1.2,0,13.6),(1.2,0,18.6),1.25,Y,24,cap=True); b.col((1.2,0,ZF/2+8),(3.6,5,-ZF+20))
+    with b.at((46.9,-205,0)): b.box((1.2,0,ZF/2+4),(3.4,5,-ZF+8),W2,bev=.4); girder_(b,(1.2,0,8),(1.2,0,17.),3.,3.,Y); b.box((1.2,0,7.6),(4.4,6,1.4),G,bev=.2); b.rod((1.2,0,13.6),(1.2,0,18.6),1.25,Y,24,cap=True); b.col((1.2,0,ZF/2+8),(3.6,5,-ZF+20))
     fit(b.build(),4600); c=b.cbuild('QUAY'); OUT.append(c)
 def girder_(b,p,q,w,h,m):
     p,q=A(*p),A(*q); [b.rod(p+A(dx*w/2,dy*h/2,0),q+A(dx*w/2,dy*h/2,0),.2,m,8) for dx in(1,-1) for dy in(1,-1)]; n=5
@@ -110,17 +121,16 @@ quay()
 def done(b): o=b.build(); OUT.append(o); return o
 # ------------------------------------------------ the cradles: origin on the basin floor; the head as it stands when raised is 43.7 above it (hull radius 9.8 round z 53.5)
 b=Big('CRB',31); [b.box((sx*7.5,sy*2.6,6.2),(2.,2.,12.4),W2,bev=.2) for sx in(1,-1) for sy in(1,-1)]; b.box((0,0,1.2),(19,8.4,2.4),G,bev=.4); [b.rod((-7.5,sy*2.6,2.6),(7.5,sy*2.6,11.6),.35,S2,8) or b.rod((7.5,sy*2.6,2.6),(-7.5,sy*2.6,11.6),.35,S2,8) for sy in(1,-1)]; b.box((0,0,12.6),(18.4,7.6,1.4),Y,bev=.3); [b.rod((sx*4.6,0,2.4),(sx*4.6,0,13.4),1.25,Y2,20) for sx in(1,-1)]; b.boxes([(x,sy*3.85,12.6) for x in(-7,-3.5,0,3.5,7) for sy in(1,-1)],[(1.5,.08,.5)],AMB); b.col((0,0,6.5),(19,8.4,13)); done(b); OUT.append(b.cbuild())
-b=Big('CRA1',32); [b.rod((sx*4.6,0,0),(sx*4.6,0,16.),1.0,S,20) for sx in(1,-1)]; b.box((0,0,15.6),(12.4,4.,1.6),Y,bev=.3); [b.rod((sx*4.6,0,15.6),(sx*4.6,0,17.),1.3,G,20,cap=True) for sx in(1,-1)]; done(b)
-b=Big('CRA2',33); [b.rod((sx*4.6,0,0),(sx*4.6,0,14.),.78,S,20) for sx in(1,-1)]; b.box((0,0,14.6),(12,4.6,2.2),Y,bev=.4); R9=9.86; zc_=26.3+0
-for sx in(1,-1):
-    b.rod((sx*4.4,0,15.6),(sx*7.6,0,19.2),1.0,W2,16); a=-pi/2+sx*.72; c=A(math.cos(a)*(R9+.8),0,zc_+math.sin(a)*(R9+.8)); Rq=Ry(-(a+pi/2)); b.box(c,(6.2,5.4,.9),Y,R=Rq,bev=.2); b.box(A(math.cos(a)*(R9+.22),0,zc_+math.sin(a)*(R9+.22)),(5.4,4.8,.4),RUB,R=Rq,bev=.1); b.rod((sx*2.4,0,15.8),(c[0]*.8,0,c[2]-.4),.5,S,12); b.boxes([(sx*5,sy*2.4,14.6) for sy in(1,-1)],[(1.2,.1,.6)],GRN)
-done(b)
+for n_,i_,r_ in(('CRA1',32,1.0),('CRA3',37,.89)): b=Big(n_,i_); [b.rod((sx*4.6,0,0),(sx*4.6,0,16.),r_,S,20) for sx in(1,-1)]; b.box((0,0,15.6),(12.4,4.,1.6),Y,bev=.3); [b.rod((sx*4.6,0,15.6),(sx*4.6,0,17.),1.3,G,20,cap=True) for sx in(1,-1)]; done(b)
+b=Big('CRA2',33); [b.rod((sx*4.6,0,0),(sx*4.6,0,14.),.78,S,20) for sx in(1,-1)]; b.box((0,0,14.6),(16.4,4.6,2.2),Y,bev=.4); [b.box((sx*5.2,sy*1.9,16.2),(1.9,.7,2.2),G,bev=.12) for sx in(1,-1) for sy in(1,-1)]; [b.rod((sx*5.2,-2.4,16.4),(sx*5.2,2.4,16.4),.5,S2,16,cap=True) for sx in(1,-1)]; b.box((0,0,16.0),(6,3.,.8),G,bev=.15); b.boxes([(sx*5,sy*2.35,14.6) for sx in(1,-1) for sy in(1,-1)],[(1.2,.1,.6)],GRN); done(b)
+b=Big('CRP',36) # a head of the cradle: hinge at the origin about y, runs along +x; the cushion looks up when it lies flat
+b.boxes([(3.2,sy*1.05,.1) for sy in(1,-1)],[(6.6,.8,1.)],Y,bev=.14); b.rod((0,-1.5,0),(0,1.5,0),.62,S2,16,cap=True); b.box((4.3,0,.72),(5.4,5.,.5),Y,bev=.12); b.box((4.3,0,1.14),(5.,4.6,.36),RUB,bev=.1); [b.rod((1.2,sy*1.05,-.5),(5.4,sy*1.05,-.5),.22,S,10,cap=True) for sy in(1,-1)]; done(b)
 # ------------------------------------------------ supply boom: along +x
-b=Big('UMBA',34); b.rod((0,0,-2.2),(0,0,2.2),1.5,G,24,cap=True); b.box((1.6,0,0),(2.4,2.6,3.2),Y,bev=.3); [b.rod((2.6,dy,dz),(14.6,dy*.7,dz*.7),.16,Y,8) for dy in(-.9,.9) for dz in(-1.2,1.2)]; b.rods([(2.6+i*1.5,(-.85 if i%2 else .85),(-1.1 if i%2 else 1.1)) for i in range(8)],[(4.1+i*1.5,(.8 if i%2 else -.8),(1.05 if i%2 else -1.05)) for i in range(8)],.07,S2,6); b.rods([(2.6+i*1.5,(.85),(-1.1 if i%2 else 1.1)) for i in range(8)],[(4.1+i*1.5,(.8),(1.05 if i%2 else -1.05)) for i in range(8)],.07,S2,6); b.box((15.6,0,0),(2.2,3.,3.),G,bev=.25); b.box((17.2,0,0),(1.2,2.6,2.6),W2,bev=.2)
-for dy,dz,r_,m_ in((-.7,.7,.42,'PLAIN_2f6f8a_.4_.2'),(.7,.7,.42,'PLAIN_c5763a_.4_.2'),(-.7,-.7,.3,S),(.7,-.7,.3,S),(0,0,.34,Y)): b.rod((17.7,dy,dz),(19.,dy,dz),r_,m_,14); b.rod((18.7,dy,dz),(19.2,dy,dz),r_*1.25,S,14,cap=True)
+b=Big('UMBA',34); b.rod((0,0,-2.2),(0,0,2.2),1.5,G,24,cap=True); b.box((1.6,0,0),(2.4,2.6,3.2),Y,bev=.3); [b.rod((2.6,dy,dz),(17.8,dy*.7,dz*.7),.16,Y,8) for dy in(-.9,.9) for dz in(-1.2,1.2)]; b.rods([(2.6+i*1.5,(-.85 if i%2 else .85),(-1.1 if i%2 else 1.1)) for i in range(10)],[(4.1+i*1.5,(.8 if i%2 else -.8),(1.05 if i%2 else -1.05)) for i in range(10)],.07,S2,6); b.rods([(2.6+i*1.5,(.85),(-1.1 if i%2 else 1.1)) for i in range(10)],[(4.1+i*1.5,(.8),(1.05 if i%2 else -1.05)) for i in range(10)],.07,S2,6); b.box((18.8,0,0),(2.2,3.,3.),G,bev=.25); b.box((20.4,0,0),(1.2,2.6,2.6),W2,bev=.2)
+for dy,dz,r_,m_ in((-.7,.7,.42,'PLAIN_2f6f8a_.4_.2'),(.7,.7,.42,'PLAIN_c5763a_.4_.2'),(-.7,-.7,.3,S),(.7,-.7,.3,S),(0,0,.34,Y)): b.rod((20.9,dy,dz),(22.2,dy,dz),r_,m_,14); b.rod((21.9,dy,dz),(22.4,dy,dz),r_*1.25,S,14,cap=True)
 for k,m_ in enumerate((RUB,'PLAIN_2f6f8a_.6_0','PLAIN_c5763a_.6_0',RUB)):
-    t=np.linspace(0,1,25); P=np.column_stack([.5+t*14.8,np.full(25,-.9+k*.6),-1.4-np.abs(np.sin(t*pi*3))*1.5*(1-.3*k%2)]); b.rods(P[:-1],P[1:],.17,m_,8)
-b.boxes([(15.6,1.55,1.)],[(1.,.08,.4)],GRN); done(b)
+    t=np.linspace(0,1,25); P=np.column_stack([.5+t*18.,np.full(25,-.9+k*.6),-1.4-np.abs(np.sin(t*pi*3))*1.5*(1-.3*k%2)]); b.rods(P[:-1],P[1:],.17,m_,8)
+b.boxes([(18.8,1.55,1.)],[(1.,.08,.4)],GRN); done(b)
 # ------------------------------------------------ the length of gangway that runs out: origin where it meets the ship, reaching back along -x
 b=Big('GMOV',35); w,h,l=2.2,2.3,17.; x0,x1=-l,-.3
 b.box(((x0+x1)/2,0,-.05),(x1-x0,w+.16,.1),F1); b.box(((x0+x1)/2,0,-.2),(x1-x0,w+.2,.2),W2,bev=.04); b.box(((x0+x1)/2,0,h+.1),(x1-x0,w+.2,.2),W2,bev=.04); b.box(((x0+x1)/2,0,h-.004),(x1-x0,w,.01),Y2); b.boxes([((x0+x1)/2,s_*.5,h-.03) for s_ in(1,-1)],[(x1-x0-.4,.07,.04)],'EMIT_fff4e0_6'); X=np.linspace(x0,x1,8)
@@ -129,10 +139,13 @@ for i in range(6): x=-1.5+i*.24; [b.box((x,s_*(w/2+.22-.06*(i%2)),h/2),(.2,.26,h
 [b.box((-.16,s_*(w/2+.16),h/2),(.34,.36,h+.6),Y,bev=.06) for s_ in(1,-1)]; b.box((-.16,0,h+.22),(.34,w+.6,.36),Y,bev=.06); b.box((-.16,0,-.22),(.34,w+.6,.32),Y,bev=.06); done(b); b.col(((x0+x1)/2,0,-.15),(l,w+.2,.3)); b.col(((x0+x1)/2,0,h+.15),(l,w+.2,.3)); [b.col(((x0+x1)/2,s_*(w/2+.1),h/2),(l,.2,h)) for s_ in(1,-1)]; OUT.append(b.cbuild())
 print(len(OUT),'parts')
 if arg('shot'):
-    n=int(sys.argv[sys.argv.index('shot')+1]); N={o.name:o for o in OUT}; [setattr(o,'hide_render',o.name in('CRB','CRA1','CRA2','UMBA','GMOV') or o.name.startswith('COL')) for o in OUT]
+    n=int(sys.argv[sys.argv.index('shot')+1]); N={o.name:o for o in OUT}; [setattr(o,'hide_render',o.name in('CRB','CRA1','CRA3','CRA2','CRP','UMBA','GMOV') or o.name.startswith('COL')) for o in OUT]
     def pl(k,p,r=0): q=N[k].copy(); bpy.context.scene.collection.objects.link(q); q.hide_render=False; q.matrix_world=M.Translation(p)@M.Rotation(r,4,'Z')
-    for y in(-137.5,-221.5): pl('CRB',(0,y,ZF)); pl('CRA1',(0,y,ZF+12.4)); pl('CRA2',(0,y,ZF+27.2))
-    pl('UMBA',(42.8,-205,16),pi); pl('GMOV',(-9.75,-144,14.4))
+    k=1. if n!=0 else 0.
+    for y in(-137.5,-221.5):
+        z0=ZF-PD; z1=z0-1.4+k*14.; z2=z1+2.9+k*12.6; pl('CRB',(0,y,z0)); pl('CRA1',(0,y,z1)); pl('CRA2',(0,y,z2)); q=N['CRP']
+        for sx in(1,-1): c=q.copy(); bpy.context.scene.collection.objects.link(c); c.hide_render=False; c.matrix_world=M.Translation((sx*5.2,y,z2+16.4))@M.Rotation(0 if sx>0 else pi,4,'Z')@M.Rotation(-k*.72,4,'Y')
+    pl('UMBA',(48.1,-205,16),pi); pl('GMOV',(-9.75,-144,14.4))
     for y in(-90,-150,-210,-262): kit.light((0,y,26),2.2e5,(.95,.97,1),20,'POINT')
     v=[((-38,-280,20),(8,-150,-14),26),((-60,-60,42),(0,-170,-6),26),((-47.6,-143.4,16.1),(-8,-144.2,15.4),24),((20,-118,-34),(-40,-190,-20),24)][n]
     render(f'{os.environ["SCR"]}/hquay_{n}.jpg',*v,(1200,720),14,sun=(-.45,-.35,.62),sun_e=3,sky_e=.5,sky=(.55,.65,.75))

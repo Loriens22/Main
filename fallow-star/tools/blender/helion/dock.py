@@ -26,35 +26,28 @@ def joint(b,c,r,h,m=Y,ax=(0,0,1)): # bearing with cap, bolts, ring of dirt
     for s in(1,-1): b.rods(P+a*s*h/2,P+a*s*(h/2+.17*r),r*.06,S,6)
     b.rod(c-a*h*.1,c+a*h*.1,r*1.05,S2,28)
 # ------------------------------------------------ the still carriage
-b=Big('GOUT',1); HO=hexo(150,106)
+b=Big('GOUT',1)
 for z in(-37.5,46.5):
-    for dz in(-5.5,5.5):
-        P=[A(*p,z+dz) for p in HO]
-        for i in range(8): girder(b,P[i],P[(i+1)%8],4.6,3.2,W,plate=G)
-    b.rods([A(*p,z-5.5) for p in HO],[A(*p,z+5.5) for p in HO],1.5,W2,10)
-    # the great bearing: two races, rollers between them, bolts
-    b.lathe([(55,-3.2),(58.6,-3.2),(59.4,-2.4),(59.4,2.4),(58.6,3.2),(55,3.2),(55,2.2),(56.2,2),(56.2,-2),(55,-2.2),(55,-3.2)],W2,96,(0,0,z),mats=[G,Y2,Y2,Y2,G,G,D,D,D,G]); a=np.arange(72)*pi/36; b.rods(np.column_stack([np.cos(a)*55.6,np.sin(a)*55.6,np.full(72,z-1.5)]),np.column_stack([np.cos(a)*55.6,np.sin(a)*55.6,np.full(72,z+1.5)]),.62,S,8); a=np.arange(144)*pi/72; b.rods(np.column_stack([np.cos(a)*57.6,np.sin(a)*57.6,np.full(144,z+3.1)]),np.column_stack([np.cos(a)*57.6,np.sin(a)*57.6,np.full(144,z+3.5)]),.22,S,5)
-    for i in range(16): # what holds the bearing in the frame
-        t=i*pi/8+pi/16; e=A(math.cos(t),math.sin(t)); f=min((w_-.2)/max(1e-6,abs(float(e@nrm(np.array([y0-y1,x1-x0]))))) if False else 1e9 for x0,y0,x1,y1,w_ in((0,0,1,1,1),)); 
-        # where the ray meets the frame
-        best=1e9
-        for k in range(8):
-            p,q=HO[k],HO[(k+1)%8]; d=q-p; M2=np.array([[e[0],-d[0]],[e[1],-d[1]]]); 
-            if abs(np.linalg.det(M2))<1e-9: continue
-            s_,u_=np.linalg.solve(M2,p); 
-            if s_>0 and -1e-6<=u_<=1+1e-6: best=min(best,s_)
-        if best>61.5: b.rod((*(e*59),z),(*(e*(best-2)),z),1.15,W2,10); b.rod((*(e*59),z+2),(*(e*(best-2)),z+5),.55,S2,8); b.rod((*(e*59),z-2),(*(e*(best-2)),z-5),.55,S2,8)
-    for sx,sy in((1,1),(1,-1),(-1,1),(-1,-1)): # drives with their wheels on the rails of the throat
-        p=A(sx*37,sy*53,z); b.box(p+A(0,sy*1.5,0),(12,5,17),Y,bev=.6); b.box(p+A(0,sy*4.6,0),(9,1.4,13),G,bev=.3); [b.rod(p+A(dx,sy*4.9,dz),p+A(dx+.1,sy*4.9,dz+1.6),1.25,S2,16,cap=True) for dx in(-3,3) for dz in(-5,3.4)]; b.box(p+A(sx*3.5,sy*1.5,9.4),(2.6,2.2,2.4),O,bev=.25); b.boxes([p+A(dx,-sy*1.2,8.7) for dx in(-3,0,3)],[(1.5,.4,.5)],AMB)
-for p in HO: girder(b,(*p*.99,-32),(*p*.99,41),3.4,3.4,W2,up=(1,0,0) if abs(p[1])>40 else (0,1,0))
-for p in(HO+np.roll(HO,-1,0))/2: b.rod((*p,-32),(*p,41),.7,S2,8)
-b.boxes([(*p*.955,z) for p in(HO+np.roll(HO,-1,0))/2 for z in(-37.5,46.5)],[(2.4,2.4,1.)],WHT); done(b)
+    # the great bearing: two races, rollers between them, bolts; saddles above and below only, for the washing arms come in from the sides
+    b.lathe([(55,-3.2),(58.6,-3.2),(60.4,-2.4),(60.4,2.4),(58.6,3.2),(55,3.2),(55,2.2),(56.2,2),(56.2,-2),(55,-2.2),(55,-3.2)],W2,96,(0,0,z),mats=[G,Y2,Y2,Y2,G,G,D,D,D,G]); a=np.arange(72)*pi/36; b.rods(np.column_stack([np.cos(a)*55.6,np.sin(a)*55.6,np.full(72,z-1.5)]),np.column_stack([np.cos(a)*55.6,np.sin(a)*55.6,np.full(72,z+1.5)]),.62,S,6); a=np.arange(72)*pi/36
+    for s_ in(1,-1): b.rods(np.column_stack([np.cos(a)*57.6,np.sin(a)*57.6,np.full(72,z+s_*3.1)]),np.column_stack([np.cos(a)*57.6,np.sin(a)*57.6,np.full(72,z+s_*3.6)]),.3,S,5)
+    a=np.radians([28,35.,150-4,157-4+.5]); 
+    for sy in(1,-1):
+        for t in np.radians([53,62,71,109,118,127]): e_=A(math.cos(t),sy*math.sin(t),0); b.boxes([e_*59.6+A(0,0,z)],[(5.,7.4,9.)],W,R=[Rz(math.atan2(e_[1],e_[0]))],bev=.7)
+        b.boxes([(sx*37,sy*52.6,z) for sx in(1,-1)],[(13,8,13)],Y,bev=.8); b.boxes([(sx*37,sy*57.2,z) for sx in(1,-1)],[(10,2,12)],G,bev=.3); [b.rod(A(sx*37+dx-.8,sy*59.3,z+dz),A(sx*37+dx+.8,sy*59.3,z+dz),1.4,S2,20,cap=True) or b.box((sx*37+dx*1.38,sy*58.6,z+dz),(.6,2.6,2.2),G,bev=.1) for sx in(1,-1) for dx in(-3,3) for dz in(-4.2,4.2)]
+        b.boxes([(sx*37+sx*4.6,sy*52.6,z+dz) for sx in(1,-1) for dz in(-7.6,7.6)],[(2.6,2.6,2.6)],O,bev=.3); b.boxes([(sx*37+dx,sy*48.4,z+dz) for sx in(1,-1) for dx in(-3.6,0,3.6) for dz in(-6.6,6.6)],[(1.5,.5,.5)],AMB)
+for sy in(1,-1): # the two bridges that keep the rings apart
+    for sx in(1,-1): girder(b,(sx*37,sy*57.,-31),(sx*37,sy*57.,40),3.6,3.2,W,up=(0,1,0),plate=G,n=14)
+    for q in(-31,-7,17,40): girder(b,(-35.5,sy*58.4,q),(35.5,sy*58.4,q),2.2,1.8,W2,up=(0,0,1),n=16)
+    for q in(-31,-7,17): b.rod((-35,sy*58.4,q),(35,sy*58.4,q+23.5),.4,S2,6); b.rod((35,sy*58.4,q),(-35,sy*58.4,q+23.5),.4,S2,6)
+    chain(b,[(30,sy*57.6,-28),(30,sy*57.6,36)],1.6,.8)
+done(b)
 # ------------------------------------------------ the cage that turns
 b=Big('GINN',2)
 for z in(-37.5,46.5):
     b.lathe([(48.6,-4.4),(53.6,-4.4),(54.6,-3.4),(54.6,3.4),(53.6,4.4),(48.6,4.4),(47.8,3.4),(47.8,-3.4),(48.6,-4.4)],Y2,96,(0,0,z),mats=[W,W,G,W,W,Y2,D,Y2]); a=np.arange(48)*pi/24; b.boxes(np.column_stack([np.cos(a)*47.7,np.sin(a)*47.7,np.full(48,z)]),[(.5,3.2,.7)],CYA,R=[Rz(t) for t in a]); a=np.arange(24)*pi/12+.05; b.boxes(np.column_stack([np.cos(a)*51,np.sin(a)*51,np.full(24,z-4.7)]),[(3.6,6.5,.9)],G,R=[Rz(t) for t in a],bev=.2); b.boxes(np.column_stack([np.cos(a)*51,np.sin(a)*51,np.full(24,z+4.7)]),[(3.6,6.5,.9)],G,R=[Rz(t) for t in a],bev=.2)
 for i in range(8):
-    t=(i+.5)*pi/4; e=A(math.cos(t),math.sin(t),0); girder(b,e*51+A(0,0,-33.2),e*51+A(0,0,42.2),2.6,3.4,W2,up=e,plate=None); t2=t+pi/4; f=A(math.cos(t2),math.sin(t2),0); b.rod(e*51+A(0,0,-33),f*51+A(0,0,42),.36,S,6); b.rod(f*51+A(0,0,-33),e*51+A(0,0,42),.36,S,6)
+    t=(i+.5)*pi/4; e=A(math.cos(t),math.sin(t),0); girder(b,e*51+A(0,0,-33.2),e*51+A(0,0,42.2),2.6,3.4,W2,up=e,plate=None); f=A(-e[1],e[0],0); [b.rod(e*51+A(0,0,z0+dz),e*51.2*math.cos(.17)+f*51.2*sg*math.sin(.17)+A(0,0,z0),.42,S2,8) for z0,dz in((-34,9),(43,-9)) for sg in(1,-1)]; b.boxes([e*48.9+A(0,0,q) for q in(-24,-8,8,24)],[(.3,.6,3.)],CYA,R=[Rz(t)]*4)
 for sx in(1,-1):
     for z in(-37.5,46.5): # the consoles of the arms
         b.box((sx*49.6,0,z),(5.4,13,10),Y,bev=.8); b.box((sx*52.4,0,z),(3,17,12),G,bev=.6); [b.box((sx*46.2,0,z+dz),(3.6,4.4,1.3),Y,bev=.3) for dz in(-2.9,2.9)]; b.boxes([(sx*46.8,y,z+4.9) for y in(-4.6,4.6)],[(1.2,1.2,.6)],AMB); b.box((sx*49,8.6,z),(3.4,4.2,5),O,bev=.4); chain(b,[(sx*49,-7,z),(sx*47.4,-10,z),(sx*45.4,-9,z),(sx*45.6,-3,z)],1.5,.7)
@@ -65,8 +58,12 @@ b=Big('CFOR',4); [b.box((1.6,0,dz),(5.2,2.6,.7),Y,bev=.2) for dz in(-2.45,2.45)]
 b=Big('CGRI',5); b.box((1.0,0,0),(2.2,2.2,1.9),G,bev=.25); b.rod((1.6,0,0),(2.6,0,0),1.5,S2,24,cap=True); b.box((3.0,0,0),(1.,5.4,4.6),Y,bev=.3); b.box((3.62,0,0),(.45,4.6,3.8),RUB,bev=.18); [b.box((3.72,sy*1.5,sz*1.2),(.42,1.1,.9),S,bev=.1) for sy in(1,-1) for sz in(1,-1)]; [joint(b,(2.9,sy*2.9,0),.42,4.8,Y2) for sy in(1,-1)]; b.boxes([(3.5,0,sz*2.5) for sz in(1,-1)],[(.3,1.2,.3)],WHT); done(b)
 b=Big('CJAW',6); b.box((.8,.35,0),(1.9,.7,4.0),Y,bev=.16); b.box((1.9,-.05,0),(.7,1.2,3.6),G,bev=.14); b.box((1.95,-.72,0),(.6,.34,3.2),RUB,bev=.1); done(b)
 # ------------------------------------------------ washing arm
-b=Big('SUPP',7); joint(b,(0,0,0),1.0,2.6,Y2); b.rod((.6,0,0),(12.6,0,0),.82,W,18); b.rod((12.6,0,0),(22.8,0,0),.62,W,16); [b.rod((x,0,0),(x+.6,0,0),.98,O,18,cap=True) for x in(3,12.4,21.6)]; joint(b,(24,0,0),.85,2.3,Y2); piston(b,(1.8,-1.2,0),(9.,-1.,0),.24); chain(b,[(1,1.15,.4),(8,1.2,.4),(16,1.0,.4),(23,.95,.4)],.55,.3); [b.rod((1.,.8,-.5-.28*i),(23.,.66,-.4-.24*i),.10,['PLAIN_2f6f8a_.4_0','PLAIN_c5763a_.4_0'][i],8) for i in range(2)]; done(b)
-b=Big('SFOR',8); [b.box((1.,0,dz),(3,1.5,.45),W,bev=.12) for dz in(-1.45,1.45)]; b.rod((1.2,0,0),(11.4,0,0),.56,W,16); b.rod((11.4,0,0),(20.8,0,0),.42,S,14); [b.rod((x,0,0),(x+.5,0,0),.7,O,16,cap=True) for x in(11.2,20.)]; joint(b,(22,0,0),.6,1.7,Y2); [b.rod((1.4,.6,-.3-.26*i),(21.,.45,-.25-.2*i),.08,['PLAIN_2f6f8a_.4_0','PLAIN_c5763a_.4_0'][i],8) for i in range(2)]; done(b)
+b=Big('SUPP',7) # housing on its swivel; the boom slides out along +x, the joint turns about z
+b.boxes([(-8.4,0,0)],[(19.2,2.1,2.1)],W,bev=.18); b.boxes([(x,0,0) for x in(-17.8,-12,-6,0.9)],[(.7,2.7,2.7)],G,bev=.12); joint(b,(0,0,0),.95,3.3,Y2); b.boxes([(0,0,sz*1.5) for sz in(1,-1)],[(2.6,2.4,.5)],Y,bev=.1); b.box((-14.6,1.35,0),(4.6,.8,1.5),O,bev=.12); b.box((-9.4,1.3,0),(3.4,.6,1.2),G,bev=.1); chain(b,[(-17,-1.4,.6),(-9,-1.5,.6),(-1,-1.4,.6)],.6,.45); [b.rod((-17,.5-.4*i,-1.35),(.6,.5-.4*i,-1.35),.13,['PLAIN_2f6f8a_.4_0','PLAIN_c5763a_.4_0','PLAIN_3b3f43_.6_0'][i],6) for i in range(3)]; b.boxes([(x,0,1.09) for x in(-15,-9.2,-3)],[(2.2,.5,.06)],CYA); done(b)
+for n_,i_,w_,m_ in(('SFOA',8,1.72,Y2),('SFOB',21,1.36,W),('SFOC',22,1.02,S)): # each length from -16 to 1
+    b=Big(n_,i_); b.box((-7.5,0,0),(17,w_,w_),m_,bev=.07); b.box((.7,0,0),(.6,w_+.3,w_+.3),G if n_!='SFOC' else O,bev=.08); b.boxes([(-7.5,sy*(w_/2+.015),0) for sy in(1,-1)],[(16.4,.05,w_*.34)],K); b.boxes([(-7.5,0,sz*(w_/2+.015)) for sz in(1,-1)],[(16.4,w_*.2,.05)],K)
+    if n_=='SFOC': b.rod((.2,0,-.8),(.2,0,.8),.52,Y2,18,cap=True)
+    done(b)
 b=Big('SHED',9); b.box((.8,0,0),(1.5,1.2,1.3),G,bev=.15); b.box((1.8,0,0),(.8,1.5,9.0),W,bev=.18); b.box((2.05,.95,0),(.5,.3,8.4),G,bev=.08); zz=np.linspace(-4,4,11); b.rods([(2.1,0,z) for z in zz],[(2.75,0,z) for z in zz],.16,S,8); b.rods([(2.6,0,z) for z in zz],[(2.95,0,z) for z in zz],.10,O,8); b.boxes([(2.3,.95,z) for z in np.linspace(-3.6,3.6,5)],[(.12,.2,1.2)],CYA); b.rod((1.9,-.95,-4.3),(1.9,-.95,4.3),.34,'PLAIN_3f8fb0_.9_0',14,cap=True); b.box((1.4,.0,5.0),(1.2,1.,1.),O,bev=.12); done(b)
 # ------------------------------------------------ the gondola: z up, the arm hangs down to the rail
 b=Big('YARM',10); joint(b,(0,0,0),5.6,3.2,W,(1,0,0)); b.lathe([(4.6,1.75),(5.2,1.95),(3.4,2.1),(3.2,2.6),(0,2.6)],W,40,R=Ry(pi/2),mats=[Y,G,Y,G])
@@ -76,27 +73,36 @@ b.box((0,0,-44.6),(4.2,34,3.2),Y,bev=.5); b.box((0,0,-42.6),(3.,20,1.4),G,bev=.2
 for y in(-14,-10.6,-3.4,0,3.4,10.6,14): b.rod((-1.1,y,-46.9),(1.1,y,-46.9),1.1,S2,20,cap=True); [b.box((s_*1.5,y,-46.4),(.35,1.5,2.4),G,bev=.08) for s_ in(1,-1)]
 [b.rod((s_*1.75,y,-49.4),(s_*1.05,y,-49.4),.7,S2,14,cap=True) or b.box((s_*1.95,y,-47.9),(.3,1.1,3.6),G,bev=.08) for s_ in(1,-1) for y in(-12.2,-2,2,12.2)]
 b.box((0,0,-40.),(3.4,7.5,4.),O,bev=.5); piston(b,(0,3,-38.4),(0,7.,-22),.6); piston(b,(0,-3,-38.4),(0,-7.,-22),.6); done(b)
-b=Big('YFRK',11) # x: from the arm (0) towards the ship (-15)
-b.rod((-1.6,0,0),(-6.4,0,0),3.9,G,32,cap=True); b.rod((-6.2,0,0),(-7.2,0,0),4.5,Y,32,cap=True); [girder(b,(-6.6,sy*2,0),(-11.4,sy*9,0),2.6,3.4,Y,plate=G,n=3) for sy in(1,-1)]; b.box((-7.8,0,0),(2.,20,2.),W2,bev=.3)
-for sy in(1,-1):
-    b.box((-12.4,sy*9.4,0),(2.2,5.2,6.4),Y,bev=.4); b.box((-13.8,sy*9.4,0),(.8,4.4,5.4),RUB,bev=.2); b.boxes([(-13.4,sy*9.4+dy,dz) for dy in(-2.9,2.9) for dz in(-2.,2.)],[(1.7,.7,1.1)],S,bev=.12); b.boxes([(-13.1,sy*9.4,3.6)],[(1.,1.2,.4)],GRN); piston(b,(-7.4,sy*4.4,1.9),(-11.8,sy*8.6,2.4),.36)
-chain(b,[(-2,0,4.4),(-5,1.5,4.4),(-8,4,4.1),(-11.6,8.,3.7)],.9,.5); done(b)
+b=Big('YFRK',11) # x: from the arm (0) towards the ship (-)
+b.rod((-1.5,0,0),(-2.3,0,0),3.9,G,32,cap=True); b.box((-2.45,0,0),(1.5,12.4,5.6),Y,bev=.3); b.box((-2.5,0,3.3),(1.2,5,1.4),O,bev=.2); b.boxes([(-3.24,dy,dz) for dy in(-3.2,0,3.2) for dz in(-2.,2.)],[(.12,1.3,.5)],AMB)
+for sy in(1,-1): joint(b,(-2.6,sy*5,0),.95,6.6,Y2)
+done(b)
+b=Big('YJAW',15) # hinge at the origin, about z; the jaw runs along +x, its pad looks to +y when it has swung in
+b.boxes([(5.2,0,dz) for dz in(-2.,2.)],[(10.6,1.5,1.5)],Y,bev=.25); [b.rod((1.2+i*2.2,0,-1.6),(3.4+i*2.2,0,1.6),.2,S2,8) or b.rod((1.2+i*2.2,0,1.6),(3.4+i*2.2,0,-1.6),.2,S2,8) for i in range(4)]; b.rod((0,0,-2.9),(0,0,2.9),.72,S2,18,cap=True); b.box((11.3,.05,0),(2.2,1.7,5.4),W2,bev=.25); piston(b,(1.6,.55,0),(9.6,.62,0),.3); b.boxes([(11.3,-.9,dz) for dz in(-1.6,1.6)],[(1.2,.1,.4)],GRN)
+done(b)
+b=Big('YPAD',20) # the cushion at the end of a jaw: ball joint at the origin, face towards +x at .95
+b.rod((-.5,0,0),(.2,0,0),.8,S2,18,cap=True); b.box((.42,0,0),(.5,4.4,5.2),Y,bev=.14); b.box((.8,0,0),(.32,4.,4.8),RUB,bev=.1); b.boxes([(.6,sy*2.3,sz*1.7) for sy in(1,-1) for sz in(1,-1)],[(.9,.36,.8)],S,bev=.08); done(b)
 # ------------------------------------------------ its railway
 b=Big('DRAI',12); L=60.; b.ext([(-1.3,0),(1.3,0),(1.3,-.9),(.55,-1.2),(.55,-2.5),(1.5,-2.9),(1.5,-4.6),(-1.5,-4.6),(-1.5,-2.9),(-.55,-2.5),(-.55,-1.2),(-1.3,-.9),(-1.3,0)],-L/2,L/2,W2,mats=[S2,S2,G,W2,W,W,W2,W,W,W2,G,S2])
 for sg in(1,-1): girder(b,(-L/2,sg*2.2,-8.),(L/2,sg*2.2,-8.),1.1,1.1,W2,n=12); b.rods([(x,sg*1.2,-4.6) for x in np.linspace(-L/2,L/2,13)[:-1]],[(x+2.5,sg*2.2,-7.5) for x in np.linspace(-L/2,L/2,13)[:-1]],.24,S2,6); b.boxes([(x,sg*1.42,-2.0) for x in np.linspace(-L/2+3,L/2-3,10)],[(1.6,.2,.5)],CYA)
 b.boxes([(x,0,-8) for x in np.linspace(-L/2+2.5,L/2-2.5,12)],[(.5,4.6,.5)],W2); b.rods([(-L/2,y,-7.4) for y in(-.9,-.3,.4,1.)],[(L/2,y,-7.4) for y in(-.9,-.3,.4,1.)],[.2,.28,.16,.24],S2,6); b.boxes([(-L/2+.4,0,-2.4)],[(1.2,3.8,5.2)],G,bev=.2); done(b)
+b=Big('DRA1',23); b.boxes([(0,0,-.45),(0,0,-1.75),(0,0,-3.75)],[(L,2.6,.9),(L,1.1,1.8),(L,3.,1.7)],W2); b.boxes([(0,sg*2.2,-8.) for sg in(1,-1)],[(L,.9,.9)],W2); b.boxes([(0,sg*1.42,-2.0) for sg in(1,-1)],[(L*.27,.2,.3)],CYA); done(b)
 b=Big('DTIE',13); girder(b,(0,-39.5,-7.5),(0,39.5,-7.5),4,5,W,plate=None,n=16); [girder(b,(0,sg*39.5,-7.5),(28,0,-9),1.6,1.8,W2,n=10) for sg in(1,-1)]; b.boxes([(0,y,-4.6) for y in(-20,0,20)],[(3,2.2,1.2)],G,bev=.2); b.boxes([(0,y,-3.8) for y in(-20,0,20)],[(1.2,1.2,.4)],AMB); done(b)
-b=Big('DLEG',14); T=np.linspace(0,1,13); P=[ngon(7-3.6*t,3,.5)@np.array([[1,0],[0,1.]]) for t in T]; P=[np.column_stack([p,np.full(3,-100*t)]) for p,t in zip(P,T)]
-for i in range(12):
-    for k in range(3): j=(k+1)%3; b.rod(P[i][k],P[i+1][k],.62,W2,8); b.rod(P[i][k],P[i+1][j],.24,S2,6); b.rod(P[i][j],P[i+1][k],.24,S2,6); b.rod(P[i][k],P[i][j],.30,W2,6)
-done(b)
+b=Big('DLEG',14); P=ngon(4.2,3,pi/6); m_=5
+for i in range(m_):
+    z0,z1=-50*i/m_,-50*(i+1)/m_
+    for k in range(3): j=(k+1)%3; b.rod((*P[k],z0),(*P[k],z1),.62,W2,8); b.rod((*P[k],z0),(*P[j],z1),.24,S2,5); b.rod((*P[j],z0),(*P[k],z1),.24,S2,5); b.rod((*P[k],z0),(*P[j],z0),.30,W2,6)
+b.rod((0,0,0),(0,0,-50),.34,G,6); done(b)
+b=Big('DLE1',24); [b.rod((*p,0),(*p,-50),.7,W2,3) for p in ngon(4.2,3,pi/6)]; [b.rod((*P[k],-25*i),(*P[(k+1)%3],-25*(i+1)),.3,S2,3) for i in range(2) for k in range(3)]; done(b)
 # ------------------------------------------------ inside the turning drum. DISL and DBRG lie like the rails (y along the way, z up, top of the rail at 0); DRCV like the port (z outwards, the gate towards +x)
 def railbit(b,x,y0,y1): b.sweep([(-1.3,0),(1.3,0),(1.3,-.9),(.55,-1.2),(.55,-2.5),(1.5,-2.9),(1.5,-4.6),(-1.5,-4.6),(-1.5,-2.9),(-.55,-2.5),(-.55,-1.2),(-1.3,-.9),(-1.3,0)],np.array([[x,y0,0],[x,y1,0.]]),np.tile(A(1,0,0),(2,1)),np.tile(A(0,0,1),(2,1)),W2,mats=[S2,S2,G,W2,W,W,W2,W,W,W2,G,S2],flip=True); b.boxes([(x+s_*1.42,y,-2) for y in np.arange(y0+2,y1-1,4.) for s_ in(1,-1)],[(.2,1.6,.5)],CYA)
-b=Big('DISL',17)
+b=Big('DISL',17) # the rail inside the drum: carried from the closed end, on legs that stay outside the ship and inside the hoops of the cage
 for sx in(1,-1):
-    x=sx*39.5; railbit(b,x,-20,21); b.box((x,-20.6,-1.6),(4.2,1.6,6),Y,bev=.3); b.boxes([(x,20.6,-2.6)],[(3.6,1.4,4.2)],Y,bev=.2)
-    for y in(-16,16): girder(b,(x+sx*.6,y,-4.6),(x+sx*2.2,y,-135),3.2,3.2,W,up=(1,0,0),plate=G,n=26)
-    girder(b,(x+sx*1.2,-16,-50),(x+sx*1.2,16,-50),2,2,W2,n=8); girder(b,(x+sx*1.8,-16,-98),(x+sx*1.8,16,-98),2,2,W2,n=8); b.rod((x+sx,-15,-8),(x+sx*1.5,15,-48),.4,S2,8); b.rod((x+sx,15,-8),(x+sx*1.5,-15,-48),.4,S2,8)
+    x=sx*39.5; railbit(b,x,-20,21); b.box((x,-20.4,-1.6),(3.8,1.2,5.4),Y,bev=.3); b.boxes([(x,20.6,-2.6)],[(3.4,1.4,4.2)],Y,bev=.2)
+    for y in(-13,13):
+        b.box((x+sx*2.6,y,-3.),(3.4,3.,3.2),Y,bev=.3); b.box((sx*44.,y,56.),(2.,2.9,121.),W,bev=.3); b.boxes([(sx*44.,y,q) for q in np.arange(2,114,8.)],[(2.2,3.1,.8)],G); b.boxes([(sx*42.95,y,q) for q in np.arange(6,114,8.)],[(.12,.7,2.6)],CYA); girder(b,(sx*44.,y,115.),(sx*76,y*1.7,247.),3.6,3.6,W,up=(0,1,0),plate=G,n=14); b.box((sx*76.5,y*1.7,248.4),(9,9,2.4),G,bev=.4)
+    for q in(20,60,100): b.box((sx*44.,0,q),(1.8,23.4,2.2),W2,bev=.25); b.rod((sx*44.,-11.6,q+1),(sx*44.,11.6,q+38.8 if q<100 else q+14),.36,S2,8); b.rod((sx*44.,11.6,q+1),(sx*44.,-11.6,q+38.8 if q<100 else q+14),.36,S2,8)
+    girder(b,(sx*58,-17,172.),(sx*58,17,172.),2.4,2.4,W2,n=8)
 done(b)
 b=Big('DBRG',18); railbit(b,0,-38.4,-.4); [b.box((s_*1.9,-1.2,-2.4),(.7,5,5),Y,bev=.15) for s_ in(1,-1)]; b.rod((-2.6,0,-2.4),(2.6,0,-2.4),1.0,S,18,cap=True); b.box((0,-37.6,-2.4),(3.7,1.2,4.6),Y,bev=.2); [b.rod((s_*2.5,-3,-5.4),(s_*2.5,-19,-5.4),.34,S2,10) for s_ in(1,-1)]; b.boxes([(0,y,-5.2) for y in np.arange(-36,-2,5.)],[(3.4,.8,1.)],G,bev=.1); done(b)
 b=Big('DRCV',19)
@@ -117,7 +123,7 @@ if arg('shot'):
             for z in(-37.5,46.5):
                 a0=0 if sx<0 else pi; s_=-1 if sx<0 else 1; tx=32.; L1,L2=22,19; ca=(L1*L1+tx*tx-L2*L2)/(2*L1*tx); a=math.acos(ca); e=A(sx*46,0); d1=(pi if sx>0 else 0)-(a if sx>0 else -a); u=A(math.cos(d1),math.sin(d1)); el=e+u*L1; w=A(sx*14,0); d2=math.atan2(*(w-el)[::-1]); pl(N['CUPP'],(*e,z),d1); pl(N['CFOR'],(*el,z),d2); pl(N['CGRI'],(*w,z),pi if sx>0 else 0)
         v=((60,34,190),(0,0,0),30)
-    elif n==1: hide(); pl(N['SUPP'],(0,0,0)); pl(N['SFOR'],(24,0,0),-1.0); pl(N['SHED'],(24+22*math.cos(1.0),-22*math.sin(1.0),0),-1.4); pl(N['CUPP'],(0,12,0)); pl(N['CFOR'],(22,12,0),-.8); pl(N['CGRI'],(22+19*math.cos(.8),12-19*math.sin(.8),0),0); v=((26,-16,46),(20,-1,0),30)
+    elif n==1: hide(); pl(N['SUPP'],(0,0,0)); pl(N['SFOA'],(8,0,0)); pl(N['SFOB'],(16,0,0)); pl(N['SFOC'],(24,0,0)); pl(N['SHED'],(24.4,0,0)); pl(N['CUPP'],(0,12,0)); pl(N['CFOR'],(22,12,0),-.8); pl(N['CGRI'],(22+19*math.cos(.8),12-19*math.sin(.8),0),0); v=((26,-26,46),(6,2,0),30)
     else: hide(); pl(N['YARM'],(0,0,48.)); pl(N['YFRK'],(0,0,48.)); [pl(N['DRAI'],(0,y,0),pi/2) for y in(-60,0,60)]; v=((-70,-62,38),(0,0,22),30)
     kit.light((0,0,120),2e6,(1,1,1),30,'POINT'); render(f'{os.environ["SCR"]}/hdock_{n}.jpg',*v,(1200,760),14,sun=(-.45,-.35,.62),sun_e=5,sky_e=.45,sky=(.55,.65,.75))
 else: bake_ao(OUT,16,6); export('hel_dock',OUT)
