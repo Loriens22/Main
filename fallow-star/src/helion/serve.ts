@@ -8,9 +8,8 @@ import { material } from '../core/assets';
 import type { Metro } from './metro';
 /** Cafés and shops of the city: orders that are cooked, carried and eaten; shelves with a stock, a basket, a till that only says yes when it is paid */
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-export interface Ware { n: string; c: number; s: string; /** how many there are when the shelf is full */ q?: number }
-export interface Shelf { k: string; w: Ware[] }
-export const SHOPS: Record<string, { by: string; shelves: Shelf[] }> = {
+export type { Ware, Shelf } from './wares'; import { PRISM, type Ware, type Shelf, GROVE } from './wares';
+export const SHOPS: Record<string, { by: string; shelves: Shelf[] }> = { ...PRISM, ...GROVE,
   'Helix Provisions': { by: 'Between two trains', shelves: [
     { k: 'For the way', w: [{ n: 'Nut mix', c: 4, s: 'Salted. Gone before the third stop.' }, { n: 'Oat biscuits', c: 3, s: 'They crumble. The robots do not mind.' }] },
     { k: 'Kitchen', w: [{ n: 'Noodles, dried', c: 4, s: 'Wheat from the upper terraces.' }, { n: 'Red lentils', c: 5, s: 'A kilogram, enough for a week of soup.' }, { n: 'Canal salt', c: 3, s: 'From the ponds of the filter works. It really is.' }] },

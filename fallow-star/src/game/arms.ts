@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { model, Probe } from '../core/assets';
+import { material, model, Probe } from '../core/assets';
 import { clamp, damp, smooth, lerp } from '../core/globals';
 /** The player's own arms. tools/blender/arms.py builds a right arm (bare in a flight-suit sleeve, and suited with a glove that comes off);
  *  the left one is its mirror image. Everything is solved in camera space: a two-bone arm, a wrist, five fingers. */
@@ -74,6 +74,8 @@ export class Arms {
   async load() { if (this.loading) return; this.loading = true; const m = await model('p_arms', { probe: () => this.probe });
     for (const h of [this.R, this.L]) { m.root.traverse(o => { const q = o as THREE.Mesh; if (!q.isMesh) return; const host = (q.parent && q.parent !== m.root && (q.parent as any).isGroup) ? q.parent.name : q.name; prep(q.geometry); const s = new THREE.SkinnedMesh(q.geometry, q.material); s.bind(h.sk, new THREE.Matrix4()); s.frustumCulled = false; s.castShadow = false; s.receiveShadow = true; const L = /^BARE/.test(host) ? h.bare : /^WATCH/.test(host) ? h.watch : /^SUIT/.test(host) ? h.suit : h.glove; if (L === h.glove) s.bind(h.gloveSk(), new THREE.Matrix4()); if (L === h.watch && h.side > 0) return; h.root.add(s); (L as THREE.Object3D[]).push(s); }); }
     this.ok = true; this.dress(this.suited); }
+  /** a coat or a shirt over the flight suit: its colour on the sleeves; null is the flight suit itself */
+  wear(hex: string | null) { const shade = (k: number) => '#' + [0, 2, 4].map(i => Math.min(255, Math.round(parseInt(hex!.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join(''), K: Record<string, number> = { 'cloth#46584f': 1, 'cloth#3a4a42': .78, 'cloth#3f5048': .9 }; for (const h of [this.R, this.L]) for (const o of h.bare) { const m = o as THREE.Mesh, own = (m.userData.own ||= m.material) as THREE.Material; m.material = hex && K[own.name] ? material('cloth' + shade(K[own.name]), { probe: this.probe }) : own; } }
   /** sleeve 0 none of the suit, 1 its torso and sleeves are on; gloves are separate */
   dress(suit: boolean, gl = suit, gr = suit) { this.suited = suit; for (const [h, g] of [[this.L, gl], [this.R, gr]] as const) { /* a suited arm without its glove shows the bare hand in the sleeve's cuff */ h.bare.forEach(o => { o.visible = !suit || !g && !!((o as THREE.Mesh).material as THREE.Material).userData.face; }); h.suit.forEach(o => o.visible = suit); h.watch.forEach(o => o.visible = !suit); h.gloveOn = suit && g; h.gloveOff = 0; h.glove.forEach(o => o.visible = h.gloveOn); } }
   get busy() { return this.R.busy || this.L.busy; }

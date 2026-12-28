@@ -25,11 +25,12 @@ def rack(b,x,y,z,a):
             for y0 in(-.45,.45): R=Rz(pi/2)@Rx(pi/2); b.lathe([(.33,-.02),(.35,0),(.33,.02),(.30,.015),(.30,-.015),(.33,-.02)],DK,16,(X,y0,.35),Ry(pi/2)); b.lathe([(.06,-.02),(.30,-.004),(.30,.004),(.06,.02)],MT,8,(X,y0,.35),Ry(pi/2))
             b.boxes([(X,-.38,1.),(X,.08,.80)],[(.44,.05,.03),(.12,.24,.05)],DK,bev=.01)
         b.boxes([(0,-.8,.06)],[(3.6,.2,.12)],W2,bev=.02)
-def side(q,inn=False):
-    """inn: only the outer half, where something round stands in the middle"""
-    b=Big(f'{"STV" if inn else "STR"}_{q}',5); v0=139.6 if inn else 40.
+def side(q,inn=False,gap=False):
+    """inn: only the outer half, where something round stands in the middle. gap: a second station house stands on the blocks at y 50..130"""
+    b=Big(f'{"STV" if inn else "STS" if gap else "STR"}_{q}',5); v0=139.6 if inn else 40.
     for s in(1,-1):
-        y=lambda v:s*v; Y0,Y1=sorted((y(v0),y(270))); flat(b,-H,H,Y0,Y1,0,PD)
+        y=lambda v:s*v; G=gap and s>0
+        for v2,v3 in(((v0,50.),(130.,270.)) if G else((v0,270.),)): Y0,Y1=sorted((y(v2),y(v3))); flat(b,-H,H,Y0,Y1,0,PD)
         a,c=sorted((y(251.5),y(268.6))); flat(b,-H,H,a,c,.05 if q else .04,PV)
         if q<2:
             for v in((142.2,147.8) if inn else(142.2,147.8,40.9)): a,c=sorted((y(v),y(v+.25))); flat(b,-H,H,a,c,.012,W2)
@@ -45,10 +46,74 @@ def side(q,inn=False):
             for x in np.linspace(-36,36,4): lamp(b,q,x,y(141.),0,-s*pi/2,5.0) if False else None
             for i,x in enumerate((-36,-12,12,36)): lamp(b,q,x,y(141.6 if i%2 else 148.4),0,(s if i%2 else -s)*pi/2,5.6)
             # lids, drains, the slot of the goods line under the street
-            b.boxes([(x,y(145),.008) for x in(-33,-9,21,41)],[(1.5,1.5,.02)],DK); b.boxes([(0,y(v),.006) for v in(140.35,149.65)],[(L,.30,.016)],'MEGA_53585a_.6_.5_g'); b.boxes([(x,y(v),.006) for x in(-H+6.4,H-6.4) for v in((200,) if inn else(90,200))],[(.3,96,.016)],'MEGA_53585a_.6_.5_g')
-            for x,v,a in((H-3.4,60,pi),(H-3.4,120,pi),(H-3.4,170,pi),(H-3.4,230,pi),(-H+3.4,90,0),(-H+3.4,200,0)): inn and v<140 or lamp(b,q,x,y(v),0,a,6.2)
-            inn or rack(b,-H+4.6,y(105),0,pi/2); rack(b,H-4.6,y(216),0,-pi/2)
+            b.boxes([(x,y(145),.008) for x in(-33,-9,21,41)],[(1.5,1.5,.02)],DK); b.boxes([(0,y(v),.006) for v in(140.35,149.65)],[(L,.30,.016)],'MEGA_53585a_.6_.5_g'); b.boxes([(x,y(v),.006) for x in(-H+6.4,H-6.4) for v in((200,) if inn or G else(90,200))],[(.3,96,.016)],'MEGA_53585a_.6_.5_g')
+            for x,v,a in((H-3.4,60,pi),(H-3.4,120,pi),(H-3.4,170,pi),(H-3.4,230,pi),(-H+3.4,90,0),(-H+3.4,200,0)): (inn or G) and v<140 or lamp(b,q,x,y(v),0,a,6.2)
+            inn or G or rack(b,-H+4.6,y(105),0,pi/2); rack(b,H-4.6,y(216),0,-pi/2)
     if q==0: b.cols+= [('box',(0,s*(v0+270.5)/2,-.5),(L+.1,270.5-v0,1.),0) for s in(1,-1)]; b.cols+=[('box',(0,s*260,-.48),(L+.1,17.1,1.04),0) for s in(1,-1)]; b.cols+=[('box',(0,s*269.6,.1),(L+.1,2.,1.04),0) for s in(1,-1)]
+    return b
+def scope(b,x,y,z,a):
+    """a telescope on its post, looking along a"""
+    with b.at((x,y,z),Rz(a)): b.lathe([(.42,0),(.40,.06),(.13,.16),(.10,1.22),(.16,1.30),(0,1.32)],W2,16); b.rod((-.62,0,1.46),(.70,0,1.62),.15,W,14); b.rod((.70,0,1.62),(.86,0,1.64),.19,DK,14); b.rod((-.62,0,1.46),(-.78,0,1.44),.07,DK,10); b.boxes([(0,s*.19,1.44) for s in(1,-1)],[(.16,.05,.42)],MT,bev=.01)
+    b.cols.append(('box',(x,y,z+.7),(.6,.6,1.4),0))
+def steps(b,q,x0,x1,y0,y1,z0,z1,n,along='y'):
+    """broad steps from y0 (low) to y1 (high), or along x"""
+    h=(z1-z0)/n; d=(y1-y0)/n
+    for i in range(n): c=y0+d*(i+.5); e=((x0+x1)/2,c,z0+h*(i+1)/2) if along=='y' else (c,(x0+x1)/2,z0+h*(i+1)/2); b.boxes([e],[(x1-x0,abs(d)+.002,h*(i+1)) if along=='y' else (abs(d)+.002,x1-x0,h*(i+1))],W2,bev=.012 if q==0 else 0)
+    if q==0:
+        for i in range(n): c=y0+d*(i+.10); z=z0+h*(i+1)+.004; b.boxes([((x0+x1)/2,c,z) if along=='y' else (c,(x0+x1)/2,z)],[(x1-x0-.2,.05,.006) if along=='y' else (.05,x1-x0-.2,.006)],DK)
+    m=(x0+x1)/2; e=.0; b.ramp((m,y0-math.copysign(e,d),z0) if along=='y' else (y0,m,z0),(m,y1,z1) if along=='y' else (y1,m,z1),x1-x0)
+def bough_side(q):
+    """both sides of a street sector of the Bough: a lane with a rill beside the middle, the cross streets with their long beds, the walk along the edge with its rail, and where the cross streets end a step up onto the rim to look out"""
+    b=Big(f'BSD_{q}',15); E=147.7
+    for s in(1,-1):
+        y=lambda v:s*v; a,c=sorted((y(40),y(144.4))); flat(b,-H,H,a,c,0,PD); a,c=sorted((y(144.4),y(148.4))); flat(b,-H,H,a,c,.03,PV)
+        if q<2:
+            b.boxes([(0,y(144.4),.03)],[(L,.24,.12)],W2,bev=.02 if q==0 else 0); a,c=sorted((y(41.55),y(42.25))); flat(b,-H,H,a,c,.03,WA); b.boxes([(0,y(v),.03) for v in(41.45,42.35)],[(L,.20,.14)],W2)
+            for x0,x1 in((-H+5,H-5),): b.boxes([(0,y(E+.45),.32)],[(L-10,.5,.64)],W2)
+        for sx in(1,-1): # the long beds in the cross streets: half here, half next door
+            for v,l in((66,24),(114,24)): P=rr(3.4,l,1.6,4 if q==0 else 1,(sx*H,y(v))); (bed(b,q,P,0,.46) if sx>0 else None); [tree(sx*H,y(v+k),.4,(1,0,1)[i],.78+.1*(i%2)) for i,k in enumerate((-8,0,8))] if sx>0 else None
+        # the look-outs on the rim
+        for sx in(1,-1):
+            x0,x1=sorted((sx*(H-4.6),sx*H)); Y=[E+.1,E+2.1]; steps(b,q,x0,x1,y(Y[0]),y(Y[1]),.03,1.43,8); a,c=sorted((y(Y[1]),y(156.2))); flat(b,x0,x1,a,c,1.44,WD); b.boxes([((x0+x1)/2,y(153),1.38)],[(4.6,6.4,.1)],W2); b.cols.append(('box',((x0+x1)/2,y(153),.94),(4.62,6.5,1.),0))
+            if q==0: rail(b,A((sx*(H-4.6),y(Y[0])),(sx*(H-4.6),y(Y[1]))),.75,closed=False); 
+            if q<2: rail(b,A((sx*(H-4.6),y(Y[1])),(sx*(H-4.6),y(156.0)),(sx*H,y(156.0))),1.44,closed=False)
+            b.cols+= [('box',(sx*(H-4.65),y(151.9),1.6),(.2,8.4,3.2),0),('box',((x0+x1)/2,y(156.1),2.4),(4.7,.3,2.4),0)]
+        if q==0:
+            X=np.linspace(-H+4.6,H-4.6,5); rail(b,np.column_stack([X,np.full(5,y(E+.45))]),.64,closed=False)
+            scope(b,-H+2.3,y(154.9),1.44,s*pi/2); bench(b,H-2.3,y(153.6),1.44,0 if s<0 else pi)
+            for i,x in enumerate((-30,-10,10,30)): lamp(b,q,x,y(146.9),.03,-s*pi/2,5.0) if i%2==0 else bench(b,x,y(145.6),.03,0 if s<0 else pi)
+            bins(b,-20,y(146.8),.03,0); bins(b,24,y(43.2),0,0); totem(b,-H+6.8,y(51),0,pi/2)
+            for x,v,a in((H-3.6,52,pi),(H-3.6,92,pi),(-H+3.6,90,0),(-H+3.6,132,0),(H-3.6,134,pi)): lamp(b,q,x,y(v),0,a,6.)
+            rack(b,-H+4.9,y(112),0,pi/2); b.boxes([(x,y(43.4),.008) for x in(-33,-9,21,41)],[(1.3,1.3,.02)],DK); [bench(b,sx*(H-3.3),y(v),0,-sx*pi/2) for sx in(1,-1) for v in(66,)]
+        b.cols.append(('box',(0,y(E+.45),1.0),(L-9.2,.5,2.0),0)); b.cols.append(('box',(0,y(94.),-.5),(L+.1,108.8,1.),0)); b.cols.append(('box',(0,y(146.4),-.47),(L+.1,4.,1.),0))
+    return b
+def bough_end(q):
+    """the last forty metres of the Bough: groves, a round basin under the line, and along the brink a raised walk from which one looks down on the city. x 0 joins the last sector, x 39.6 is the brink"""
+    b=Big(f'BEN_{q}',16); X1=39.6; flat(b,0,X1-1.,-148.4,148.4,0,PV)
+    # the wall of the hull that closes the band at its end
+    S=[(148,0),(149.5,1.4),(156,1.4),(159,-1),(159,-7),(154,-11),(147,-12),(147,-20),(136,-24),(112,-27),(84,-50),(40,-60),(0,-61)]; O=[(n,z+.2) for n,z in S]+[(-n,z+.2) for n,z in S[-2::-1]]; b.poly([(X1,-n,z) for n,z in O],W2,flip=False); b.poly([(X1,-n,z) for n,z in O],W2,flip=True); b.boxes([(X1-.6,0,-.45)],[(1.5,298,1.1)],W)
+    if q<2:
+        for w,z in((108,-15),(74,-30),(48,-44)): b.boxes([(X1+.4,0,z)],[(1.2,2*w,1.6)],H2); b.boxes([(X1+.5,y,z-5) for y in np.arange(-w+6,w-5,9.)],[(.4,5.6,1.5)],'EMIT_ffe9c0_3')
+        b.boxes([(X1+.5,s*148,-5) for s in(1,-1)],[(1.4,16,9)],H2)
+    D0,D1,ZW=26.,38.7,1.42
+    b.boxes([((D0+D1)/2,0,ZW/2-.02)],[(D1-D0,132,ZW-.04)],W2); flat(b,D0,D1,-66,66,ZW,WD); b.cols.append(('box',((D0+D1)/2,0,ZW-.5),(D1-D0,132,1.),0))
+    for y0 in(-56,-7,42): steps(b,q,y0,y0+14,D0-2.6,D0,0,ZW,8,'x')
+    if q<2:
+        Yr=[(-66,-56),(-42,-7),(7,42),(56,66)]; [rail(b,A((D0+.1,a),(D0+.1,c)),ZW,closed=False) for a,c in Yr]; [b.cols.append(('box',(D0+.1,(a+c)/2,ZW+.6),(.2,c-a,1.2),0)) for a,c in Yr]
+        b.boxes([(D0-.03,(a+c)/2,.9) for a,c in Yr],[(.04,c-a,.05) for a,c in Yr],WRM)
+        for s in(1,-1): rail(b,A((D0+.1,s*65.9),(D1-.1,s*65.9)),ZW,closed=False); rail(b,A((D1-.1,s*66),(D1-.1,s*147.6)),.62,closed=False); b.boxes([(D1-.1,s*107,.31)],[(.5,82,.62)],W2); rail(b,A((0,s*148.0),(D1,s*148.0)),.62,closed=False); b.boxes([(D1/2,s*148.0,.31)],[(D1,.5,.62)],W2)
+        rail(b,A((D1-.1,-66),(D1-.1,0),(D1-.1,66)),ZW,closed=False)
+    for s in(1,-1): b.cols+=[('box',((D0+D1)/2,s*65.9,ZW+.6),(D1-D0,.2,1.2),0),('box',(D1/2,s*148.,1.),(D1+.2,.5,2.2),0),('box',(D1,s*107,1.),(.5,83,2.4),0)]
+    b.cols+=[('box',(D1,0,2.4),(.4,132.4,2.6),0),('box',(X1/2,0,-.5),(X1,297,1.),0)]
+    R=8.2; pool(b,q,ell(R,R,(48,24,12)[q],(12.6,0)),0)
+    for s in(1,-1):
+        for v,rx,ry in((36,8.4,11.),(92,8.8,15.),(130,8.,9.)): P=ell(rx,ry,(40,20,10)[q],(12.4,s*v)); bed(b,q,P,0,.48); [tree(12.4+rx*.56*math.cos(k*2.1+v),s*v+ry*.62*math.sin(k*2.1+v),.4,(1,0,1,2,4,4,1)[k],1.+.12*((k*5)%4-1)) for k in range(7 if v==92 else 5)]
+        if q==0:
+            for v in(20,51,72,112): bench(b,12.4,s*v,0,0 if s*v>0 else pi); 
+            for x,v in((3.4,24),(3.4,62),(21.5,24),(21.5,64),(3.4,112),(21.8,112),(34.,86),(34.,130)): lamp(b,q,x,s*v,0,0 if x<10 else pi,5.6)
+            for v in(12,34,61): scope(b,37.2,s*v,ZW,0)
+            for v in(22,46): bench(b,33.6,s*v,ZW,pi/2)
+            bins(b,24.6,s*30,0,pi/2); totem(b,3,s*8.,0,0)
     return b
 def mid_garden(q):
     b=Big(f'MD0_{q}',6); flat(b,-H,H,-40,40,.0,PV)
@@ -124,14 +189,25 @@ if arg('stalls'):
         for q in(0,1): o=solo(k,q).build(); o.location=((k-1.5)*9.5,-q*30,0); o.rotation_euler=(0,0,pi/2+.4); print(o.name,sum(len(f.vertices)-2 for f in o.data.polygons))
     b=Big('GR',1); flat(b,-30,30,-50,20,0,PV); b.build(); L=dict(sun=(48,0,20),sun_e=3.2,sky=(.6,.72,.82),sky_e=1.2)
     [render(SCR+f'/stall{i}.jpg',((i-1.5)*9.5-1.6,-6.4,2.),((i-1.5)*9.5+.2,0,1.25),30,(900,560),20,**L) for i in(1,2,3)]; render(SCR+'/stallf.jpg',(0,-52,3.),(0,-30,1.3),30,(1500,420),16,**L); sys.exit()
-PIECES=[('STR',side),('STV',lambda q: side(q,True)),('MD0',mid_garden),('MD1',mid_canal),('MD2',mid_plaza),('MD3',mid_market),('VIA',via),('SQR',lambda q:square.square(q,globals()))]
-if arg('sq'): PIECES=PIECES[-1:]
+PIECES=[('STR',side),('STV',lambda q: side(q,True)),('MD0',mid_garden),('MD1',mid_canal),('MD2',mid_plaza),('MD3',mid_market),('VIA',via),('SQR',lambda q:square.square(q,globals())),('STS',lambda q: side(q,False,True)),('BSD',bough_side),('BEN',bough_end)]
+if arg('sq'): PIECES=[p for p in PIECES if p[0]=='SQR']
+if arg('bough'): PIECES=[p for p in PIECES if p[0] in('BSD','BEN','MD0','VIA')]
+def shove(o):
+    """the end piece is drawn from its joint; it belongs into the frame of the sector that would come next"""
+    for v in o.data.vertices: v.co.x-=H
 for nm,fn in PIECES:
     for q in(0,1,2):
         TREES.clear(); (LAMPS.clear(),SEATS.clear(),hf.FX.clear(),stalls.PUT.clear()) if q==0 else None; b=fn(q); hl=getattr(b,'_holes',None)
-        if q==0: T0=[list(t) for t in TREES]; col=list(b.cols)
-        else: lumps(b,q,[t for j,t in enumerate(T0) if q==1 or j%2==0])
-        b.cols=[]; o=b.build(); (fit(o) if nm!='x' else OUT.append(o))
+        if q==0:
+            T0=[list(t) for t in TREES]; col=list(b.cols)
+            if nm=='BEN':
+                for t in T0: t[1]-=H
+                for G_ in(LAMPS,SEATS): G_[:]=[[l[0]-H,*l[1:]] for l in G_]
+                col=[(t[0],np.asarray(t[1],float)-A(H,0),*t[2:]) if isinstance(t[0],str) and t[0]!='box' else (t[0],(t[1][0]-H,t[1][1],t[1][2]),*t[2:]) for t in col]
+        else: lumps(b,q,[(t[0],t[1]+(H if nm=='BEN' else 0),*t[2:]) for j,t in enumerate(T0) if q==1 or j%2==0])
+        b.cols=[]; o=b.build()
+        if nm=='BEN': shove(o)
+        fit(o)
         if q==0:
             if nm in('MD0','MD3'): col.append(('box',(0,0,-.5),(L+.1,80.1,1.),0))
             if nm=='MD1': col+=[('box',(0,s*28.5,-.5),(L+.1,23.05,1.),0) for s in(1,-1)]+[('box',(0,0,-3.9),(L,36,1.),0)]
@@ -153,6 +229,9 @@ if arg('shot'):
     for o in OUT: o.hide_render=o.name not in(('SQR_0',) if arg('sq') else ('STR_0',f'MD{k}_0','VIA_0'))
     if arg('sq'):
         Lg=dict(sun=(50,0,35),sun_e=3.4,sky=(.55,.68,.80),sky_e=1.0); V=[('a',(-40,41,1.8),(10,110,3),24),('b',(-20,140,6),(3,205,4),24),('c',(-60,20,60),(0,130,0),30),('d',(0,158,.4),(0,200,3),20)]; [render(SCR+f'/sq{n}.jpg',p,t,l,(1200,640),24,**Lg) for n,p,t,l in V if not any(a.startswith('v=') for a in sys.argv) or 'v='+n in sys.argv]; sys.exit()
+    if arg('bough'):
+        for o in OUT: o.hide_render=o.name not in('BSD_0','BEN_0','MD0_0','VIA_0'); o.location=(2*H,0,0) if o.name=='BEN_0' else (0,0,0)
+        Lg=dict(sun=(50,0,35),sun_e=3.4,sky=(.55,.68,.80),sky_e=1.0); V=[('a',(-20,-170,40),(40,-90,0),24),('b',(H-14,-140,2.2),(H+4,-160,1.5),22),('c',(H-10,-60,24),(H+34,20,0),24),('d',(H+36,-30,3.4),(H+12,20,1),20),('e',(-30,-146,1.75),(30,-147,2),22)]; [render(SCR+f'/bo{n}.jpg',p,t,l,(1000,560),16,**Lg) for n,p,t,l in V]; sys.exit()
     render(SCR+f'/st{k}.jpg',(-44,-62,24),(6,2,2),24,(1200,640),32,sun=(50,0,35),sun_e=3.4,sky=(.55,.68,.80),sky_e=1.0)
 else:
     json.dump(BOOK,open(os.path.join(os.path.dirname(__file__),'../../../src/helion/street.json'),'w'),separators=(',',':')); bake_ao([o for o in OUT if o.name[-2:] in('_0','_1')],32,10.); export('hel_street',OUT)

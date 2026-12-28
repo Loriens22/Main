@@ -153,17 +153,18 @@ def cmesh(name,cols):
     for q in cols:
         if isinstance(q,tuple) and isinstance(q[0],str):
             if q[0]=='box': c.boxes([q[1]],[q[2]],M_,R=[Rz(q[3])])
+            elif q[0]=='holed': hole(c,q[1],q[2],q[3],M_); hole(c,q[1],q[2],q[3]-.7,M_)
             elif q[0]=='flat': c.poly(np.column_stack([q[1],np.full(len(q[1]),q[2])]),M_)
             else: P=np.asarray(q[1]); wall(c,P,q[2],q[3],M_); c.poly(np.column_stack([P,np.full(len(P),q[3])]),M_)
         else: R,p,d=q; c.boxes([p],[d],M_,R=[R])
     o=c.build(); o.hide_render=True; return o
 
-def hole(b,P,H,z,m):
+def hole(b,P,H,z,m,down=False):
     """a flat floor with holes in it: earcut by Blender"""
     from mathutils.geometry import tessellate_polygon
     L=[np.asarray(P,float)]+[np.asarray(h,float)[::-1] for h in H]; V_=np.vstack(L); f=[t for t in tessellate_polygon([[(x,y,0) for x,y in q] for q in L])]; F_=[]
     for t in f: a,c,d=V_[t[0]],V_[t[1]],V_[t[2]]; F_.append(list(t) if (c-a)[0]*(d-a)[1]-(c-a)[1]*(d-a)[0]>0 else list(t)[::-1])
-    b.add(np.column_stack([V_,np.full(len(V_),z)]),F_,V_,m)
+    b.add(np.column_stack([V_,np.full(len(V_),z)]),[f[::-1] for f in F_] if down else F_,V_,m)
 def sunk(b,q,P,z,deep,rim=.35,m=DK,fill=.10,wm=PD):
     """a basin let into the floor (which must have the hole): dark rim level with the floor, water a hand lower"""
     O=off(P,rim); ring(b,P,O,z+.02,m); wall(b,P[::-1],z-deep,z+.02,wm); b.poly(np.column_stack([P,np.full(len(P),z-fill)]),WA)

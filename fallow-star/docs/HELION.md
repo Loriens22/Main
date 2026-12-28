@@ -73,10 +73,14 @@ Lanes of the Girdle (n): promenade |n| 262 … 280, blocks −250…−150, −1
 | B | Orbital Exchange | Girdle 60° | Exchange Tower with sky bridge, sunken pools (picture 08) | lobby, three office floors, boardroom, sky lounge, restaurant *Long Meridian* |
 | C | Prism Galleria | Bough 60° | glass atrium of four levels | twelve shops, food court, tea lounge, cinema of the sky |
 | D | Canal Gardens | Girdle 120° | the Long Water, 900 m, round court house (picture 05) | restaurant *Low Water*, boat house, pump house, gallery |
-| E | Helix Central | Girdle and Bough 180° | turbine-shaped hall under a fan of blades (pictures 02, 09) | four platform levels, halls, control room, workshop |
+| E | Helix Central | Girdle and Bough 180° | turbine-shaped hall under a fan of blades (pictures 02, 09) | hall, café *Under the Blades*, *Helix Provisions*, information, works, gallery, upper deck, line control, four gardens |
 | F | Verdure Terraces | Bough 120° | hexagon terraces with woods and pools | glasshouse, library, school, farm |
 | G | Residential Arc | Girdle 240° | courts between tall houses | your own flat, two flats to visit, grocery, clinic, gym, common room |
 | H | Civic and Energy Quarter | Girdle 300° | Civic Hall, deck facing the star | hall, control gallery of the power net, museum, robot works |
+
+**Keel Square** (sector 1, picture 08) lies before the bow of SOLSTICE: a round sunken square with planks down into the hull of PATIENCE, the first ship that came here.
+
+**Helix Central as built** (`helion/helix.py`, `helix.json`). Three sectors wide, n within 140 m. Wheel roof of 42 blades round a hub that is open to the sky of the city, eight arms, ring of boards; wall of glass in 42 bays. Ground: hall 156 m across, M1 passes over it. First floor 17.5 m: platforms, galleries, four bridges of 165 m over the plaza to the tops of four terraced gardens. Second floor 35 m: inner and outer deck, platforms for M2 and M3, line control. Four moving stairs and six lifts between the floors. Outside: blue lens pools, sail towers, a double spiral, hexagon terraces (pictures 02 and 09).
 
 Between them the band goes on as real streets with real towers. Their doors say *Residents* or *Staff* and stay shut.
 
@@ -155,6 +159,9 @@ Picture 10 is described in the request as a repeat of 01 and did not arrive as a
 | People with bodies | 400 | 180 | 60 |
 | Robots with bodies | 60 | 36 | 16 |
 | Download for the city | 60 MB | 60 MB | 60 MB |
+| Citizens in the book | 26,000 | 20,000 | 12,000 |
+
+**Memory.** Pictures nobody has looked at yet are kept as stamps of 32 pixels and come in full at first sight (`assets.ts`, `sweep`). Displays in rooms nobody has entered are not painted. Kits give their lists back as soon as the card has them (`letGoKits`). Under another sun the farm, the base, the ring ship and the yard are put away and fetched again on the way home (`core/attic.ts`): nobody comes out of the field at Earth before they are there. City after jump, page process: 2.4 GB before, 1.5 GB after.
 
 The whole of part three may add 150 MB to the published game. The same amount and more is to be saved on its own older files first. All rules, places, jobs and rides are the same on a phone.
 

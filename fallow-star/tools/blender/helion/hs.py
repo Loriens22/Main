@@ -4,15 +4,16 @@ from hf import *
 PAL=['PLAIN_b8452f_.5','PLAIN_d6a53a_.5','PLAIN_3f7f5a_.5','PLAIN_3a6fa8_.5','PLAIN_d8d6cf_.5','PLAIN_7a4a86_.5','PLAIN_c98b3a_.5','PLAIN_2f4a5c_.5','PLAIN_9cb8b0_.5','PLAIN_e3c9a8_.5']
 WLT='MEGA_c39a6a_.5_0_o'; BRS='PLAIN_b9975a_.3_.9'; MIR='PLAIN_dfe8ea_.04_1'; CER='PLAIN_f1f1ec_.12'; MRB='MEGA_dedbd2_.16_0_z'; COP='PLAIN_a8633c_.28_.95'; GRV='PLAIN_4b5a4a_.85'; RSE='PLAIN_a65a4e_.85'; SND='PLAIN_c9bda6_.85'
 def label(b,q,p,a,text,w=1.6,h=.34,m=DK): plate(b,q,p,a,w,h,'label',text,m)
+BULK=[1.]
 def goods(b,q,x0,x1,y,z,h,d,kind=0,fill=.93):
     """one shelf board of goods from x0 to x1, their backs at y, standing on z, up to h high, d deep"""
     if q: return
     r=b.r; x=x0
     while x<x1-.05:
         m=PAL[int(r.integers(len(PAL)))]; k=int(r.integers(3,7)); s=r.random()
-        if kind==0: w=r.uniform(.07,.17); hh=min(h,r.uniform(.12,.30)); dd_=d*.8
+        if kind==0: w=r.uniform(.07,.17)*BULK[0]; hh=min(h,r.uniform(.12,.30)*(1+.3*(BULK[0]>1))); dd_=d*.8
         elif kind==1: w=r.uniform(.022,.05); hh=min(h,r.uniform(.18,.27)); dd_=.15; k=int(r.integers(6,14)) # books
-        elif kind==2: w=.078; hh=min(h,r.uniform(.17,.29)); dd_=d*.8 # bottles
+        elif kind==2: w=.078 if BULK[0]==1 else .105; hh=min(h,r.uniform(.17,.29)); dd_=d*.8 # bottles
         else: w=r.uniform(.24,.42); hh=min(h,r.uniform(.05,.14)); dd_=d*.85; k=int(r.integers(1,4)) # folded cloth
         n=0; C=[];S=[]
         for _ in range(k):
@@ -24,7 +25,7 @@ def goods(b,q,x0,x1,y,z,h,d,kind=0,fill=.93):
             if not n: break
             continue
         if kind==2:
-            for c,s_ in zip(C,S): b.lathe([(.034,0),(.034,s_[2]*.62),(.013,s_[2]*.8),(.013,s_[2]),(0,s_[2])],m,7,(c[0],c[1],z))
+            for c,s_ in zip(C,S): u=w/.078; b.lathe([(.034*u,0),(.034*u,s_[2]*.62),(.014*u,s_[2]*.8),(.012*u,s_[2])] if BULK[0]>1 else [(.034,0),(.034,s_[2]*.62),(.013,s_[2]*.8),(.013,s_[2]),(0,s_[2])],m,5 if BULK[0]>1 else 7,(c[0],c[1],z))
         elif kind==1:
             for c,s_ in zip(C,S): b.boxes([c],[s_],PAL[int(r.integers(len(PAL)))],skip=((2,-1),(1,-1),(1,1)) if False else ((2,-1),))
         else: b.boxes(C,S,m,skip=((2,-1),)); s>.4 and kind==0 and b.boxes([(c[0],c[1]+s_[1]/2+.002,c[2]) for c,s_ in zip(C,S)],[(s_[0]*.7,.003,s_[2]*.4) for s_ in S],PAL[4])
@@ -91,7 +92,7 @@ def cafe(b,q,p,a,L=6.4,name='First Cup',depth=3.6):
         for i,y in enumerate((-L*.33,0,L*.33)): plate(b,q,(.262,y,2.72),0.,1.9,.20,'label',name if i==1 else ('Coffee and tea' if i==0 else 'Baked here'),WDK)
         for i,y in enumerate((-L*.25,L*.25)): plate(b,q,(x+.225,y,2.48),0.,2.4,.62,'menu',name)
         for i in range(3): pend(b,q,(.1,(i-1)*L*.33,2.35),.75)
-        b.boxes([(-.30,-L*.42,1.16)],[(.20,.26,.12)],DK,bev=.02); b.boxes([(-.25,-L*.42,1.30)],[(.03,.30,.20)],DK,bev=.01); fx(b,'scr',(-.232,-L*.42,1.30),0.,'till',.27,.17); fx(b,'use',(.75,-L*.30,0),pi,'cafe',name); npc(b,(-1.35,-L*.28,0),0.,'barista'); npc(b,(-1.7,L*.25,0),pi,'barista'); fx(b,'tray',(-.05,-L*.10,1.105),0.)
+        b.boxes([(-.30,-L*.42,1.16)],[(.20,.26,.12)],DK,bev=.02); b.boxes([(-.25,-L*.42,1.30)],[(.03,.30,.20)],DK,bev=.01); fx(b,'scr',(-.232,-L*.42,1.30),0.,'till',.27,.17); fx(b,'use',(.75,-L*.30,0),pi,'cafe',name); npc(b,(-1.35,-L*.28,0),0.,'barista'); npc(b,(-1.7,L*.25,0),pi,'barista'); fx(b,'tray',(-.05,-L*.10,1.105),0.,name)
         npc(b,(.95,-L*.30,0),pi,'queue'); npc(b,(1.0,-L*.30-.9,0),pi-.4,'queue')
 def goods_(b,x,h,z,i):
     r=b.r; y=-h
@@ -124,6 +125,10 @@ def room(b,q,x0,x1,y0,y1,z,h,wm=LIN,fm=None,open_='',cm=W2,lit=True,strip=WHT):
         if k in open_: continue
         p,r=A(*p),A(*r); L=np.linalg.norm(r-p); t=math.atan2(r[1]-p[1],r[0]-p[0]); mid=(p+r)/2; b.sheet(A([(*p,z),(*p,z+h)],[(*r,z),(*r,z+h)]),wm,None,False,to=(*c,z+h/2)); o=nrm(mid-A(*c)); b.col((*(mid+o*.1),z+h/2),(L+.2,.2,h),Rz(t)); q==0 and b.boxes([(*(mid-o*.012),z+.06)],[(L,.024,.12)],DK,R=[Rz(t)])
     b.poly([(x0,y0,z+h),(x1,y0,z+h),(x1,y1,z+h),(x0,y1,z+h)],cm,True); fm and b.poly([(x0,y0,z+.006),(x1,y0,z+.006),(x1,y1,z+.006),(x0,y1,z+.006)],fm); b.col(((x0+x1)/2,(y0+y1)/2,z+h+.1),(x1-x0,y1-y0,.2))
+    if q==0 and h>3.4 and x1-x0>6 and y1-y0>6: # the ceiling is a machine too: slots for the air along the walls, a shadow joint, sprinklers and small cameras
+        t_=z+h; b.boxes([((x0+x1)/2,y0+.55,t_-.012),((x0+x1)/2,y1-.55,t_-.012)],[(x1-x0-1.4,.16,.02)],DK); b.boxes([(x0+.55,(y0+y1)/2,t_-.012),(x1-.55,(y0+y1)/2,t_-.012)],[(.16,y1-y0-1.4,.02)],DK); b.boxes([((x0+x1)/2,y0+.55,t_-.02),((x0+x1)/2,y1-.55,t_-.02)],[(x1-x0-1.4,.03,.02)],STL); b.boxes([(x0+.55,(y0+y1)/2,t_-.02),(x1-.55,(y0+y1)/2,t_-.02)],[(.03,y1-y0-1.4,.02)],STL)
+        X_=np.arange(x0+2.4,x1-1.5,3.6); Y_=np.arange(y0+2.4,y1-1.5,3.6); P_=[(x,y) for x in X_ for y in Y_][:140]; b.rods([(*p_,t_-.05) for p_ in P_],[(*p_,t_) for p_ in P_],.018,STL,6); b.rods([(*p_,t_-.06) for p_ in P_],[(*p_,t_-.052) for p_ in P_],.034,STL,8); b.boxes([(x_,y_,t_-.012) for x_ in X_[::2] for y_ in Y_[1::3]],[(.62,.62,.02)],LIN); b.boxes([(x_,y_,t_-.024) for x_ in X_[::2] for y_ in Y_[1::3]],[(.44,.44,.012)],DK)
+        for x_,y_ in((x0+.9,y0+.9),(x1-.9,y1-.9)): b.lathe([(.075,0),(.07,-.05),(.045,-.09),(0,-.10)],DK,12,(x_,y_,t_),flip=True)
     if lit:
         n=max(1,round((x1-x0)/3)); m=max(1,round((y1-y0)/3)); lx=(x1-x0)/n; ly=(y1-y0)/m
         q==0 and b.boxes([(x0+(i+.5)*lx,y0+(j+.5)*ly,z+h-.012) for i in range(n) for j in range(m)],[(1.3,.16,.03) if x1-x0>y1-y0 else (.16,1.3,.03)],strip); bulb(b,((x0+x1)/2,(y0+y1)/2,z+h-.5))

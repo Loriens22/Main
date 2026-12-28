@@ -95,3 +95,52 @@ def _():
     """one syllable of a machine that has learnt to be friendly: a mouth like ours, a string that does not waver"""
     d=rnd(.10,.16); t=T(d+.06); a,b=VOW[int(R.integers(len(VOW)))],VOW[int(R.integers(len(VOW)))]; f0=165*pick([1,9/8,5/4,3/2,1.]); g=f0*(1+rnd(-.10,.14)*np.clip(t/d,0,1)); ph=2*np.pi*np.cumsum(g)/SR; o=sum(np.sin(h*ph)/h**.9 for h in range(1,24)); u=np.clip(t/d,0,1)
     y=tvf(o,lambda f,x:sum((1.,.7,.4)[i]/np.sqrt(1+((f-(a[i]+(b[i]-a[i])*np.clip(x/d,0,1))*1.1)/(BW[i]*.75))**2) for i in range(3)),512); m=y*np.sin(ph*.5+1)*.25; e=np.minimum(1,t/.012)*np.clip((d+.05-t)/.05,0,1); x=(y+m)*e; return dry(lp(x/np.abs(x).max(),4200),.16,.08)
+def plop(lo=240,hi=900):
+    """one bubble that closes under water: a small ringing that rises while it dies"""
+    q=np.exp(rnd(np.log(lo),np.log(hi))); d=rnd(.03,.09)*(400/q)**.4; t=T(d*3); return np.sin(2*np.pi*q*(t+rnd(.6,1.6)*t*t))*np.exp(-t/d*2.4)*np.minimum(1,t/.0015)
+@bed('falls',-28,'city')
+def _():
+    """water that comes down six metres over broken rock into a pool: a heavy body, a spray, bubbles that close"""
+    d=11.
+    def f():
+        a=tvf(pink(d),lambda f,t:band(f,230,1.6)+.55*band(f,620,1.2)+.20*band(f,1900,1.2)+.06*band(f,4200,1.)); a=a/a.std()*(1+.16*slow(d,2.2)+.10*slow(d,9)); o=a
+        for i in range(520): wrap(o,plop(170,760)*rnd(.10,.5)**1.3,rnd(0,d),1.)
+        s=tvf(white(d),lambda f,t:band(f,3000,1.3)); s=s/s.std()*np.clip(1+.5*slow(d,14),.3,2); return o+s*.09
+    return st2(f)
+@bed('sprinkle',-34,'city')
+def _():
+    """fine rain from pipes on broad leaves and stone, under glass"""
+    d=9.
+    def f():
+        o=tvf(pink(d),lambda f,t:band(f,2600,1.4)+.4*band(f,900,1.3)); o=o/o.std()*.55*(1+.10*slow(d,3))
+        for i in range(900):
+            k=rnd(); q=rnd(380,900) if k<.35 else rnd(1100,2600); t=T(.05); w=np.sin(2*np.pi*q*t)*np.exp(-t/(.012 if k<.35 else .004))*np.minimum(1,t/.0006)+white(.05)*np.exp(-t/.0025)*.6; wrap(o,w*rnd(.15,1.)**2*2.2,rnd(0,d),1.)
+        return cute(o,6500)
+    return st2(f)
+@bed('bees',-38,'city')
+def _():
+    """four hives in the sun: many wings, each at its own pitch, near ones that pass"""
+    d=8.; t=T(d)
+    def f():
+        o=np.zeros(len(t))
+        for i in range(26):
+            q=rnd(205,255); w=1+.03*slow(d,1.2)+.012*slow(d,7); ph=2*np.pi*np.cumsum(q*w)/SR+rnd(0,6); a=np.clip(.5+.7*slow(d,.7),0,1.6); o+=a*sum(np.sin(h*ph)/h**1.5 for h in(1,2,3,4,5,6))*.2
+        for i in range(5): w_=rnd(.9,1.8); u=T(w_)/w_; q=rnd(225,250)*(1.04-.09*u); ph=2*np.pi*np.cumsum(q)/SR; wrap(o,sum(np.sin(h*ph)/h**1.1 for h in range(1,9))*np.sin(np.pi*u)**3*rnd(.4,.9),rnd(0,d),1.)
+        return cute(o,2600)
+    return st2(f)
+@bed('sizzle',-34,'city')
+def _():
+    """a pan with a little oil and something wet in it: steam that breaks through a hot film in hundreds of small places"""
+    d=7.
+    def f():
+        o=tvf(white(d),lambda f,t:band(f,3400,1.1)+.35*band(f,1500,1.2)); o=o/o.std()*.42*(1+.25*slow(d,5)+.12*slow(d,19))
+        for i in range(620): t=T(.02); q=rnd(1500,5200); wrap(o,(np.sin(2*np.pi*q*t)*.5+white(.02)*.5)*np.exp(-t/rnd(.0012,.004))*rnd(.2,1.)**2.2*3.2,rnd(0,d),1.)
+        return cute(o,7000)
+    return st2(f)
+@snd('zip',-30,3,'city')
+def _():
+    """the slider of a zip runs over a hundred small teeth: faster in the middle, and a stop at the end"""
+    d=rnd(.34,.46); o=zeros(d+.12); k=int(rnd(62,80))
+    for i in range(k):
+        u=i/(k-1); at=d*(u-.10*np.sin(2*np.pi*u)); t=T(.006); q=rnd(2300,3100)*(1+.35*np.sin(np.pi*u)); wrap(o,(np.sin(2*np.pi*q*t)+white(.006)*.7)*np.exp(-t/.0011)*(.4+.6*np.sin(np.pi*min(1,u*1.05)))*rnd(.7,1.),at,1.)
+    t=T(.03); wrap(o,(np.sin(2*np.pi*1350*t)+white(.03)*.5)*np.exp(-t/.004)*.9,d+.01,1.); return dry(cute(o,7000),.10,.05)
