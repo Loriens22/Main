@@ -45,7 +45,9 @@ class Big:
     def ext(s,prof,x0,x1,m,**k): """an outline (n,h) pulled along x"""; O=np.array([[x0,0,0],[x1,0,0.]]); s.sweep(prof,O,np.tile(A(0,-1,0),(2,1)),np.tile(A(0,0,1),(2,1)),m,**k)
     # ---- many boxes at once: middles, sizes, 3x3 axes (columns)
     def boxes(s,c,d,m,R=None,bev=0.,skip=()):
-        c=np.asarray(c,float).reshape(-1,3); k=len(c); d=np.broadcast_to(np.asarray(d,float),(k,3)); R=np.broadcast_to(np.eye(3) if R is None else np.asarray(R,float),(k,3,3)); F=[]; b=bev
+        c=np.asarray(c,float).reshape(-1,3); k=len(c)
+        if not k: return
+        d=np.broadcast_to(np.asarray(d,float),(k,3)); R=np.broadcast_to(np.eye(3) if R is None else np.asarray(R,float),(k,3,3)); F=[]; b=bev
         for ax,sg in ((0,1),(0,-1),(1,1),(1,-1),(2,1),(2,-1)):
             if (ax,sg) in skip: continue
             u,v=(ax+1)%3,(ax+2)%3; e=np.zeros((4,3)); e[:,ax]=sg; e[:,u]=[-1,1,1,-1]; e[:,v]=[-1,-1,1,1]
@@ -80,7 +82,9 @@ class Big:
                 if rr>1e-6: P2=q+c[:-1]*rr; s.add(P2,[list(range(n))[::-1] if f else list(range(n))],np.stack([np.cos(t[:-1]),np.sin(t[:-1])],-1)*rr,cap if isinstance(cap,str) else m)
     def rods(s,a,b,r,m,n=6):
         """many round bars at once"""
-        a=np.asarray(a,float).reshape(-1,3); b=np.asarray(b,float).reshape(-1,3); k=len(a); w=b-a; L=np.linalg.norm(w,axis=1); w=nrm(w); h=np.where(np.abs(w[:,2:3])<.9,A(0,0,1)[None],A(1,0,0)[None]); u=nrm(np.cross(w,h)); v=np.cross(w,u); t=np.linspace(0,2*pi,n+1); r=np.broadcast_to(np.asarray(r,float),(k,)); c=(np.cos(t)[None,:,None]*u[:,None]+np.sin(t)[None,:,None]*v[:,None])*r[:,None,None]
+        a=np.asarray(a,float).reshape(-1,3); b=np.asarray(b,float).reshape(-1,3); k=len(a)
+        if not k: return
+        w=b-a; L=np.linalg.norm(w,axis=1); w=nrm(w); h=np.where(np.abs(w[:,2:3])<.9,A(0,0,1)[None],A(1,0,0)[None]); u=nrm(np.cross(w,h)); v=np.cross(w,u); t=np.linspace(0,2*pi,n+1); r=np.broadcast_to(np.asarray(r,float),(k,)); c=(np.cos(t)[None,:,None]*u[:,None]+np.sin(t)[None,:,None]*v[:,None])*r[:,None,None]
         P=np.stack([a[:,None]+c,b[:,None]+c],2).reshape(-1,3); j=np.arange(n); q=np.stack([j*2,(j+1)*2,(j+1)*2+1,j*2+1],-1); f=(q[None]+(np.arange(k)*(n+1)*2)[:,None,None]).reshape(-1,4); uv=np.stack(np.broadcast_arrays((t[None,:,None]*r[:,None,None]),np.stack([L*0,L],1)[:,None,:]),-1); s.add(P,f,uv,m,n>4)
     def lathe(s,prof,m,n=32,c=(0,0,0),R=None,a0=0.,a1=2*pi,sharp=True,mats=None,flip=False):
         """prof [(r,z)] turned round z"""
@@ -97,6 +101,23 @@ class Big:
         for i in range(k): j=(i+1)%k; s.add([a[i],a[j],b[j],b[i]],[[0,1,2,3]],[(L[i],h0),(L[i+1],h0),(L[i+1],h1),(L[i],h1)],m)
         s.poly(b,top or m)
         if bottom: s.poly(a,m,True)
+    # ---- editing, and what one can stand on
+    def cut(s,keep):
+        """drops every face whose middle keep(centres) says no to"""
+        V=np.vstack(s.v)
+        for i,f in enumerate(s.f): s.f[i]=f[keep(V[f].mean(1))]
+        k=[i for i,f in enumerate(s.f) if len(f)]; s.f=[s.f[i] for i in k]; s.m=[s.m[i][:1].repeat(len(s.f[j])) for j,i in enumerate(k)]; s.sm=[s.sm[i][:1].repeat(len(s.f[j])) for j,i in enumerate(k)]
+    def col(s,c,d,R=None): s.cols.append((s.T[-1][0]@(np.eye(3) if R is None else np.asarray(R,float)),s.T[-1][0]@np.asarray(c,float)+s.T[-1][1],np.asarray(d,float)))
+    def solid(s,c,d,m,R=None,bev=0.,**k): s.box(c,d,m,R,bev,**k); s.col(c,d,R)
+    def ramp(s,a,b,w,t=.3):
+        """a slope to walk on from a to b (middle of the upper side)"""
+        a,b=np.asarray(a,float),np.asarray(b,float); u=nrm(b-a); v=nrm(np.cross(A(0,0,1),u)); n=np.cross(u,v); s.col((a+b)/2-n*t/2,(np.linalg.norm(b-a)+.02,w,t),np.stack([u,v,n],1))
+    def cbuild(s,name=None):
+        """the collision shape as an object of its own"""
+        if not s.cols: return None
+        c=Big('COL_'+(name or s.name)); 
+        for R,p,d in s.cols: c.boxes([p],[d],'PLAIN_ff00ff_.5',R=[R])
+        s.cols=[]; o=c.build(); o.hide_render=True; return o
     # ---- done
     def build(s,parent=None):
         me=bpy.data.meshes.new(s.name); V_=np.vstack(s.v) if s.v else np.zeros((0,3)); n3=[]; loops=[]; st=[]; tot=0; U=np.vstack(s.u) if s.u else np.zeros((0,2)); mi=[]; sm=[]

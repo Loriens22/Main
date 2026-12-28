@@ -74,7 +74,7 @@ export class Cosmos { /** the last step, seconds */ dt = .016;
   }
 }
 /** what each surface is made of when seen from low orbit: CRT crater density, CRK ice fractures, PAT volcanic paterae, RDG eroded ridges, TURB cloud turbulence */
-const LOOK: Record<string, any> = { vespera: { TURB: '.85', HOTD: 1 }, serenara: { TURB: '.22', DECK: 1, SEAN: 1 }, mercury: { CRT: '.62', CRS: '1.' }, moon: { CRT: '.55', CRS: '1.', MARE: 1 }, mars: { CRT: '.30', CRS: '.62', RDG: '.30' }, io: { PAT: 1, RDG: '.12' }, europa: { CRK: 'vec3(.56,.36,.25)', CRT: '.03', CRS: '.4' }, enceladus: { CRK: 'vec3(.50,.72,.80)', CRT: '.24', CRS: '.45' }, triton: { CRT: '.92', CRS: '.24', RDG: '.10' }, rime: { CRK: 'vec3(.30,.58,.68)', CRT: '.05', CRS: '.4', RDG: '.22' }, loam: { CRT: '.10', CRS: '.45', RDG: '.24' }, jupiter: { TURB: '1.' }, saturn: { TURB: '.34' }, uranus: { TURB: '.12' }, neptune: { TURB: '.55', WISP: 1 }, lyravia: { TURB: '.30', RINGL: 1, DECK: 1 }, cindervale: { RDG: '.045', VEIL: 'vec3(.62,.74,.96)', SMOKE: 1 }, verdantis: { RDG: '.045', HIDE: 1, VEIL: 'vec3(.62,.66,.44)', SEAB: 1 }, nivalith: { CRK: 'vec3(.26,.30,.60)', CRKF: '420.', CRKM: 'smoothstep(.42,.22,A.g)', CRT: '.03', CRS: '.20', RDG: '.030', VEIL: 'vec3(.80,.83,.94)', AUR: 1 }, halm: { CRT: '.6', CRS: '1.' }, spelt: { CRT: '.6', CRS: '1.' } };
+const LOOK: Record<string, any> = { vespera: { TURB: '.85', DEEP: 'vec3(1.30,1.55,1.50)', RIM: 'vec3(.92,.17,.36)' }, serenara: { TURB: '.22', DECK: 1, DEEP: 'vec3(1.75,1.30,1.12)', RIM: 'vec3(.95,.12,.52)' }, mercury: { CRT: '.62', CRS: '1.' }, moon: { CRT: '.55', CRS: '1.', MARE: 1 }, mars: { CRT: '.30', CRS: '.62', RDG: '.30' }, io: { PAT: 1, RDG: '.12' }, europa: { CRK: 'vec3(.56,.36,.25)', CRT: '.03', CRS: '.4' }, enceladus: { CRK: 'vec3(.50,.72,.80)', CRT: '.24', CRS: '.45' }, triton: { CRT: '.92', CRS: '.24', RDG: '.10' }, rime: { CRK: 'vec3(.30,.58,.68)', CRT: '.05', CRS: '.4', RDG: '.22' }, loam: { CRT: '.10', CRS: '.45', RDG: '.24' }, jupiter: { TURB: '1.' }, saturn: { TURB: '.34' }, uranus: { TURB: '.12' }, neptune: { TURB: '.55', WISP: 1 }, lyravia: { TURB: '.30', RINGL: 1, DECK: 1 }, cindervale: { RDG: '.045', VEIL: 'vec3(.62,.74,.96)', SMOKE: 1 }, verdantis: { RDG: '.045', HIDE: 1, VEIL: 'vec3(.62,.66,.44)', SEAB: 1 }, nivalith: { CRK: 'vec3(.26,.30,.60)', CRKF: '420.', CRKM: 'smoothstep(.42,.22,A.g)', CRT: '.03', CRS: '.20', RDG: '.030', VEIL: 'vec3(.80,.83,.94)', AUR: 1 }, halm: { CRT: '.6', CRS: '1.' }, spelt: { CRT: '.6', CRS: '1.' } };
 /** air as it shows from far away: how much higher and thinner than the plain figures */ const AIRS: Record<string, [number, number]> = { verdantis: [2.4, .55], cindervale: [3.7, .26] };
 /** mean colour of every painted map, linear light: what a globe looks like before its map has come */
 const MEAN: Record<string, [number, number, number]> = { vespera: [.36, .06, .07], serenara: [.24, .60, .76], cindervale: [.05, .07, .12], earth: [.06, .06, .06], enceladus: [.80, .85, .87], europa: [.62, .53, .44], io: [.60, .46, .17], jupiter: [.53, .39, .25], loam: [.36, .30, .17], lyravia: [.29, .37, .39], mars: [.39, .16, .07], mercury: [.21, .18, .15], moon: [.35, .33, .30], neptune: [.04, .14, .51], nivalith: [.25, .30, .45], rime: [.36, .50, .52], saturn: [.64, .53, .30], tarn: [.01, .04, .04], titan: [.70, .32, .05], triton: [.63, .52, .46], uranus: [.40, .68, .71], venus: [.73, .56, .30], verdantis: [.09, .24, .26] };
@@ -203,6 +203,9 @@ if(rg.y-rg.x<.2)return vec4(vec3(.5,.55,.58),.25*smoothstep(0.,.3,x)*smoothstep(
          #ifdef RING
          {vec3 N=transpose(M)*vec3(0.,1.,0.);float dn=dot(S,N);dn=abs(dn)<1e-3?1e-3:dn;float tt=-dot(n,N)/dn;rfw=px*t*2./max(abs(dn),.05);if(tt>0.)sh=1.-ring(n+S*tt).a*.85;}
          #endif
+         #ifdef DEEP
+         A=pow(max(A,0.),DEEP)*.62;
+         #endif
          vec3 sunT=vec3(1.);
          #ifdef ATM
          {float ms=max(ndl,0.);sunT=exp(-AC.rgb*AC.w*.075*(1./(ms+.10*exp(-ms*8.)+.03)-.9));}
@@ -223,6 +226,10 @@ if(rg.y-rg.x<.2)return vec4(vec3(.5,.55,.58),.25*smoothstep(0.,.3,x)*smoothstep(
           float night=smoothstep(.06,-.10,ndl);if(night>.001&&hs.y>.004)col+=city(q,pow(hs.y,1.25),fp)*night;
           #endif
           col=mix(col,vec3(.86,.88,.90)*(cl_*cT*I*.92+ndl*0.)+vec3(.10,.13,.18)*I*max(ndl+.08,0.)*.55,c*.96);}
+         #endif
+         #ifdef RIM
+         /* the edge of the disc glows by itself where one looks along the haze, by day only */
+         {float e=1.-ndv,rk=pow(e,4.2)*.55+pow(e,11.)*.8;col=mix(col,RIM*I*.62,clamp(rk,0.,1.)*smoothstep(-.16,.30,ndl)*smoothstep(1.02,1.35,L));}
          #endif
          al=cov;col*=cov;}}
        #ifdef ATM

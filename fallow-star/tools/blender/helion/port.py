@@ -30,7 +30,7 @@ def beam(b,P,z,w,d,m=W,truss=True,lamp=CYA,fine=True):
         if L<4: # the rounded corners are solid
             u=nrm(c-a); q=np.array([-u[1],u[0]]); b.boxes([(*((a+c)/2+q*w*.5),z)],[(L+w*.55,w,d)],m,R=[fr3(u,q)]); continue
         u=nrm(c-a); q=np.array([-u[1],u[0]]); R=fr3(u,q); M_=lambda x,y,zz:np.append(a+u*x+q*y,z+zz)
-        b.boxes([M_(L/2,w*.16,0),M_(L/2,w*.5,d*.44),M_(L/2,w*.5,-d*.44)],[(L,w*.32,d),(L,w,d*.12),(L,w,d*.12)],m,R=[R]*3); b.boxes([M_(L/2,w*.94,d*.40),M_(L/2,w*.94,-d*.40)],[(L,w*.12,d*.2)]*2,m,R=[R]*2)
+        b.boxes([M_(L/2,w*.16,0),M_(L/2,w*.5,d*.44),M_(L/2,w*.5,-d*.44)],[(L,w*.32,d*.97),(L,w,d*.12),(L,w,d*.12)],m,R=[R]*3); b.boxes([M_(L/2,w*.94,d*.40),M_(L/2,w*.94,-d*.40)],[(L,w*.12,d*.2)]*2,m,R=[R]*2)
         b.boxes([M_(L/2,w*.40,0)],[(L,w*.10,d*.76)],K,R=[R])
         if truss:
             k=max(2,int(L/(w*1.15))); X=np.linspace(0,L,k+1)
@@ -103,7 +103,8 @@ for i in range(90):
     p,d,n=along(hexo(OW-2,OH-2),1.,rng.random()); j=rng.integers(len(p)); z=rng.uniform(4720,5000); s=rng.uniform(5,22); h=rng.uniform(3,9); b.boxes([(*(p[j]-n[j]*h*.45),z)],[(s,h,rng.uniform(5,30))],[W2,H,H2,D2][i%4],R=[fr3(d[j],n[j])],bev=.7)
 p,d,n=along(hexo(OW+4,OH+4),46.); b.rods(np.column_stack([p,np.full(len(p),4705)]),np.column_stack([p,np.full(len(p),5005)]),2.2,W2,8)
 # the collar in the glass: a ring of white hexagon plates and struts out to the shell
-b.lathe([(290,4960),(330,4972),(420,4966),(520,4950),(528,4958),(526,4974),(420,4992),(330,5000),(286,4996),(282,4976),(290,4960)],W2,72,mats=[D2,H2,H2,W,W,W,W,W,D2,D2]); a=np.arange(24)*pi/12; b.rods(np.stack([np.cos(a)*200,np.sin(a)*150,np.full(24,4850)],-1),np.stack([np.cos(a)*300,np.sin(a)*300,np.full(24,4968)],-1),3.2,W2,8); b.boxes(np.stack([np.cos(a)*410,np.sin(a)*410,np.full(24,4993)],-1),[(120,8,9)],W,R=[Rz(x) for x in a],bev=1.5); b.boxes(np.stack([np.cos(a+.13)*500,np.sin(a+.13)*500,np.full(24,4976)],-1),[(3,3,3)],[RED][0])
+for q_ in([(290,4962),(326,4972),(330,4984),(326,4998),(290,4996),(284,4980),(290,4962)],[(432,4958),(520,4946),(528,4954),(526,4974),(432,4988),(426,4973),(432,4958)]): b.lathe(q_,W2,72,mats=[D2,H2,W,W,W,D2])
+b.lathe([(326,4990),(432,4980)],'GLASS_clear',72); b.rods(np.stack([np.cos(x_:=np.arange(48)*pi/24+pi/48)*326,np.sin(x_)*326,np.full(48,4990)],-1),np.stack([np.cos(x_)*432,np.sin(x_)*432,np.full(48,4980)],-1),1.6,W2,6); b.lathe([(378,4984),(380,4984),(380,4988),(378,4988),(378,4984)],W2,72); a=np.arange(24)*pi/12; b.rods(np.stack([np.cos(a)*200,np.sin(a)*150,np.full(24,4850)],-1),np.stack([np.cos(a)*300,np.sin(a)*300,np.full(24,4968)],-1),3.2,W2,8); b.boxes(np.stack([np.cos(a)*410,np.sin(a)*410,np.full(24,4993)],-1),[(120,8,9)],W,R=[Rz(x) for x in a],bev=1.5); b.boxes(np.stack([np.cos(a+.13)*500,np.sin(a+.13)*500,np.full(24,4976)],-1),[(3,3,3)],[RED][0])
 done(b)
 # ------------------------------------------------ the throat
 b=Big('THRO',3); w0,h0,w1,h1=IW,IH,166,118; Zs=np.arange(4896,4299,-24.); n=len(Zs); s_=lambda z: (z-4300)/596
