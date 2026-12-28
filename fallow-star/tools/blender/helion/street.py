@@ -39,6 +39,7 @@ def side(q):
             for x in(-30,10): bins(b,x,y(264.6),.04,0)
             for x in(-H+3.,): totem(b,x,y(151.5) if False else y(153.2),0.0,pi/2)
             for x in np.linspace(-36,36,4): lamp(b,q,x,y(141.),0,-s*pi/2,5.0) if False else None
+            for i,x in enumerate((-36,-12,12,36)): lamp(b,q,x,y(141.6 if i%2 else 148.4),0,(s if i%2 else -s)*pi/2,5.6)
             # lids, drains, the slot of the goods line under the street
             b.boxes([(x,y(145),.008) for x in(-33,-9,21,41)],[(1.5,1.5,.02)],DK); b.boxes([(0,y(v),.006) for v in(140.35,149.65)],[(L,.30,.016)],'MEGA_53585a_.6_.5_g'); b.boxes([(x,y(v),.006) for x in(-H+6.4,H-6.4) for v in(90,200)],[(.3,96,.016)],'MEGA_53585a_.6_.5_g')
             for x,v,a in((H-3.4,60,pi),(H-3.4,120,pi),(H-3.4,170,pi),(H-3.4,230,pi),(-H+3.4,90,0),(-H+3.4,200,0)): lamp(b,q,x,y(v),0,a,6.2)
@@ -128,7 +129,7 @@ def cols(name,b,floor=True):
 PIECES=[('STR',side),('MD0',mid_garden),('MD1',mid_canal),('MD2',mid_plaza),('MD3',mid_market),('VIA',via)]
 for nm,fn in PIECES:
     for q in(0,1,2):
-        TREES.clear(); b=fn(q); hl=getattr(b,'_holes',None)
+        TREES.clear(); LAMPS.clear() if q==0 else None; b=fn(q); hl=getattr(b,'_holes',None)
         if q==0: T0=[list(t) for t in TREES]; col=list(b.cols)
         else: lumps(b,q,[t for j,t in enumerate(T0) if q==1 or j%2==0])
         b.cols=[]; o=b.build(); (fit(o) if nm!='x' else OUT.append(o))
@@ -143,7 +144,7 @@ for nm,fn in PIECES:
                     elif t[3]>0: wall(c,t[1],t[2],t[3],'PLAIN_ff00ff_.5'); c.poly(np.column_stack([t[1],np.full(len(t[1]),t[3])]),'PLAIN_ff00ff_.5')
                 oc=c.build(); oc.hide_render=True; OUT.append(oc)
             else: OUT.append(cmesh(nm,col))
-            BOOK[nm]={'t':T0}
+            BOOK[nm]={'t':T0,'l':[list(l) for l in LAMPS]}
 if arg('shot'):
     k=next((int(a[2:]) for a in sys.argv if a.startswith('n=')),1)
     for o in OUT: o.hide_render=o.name not in('STR_0',f'MD{k}_0','VIA_0')

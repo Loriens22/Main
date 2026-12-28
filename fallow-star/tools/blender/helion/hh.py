@@ -1,7 +1,7 @@
 """Houses, streets and gardens for the inside of AURELIA, on top of hk.py. A block of houses is 84 by 100 m, x along the street, y across, z up, the street at z 0 and the pavement at z .16.
 UVs on house fronts are what the BLD_ skin wants: u along the wall (whole bays from corner to corner), v height above the street, both in metres."""
 from hk import *
-W='MEGA_dfe3e4_.42_.08_w'; W2='MEGA_c3c9cc_.5_.12_w'; CC='MEGA_c6c3bb_.72_0_c'; CD='MEGA_8f938f_.75_0_c'; D='MEGA_2b3034_.6_.5_d'; H2='MEGA_8d959a_.55_.4_h'; RF='MEGA_a4a8a6_.8_0_r'; PV='MEGA_bdbab2_.7_0_p'; PD='MEGA_74777a_.7_0_p'; LW='MEGA_4c6b2c_.95_0_l'; VG='MEGA_3f5f28_.95_0_v'; WD='MEGA_8a6846_.6_0_o'; WA='MEGA_16303a_.06_0_q'; DK='PLAIN_1d2226_.42_.6'; MT='PLAIN_9aa2a6_.32_.85'; WHT='EMIT_eaf4ff_5'; WRM='EMIT_ffd9a0_4'; CYA='EMIT_9fe2ff_3'; RED='EMIT_ff3a22_9'; GL='GLASS_clear'; SGN='SCR_helsign'; SOL='MEGA_141d33_.20_.45_s'
+W='MEGA_dfe3e4_.42_.08_w'; W2='MEGA_c3c9cc_.5_.12_w'; CC='MEGA_c6c3bb_.72_0_c'; CD='MEGA_8f938f_.75_0_c'; D='MEGA_2b3034_.6_.5_d'; H2='MEGA_8d959a_.55_.4_h'; RF='MEGA_a4a8a6_.8_0_r'; PV='MEGA_aba69b_.7_0_p'; PD='MEGA_6c6e70_.7_0_p'; LW='MEGA_4c6b2c_.95_0_l'; VG='MEGA_3f5f28_.95_0_v'; WD='MEGA_8a6846_.6_0_o'; WA='MEGA_16303a_.06_0_q'; DK='PLAIN_1d2226_.42_.6'; MT='PLAIN_9aa2a6_.32_.85'; WHT='EMIT_eaf4ff_5'; WRM='EMIT_ffd9a0_4'; CYA='EMIT_9fe2ff_3'; RED='EMIT_ff3a22_9'; GL='GLASS_clear'; SGN='SCR_helsign'; SOL='MEGA_141d33_.20_.45_s'
 F1='BLD_dfe3e4_b4ccd2_1.5_3.9_c'; F2='BLD_2b3338_86a9b8_1.5_3.9_c'; F3='BLD_d9d9d4_b8c9c9_3.2_3.6_b'; F4='BLD_c9c2b4_c4cfcb_3.2_3.4_p'; F5='BLD_e2e4e4_a9c4cc_2.4_3.6_t'; F6='BLD_7d8488_9db6bd_3.2_3.6_b'; FS='BLD_30363a_d6dedb_4_4.9_s'
 FL={F1:3.9,F2:3.9,F3:3.6,F4:3.4,F5:3.6,F6:3.6,FS:4.9}; BAY={F1:1.5,F2:1.5,F3:3.2,F4:3.2,F5:2.4,F6:3.2,FS:4.}
 # ------------------------------------------------ outlines, counter-clockwise
@@ -106,13 +106,15 @@ def tower(b,q,P,z0,z1,m,Q=None,smooth=False,led=(.22,.42,1),fin=None,lm=None,fm=
     if fin and q<2: fins(b,P,z0,z1,fm or W,BAY[m],fin[0] if q==0 else fin[0]*1.5,fin[1],fin[2]*(1 if q==0 else 2),Q)
     if top: crown(b,q,P if Q is None else Q,z1,seed=seed)
 # ------------------------------------------------ gardens. Trees are not modelled here but written down: kind, place, size, turn
-TREES=[]; SPOTS=[]
+TREES=[]; SPOTS=[]; LAMPS=[]
 def tree(x,y,z,k,s=1.,a=None): TREES.append((k,round(float(x),2),round(float(y),2),round(float(z),2),round(float(s),2),round(float(np.random.default_rng(int(abs(x*31+y*17+z)*100)%99991).uniform(0,6.28) if a is None else a),2)))
 def clump(b,q,x,y,z,r,h,m=VG):
     """a tree as a lump, for when it is far away"""
-    n=6 if q==1 else 5; b.lathe([(r*.25,z+h*.22),(r*.95,z+h*.42),(r,z+h*.62),(r*.62,z+h*.88),(0,z+h)],m,n,(x,y,0),sharp=False)
+    n=6 if q==1 else 4; b.lathe([(r*.25,z+h*.22),(r*.95,z+h*.42),(r,z+h*.62),(r*.62,z+h*.88),(0,z+h)] if q==1 else [(r*.4,z+h*.2),(r,z+h*.55),(0,z+h)],m,n,(x,y,0),sharp=False)
 def lumps(b,q,L):
     if q==0: return
+    if q==2 and len(L)>9: L=[t for t in L if t[0]!=4]; L=[[t[0],*t[1:4],t[4]*1.3,t[5]] for t in L[::max(1,len(L)//9)]]
+    if q==1 and len(L)>30: L=[t for t in L if t[0]!=4]; L=L[::max(1,round(len(L)/26))]
     HT={0:(4.4,11),1:(3.4,8.5),2:(2.8,6),3:(1.7,12),4:(.9,1.2)}; CO={1:'MEGA_7d8a35_.95_0_v',2:'MEGA_8a3b25_.95_0_v'}
     for k,x,y,z,s,a in L:
         if k==4: continue
@@ -130,6 +132,7 @@ def bench(b,x,y,z,a,l=2.2):
     b.cols.append(('box',(x,y,z+.24),(l,.55,.48),a))
 def lamp(b,q,x,y,z,a=0,h=5.4):
     """a street lamp: a bent white blade with the light under its beak"""
+    if q==0: LAMPS.append([round(float(x+1.4*math.cos(a)),2),round(float(y+1.4*math.sin(a)),2),round(float(z+h*.945-.08),2)])
     if q==2: return
     with b.at((x,y,z),Rz(a)):
         T=np.linspace(0,1,9 if q==0 else 4); O=np.stack([.9*T**3,T*0,h*(T-.06*T**4)],-1); 
@@ -161,3 +164,7 @@ def hole(b,P,H,z,m):
 def sunk(b,q,P,z,deep,rim=.35,m=DK,fill=.10,wm=PD):
     """a basin let into the floor (which must have the hole): dark rim level with the floor, water a hand lower"""
     O=off(P,rim); ring(b,P,O,z+.02,m); wall(b,P[::-1],z-deep,z+.02,wm); b.poly(np.column_stack([P,np.full(len(P),z-fill)]),WA)
+
+def dd(P,e=.4):
+    """an outline without doubled points"""
+    P=np.asarray(P,float); return P[[i for i in range(len(P)) if np.linalg.norm(P[i]-P[i-1])>e]]

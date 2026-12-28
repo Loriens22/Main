@@ -126,7 +126,7 @@ def b_rib(b,q):
     if q==0:
         for a in(0,pi/2,pi,-pi/2): door(b,A(math.cos(a)*17.4,math.sin(a)*17.4,1.2),A(-math.sin(a),math.cos(a)),A(math.cos(a),math.sin(a)),4.6,4.,False)
     for i in range(4):
-        a=pi/4+i*pi/2; m=9; th=np.linspace(a-.62,a+.62,m); In=np.stack([np.cos(th)*29,np.sin(th)*29],-1); Ou=np.stack([np.clip(np.cos(th)*70,-38,38),np.clip(np.sin(th)*70,-46,46)],-1); P=np.vstack([In[::-1],Ou]); P=P if area(P)>0 else P[::-1]
+        a=pi/4+i*pi/2; m=9; th=np.linspace(a-.62,a+.62,m); In=np.stack([np.cos(th)*29,np.sin(th)*29],-1); Ou=np.stack([np.clip(np.cos(th)*70,-38,38),np.clip(np.sin(th)*70,-46,46)],-1); P=dd(np.vstack([In[::-1],Ou])); P=P if area(P)>0 else P[::-1]
         if i in(0,2): bed(b,q,P,.16,.45)
         else: bed(b,q,P,.16,.45)
         for u,v,kk,s in((.35,.3,0,1.1),(.55,.7,1,1.),(.75,.35,2,1.2),(.8,.6,0,.9),(.5,.5,4,1.5),(.65,.15,3,.8),(.62,.88,3,.8)): c=(In[int(v*(m-1))]*(1-u)+Ou[int(v*(m-1))]*u); tree(c[0],c[1],.6,kk,s)
@@ -294,7 +294,7 @@ def b_hexter(b,q):
     G=basin(b,X0,X1,Y0,Y1); L=[(46,8,(0,0)),(38,15,(-3,4)),(30,22,(-6,8)),(21,29,(-9,12)),(12,36,(-12,16))]; sq=A(.90,1.06); prev=.16
     for i,(r,z,c) in enumerate(L):
         P=ngon(6,r,(0,0),0)*sq+A(*c)*.8; P=np.clip(P,(X0+.6,Y0+.6),(X1-.6,Y1-.6)); I=off(P,-2.2)
-        if i==0: shop(b,q,P,5,2.2,7,(0,1,2,3,4,5)); wall(b,P,5,z,W2); BOOKC(('prism',off(P,-2.2),0,5),('prism',P,5,z+1))
+        if i==0: shop(b,q,P,5,2.2,7,(0,1,2,3,4,5)); BOOKC(('prism',off(P,-2.2),0,5),('prism',P,5,z+1))
         else: wall(b,I,prev,z-1.6,F1); q<2 and ring(b,I,P,z-1.6,W2,True)
         wall(b,P,z-1.6 if i else 5,z+.9,W); 
         J=off(P,-.5); ring(b,J,P,z+.9,W); wall(b,J[::-1],z-.2,z+.9,W) if q<2 else None; b.poly(np.column_stack([J,np.full(6,z)]),LW if i%2==0 else PV)
@@ -326,12 +326,12 @@ BO=[]
 for i in ONLY:
     nm,fn=KINDS[i]
     for q in(0,1,2):
-        TREES.clear(); CO.clear(); b=Big(f'B{i:02d}_{q}',i*7+1); fn(b,q); 
+        TREES.clear(); CO.clear(); LAMPS.clear() if q==0 else None; b=Big(f'B{i:02d}_{q}',i*7+1); fn(b,q); 
         if q==0: T0=[list(t) for t in TREES]; col=[c for c in b.cols]+list(CO)+[('prism',rr(84,100,3.,3),-1.,.16)]
         else:
             b.cols=[]; lumps(b,q,[t for j,t in enumerate(T0) if q==1 or (j%2==0)])
         b.cols=[]; o=b.build(); BO.append(o)
-        if q==0: OUT.append(cmesh(f'B{i:02d}',col)); BOOK[nm]={'t':T0}
+        if q==0: OUT.append(cmesh(f'B{i:02d}',col)); BOOK[nm]={'t':T0,'l':[list(l) for l in LAMPS]}
 OUT+=BO
 s=arg('shot')
 if s:

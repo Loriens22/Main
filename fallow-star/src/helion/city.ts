@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { clamp, damp, settings, smooth } from '../core/globals';
+import { G, clamp, damp, settings, smooth } from '../core/globals';
 import { model } from '../core/assets';
 import type { Space } from '../core/physics';
 import { type Ark, boughAt, girdleAt } from './ark';
 import { Lots, bits, type Bit } from './lots';
 import { mega } from './mega';
 import { bld } from './bld';
+import { installSigns } from './signs';
 import BLOCKS from './blocks.json';
 import STREET from './street.json';
 /** The city on the two bands: which house stands where, streets, gardens, trees, and which of it is solid at the moment. Everything is laid out from fixed numbers, so the same house stands at the same place on every visit. */
@@ -24,11 +25,12 @@ export interface Plot { /** 0 girdle, 1 bough */ w: 0 | 1; s: number; n: number;
 /** what is not built on: sectors with something of their own */
 const FREE = new Set<string>();
 export class City {
-  ready = false; plots: Plot[] = []; lots: Lots[] = []; private p: Promise<void> | null = null; group = new THREE.Group(); private trees: { m: THREE.Matrix4; k: number; x: number; y: number; z: number }[][] = []; private grove: { im: THREE.InstancedMesh[][] }[] = []; private near: { m: THREE.Matrix4; k: number; x: number; y: number; z: number }[] = []; private last = new THREE.Vector3(1e9, 0, 0); private cols: { id: string; c: THREE.Vector3; r: number; m: THREE.Mesh[]; at: THREE.Matrix4 }[] = []; private solid = new Set<string>(); private rows: number[][] = [];
+  ready = false; plots: Plot[] = []; lots: Lots[] = []; private p: Promise<void> | null = null; group = new THREE.Group(); private trees: { m: THREE.Matrix4; k: number; x: number; y: number; z: number }[][] = []; private grove: { im: THREE.InstancedMesh[][] }[] = []; private near: { m: THREE.Matrix4; k: number; x: number; y: number; z: number }[] = []; /** street lamps by rows: matrices of the pools of light at their feet, and where the lamp itself hangs */ private lampsR: { m: THREE.Matrix4; p: THREE.Vector3 }[][] = []; private pools!: THREE.InstancedMesh; private nearL: { m: THREE.Matrix4; p: THREE.Vector3 }[] = []; /** the nearest of them as real lights, places in the axes of the city */ bulbs: { p: THREE.Vector3; at: THREE.Vector3; c: number; i: number; d: number; trip: boolean }[] = []; private last = new THREE.Vector3(1e9, 0, 0); private cols: { id: string; c: THREE.Vector3; r: number; m: THREE.Mesh[]; at: THREE.Matrix4 }[] = []; private solid = new Set<string>(); private rows: number[][] = [];
   /** hour of the city's day, 0..24; hold: kept there by the console or the settings */ hour = 11; hold: number | null = null;
   constructor(private ark: Ark, public space: Space) { ark.city.add(this.group); }
   load() { return this.p ||= this.build().catch(e => { this.p = null; throw e; }); }
   private async build() {
+    installSigns();
     const [B, S, T] = await Promise.all(['hel_blocks', 'hel_street', 'hel_trees'].map(n => model(n, { shadow: true }))) as Loaded[]; const g = this.group, b = (M: Loaded, n: string) => bits(M.nodes[n]);
     const colOf = (M: Loaded, n: string) => M.cols.filter(c => (c.name + (c.parent?.name || '')).startsWith('COL_' + n)); const add = (l: Lots) => { g.add(l.group); this.lots.push(l); return l; };
     this.lay(); const by: Plot[][] = NAMES.map(() => []); for (const p of this.plots) by[p.k].push(p);
@@ -36,7 +38,7 @@ export class City {
     /* streets of the main band, the middle strips, the viaduct */ const st: THREE.Matrix4[] = [], md: THREE.Matrix4[][] = [[], [], [], []], vi: THREE.Matrix4[] = [], vb: THREE.Matrix4[] = []; const cs = colOf(S, 'STR'), cm = [0, 1, 2, 3].map(i => colOf(S, 'MD' + i)), cv = colOf(S, 'VIA');
     for (let s = 0; s < 300; s++) { const m = girdleAt((s + .5) * 1.2 * R_); if (!FREE.has('st' + s)) { st.push(m); this.col('s' + s, m, 280, cs); } if (!FREE.has('md' + s)) { const k = this.mid(s); md[k].push(m); this.col('m' + s, m, 70, cm[k]); } if (!FREE.has('vi' + s)) { vi.push(m); this.col('v' + s, m, 60, cv); } }
     const three = (n: string) => [b(S, n + '_0'), b(S, n + '_1'), b(S, n + '_2')]; add(new Lots(three('STR'), st, [230, 1200, Infinity], 285, { shadow: 0, keep: 60 })); for (let k = 0; k < 4; k++) add(new Lots(three('MD' + k), md[k], [230, 1000, Infinity], 66, { shadow: 0, keep: 120 })); add(new Lots(three('VIA'), vi, [260, 1500, Infinity], 52, { shadow: 1, lift: 10, keep: 150 }));
-    void vb; this.plant(T); this.ready = true;
+    void vb; this.plant(T); /* no strip of light at the foot of a wall that stands in its own shade */ g.traverse(o => { const m = (o as THREE.Mesh).material as THREE.Material; if (m && !m.transparent) m.shadowSide = THREE.DoubleSide; }); this.ready = true;
   }
   private col(id: string, at: THREE.Matrix4, r: number, m: THREE.Mesh[]) { if (m.length) this.cols.push({ id, c: new THREE.Vector3().setFromMatrixPosition(at), r, m, at }); }
   /** kind of the middle strip in a sector: long runs of one kind, so that a canal is a canal */
@@ -51,9 +53,16 @@ export class City {
     const cap = settings.quality === 'performance' ? 700 : 1600; for (let k = 0; k < 5; k++) { const im = [0, 1].map(q => bits(T.nodes[`TR${k}_${q}`]).map((b: Bit) => { const m = new THREE.InstancedMesh(b.geo, b.mat, cap); m.count = 0; m.frustumCulled = false; m.castShadow = q === 0; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.group.add(m); return m; })); this.grove.push({ im }); }
     this.trees = Array.from({ length: 450 }, () => []); const put = (row: number, at: THREE.Matrix4, L: T5[]) => { for (const [k, x, y, z, s, a] of L) { const m = new THREE.Matrix4().makeRotationY(a).scale(_s.set(s, s, s)).setPosition(x, z, -y).premultiply(at); this.trees[row].push({ m, k, x: m.elements[12], y: m.elements[13], z: m.elements[14] }); } };
     for (const p of this.plots) put(p.w ? 300 + p.s : p.s, p.m, (BLOCKS as any)[NAMES[p.k]].t); const X = STREET as any; for (let s = 0; s < 300; s++) { const m = girdleAt((s + .5) * 1.2 * R_); if (!FREE.has('st' + s)) put(s, m, X.STR.t); if (!FREE.has('md' + s)) put(s, m, X['MD' + this.mid(s)].t); }
+    this.lampsR = Array.from({ length: 450 }, () => []); const hang = (row: number, at: THREE.Matrix4, L: number[][] | undefined, z0: number) => { for (const [x, y, z] of L || []) this.lampsR[row].push({ m: new THREE.Matrix4().setPosition(x, z0 + (Math.abs(y) > 250 ? .04 : 0) + .035, -y).premultiply(at), p: new THREE.Vector3(x, z, -y).applyMatrix4(at) }); };
+    for (const p of this.plots) hang(p.w ? 300 + p.s : p.s, p.m, (BLOCKS as any)[NAMES[p.k]].l, .16); for (let s = 0; s < 300; s++) { const m = girdleAt((s + .5) * 1.2 * R_); if (!FREE.has('st' + s)) hang(s, m, X.STR.l, 0); if (!FREE.has('md' + s)) hang(s, m, X['MD' + this.mid(s)].l, 0); }
+    const g = new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2); this.pools = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -40, uniforms: { uK: { value: 0 } }, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor, vertexShader: 'varying vec3 q;void main(){vec4 p=modelMatrix*instanceMatrix*vec4(position,1.);q=vec3(position.xz,fract(dot(instanceMatrix[3].xyz,vec3(.37,.71,.53))));gl_Position=projectionMatrix*viewMatrix*p;}', fragmentShader: 'varying vec3 q;uniform float uK;void main(){float r=length(q.xy),f=pow(1.+r*r/23.,-1.6)*smoothstep(15.,8.,r);gl_FragColor=vec4(mix(vec3(1.,.80,.56),vec3(.92,.95,1.),step(.72,q.z))*f*uK,1.);}' }), 700); this.pools.frustumCulled = false; this.pools.renderOrder = -6; this.pools.count = 0; this.group.add(this.pools);
+    for (let i = 0; i < 6; i++) this.bulbs.push({ p: new THREE.Vector3(), at: new THREE.Vector3(), c: 0xffd9a6, i: 0, d: 26, trip: true });
   }
   private groves(eye: THREE.Vector3, planes: THREE.Plane[], k: number) {
-    const far = 330 * Math.min(1.3, k); if (this.last.distanceToSquared(eye) > 900) { this.last.copy(eye); this.near = []; const R2 = (far + 34) ** 2; for (let i = 0; i < 450; i++) { const L = this.trees[i]; if (!L.length) continue; const c = L[0]; if ((c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2 > (far + 640) ** 2) continue; for (const t of L) if ((t.x - eye.x) ** 2 + (t.y - eye.y) ** 2 + (t.z - eye.z) ** 2 < R2) this.near.push(t); } }
+    const far = 330 * Math.min(1.3, k); if (this.last.distanceToSquared(eye) > 900) { this.last.copy(eye); this.near = []; const R2 = (far + 34) ** 2; for (let i = 0; i < 450; i++) { const L = this.trees[i]; if (!L.length) continue; const c = L[0]; if ((c.x - eye.x) ** 2 + (c.y - eye.y) ** 2 + (c.z - eye.z) ** 2 > (far + 640) ** 2) continue; for (const t of L) if ((t.x - eye.x) ** 2 + (t.y - eye.y) ** 2 + (t.z - eye.z) ** 2 < R2) this.near.push(t); }
+      this.nearL = []; for (let i = 0; i < 450; i++) { const L = this.lampsR[i]; if (!L.length || L[0].p.distanceTo(eye) > 1100) continue; for (const l of L) if (l.p.distanceToSquared(eye) < 420 * 420) this.nearL.push(l); } }
+    { const P = this.pools, K = mega.night.value; (P.material as THREE.ShaderMaterial).uniforms.uK.value = 44 * K; const on = K > .03; let j = 0; if (on) for (const l of this.nearL) { if (j >= 700) break; let out = false; for (const p of planes) if (p.distanceToPoint(l.p) < -18) { out = true; break; } if (!out) (P.instanceMatrix.array as Float32Array).set(l.m.elements, 16 * j++); } P.count = j; P.visible = j > 0; if (j) { P.instanceMatrix.clearUpdateRanges(); P.instanceMatrix.addUpdateRange(0, j * 16); P.instanceMatrix.needsUpdate = true; }
+      const B = this.bulbs; if (on) { const L = this.nearL.map(l => ({ l, d: l.p.distanceToSquared(eye) })).sort((a, b) => a.d - b.d); B.forEach((b, i) => { const e = L[i]; b.i = e && e.d < 3600 ? 60 * K : 0; if (e) b.at.copy(e.l.p); }); } else for (const b of B) b.i = 0; }
     const n = this.grove.map(() => [0, 0]), f0 = 58 * Math.min(1.5, k); for (const t of this.near) { const d = Math.hypot(t.x - eye.x, t.y - eye.y, t.z - eye.z); if (d > far) continue; if (d > 40) { let out = false; for (const p of planes) if (p.normal.x * t.x + p.normal.y * t.y + p.normal.z * t.z + p.constant < -13) { out = true; break; } if (out) continue; } const q = d < f0 ? 0 : 1, G = this.grove[t.k].im[q], j = n[t.k][q]; if (!G.length || j >= G[0].instanceMatrix.count) continue; for (const m of G) (m.instanceMatrix.array as Float32Array).set(t.m.elements, j * 16); n[t.k][q]++; }
     this.grove.forEach((g, kk) => g.im.forEach((L, q) => { for (const m of L) { const c = n[kk][q]; m.count = c; m.visible = c > 0; if (c) { m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true; } } }));
   }
@@ -67,8 +76,13 @@ export class City {
   has(p: THREE.Vector3) { return this.cols.every(c => c.c.distanceTo(p) - c.r > 25 || this.solid.has(c.id)); }
   /* ------------------------------------------------------------------ */
   /** strength of the day 0..1, night 0..1 and height of the city's sun follow the hour */
-  time(t: number, dt: number) { const h = this.hold ?? settings.arkHour ?? ((t / 300 + 9) % 24); const d = ((h - this.hour + 36) % 24) - 12; this.hour = Math.abs(d) > 1 ? h : (this.hour + d * Math.min(1, dt * 2) + 24) % 24; const H = this.hour, day = smooth(5.2, 7.4, H) * (1 - smooth(18.6, 20.8, H)); this.day = day; mega.night.value = damp(mega.night.value, 1 - day, 3, dt); const N = mega.night.value; /* who is up, who is at work, who has gone to bed */ const eve = smooth(17, 19.5, H) * (1 - smooth(21.8, 24, H)), morn = smooth(5, 6.5, H) * (1 - smooth(7.5, 9, H)); bld.lit.value = .10 + .16 * day + .52 * eve + .30 * morn; mega.lit.value = .3 + .4 * N; }
+  time(t: number, dt: number) { const h = this.hold ?? settings.arkHour ?? ((t / 300 + 9) % 24); const d = ((h - this.hour + 36) % 24) - 12; this.hour = Math.abs(d) > 1 ? h : (this.hour + d * Math.min(1, dt * 2) + 24) % 24; const H = this.hour, day = smooth(5.2, 7.4, H) * (1 - smooth(18.6, 20.8, H)); this.day = day; mega.night.value = damp(mega.night.value, 1 - day, 3, dt); const N = mega.night.value; /* who is up, who is at work, who has gone to bed */ const eve = smooth(17, 19.5, H) * (1 - smooth(21.8, 24, H)), morn = smooth(5, 6.5, H) * (1 - smooth(7.5, 9, H)); bld.lit.value = .10 + .16 * day + .52 * eve + .30 * morn; mega.lit.value = .3 + .4 * N; G.uArkN.value = .30 * N; }
   day = 1; /** lowest at dawn and dusk */ get high() { return Math.sin(clamp((this.hour - 5) / 15, .06, .94) * Math.PI); } get turn() { return (this.hour - 12.5) / 7.5; }
+  /** colour of the air and of the light above, by the hour. L: strength of the star's light outside */
+  air(eye: THREE.Vector3, L: number) {
+    const in_ = eye.length() < 4990, S = this.ark.shell.u; if (!in_) { S.uGlow.value.w = S.uDisc.value.w = 0; return; } const d = this.day, low = d * (1 - smooth(.18, .75, this.high)), H = G.uArkH.value, W = G.uArkS.value; const mix = (a: number, b: number, c: number) => (a * (1 - low) + b * low) * d * L + c;
+    H.set(mix(.150, .235, .0150), mix(.228, .172, .0180), mix(.300, .150, .0290), 1.5e-4 + .9e-4 * d); W.setRGB(mix(.050, .20, 0), mix(.046, .115, 0), mix(.036, .045, 0)); S.uGlow.value.set(H.x * 1.12, H.y * 1.12, H.z * 1.12, .04 + .96 * d); S.uDisc.value.set(1.05, 1 - .28 * low, .92 - .5 * low, d * L * .3); S.uIns.value.setRGB(H.x * 1.25 + .004, H.y * 1.2 + .005, H.z * 1.15 + .008);
+  }
   update(eye: THREE.Vector3, planes: THREE.Plane[], k: number, on: boolean) { this.group.visible = on && this.ready; if (!this.group.visible) return; let n = 0; for (const l of this.lots) { l.update(eye, planes, k); n += l.tris; } this.tris = n; this.groves(eye, planes, k); } tris = 0;
 }
 const HALF = new THREE.Matrix4().makeRotationY(Math.PI), _s = new THREE.Vector3();
