@@ -9,9 +9,10 @@ nrm=lambda a: a/np.maximum(np.linalg.norm(a,axis=-1,keepdims=True),1e-12)
 def Rz(a): c,s=math.cos(a),math.sin(a); return np.array([[c,-s,0],[s,c,0],[0,0,1.]])
 def Ry(a): c,s=math.cos(a),math.sin(a); return np.array([[c,0,s],[0,1.,0],[-s,0,c]])
 def Rx(a): c,s=math.cos(a),math.sin(a); return np.array([[1.,0,0],[0,c,-s],[0,s,c]])
+AUTO=[False] # sheets find out by themselves which side is the open one
 class Big:
     """one object; add() takes corners, faces, uv in metres"""
-    def __init__(s,name,seed=1): s.name=name; s.v=[]; s.f=[]; s.u=[]; s.m=[]; s.sm=[]; s.n=0; s.mats=[]; s.r=np.random.default_rng(seed); s.T=[(np.eye(3),np.zeros(3))]; s.cols=[]
+    def __init__(s,name,seed=1): s.name=name; s.v=[]; s.f=[]; s.u=[]; s.m=[]; s.sm=[]; s.n=0; s.mats=[]; s.r=np.random.default_rng(seed); s.T=[(np.eye(3),np.zeros(3))]; s.cols=[]; s.fx=[]
     def mi(s,m):
         if m not in s.mats: s.mats.append(m)
         return s.mats.index(m)
@@ -20,26 +21,32 @@ class Big:
             def __enter__(c): q,t=s.T[-1]; r=np.eye(3) if R is None else R; s.T.append((q@r,q@np.asarray(p,float)+t)); return s
             def __exit__(c,*a): s.T.pop()
         return C()
-    def add(s,v,f,uv,m,smooth=False):
-        v=np.asarray(v,float).reshape(-1,3); q,t=s.T[-1]; v=v@q.T+t; f=np.asarray(f,int); s.v.append(v); s.f.append(f+s.n); s.u.append(np.asarray(uv,float).reshape(-1,2)); s.m.append(np.full(len(f),s.mi(m))); s.sm.append(np.full(len(f),smooth)); s.n+=len(v)
+    def add(s,v,f,uv,m,smooth=False,fix=1):
+        v=np.asarray(v,float).reshape(-1,3); q,t=s.T[-1]; v=v@q.T+t; f=np.asarray(f,int); s.v.append(v); s.f.append(f+s.n); s.u.append(np.asarray(uv,float).reshape(-1,2)); s.m.append(np.full(len(f),s.mi(m))); s.sm.append(np.full(len(f),smooth)); s.fx.append(np.full(len(f),fix)); s.n+=len(v)
     # ---- sheets
-    def sheet(s,P,m,uv=None,smooth=True,flip=False,closed=False):
+    def sheet(s,P,m,uv=None,smooth=True,flip=False,closed=False,away=None,to=None,fix=None):
         """P [nu,nv,3]; the front is where u cross v points"""
         P=np.asarray(P,float); nu,nv=P.shape[:2]
         if uv is None:
             a=np.concatenate([np.zeros((1,nv)),np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=-1),0)]); b=np.concatenate([np.zeros((nu,1)),np.cumsum(np.linalg.norm(np.diff(P,axis=1),axis=-1),1)],1); uv=np.stack([a.mean(1,keepdims=True)*np.ones((1,nv)),b.mean(0,keepdims=True)*np.ones((nu,1))],-1)
         i=np.arange(nu*nv).reshape(nu,nv); q=np.stack([i[:-1,:-1],i[1:,:-1],i[1:,1:],i[:-1,1:]],-1).reshape(-1,4)
+        k=(0 if AUTO[0] else 1) if fix is None else fix
+        if away is not None or to is not None: # the side it is meant to be seen from: away from a point inside, or towards one in front
+            r=np.asarray(away if to is None else to,float); F=P.reshape(-1,3)[q]; n=np.cross(F[:,2]-F[:,0],F[:,3]-F[:,1]); flip=((n*(F.mean(1)-r)).sum()>0)!=(to is None); k=1
         if flip: q=q[:,::-1]
-        s.add(P.reshape(-1,3),q,uv,m,smooth)
-    def sweep(s,prof,O,N,H,m,flip=False,mats=None,round_=False,closed=False,u0=0.,cap=None):
+        s.add(P.reshape(-1,3),q,uv,m,smooth,k)
+    def sweep(s,prof,O,N,H,m,flip=False,mats=None,round_=False,closed=False,u0=0.,cap=None,low=False,away=None,to=None):
         """prof [(n,h)] carried along O [k,3] with side N and up H; every straight piece of the outline is a sheet of its own unless round_"""
         prof=np.asarray(prof,float); 
         if closed: prof=np.vstack([prof,prof[:1]])
         O,N,H=(np.asarray(a,float) for a in (O,N,H)); L=u0+np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(O,axis=0),axis=1))]); l=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(prof,axis=0),axis=1))])
         P=O[:,None]+N[:,None]*prof[None,:,0:1]+H[:,None]*prof[None,:,1:2]; U=np.stack(np.broadcast_arrays(L[:,None],l[None]),-1)
-        if round_: s.sheet(P,m,U,True,flip)
+        fx=None
+        if low: # a solid outline: whichever way it was drawn, its lowest side looks down
+            j=int(np.argmin(prof[:-1,1]+prof[1:,1])); q=P[0:2,j:j+2]; nn=np.cross(q[1,1]-q[0,0],q[0,1]-q[1,0]); flip=nn@H[0]>0; fx=1
+        if round_: s.sheet(P,m,U,True,flip,away=away,to=to,fix=fx)
         else:
-            for j in range(len(prof)-1): s.sheet(P[:,j:j+2],mats[j] if mats else m,U[:,j:j+2],len(O)>6,flip)
+            for j in range(len(prof)-1): s.sheet(P[:,j:j+2],mats[j] if mats else m,U[:,j:j+2],len(O)>6,flip,away=away,to=to,fix=fx)
         if cap:
             for e in (0,-1): c=P[e][:-1] if closed else P[e]; k=len(c); s.add(c,[list(range(k)) if (e==0)!=flip else list(range(k))[::-1]],prof[:k],cap)
     def ext(s,prof,x0,x1,m,**k): """an outline (n,h) pulled along x"""; O=np.array([[x0,0,0],[x1,0,0.]]); s.sweep(prof,O,np.tile(A(0,-1,0),(2,1)),np.tile(A(0,0,1),(2,1)),m,**k)
@@ -64,7 +71,7 @@ class Big:
                 for su in(1,-1):
                     for sv in(1,-1):
                         h=np.zeros((k,4,3)); a=d[:,ax]/2-q; h[:,:,ax]=np.stack([-a,a,a,-a],1); h[:,0,u]=h[:,1,u]=su*d[:,u]/2; h[:,2,u]=h[:,3,u]=su*(d[:,u]/2-q); h[:,0,v]=h[:,1,v]=sv*(d[:,v]/2-q); h[:,2,v]=h[:,3,v]=sv*d[:,v]/2
-                        if su*sv<0: h=h[:,::-1]
+                        if su*sv>0: h=h[:,::-1]
                         P=np.einsum('kij,kaj->kai',R,h)+c[:,None]; s.add(P,np.arange(k*4).reshape(k,4),h[:,:,[ax,u]],m)
             for sx in(1,-1):
                 for sy in(1,-1):
@@ -106,7 +113,7 @@ class Big:
         """drops every face whose middle keep(centres) says no to"""
         V=np.vstack(s.v)
         for i,f in enumerate(s.f): s.f[i]=f[keep(V[f].mean(1))]
-        k=[i for i,f in enumerate(s.f) if len(f)]; s.f=[s.f[i] for i in k]; s.m=[s.m[i][:1].repeat(len(s.f[j])) for j,i in enumerate(k)]; s.sm=[s.sm[i][:1].repeat(len(s.f[j])) for j,i in enumerate(k)]
+        k=[i for i,f in enumerate(s.f) if len(f)]; s.f=[s.f[i] for i in k]; s.m=[s.m[i][:1].repeat(len(s.f[j])) for j,i in enumerate(k)]; s.sm=[s.sm[i][:1].repeat(len(s.f[j])) for j,i in enumerate(k)]; s.fx=[s.fx[i][:1].repeat(len(s.f[j])) for j,i in enumerate(k)]
     def col(s,c,d,R=None): s.cols.append((s.T[-1][0]@(np.eye(3) if R is None else np.asarray(R,float)),s.T[-1][0]@np.asarray(c,float)+s.T[-1][1],np.asarray(d,float)))
     def solid(s,c,d,m,R=None,bev=0.,**k): s.box(c,d,m,R,bev,**k); s.col(c,d,R)
     def ramp(s,a,b,w,t=.3):
@@ -126,7 +133,7 @@ class Big:
         L=np.concatenate(loops).astype(np.int32); S=np.concatenate(st).astype(np.int32); N3=np.concatenate(n3).astype(np.int32)
         me.vertices.add(len(V_)); me.vertices.foreach_set('co',V_.astype(np.float32).reshape(-1)); me.loops.add(len(L)); me.loops.foreach_set('vertex_index',L); me.polygons.add(len(S)); me.polygons.foreach_set('loop_start',S); me.polygons.foreach_set('loop_total',N3)
         for m in s.mats: me.materials.append(kit.mat(m))
-        me.polygons.foreach_set('material_index',np.concatenate(mi).astype(np.int32)); me.polygons.foreach_set('use_smooth',np.concatenate(sm).astype(bool)); me.update(calc_edges=True); uv=me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv',U[L].astype(np.float32).reshape(-1)); a=me.attributes.new('fix','INT','FACE'); a.data.foreach_set('value',np.ones(len(S),np.int32)); me.validate(); o=bpy.data.objects.new(s.name,me); bpy.context.collection.objects.link(o); o.parent=parent; t=int((N3-2).sum()); print(s.name,t,'tris',flush=True); return o
+        me.polygons.foreach_set('material_index',np.concatenate(mi).astype(np.int32)); me.polygons.foreach_set('use_smooth',np.concatenate(sm).astype(bool)); me.update(calc_edges=True); uv=me.uv_layers.new(name='UVMap'); uv.data.foreach_set('uv',U[L].astype(np.float32).reshape(-1)); a=me.attributes.new('fix','INT','FACE'); a.data.foreach_set('value',np.concatenate(s.fx).astype(np.int32)); me.validate(); o=bpy.data.objects.new(s.name,me); bpy.context.collection.objects.link(o); o.parent=parent; t=int((N3-2).sum()); print(s.name,t,'tris',flush=True); return o
 def hexes(w,h,a,seed=0):
     """middles of a honeycomb of cells a across, filling w by h round zero"""
     o=[]; dx=a; dy=a*math.sqrt(3)/2; ny=int(h/dy/2)+1; nx=int(w/dx/2)+1

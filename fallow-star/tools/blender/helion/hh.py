@@ -168,3 +168,24 @@ def sunk(b,q,P,z,deep,rim=.35,m=DK,fill=.10,wm=PD):
 def dd(P,e=.4):
     """an outline without doubled points"""
     P=np.asarray(P,float); return P[[i for i in range(len(P)) if np.linalg.norm(P[i]-P[i-1])>e]]
+
+def viabody(b,q,x0,x1,z=16.,par=True):
+    """the beam of the viaduct with a trough and a guide rail for each way; enough lengths that it can be bent"""
+    n=9 if q==0 else 4; a=np.linspace(0,1,n); k={0:9,1:5,2:3}[q]; X=np.linspace(x0,x1,k); O=np.column_stack([X,X*0,X*0]); N=np.tile(A(0,-1,0),(k,1)); H_=np.tile(A(0,0,1),(k,1)); L_=x1-x0; c0=(x0+x1)/2
+    U=[(6.6-5.4*t**1.7,z-.9-1.9*math.sin(t*pi/2)) for t in a]; P=[(6.6,z+.25)]+U+[(-u,v) for u,v in U[::-1]]+[(-6.6,z+.25)]; T=[(-6.6,z+.25),(-6.2,z+.25),(-6.2,z-.35),(-.9,z-.35),(-.9,z+.35),(.9,z+.35),(.9,z-.35),(6.2,z-.35),(6.2,z+.25),(6.6,z+.25)]
+    for pr,mt,rd in((P,None,q!=2),(T,[W,W,H2,W2,W2,W2,H2,W,W],False)):
+        O_=O[:,None]+N[:,None]*A(*pr)[None,:,0:1]+H_[:,None]*A(*pr)[None,:,1:2]; l=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(A(*pr),axis=0),axis=1))]); uv=np.stack(np.broadcast_arrays((X-x0)[:,None],l[None]),-1); ref=(c0,0,z-1.2)
+        if mt is None: b.sheet(O_,W,uv,rd,away=ref)
+        else:
+            for j in range(len(pr)-1): b.sheet(O_[:,j:j+2],mt[j],uv[:,j:j+2],False,**({'to':(c0,(pr[j][0]+pr[j+1][0])/-2+(0 if j in(0,3,4,5,8) else (3.5 if pr[j][0]<0 and False else 0)),z+9)} if j in(0,2,4,6,8) else {'to':(c0,(3.5 if j in(1,3) else -3.5),z)}))
+    if q<2:
+        for s in(1,-1):
+            c=s*3.55; m=8 if q==0 else 4; E=np.linspace(x0,x1,m+1); xs=(E[:-1]+E[1:])/2; b.boxes([(x,c,z-.02) for x in xs],[(L_/m+.01,1.5,.66)],W); b.boxes([(x,c+k_*.78,z+.02) for x in xs for k_ in(1,-1)],[(L_/m+.01,.10,.42)],D)
+            if q==0:
+                m=int(L_/2.4); b.boxes([(x,c,z+.32) for x in(np.arange(m)+.5)*L_/m+x0],[(2.2,1.0,.04)],D)
+                if par: b.boxes([(x,s*6.4,z+.29) for x in xs],[(L_/8+.01,.10,.06)],CYA); X=np.linspace(x0,x1,25); a_=np.column_stack([X,X*0+s*6.42,X*0+z+.25]); b.rods(a_,a_+A(0,0,1.05),.03,MT,4); [b.rods(a_[:-1:3]+A(0,0,v),a_[3::3]+A(0,0,v),.03,MT,5) for v in(.5,1.05)]
+        b.boxes([(x,0,z+.37) for x in np.linspace(x0,x1,13)[:-1]+L_/24],[(5.5,.5,.05)],'MEGA_53585a_.6_.5_g')
+        if par: b.boxes([(x,0,z-2.86) for x in np.linspace(x0,x1,9)[:-1]+L_/16],[(4.,.5,.05)],WHT)
+def viapillar(b,q,x=0.,z=16.,f=1.):
+    k=(13,6,3)[q]; t=np.linspace(0,1,k); w=(1.15+.35*(1-t)**3)*f+(3.6 if f==1 else 2.1)*t**4; d=(1.5+.5*(1-t)**3)*f+.9*t**3; Z=t*(z-2.7); m=(20,10,6)[q]; an=np.linspace(0,2*pi,m+1); c,s=np.cos(an),np.sin(an); X=np.stack([np.sign(c)[None]*np.abs(c)[None]**.7*d[:,None]+x,np.sign(s)[None]*np.abs(s)[None]**.7*w[:,None],np.broadcast_to(Z[:,None],(k,m+1))],-1); b.sheet(X,CC,None,True,away=(x,0,8)); b.lathe([(2.4*f,-3.6 if f==1 else 0),(2.4*f,.22),(2.2*f,.3),(0,.3)],W2,m,(x,0,0)); b.cols.append(('box',(x,0,5),(3.6*f,2.9*f,10),0)); b.cols.append(('box',(x,0,.0),(4.4*f,4.4*f,.6),0))
+    if q==0: b.boxes([(x+sx*1.62*f,0,3.2) for sx in(-1,1)],[(.05,.3,3.)],CYA)

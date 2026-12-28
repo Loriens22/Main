@@ -3,7 +3,7 @@ from hh import *
 import json
 reset(); OUT=[]; BOOK={}; L=4600*math.radians(1.2); H=L/2
 def fit(o,R=4600.):
-    me=o.data; n=len(me.vertices); a=np.empty(n*3,np.float32); me.vertices.foreach_get('co',a); a=a.reshape(-1,3); a[:,0]*=(R-a[:,2])/R; me.vertices.foreach_set('co',a.reshape(-1)); me.update(); OUT.append(o); return o
+    me=o.data; n=len(me.vertices); a=np.empty(n*3,np.float32); me.vertices.foreach_get('co',a); a=a.reshape(-1,3); w=np.clip((a[:,2]-3)/10,0,1)*(1. if o.name.startswith('VIA') else 0.); x0=a[:,0].copy(); a[:,0]*=(R-a[:,2])/R; a[:,2]+=w*w*(3-2*w)*x0*x0/(2*R); me.vertices.foreach_set('co',a.reshape(-1)); me.update(); OUT.append(o); return o
 def flat(b,x0,x1,y0,y1,z,m): b.poly([(x0,y0,z),(x1,y0,z),(x1,y1,z),(x0,y1,z)],m)
 def totem(b,x,y,z,a,k=0):
     """a way-post: white slab with a lit map"""
@@ -113,19 +113,7 @@ def mid_market(q):
     return b
 def via(q):
     # the viaduct of M1: a white beam with a keel, a trough for each way, one bent pillar
-    b=Big(f'VIA_{q}',12); z=16.; x0,x1=-H,H; n=9 if q==0 else 4; a=np.linspace(0,1,n); U=[(6.6*(1-t)**.6+.9*t if False else 6.6-5.4*t**1.7,z-.9-1.9*math.sin(t*pi/2)) for t in a]; P=[(6.6,z+.25)]+U+[(-u,v) for u,v in U[::-1]]+[(-6.6,z+.25)]; b.ext(P,x0,x1,W,round_=False) if q==2 else b.ext(P,x0,x1,W,round_=True); b.ext([(-6.6,z+.25),(-6.2,z+.25),(-6.2,z-.35),(-.9,z-.35),(-.9,z+.35),(.9,z+.35),(.9,z-.35),(6.2,z-.35),(6.2,z+.25),(6.6,z+.25)],x0,x1,W2,mats=[W,W,H2,W2,W2,W2,H2,W,W]) 
-    if q<2:
-        for s in(1,-1):
-            c=s*3.55; b.boxes([(0,c,z-.02)],[(L,1.5,.66)],W); b.boxes([(0,c+k*.78,z+.02) for k in(1,-1)],[(L,.10,.42)],D); 
-            if q==0: m=int(L/2.4); b.boxes([(x,c,z+.32) for x in(np.arange(m)+.5)*L/m-H],[(2.2,1.0,.04)],D); b.boxes([(0,s*6.4,z+.29)],[(L,.10,.06)],CYA); X=np.linspace(-H,H,25); b.rods([(x,s*6.42,z+.25) for x in X],[(x,s*6.42,z+1.3) for x in X],.03,MT,4); b.rods([(-H,s*6.42,z+v) for v in(.75,1.3)],[(H,s*6.42,z+v) for v in(.75,1.3)],.03,MT,5)
-        b.boxes([(x,0,z+.37) for x in np.linspace(-H,H,13)[:-1]+L/24],[(5.5,.5,.05)],'MEGA_53585a_.6_.5_g'); b.boxes([(x,0,z-2.86) for x in np.linspace(-H,H,9)[:-1]+L/16],[(4.,.5,.05)],WHT)
-    # pillar
-    k=(13,6,3)[q]; t=np.linspace(0,1,k); w=1.15+.35*(1-t)**3+3.6*t**4; d=1.5+.5*(1-t)**3+.9*t**3; Z=t*(z-2.7); m=(20,10,6)[q]; an=np.linspace(0,2*pi,m+1); c,s=np.cos(an),np.sin(an); X=np.stack([np.sign(c)[None]*np.abs(c)[None]**.7*d[:,None],np.sign(s)[None]*np.abs(s)[None]**.7*w[:,None],np.broadcast_to(Z[:,None],(k,m+1))],-1); b.sheet(X,CC,None,True,flip=True); b.lathe([(2.4,-3.6),(2.4,.22),(2.2,.3),(0,.3)],W2,m,(0,0,0)); b.cols.append(('box',(0,0,5),(3.6,2.9,10),0)); b.cols.append(('box',(0,0,.0),(4.4,4.4,.6),0))
-    if q==0: b.boxes([(sx*1.62,0,3.2) for sx in(-1,1)],[(.05,.3,3.)],CYA)
-    return b
-def cols(name,b,floor=True):
-    c=list(b.cols)
-    return c
+    b=Big(f'VIA_{q}',12); viabody(b,q,-H,H); viapillar(b,q); return b
 PIECES=[('STR',side),('MD0',mid_garden),('MD1',mid_canal),('MD2',mid_plaza),('MD3',mid_market),('VIA',via)]
 for nm,fn in PIECES:
     for q in(0,1,2):
