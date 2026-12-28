@@ -12,7 +12,7 @@ export function hideMat(name: string, o: Hide = {}, part = 0, same: any = null) 
     f.call(m, s, r); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `{vec3 mn=texture2D(normalMap,vNormalMapUv).xyz;gEm=mn.z;vec3 q=vec3((mn.xy*2.-1.)*${(o.bump ?? 1).toFixed(2)},0.);q.z=sqrt(max(1.-dot(q.xy,q.xy),.05));normal=normalize(tbn*q);}`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=roughness*mix(gM.g,gM.g*.22+.05,uWe);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      {vec3 vd=normalize(vWPos-cameraPosition),dc=diffuseColor.rgb;float tl=.10+.55*pow(clamp(dot(vd,uSunDir)*.5+.5,0.,1.),3.);totalEmissiveRadiance+=dc*(uSunCol*tl+uDay*.40)*gM.b*${(o.thru ?? .5).toFixed(2)}*(.35+.65*vBk.r);
+      {vec3 vd=normalize(vWPos-cameraPosition),dc=diffuseColor.rgb;float tl=.10+.55*pow(clamp(dot(vd,uSunDir)*.5+.5,0.,1.),3.);totalEmissiveRadiance+=dc*(uSunCol*tl+uDay*.40)*cavAt().x*gM.b*${(o.thru ?? .5).toFixed(2)}*(.35+.65*vBk.r);
       float ru=1.-${R[2].toFixed(2)}+${R[2].toFixed(2)}*pow(.5+.5*sin(uTime*${R[0].toFixed(2)}-vBk.g*${R[1].toFixed(2)}),3.);totalEmissiveRadiance+=dc*gEm*ru*(mix(${(o.day ?? .15).toFixed(2)},${(o.night ?? 1.4).toFixed(2)},uNt)*uGl+uGx);}`)
       .replace('#include <opaque_fragment>', `${part === 2 ? `{float fr=pow(1.-abs(dot(normal,normalize(vViewPosition))),1.5);diffuseColor.a=clamp(${(o.veil ?? .62 - (o.glass || 1) * .30).toFixed(2)}+.62*fr+gEm*.35*(uNt*uGl+uGx),.05,.97)*uFade;}` : ''}\n#include <opaque_fragment>`);
   };

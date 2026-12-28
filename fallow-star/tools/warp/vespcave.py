@@ -65,12 +65,13 @@ def air(x,y,z):
         q=np.maximum(np.hypot(x-22,z+364)-7.6,np.abs(y+15.7)-.75); q=smx(q,-(np.hypot(x-44,z+386)-27.2),.5); lip=np.maximum(np.maximum(np.hypot(x-22,z+364)-7.6,np.abs(np.hypot(x-44,z+386)-28.1)-.42),np.abs(y+14.7)-.62-.14*np.sin(a*40)); d=smx(d,-np.minimum(q,lip),.35)
     if near(116,152,-400,-366):
         dx,dz=x-134,z+383; r=np.hypot(dx,dz)*(1+.06*np.sin(np.arctan2(dx,dz)*3+1)); a=np.arctan2(dx,dz); k=np.sqrt((r/15.4)**2+(np.maximum(y+14,0)/22.)**2); e=(k-1)*15.4+.42*np.abs(np.sin(a*13))**1.4*ss(6,-6,y); fl=-26+.12*noise(x,0*x,z,.5,81)+1.5*ss(12.4,15.4,r)*(.6+.5*noise(x,0*x,z,.25,82)); e=np.maximum(e,fl-y)
-        for i,(px,pz,pr) in enumerate(PILL): yy=np.clip((y+26)/34,0,1); w=pr*(1+.75*(1-ss(0,.10,yy))+.9*ss(.72,1,yy)+.10*np.sin(y*.55+i)); u=np.hypot(x-px-.5*np.sin(y*.13+i),z-pz-.4*np.cos(y*.11+2*i))-w+.16*np.abs(np.sin(np.arctan2(x-px,z-pz)*4)); e=smx(e,-u,.8)
         add(e,1.4)
     if near(154,214,-430,-386):
         s,la,fl,R,en=throat(x,z); h=y-fl; hc=R*.84; rr=np.hypot(la,(h-hc)*np.where(h>hc,.98,1.)); an=np.arctan2(la,h-hc); e=rr-R+.55*np.sin(an*5+s*.25)*.6
         for q,k,t in JAWS: w=np.abs(s-q+.5*np.sin(an*3+t)); e=e+k*ss(2.6,1.0,w)*(1+.18*np.sin(an*4+t))
         lane=np.abs(la)-3.6; fl2=np.where(lane<0,0.,.55*ss(0,1.2,lane)+1.4*ss(.45*R,.80*R,np.abs(la))*(.7+.5*noise(x,0*x,z,.35,91))); g=np.maximum(np.abs(la+6.4+.5*np.sin(s*.3))-1.05-.25*np.sin(s*.9),-(h+1.05)); e=np.maximum(e,fl2+.05*noise(x,0*x,z,1.2,92)-h); e=smn(e,np.maximum(np.maximum(g,h-.75),14-s),.25); add(np.maximum(e,en-2),1.3)
+    if near(116,152,-400,-366): # the pillars of the shaft stand after everything else is cut, or the gallery that runs through it bites them in two
+        for i,(px,pz,pr) in enumerate(PILL): yy=np.clip((y+26)/34,0,1); w=pr*(1+.75*(1-ss(0,.10,yy))+.9*ss(.72,1,yy)+.10*np.sin(y*.55+i)); u=np.hypot(x-px-.5*np.sin(y*.13+i),z-pz-.4*np.cos(y*.11+2*i))-w+.16*np.abs(np.sin(np.arctan2(x-px,z-pz)*4)); d=smx(d,-u,.8)
     return d+wob*ss(-3.,1.,d+1.5)*.8
 def topf(n,v):
     """how high the carved wall before an opening stands"""; px,pz,ix,iz,fl,w,h=DOOR[n]; return land(px+ix*6+iz*v,pz+iz*6-ix*v)+1.3+1.1*noise(v,0*v,0*v,.35,len(n))

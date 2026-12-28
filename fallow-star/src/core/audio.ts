@@ -16,7 +16,7 @@ const KINDS: Record<string, Kind> = {
   ice: { k: 3.4, f: () => [['ice', 1]], s: .6 }, fire: { k: 3, f: () => [['fire', 1]] }, under: { k: 4.5, f: () => [['under', 1]], s: .8 }, cave: { k: 4, f: () => [['cave', 1]], s: .8 },
   reactor: { k: 2.6, f: p => [['reactor', 1, .88 + .2 * p], ['vent', .25 * p]], s: .6 }, column: { k: 2.6, f: p => [['column', 1, .94 + .1 * p]], s: .6 }, warpfield: { k: 1.9, f: p => [['field', 1, 1 + .05 * (Math.min(1, p) - 1)]], s: .7 }, rings: { k: 2.4, f: p => [['rings', 1, .7 + .55 * p]], s: .4 },
   crowd: { k: 3, f: p => [['crowd0', eqp(1 - p)], ['crowd1', eqp(p)]], s: .8 }, town: { k: 3, f: () => [['town', 1]], s: .9 }, scrub: { k: 3, f: () => [['scrub', 1]], s: .25 }, fan: { k: 3, f: p => [['fan', 1, .75 + .35 * p]], s: .25 },
-  falls: { k: 2.8, f: p => [['falls', 1, .96 + .08 * p]], s: .5 }, sprinkle: { k: 3, f: () => [['sprinkle', 1]], s: .8 }, bees: { k: 3, f: () => [['bees', 1]], s: .5 }
+  falls: { k: 2.8, f: p => [['falls', 1, .96 + .08 * p]], s: .5 }, sprinkle: { k: 3, f: () => [['sprinkle', 1]], s: .8 }, bees: { k: 3, f: () => [['bees', 1]], s: .5 }, sizzle: { k: 3, f: () => [['sizzle', 1]], s: .3 }, geo: { k: 3, f: () => [['geo', 1]], s: 1 }, bowl: { k: 3, f: p => [['bowl', 1, .94 + .12 * p]], s: .4 }
 };
 /** what a thing is called in the game, and what is heard: [sound, times as loud, times as fast]; several may sound at once */
 const AS: Record<string, [string, number?, number?][]> = {

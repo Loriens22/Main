@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { G, clamp, smooth, lerp } from '../../core/globals';
+import { G, clamp, smooth, lerp, damp } from '../../core/globals';
+import { voice } from '../../deep/voice';
 import { n2 } from '../../core/terrain';
 import type { Surface, LandLike } from '../../space/surface';
 import type { Player } from '../../core/player';
@@ -11,6 +12,7 @@ import { land, region, cover, drum, hole, FLATS, STATION, POSTS2, REFUGE, DOORS,
 import { Dust } from './dust';
 import { Fumes } from './fumes';
 import { Cavern } from './cavern';
+import { settle } from './keras';
 /** Everything that stands on the face of Vespera and under it, put together when the world is entered. What moves by itself is not made here */
 const W4 = new Float32Array(4), frac = (x: number) => x - Math.floor(x);
 /** distance to the nearest place kept free: landing flats, shelters, viewpoints, the ways in */
@@ -24,6 +26,7 @@ export async function vespLand(s: Surface): Promise<LandLike> {
   const low = await kit('verock', mt, { boul_a: { d: [7, 22], shade: 1 }, boul_b: { d: [7, 22], shade: 1 }, round_b: { d: [7, 22], shade: 1 } });
   const BK = Object.values(big), bi = Object.fromEntries(BK.map((k, i) => [k.n, i])) as Record<string, number>, S = (k: string, sc: number, o: Partial<Seed> = {}): Seed | null => k in bi ? { k: bi[k], s: sc, ...o } : null; type Put = Seed & { x: number; z: number }; const fixed: Put[] = [], put = (k: string, x: number, z: number, sc: number, yaw: number, o: Partial<Seed> = {}) => { const q = S(k, sc, { yaw, sink: .6, ...o }); if (q) fixed.push({ ...q, x, z }); };
   /* the way in through the east goes between two horns; two more look over the southern stair */ put('horn', 224, -431, 1.25, 2.2, { sink: 1 }); put('horn', 226, -386, 1.1, 3.9, { sink: 1 }); put('horn', 24, -181, .8, 5.6, { sink: 1 }); put('horn', 57, -180, .72, 3.6, { sink: 1 });
+  /* the great ones of the Hollow Field stand by the way, so that one walks between them */ [[330, -52, 1.9, 'pill_a'], [368, -96, 2.4, 'pill_c'], [392, -56, 1.7, 'pill_a'], [418, -112, 2.1, 'pill_a'], [428, -64, 2.7, 'pill_c'], [446, -48, 1.8, 'pill_a'], [452, -82, 1.5, 'pill_b'], [470, -118, 2.3, 'pill_c'], [478, -70, 2.0, 'pill_a'], [404, -30, 2.2, 'pill_c'], [512, -70, 2.5, 'pill_a'], [526, -112, 1.8, 'pill_c'], [386, -132, 1.6, 'pill_a'], [548, -66, 2.0, 'pill_c']].forEach(([x, z, k, n], i) => put(n as string, x as number, z as number, k as number, i * 2.4, { sink: .3 }));
   /* heads of columns crown the edge of the Drum */ for (let i = 0; i < 150; i++) { const a = i / 150 * Math.PI * 2, u = frac(Math.sin(i * 12.9) * 4375.5); let r = 60, x = 0, z = 0; for (; r < 230; r += 2) { x = 80 + Math.cos(a) * r; z = -332 + Math.sin(a) * r; if (drum(x, z) > -3) break; } if (u < .22 || clear(x, z) < 6 || hole(x, z, 6)) continue; put(u < .62 ? 'col_a' : 'col_b', x - Math.cos(a) * 3, z - Math.sin(a) * 3, .55 + u * .55, u * 40, { sink: 3.4 }); }
   const spires = new Field({
     name: 'spires', kinds: BK, bed: 160, step: 11, range: 1500, height, thin: false, fixed, caps: 900, budget: 2.4, grow: (x, z, a, b) => {
@@ -49,7 +52,9 @@ export async function vespLand(s: Surface): Promise<LandLike> {
   const F = [spires, blocks, grit]; F.forEach(f => s.root.add(f.group)); for (let i = 0; i < 40 && !spires.grow(s.focus, 24); i++) await new Promise(r => setTimeout(r));
   const haze = new Dust(s, ASH), fumes = new Fumes(s, { up: 46, wide: 11, tint: [.92, .74, .70], dens: .72 }); let who: Player | null = null; const mouths: [number, number, number][] = [], at = new THREE.Vector3(), D = new THREE.Vector3(), W = new THREE.Vector3(); let vt = 0;
   /* the cones of the Cinder Rows smoke, and one mouth on top of the Drum over the crack in the Nave */ const VENTS: [number, number][] = []; for (let u = -8; u <= 8; u++) for (let v = -14; v <= 6; v++) { /* where the rows cross: worked out backwards from the shape of the land */ const U = u * 86, X = v * 47, x = (U * .42 + X * .91), z = (-U * .91 + X * .42); if (Math.hypot(x + 690, z + 250) < 330) VENTS.push([x, z]); } VENTS.push([48, -290], [214, -402]);
+  const kera = settle(s, cave, mt.VEASH, {}, () => [{ f: spires, r: (_n: string, k: number) => .62 * k * 1.5 }, { f: blocks, r: (n: string, k: number) => /^boul|^round|^slab/.test(n) && k > .35 ? k * .8 : 0 }]), px = new THREE.Vector3(1e9, 0, 0), right = new THREE.Vector3(), lit = new THREE.Color();
   const L_: LandLike = {
+    kera, herd: kera.herd, env: kera.env,
     cave, spires, blocks, grit, haze, giants: spires, shrubs: blocks, meadow: grit, vents: VENTS, work: null as any, posts: null as any, herds: null as any,
     open: async (g: any) => { const { VespWork } = await import('./vespwork'); return new VespWork(g, s, haze, cave); },
     update(dt, cam, _yaw, p: Player) {
@@ -58,9 +63,9 @@ export async function vespLand(s: Surface): Promise<LandLike> {
       VE.uHot.value = .55 + .25 * Math.sin(G.uTime.value * .11) + .20 * Math.sin(G.uTime.value * .037 + 2); VE.uAsh.value = haze.k;
       const high = cam.y - height(cam.x, cam.z), half = Math.atan(Math.tan(s.e.cam.fov * Math.PI / 360) * s.e.cam.aspect), shut = deep > .985; spires.group.visible = high < 1.6e4 && !shut; blocks.group.visible = high < 420 && !shut; grit.group.visible = high < 60 && !under; if (spires.group.visible) spires.update(cam, D, half); if (blocks.group.visible) blocks.update(cam, D, half); if (grit.group.visible) grit.update(cam, D, half); if (s.terrain) s.terrain.group.visible = !shut;
       const gy = height(cam.x, cam.z), roof = on ? Math.max(deep, L_.posts?.ready ? L_.posts.shut(p.pos) : 0) : 0; haze.update(dt, cam, under ? -1e4 : gy, roof, on); who = p; if (on && roof < .5) haze.lean(p.wind); else p.wind.set(0, 0, 0);
-      if ((vt -= dt) < 0) { vt = 1.2; mouths.length = 0; if (high < 1400 && !shut) for (const [x, z] of VENTS) if (Math.hypot(x - cam.x, z - cam.z) < 520) mouths.push([x, height(x, z) + .5, z]); mouths.sort((a, b) => Math.hypot(a[0] - cam.x, a[2] - cam.z) - Math.hypot(b[0] - cam.x, b[2] - cam.z)); fumes.at(mouths); } fumes.pts.visible &&= !shut; fumes.update(dt, W.copy(haze.dir).multiplyScalar(.35 + haze.speed * .10)); L_.herds?.update(dt, cam, D, half, p); L_.work?.update(dt); if (high < 400 && !shut) { spires.solids(s.space, at, 26); blocks.solids(s.space, at, 9); }
+      if ((vt -= dt) < 0) { vt = 1.2; mouths.length = 0; if (high < 1400 && !shut) for (const [x, z] of VENTS) if (Math.hypot(x - cam.x, z - cam.z) < 520) mouths.push([x, height(x, z) + .5, z]); mouths.sort((a, b) => Math.hypot(a[0] - cam.x, a[2] - cam.z) - Math.hypot(b[0] - cam.x, b[2] - cam.z)); fumes.at(mouths); } fumes.pts.visible &&= !shut; fumes.update(dt, W.copy(haze.dir).multiplyScalar(.35 + haze.speed * .10)); { /* what the animals are told: where one is, how one walks, what one carries */ const E = kera.env; E.t += dt; E.cam.copy(cam); E.look.copy(D); E.on = on; E.storm = haze.k; if (on) { E.me = p.pos; E.crouch = p.h < 1.4; const m = Math.hypot(p.pos.x - px.x, p.pos.z - px.z) / Math.max(dt, .001); E.mv = m > 60 ? 0 : damp(E.mv, m, 9, dt); E.still = E.mv < .15 ? E.still + dt : 0; px.copy(p.pos); } else { E.me = E.cam; E.mv = 0; E.still = 0; } E.loud.k = Math.max(0, E.loud.k - dt * .6); voice.dry = 1; voice.ear.copy(cam); voice.right.copy(right.set(1, 0, 0).applyQuaternion(s.e.cam.quaternion)); if (high < 420 || under) { kera.herd.update(dt, E); kera.rite.update(dt, E, kera.herd, kera); } kera.update(dt); lit.setRGB(.20, .075, .055).multiplyScalar(lerp(1, .55, deep)); kera.fx.update(dt, lit); } L_.work?.update(dt); if (high < 400 && !shut) { spires.solids(s.space, at, 26); blocks.solids(s.space, at, 9); }
     },
-    dispose() { L_.work?.dispose(); L_.herds?.dispose(); haze.dispose(); fumes.dispose(); who?.wind.set(0, 0, 0); F.forEach(f => f.dispose()); cave.dispose(); }
+    dispose() { L_.work?.dispose(); kera.herd.dispose(); kera.dispose(); haze.dispose(); fumes.dispose(); who?.wind.set(0, 0, 0); F.forEach(f => f.dispose()); cave.dispose(); }
   };
   void clamp; return L_;
 }
