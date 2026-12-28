@@ -3,7 +3,7 @@ import { Trip } from './trip';
 import { clamp, damp, smooth, settings } from '../core/globals';
 import { audio } from '../core/audio';
 import type { Mover, Space } from '../core/physics';
-import { body, posOf, sunAt, kepler } from '../space/bodies';
+import { body, posOf, sunAt, kepler, PODS } from '../space/bodies';
 import { burnT, descent, Frame, mu, relV, window_, Q3, type Orbit, type Path, type St } from '../space/sim';
 import { insertion } from '../space/flight';
 import { comeDown, goAloft, plan, type Down } from './way';
@@ -72,7 +72,7 @@ export class Pods {
   why(p: Pod, k: 'land' | 'free' | 'back'): string | null {
     const T = this.t, g = this.g; if (!this.ready) return 'Not ready yet'; if (g.job) return 'Another sequence is running'; if (p.rec.busy) return 'She is busy'; if (p.health < .3) return 'The hull is not fit to fly. Repair her first.'; if (this.using && this.using !== p) return `Pod 0${this.using.i + 1} is using the bay`;
     if (k === 'back') { if (p.bay) return 'She is in the bay already'; if (p.fuel < p.s.cap * .03 && !this.easy) return 'Propellant too low to reach orbit'; if (T.b !== p.b || T.warping) return 'The ship is not here'; if (this.cradle(p) < 0) return 'No free cradle'; return null; }
-    if (!T.on && !T.over) return 'Not aboard SOLSTICE'; if (T.berthed) return 'SOLSTICE is still at the yard'; if (T.warping || T.mode === 'warp') return 'No planet out there'; if (!T.b.land || T.b.sys !== 'asterion') return `The pods are not rated for ${T.b.name}`; if (p.bay && T.way.k !== 'orbit') return 'The ship has to be in a steady orbit first'; if (p.fuel < p.s.cap * .12 && !this.easy) return 'Not enough propellant for down and up'; if (p.mode === 'landed' && !p.bay) return 'She is on the ground already';
+    if (!T.on && !T.over) return 'Not aboard SOLSTICE'; if (T.berthed) return 'SOLSTICE is still at the yard'; if (T.warping || T.mode === 'warp') return 'No planet out there'; if (!T.b.land || !PODS(T.b)) return `The pods are not rated for ${T.b.name}`; if (p.bay && T.way.k !== 'orbit') return 'The ship has to be in a steady orbit first'; if (p.fuel < p.s.cap * .12 && !this.easy) return 'Not enough propellant for down and up'; if (p.mode === 'landed' && !p.bay) return 'She is on the ground already';
     if (k === 'land') { if (g.surfReady !== T.b.id) return 'The landing radar is still mapping the ground'; const z = this.site(p.zone); if (!z) return 'Choose a landing place'; if (!z.s.ok) return `Not there: ${z.s.why}`; } return null;
   }
   get easy() { return this.g.infFuel || this.g.creative && this.assist.fuel; }
@@ -198,7 +198,7 @@ export class Pods {
   }
   /** may she go down with nobody in her? */
   whySend(p: Pod): string | null {
-    const T = this.t, g = this.g; if (!this.ready) return 'Not ready yet'; if (p === this.mine) return 'You are sitting in her'; if (!p.bay) return 'She is out already'; if (p.rec.busy) return 'She is busy'; if (this.using) return `Pod 0${this.using.i + 1} is using the bay`; if (!T.on && !T.over) return 'Not aboard SOLSTICE'; if (T.berthed) return 'SOLSTICE is still at the yard'; if (T.warping || T.stopped || T.mode === 'warp') return 'No planet out there'; if (!T.b.land || T.b.sys !== 'asterion') return `The pods are not rated for ${T.b.name}`; if (!T.over && T.way.k !== 'orbit') return 'The ship has to be in a steady orbit first'; if (g.job && !T.over) return 'Another sequence is running'; if (p.health < .3) return 'The hull is not fit to fly. Repair her first.'; if (p.fuel < p.s.cap * .12 && !this.easy) return 'Not enough propellant for down and up'; if (g.surfReady !== T.b.id) return 'The landing radar is still mapping the ground'; return null;
+    const T = this.t, g = this.g; if (!this.ready) return 'Not ready yet'; if (p === this.mine) return 'You are sitting in her'; if (!p.bay) return 'She is out already'; if (p.rec.busy) return 'She is busy'; if (this.using) return `Pod 0${this.using.i + 1} is using the bay`; if (!T.on && !T.over) return 'Not aboard SOLSTICE'; if (T.berthed) return 'SOLSTICE is still at the yard'; if (T.warping || T.stopped || T.mode === 'warp') return 'No planet out there'; if (!T.b.land || !PODS(T.b)) return `The pods are not rated for ${T.b.name}`; if (!T.over && T.way.k !== 'orbit') return 'The ship has to be in a steady orbit first'; if (g.job && !T.over) return 'Another sequence is running'; if (p.health < .3) return 'The hull is not fit to fly. Repair her first.'; if (p.fuel < p.s.cap * .12 && !this.easy) return 'Not enough propellant for down and up'; if (g.surfReady !== T.b.id) return 'The landing radar is still mapping the ground'; return null;
   }
   /** DISPATCH with an empty cabin: to a named place, or to whoever is standing down there and calls for her */
   send(p: Pod, z?: Zone): boolean {

@@ -1,6 +1,7 @@
 import type { Game } from '../../game/game';
 import { voice } from '../../deep/voice';
 import { W } from '../state';
+import { VESP_PLAN } from './vespplan';
 /** The survey of a world without animals: a handful of things to find out, in any order, with instruments that work. What has been measured stays in the notebook and goes home with the ship. */
 export interface Job { id: string; n: string; of: number; /** what to do */ how: string; /** the same in a few words, for the corner of the picture */ short: string; /** what it told us, once it is done */ told: string; /** nice to have */ extra?: boolean; }
 /** one reading: what or where, the value, and when (seconds of the mission clock) */
@@ -8,6 +9,7 @@ export interface Rec { n: string; v: string; t: number; k: string; x?: number; z
 export interface Book { r: Record<string, Rec[]>; done: Record<string, number>; end?: number; log?: string[]; }
 export interface Plan { t: string; intro: string; jobs: Job[]; /** said when everything is measured */ full: string; /** the finding, for the ship's records */ end: string; /** what the forerunner machine wrote down: day and line */ log: [string, string][]; }
 export const PLANS: Record<string, Plan> = {
+  vespera: VESP_PLAN,
   cindervale: {
     t: 'Cindervale survey', intro: 'Nothing lives here and nothing has. That makes it a quiet place to find out how a small world under two red suns works. Every reading below was made with the instruments at Faint Horizon or with the meter in your hand.',
     jobs: [
@@ -84,6 +86,7 @@ export class Surveyor {
 }
 /** what a world without animals adds to the naturalist's trade: its instruments, its names, and what a reading means there */
 export interface Work {
+  /** what one carries against animals */ guard?: { keys(): boolean } & Record<string, any>; /** where the suit takes one who has fallen */ rescue?(p: import('three').Vector3): { p: import('three').Vector3; yaw: number; t: string } | null;
   sv: Surveyor; /** name of the place under somebody's feet */ where(x: number, z: number): string; /** the sheet for what is under the crosshair on the ground, or for a direction in the sky */ ground(x: number, y: number, z: number): string | null; sky(d: import('three').Vector3): string | null;
   /** a scan has been finished */ scanned(id: string, a: { key?: string; hgt?: number; at: import('three').Vector3 }): void; /** the hand meter: rows for its screen; and what a finished reading is written down as */ meter(): { t: string; rows: [string, string, string?][]; /** clicks a second */ tick: number }; measured(): void; /** a photograph has been taken in this direction */ snapped?(d: import('three').Vector3): void; /** let time pass: what is on offer */ waits(): [string, () => number][]; /** what the bench has to say */ rest?: string; goal(): { t: string; d: string; at?: import('three').Vector3 }; update(dt: number): void; dispose(): void;
 }

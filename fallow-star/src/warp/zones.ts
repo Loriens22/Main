@@ -3,6 +3,13 @@ import { clamp } from '../core/globals';
 /** Places where a landing pod may come down. Each world has a handful with names; what the ground there is like is measured, not written down. */
 export interface Zone { id: string; n: string; x: number; z: number; /** which way the windows should look, radians, 0 = north */ yaw?: number; note?: string; }
 export const ZONES: Record<string, Zone[]> = {
+  vespera: [
+    { id: 'basin', n: 'Red Ash Basin', x: 0, z: 0, yaw: -.7, note: 'Recommended. A bare outcrop above the ash, away from vents and burrows. Shelter One is fifty metres off, and the way to the Stair begins here.' },
+    { id: 'field', n: 'Behind the Hollow Field', x: 700, z: -96, yaw: Math.PI / 2, note: 'Pale pillars as high as a house between you and the Obsidian Throat. Some of them have feet.' },
+    { id: 'north', n: 'North of the Drum', x: 96, z: -742, yaw: Math.PI, note: 'Level rock. A short walk to the north mouth, where the ground breathes.' },
+    { id: 'rows', n: 'Before the Cinder Rows', x: -742, z: -286, yaw: -1.4, note: 'Lines of cones that smoke. Hot, loud and wide open.' },
+    { id: 'south', n: 'South Shelf', x: -398, z: 652, yaw: .4, note: 'The quietest of the five, and the longest walk.' },
+  ],
   lyravia: [{ id: 'sift', n: 'Sift Meadow', x: 0, z: 0, note: 'A valley of pink petal-crust between walls of white trees. Bloombacks and Blubs.' }, { id: 'rib', n: 'Rib Hills', x: 1390, z: -240, yaw: 1.2, note: 'A shelf above the rust rivers. Long views, cap towers, monoliths.' }, { id: 'lantern', n: 'Lantern Hollow', x: -1010, z: 190, yaw: .4, note: 'A clearing in the deep forest. Beautiful after dark. Choristers.' }, { id: 'still', n: 'Stillwater', x: -372, z: -1392, yaw: -.5, note: 'Firm shore beside the drifting islands. Weight is less than half beyond the cairns.' }, { id: 'oil', n: 'Oilglass Shallows', x: 236, z: 872, yaw: 2.6, note: 'Warm pools the colour of a soap bubble. Slabbers.' }],
   cindervale: [{ id: 'red', n: 'Redglass Basin', x: 0, z: 0, yaw: Math.PI / 2, note: 'Black glass and brine under two low suns. Stakes lead from here to the station.' }, { id: 'faint', n: 'Faint Horizon', x: -655, z: 372, yaw: 1.3, note: 'A shelf of basalt beside the survey station, at the edge of the Needle Sea.' }, { id: 'scarp', n: 'Twinflare Heights', x: 1392, z: -262, yaw: Math.PI / 2, note: 'On top of the escarpment, 160 metres up. The whole basin lies in front of you.' }, { id: 'rift', n: 'Rift of Mirrors', x: -196, z: 1004, yaw: Math.PI + .1, note: 'On the rim. A slide of old rubble leads down to the white lakes.' }, { id: 'ring', n: 'Ring Flats', x: -716, z: -1126, yaw: .9, note: 'Round ponds in walls of salt. Firm ground between them.' }],
   verdantis: [

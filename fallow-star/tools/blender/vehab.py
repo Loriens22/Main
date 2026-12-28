@@ -36,19 +36,27 @@ def window(p,s,y,z,w,h,f=.0):
     def ring(r,n=48): L=[]; [L.append((max(-w/2+r,min(w/2-r,w*cos(a)))+r*cos(a),max(-h/2+r,min(h/2-r,h*sin(a)))+r*sin(a))) for a in [2*pi*i/n for i in range(n)]]; return L
     R=ring(.12); X=s*W
     for x,k,rr,m in((X+s*.018,1.0,.022,RIB),(X-s*.140,1.0,.020,BR)): p.tube([(x,y+a*k,z+b*k) for a,b in R],rr,m,10,closed=True)
-    n=len(R); p.grid(lambda u,v:(X+s*.02-s*.165*v,y+R[int(round(u*n))%n][0],z+R[int(round(u*n))%n][1]),n+1,3,IN2,flip=s>0)
+    n=len(R); p.grid(lambda u,v:(X+s*.02-s*.165*v,y+R[int(round(u*n))%n][0],z+R[int(round(u*n))%n][1]),n+1,3,IN2,flip=s<0)
     for x in(X-s*.02,X-s*.09): p.poly([(y+a*.985,z+b*.985) for a,b in R],'GLASS_visor',.006,axis='x') if False else p.box((x,y,z),(.008,w*.97,h*.97),'GLASS_visor',.0)
     for i in range(0,n,4): a,b=R[i]; p.cyl((X+s*.040,y+a*1.0,z+b*1.0),.007,.008,ST,6,'x')
     for k in(-1,1): p.tube([(X+s*.02,y+k*w*.17,z-h/2-.02),(X+s*.075,y+k*w*.17,z-h/2+.03),(X+s*.075,y+k*w*.17,z+h/2-.03),(X+s*.02,y+k*w*.17,z+h/2+.02)],.010,DM,8,smoothn=2)
+def facing(p,on=True):
+    """sheets of the hull are drawn the right way round: two of them a hand apart are more than the exporter's own judgement (kit.orient_all) can tell"""
+    if not on: del p.grid; return
+    G=type(p).grid
+    def g(*a,**k):
+        n=len(p.bm.faces); G(p,*a,**k); p.bm.faces.ensure_lookup_table(); L=p.bm.faces.layers.int.get('fix')
+        for i in range(n,len(p.bm.faces)): p.bm.faces[i][L]=1
+    p.grid=g
 def hab():
-    p=P_('vhab',9); r=random.Random(11); L0,L1=-3.25,3.25; yb=[L0+.0,-1.75,-.42,.92,2.10,L1]; WIN={(1,1):None}
+    p=P_('vhab',9); facing(p); r=random.Random(11); L0,L1=-3.25,3.25; yb=[L0+.0,-1.75,-.42,.92,2.10,L1]; WIN={(1,1):None}
     # --- skin: panels between hoops, quilted dust armour below the shoulder, bare paint above
     wins=[(1,.25,1.55,.92,.52),(-1,1.52,1.62,.62,.44)] # side, y, z, wide, high
     ts=[0,.155,tz(1.12),tz(2.08),.80,1.]
     def skin(s,f,o,m,fl,ys,t0,t1,q=0,nu=10,nv=10):
         def g(u,v):
             x,z=f(t0+(t1-t0)*u); y=ys[0]+(ys[1]-ys[0])*v; d=q*(abs(sin(u*pi*2))**.5*abs(sin(v*pi*3))**.5) if q else 0; X=o+d; nx=x/hypot(x,(z-1.5)*.9+1e-6); nz=(z-1.5)*.9/hypot(x,(z-1.5)*.9+1e-6); return (s*(x+nx*X),y,z+nz*X)
-        p.grid(g,nu,nv,m,flip=(s>0)==fl,tile=1.1)
+        p.grid(g,nu,nv,m,flip=(s>0)!=fl,tile=1.1)
     for s in(-1,1):
         for i in range(5):
             y0,y1=yb[i],yb[i+1]
@@ -62,6 +70,13 @@ def hab():
                     for q0,q1,Y in((t0+.004,a,(y0+.035,y1-.035)),(b,t1-.004,(y0+.035,y1-.035)),(a,b,(y0+.035,wy-ww/2)),(a,b,(wy+ww/2,y1-.035))): skin(s,SO,.0,SH,False,Y,q0,q1,0,8,3)
                     for q0,q1,Y in((ts[j],A,(y0,y1)),(B,ts[j+1],(y0,y1)),(A,B,(y0,wy-ww/2)),(A,B,(wy+ww/2,y1))): skin(s,SI,.0,IN,True,Y,q0,q1,0,6,3)
                     window(p,s,wy,wz,ww,wh); [p.box((s*(W+.005),wy+a*(ww/2-.05),wz+b*(wh/2-.05)),(.03,.10,.10),SH,.0) for a in(-1,1) for b in(-1,1) if False]
+        # behind the panels a dark skin, so that no joint looks into the room; along the joints a strip with its bolts
+        for i in range(5):
+            ya,yb_=yb[i],yb[i+1]; W_=[w for w in wins if w[0]==s and ya<w[1]<yb_]
+            for t0,t1,Y in ([(.12,1.,(ya,yb_))] if not W_ else [(.12,tz(W_[0][2]-W_[0][4]/2-.03),(ya,yb_)),(tz(W_[0][2]+W_[0][4]/2+.03),1.,(ya,yb_)),(tz(W_[0][2]-W_[0][4]/2-.03),tz(W_[0][2]+W_[0][4]/2+.03),(ya,W_[0][1]-W_[0][3]/2-.03)),(tz(W_[0][2]-W_[0][4]/2-.03),tz(W_[0][2]+W_[0][4]/2+.03),(W_[0][1]+W_[0][3]/2+.03,yb_))]): skin(s,SO,-.022,RIB,False,Y,t0,t1,0,24 if not W_ else 8,2)
+        for t in ts[1:5]:
+            x,z=SO(t); a=atan2(.86*max(0,(z-(Z1-.86))/.86),1.) if z>Z1-.86 else 0.
+            p.tube([(s*(x+.006),L0+.02,z),(s*(x+.006),L1-.02,z)],.021,RIB,8); [p.cyl((s*(x+.026),yb[i]+.18+k*(yb[i+1]-yb[i]-.36)/3,z),.008,.010,ST,6,'x') for i in range(5) for k in range(4) if t<.79]
         # hoops, outside and in; a rail along the shoulder; seams with bolts
         for y in yb: H=[SO(.12+.88*i/40) for i in range(41)]; p.tube([(s*(x+.012),y,z+.004) for x,z in H],.034,RIB,10); [p.cyl((s*(x+.045),y,z+.02),.010,.012,ST,6,'x') for x,z in H[4:22:3]]
         for y in yb[1:-1]: H=[SI(.14+.86*i/36) for i in range(37)]; p.tube([(s*(x-.004),y,z-.004) for x,z in H],.020,IN2,8)
@@ -71,16 +86,16 @@ def hab():
         # legs with jacks, chain anchors
         for y in(-2.6,-.42,2.1): p.box((s*1.42,y,.10),(.20,.20,.22),RIB,.014,2); foot(p,(s*1.42,y,-.24),.19,.24); p.tube([(s*1.42,y,.05),(s*1.92,y,-.10)],.018,DM,8); p.lathe([(0,-.25),(.016,-.15),(.030,.0),(.05,.02),(0,.035)],ST,10,c=(s*1.92,y,-.11))
     # belly: a tray and a skirt of ash-proof cloth
-    p.box((0,0,Z0+.02),(2.9,6.4,.07),RIB,.01,1); [p.grid(lambda u,v,s=s:(s*(1.62+.10*v+.02*sin(u*43)),-3.2+6.4*u,Z0+.10-.42*v),190,5,'cloth#6a4a40',flip=s<0,tile=.8) for s in(-1,1)]; [p.grid(lambda u,v,k=k:(-1.62+3.24*u,k*(3.24+.08*v+.02*sin(u*23)),Z0+.10-.42*v),110,5,'cloth#6a4a40',flip=k>0,tile=.8) for k in(-1,1)]
+    p.box((0,0,Z0+.02),(2.9,6.4,.07),RIB,.01,1); [p.grid(lambda u,v,s=s:(s*(1.62+.10*v+.02*sin(u*43)),-3.2+6.4*u,Z0+.10-.42*v),190,5,'cloth#6a4a40',flip=s>0,tile=.8) for s in(-1,1)]; [p.grid(lambda u,v,k=k:(-1.62+3.24*u,k*(3.24+.08*v+.02*sin(u*23)),Z0+.10-.42*v),110,5,'cloth#6a4a40',flip=k<0,tile=.8) for k in(-1,1)]
     # --- end walls, with doorways: outer at the front, inner after the lock, blank at the back
     dw,dz0,dz1=.96,FL,FL+2.06
     def wall(y,nrm,m,o,door,x0_=None):
         zt=Z1-o; N=22
         for s in(-1,1):
             def side(u,v): z=Z0+o+(dz1-Z0-o)*v; a=dw/2 if door else 0.; return (s*(a+(halfw(z,o)-a)*u),y,z)
-            p.grid(side,5,N,m,flip=(s>0)==(nrm<0),tile=1.1,smooth=False)
+            p.grid(side,5,N,m,flip=(s>0)!=(nrm<0),tile=1.1,smooth=False)
             def top(u,v): z=dz1+(zt-.002-dz1)*v; return (s*halfw(z,o)*u,y,z)
-            p.grid(top,9,10,m,flip=(s>0)==(nrm<0),tile=1.1,smooth=False)
+            p.grid(top,9,10,m,flip=(s>0)!=(nrm<0),tile=1.1,smooth=False)
         if door: p.grid(lambda u,v:((u-.5)*dw,y,Z0+o+(dz0-Z0-o)*v),2,2,m,flip=nrm>0)
     wall(L0-.0,-1,SH,0,True); wall(L0+.10,1,IN,.13,True); wall(-1.70,-1,IN,.13,True); wall(-1.58,1,IN,.13,True); wall(L1,1,SH,0,False); wall(L1-.12,-1,IN,.13,False)
     def frame(y,o,m=YE): # a doorway: posts, lintel, sill, rubber, a lamp over it
@@ -90,7 +105,8 @@ def hab():
     # rails the leaves run on
     for y in(L0+.05,-1.64): p.box((.50,y+.135,dz1+.055),(2.0,.05,.05),DM,.006,1); p.box((.50,y+.135,dz0-.004),(2.0,.05,.02),DM,.004,1)
     # --- front: hood against the ash, two lamps, a wheel nobody needs, a plate, a step
-    p.grid(lambda u,v:((u-.5)*1.7*(1+.10*v),L0-.62*v,dz1+.34-.16*v*v-.18*(2*u-1)**2),18,8,SH,tile=.9); p.grid(lambda u,v:((u-.5)*1.7*(1+.10*v),L0-.62*v,dz1+.318-.16*v*v-.18*(2*u-1)**2),18,8,SH2,flip=True,tile=.9); p.tube([((u-.5)*1.87,L0-.62,dz1+.17-.18*(2*u-1)**2) for u in [i/18 for i in range(19)]],.017,YE,10)
+    p.grid(lambda u,v:((u-.5)*1.7*(1+.10*v),L0-.62*v,dz1+.34-.16*v*v-.18*(2*u-1)**2),18,8,SH,flip=True,tile=.9); p.grid(lambda u,v:((u-.5)*1.7*(1+.10*v),L0-.62*v,dz1+.318-.16*v*v-.18*(2*u-1)**2),18,8,SH2,tile=.9); p.tube([((u-.5)*1.87,L0-.62,dz1+.17-.18*(2*u-1)**2) for u in [i/18 for i in range(19)]],.017,YE,10)
+    facing(p,False)
     for s in(-1,1): p.tube([(s*.80,L0,dz1-.15),(s*.86,L0-.58,dz1+.02)],.014,DM,8); p.box((s*.80,L0-.07,1.96),(.12,.10,.20),GR,.02,3); p.box((s*.80,L0-.125,1.96),(.08,.02,.15),'EMIT_ffd9a0_5',.006,2); [p.tube([(s*.80-.05,L0-.14,1.90+.06*i),(s*.80+.05,L0-.14,1.90+.06*i)],.004,DM,6) for i in range(3)]
     p.box((1.08,L0-.02,1.52),(.52,.05,.34),GR,.012,2); p.box((1.08,L0-.047,1.52),(.46,.004,.28),'DECAL_KNOCK FIRST~',0,uvr=(0,0,1,1),face='-y'); p.box((-1.06,L0-.03,1.36),(.24,.08,.34),GR,.014,2); p.box((-1.06,L0-.073,1.42),(.18,.004,.14),'SCR_hlock',0,uvr=(0,0,1,1),face='-y'); p.cyl((-1.06,L0-.075,1.25),.032,.02,YE,20,'y'); p.cyl((-1.06,L0-.088,1.25),.022,.014,'EMIT_7df0d0_2',18,'y')
     for i in range(4): p.box((0,L0-.30-.36*i,FL-.06-.085*i),(1.25,.34,.03),FLR,.004,1,rot=(.23,0,0))
@@ -199,7 +215,7 @@ def ear():
     p=P_('hear',2.); tri(p,.62,.30,sp=True); p.lathe([(0,-.20),(.010,-.16),(.018,.0),(.018,.60),(0,.60)],ST,14); vis(p,(0,-.02,.80),.30,.24,'SCR_hear',WP,.10); p.lathe([(0,0),(.09,0),(.10,.02),(.10,.05),(.06,.075),(0,.08)],GR,28,c=(0,0,.0)); [p.torus((0,0,.018+.012*k),.101,.0028,BR,32,6) for k in range(3)]; cable(p,[(.03,.03,.72),(.08,.06,.45),(.05,.04,.2),(.02,.02,.07)],.007); p.lathe([(0,0),(.030,0),(.036,.02),(.030,.05),(0,.06)],'EMIT_ffb060_4',18,c=(.0,-.02,.925)); p.colbox((0,0,.45),(.34,.30,.9)); p.build(34)
 # ---------------------------------------------------------------- the basin in the Side Chapel: somebody cut it out of the floor, and the roof has dripped into it ever since
 def basin():
-    p=P_('hbasin',5.); r=random.Random(7); ST_='basalt#8c8078'; ph=[r.uniform(0,6.3) for _ in range(9)]
+    p=P_('hbasin',5.); r=random.Random(7); ST_='concrete#8f7268'; ph=[r.uniform(0,6.3) for _ in range(9)]
     def wob(a,z): return .045*sin(a*3+ph[0]+z*2)+.030*sin(a*5+ph[1])+.018*sin(a*11+ph[2]+z*7)+.010*sin(a*23+ph[3]+z*13)
     prof=[(1.74,-.25),(1.70,.02),(1.62,.16),(1.565,.30),(1.555,.42),(1.575,.50),(1.56,.555),(1.50,.585),(1.40,.585),(1.335,.555),(1.31,.48),(1.27,.36),(1.12,.16),(.80,.03),(.35,-.03),(0,-.04)]
     def f(u,v):
@@ -207,7 +223,7 @@ def basin():
     p.grid(f,120,46,ST_,closed_u=False,flip=True,tile=1.3)
     for k in range(4): # four short and one long, cut into the side, all the way round
         for g in range(5):
-            a=2*pi*(k+.1*g-.2)/4+.4; h=.10 if g<4 else .24; R=1.585+wob(a,.3); p.box((R*cos(a),R*sin(a),.31),(.02,.028,h),'PLAIN_2a211e_.8_0',.004,1,rot=(0,.05,a))
+            a=2*pi*(k+.1*g-.2)/4+.4; h=.10 if g<4 else .24; R=1.572+wob(a,.3); p.box((R*cos(a),R*sin(a),.31),(.03,.028,h),'PLAIN_2a211e_.8_0',.004,1,rot=(0,.05,a))
     for i in range(26): # stones that lean on it
         a=r.uniform(0,6.28); R=r.uniform(1.75,2.05); q=r.uniform(.07,.17); m=[r.uniform(.6,1.) for _ in range(3)]; b=r.uniform(0,6)
         p.lathe([(0,-q*.7),(q*.55,-q*.62),(q*.92,-q*.2),(q*.95,q*.15),(q*.6,q*.55),(0,q*.66)],ST_,9,c=(R*cos(a),R*sin(a),q*.35),rot=(b*.3,b*.2,b))

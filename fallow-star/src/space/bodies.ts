@@ -124,3 +124,6 @@ export function kepler(r0: THREE.Vector3, v0: THREE.Vector3, dt: number, mu: num
 }
 export const fmtDur = (s: number) => { const a = Math.abs(s); return a < 90 ? a.toFixed(0) + ' s' : a < 5400 ? (a / 60).toFixed(0) + ' min' : a < 172800 ? (a / 3600).toFixed(1) + ' h' : a < 3.2e7 * 2 ? (a / DAY).toFixed(0) + ' days' : (a / DAY / 365.25).toFixed(1) + ' years'; };
 export const fmtDist = (km: number) => km < 10 ? (km * 1000).toFixed(0) + ' m' : km < 1e6 ? km.toLocaleString('en', { maximumFractionDigits: 0 }) + ' km' : km < 3e7 ? (km / 1e6).toFixed(2) + ' M km' : (km / AU).toFixed(2) + ' AU';
+
+/** the worlds the four landing pods are made for */
+export const PODS = (b: { id: string; sys?: string }) => b.sys === 'asterion' || b.id === 'vespera' || b.id === 'serenara';

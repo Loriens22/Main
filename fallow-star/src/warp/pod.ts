@@ -14,7 +14,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), QQ = () => new TH
 export type PodState = 'STOWED' | 'OPEN' | 'SEALING' | 'COUNTDOWN' | 'RELEASE' | 'DESCENT' | 'APPROACH' | 'LANDED' | 'LIFT-OFF' | 'ASCENT' | 'RENDEZVOUS' | 'RECOVERY' | 'FREE FLIGHT' | 'COASTING';
 /** the steps hang this steeply, radians */ const TH = 48.5 * Math.PI / 180;
 /** air that needs no helmet: a filter clipped under the nose is enough */ export const BREATHE = new Set(['earth', 'loam', 'lyravia', 'verdantis']);
-/** pressure outside, as a share of what is kept inside */ export const PRESS: Record<string, number> = { lyravia: .99, verdantis: 1.02, cindervale: .18, nivalith: .06 };
+/** pressure outside, as a share of what is kept inside */ export const PRESS: Record<string, number> = { lyravia: .99, verdantis: 1.02, cindervale: .18, nivalith: .06, vespera: .31, serenara: 1.04 };
 const INNER = /^(R_|F_|A_door_in|A_lever|A_stick|A_throt)/, SETB = /^EMIT_(9fd4ff|86ecff|2f9a62|eafff2)/;
 let duoN = 900;
 /** One LADYBIRD: a landing pod with two window wheels, an air lock on its port side, four engines in the tray, six wheels and a foot. Four of them exist, 01 to 04; none is ever made or thrown away. */

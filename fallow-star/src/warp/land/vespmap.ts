@@ -8,7 +8,7 @@ export const FLATS: Flat[] = [{ x: 0, z: 0, r: 23, y: 7 }, /* the outcrop in the
 /** Shelter One, half dug into the lee of the outcrop */
 export const STATION = { x: -46, z: 34, r: 10, y: 4.2 };
 /** the three refuges: place, height of the floor, the way the door looks (heading), what it is called. Two of them stand under the open sky */
-export const REFUGE: { id: string; n: string; x: number; z: number; y: number; a: number; below?: boolean }[] = [{ id: 'one', n: 'Shelter One', x: -46, z: 34, y: 4.2, a: Math.PI * .75 }, { id: 'nave', n: 'The Side Chapel', x: 83, z: -262, y: -24, a: -Math.PI / 2, below: true }, { id: 'throat', n: 'Throat Shelter', x: 262, z: -352, y: -12.5, a: 2.5 }];
+export const REFUGE: { id: string; n: string; x: number; z: number; y: number; a: number; below?: boolean }[] = [{ id: 'one', n: 'Shelter One', x: -46, z: 34, y: 4.2, a: Math.PI * .75 }, { id: 'nave', n: 'The Side Chapel', x: 87.5, z: -266.2, y: -24, a: -Math.PI / 2, below: true }, { id: 'throat', n: 'Throat Shelter', x: 262, z: -352, y: -12.5, a: 2.5 }];
 export const POSTS2: { id: string; x: number; z: number; vx: number; vz: number; y: number }[] = ([['stair', 22, -119, 40, -186], ['pale', 352, -74, 430, -60], ['throat', 262, -404, 206, -408], ['eye', 34, -372, 44, -386], ['mouth', 30, -546, 36, -478], ['rows', -560, -214, -640, -240]] as [string, number, number, number, number][]).map(([id, x, z, vx, vz]) => ({ id, x, z, vx, vz, y: 0 }));
 export const TRAILS: { id: string; p: [number, number][] }[] = [
   { id: 'stair', p: [[4, -22], [10, -48], [22, -74], [34, -98], [40, -118], [40, -128]] }, { id: 'one', p: [[-18, 12], [-31, 21], [-39, 27]] },
@@ -79,7 +79,7 @@ export function land(x: number, z: number): number {
   for (const f of FLATS) { const d = Math.hypot(x - f.x, z - f.z), o = f === F0 ? 1.4 : 2.3; if (d < f.r * o) h = lerp(h, f.y + fbm(x / 9, z / 9, 2) * .08, smooth(f.r * o, f.r * .98, d + n2(x / 7, z / 7) * 2)); }
   for (const f of POSTS2) { const d = Math.hypot(x - f.x, z - f.z); if (d < 8) h = lerp(h, f.y + fbm(x / 5, z / 5, 2) * .05, smooth(8, 3, d)); }
   for (const s of REFUGE) { if (s.below) continue; const d = Math.hypot(x - s.x, z - s.z); if (d < 19) h = lerp(h, s.y - .05, smooth(19, 8.5, d + n2(x / 5, z / 5) * 1.5)); }
-  if (h > -40 && R3.drum < .2 && R3.lane < .5) { const d = wayD(x, z); if (d < 5) { /* trodden: the way cuts through the crests */ const s = plain(x, z), dF = Math.hypot(x - F0.x, z - F0.z), top = dF < 74 ? lerp(F0.y, s, smooth(24, 70, dF)) : s + .1; h = lerp(h, dF < 74 ? top : Math.min(h, top), smooth(5, 1.6, d) * (dF < 74 ? 1 : .8)); } }
+  if (h > -40 && R3.drum < .2 && R3.lane < .5) { const d = wayD(x, z); if (d < 5) { /* trodden: the way cuts through the crests */ const s = plain(x, z), dF = Math.hypot(x - F0.x, z - F0.z), top = dF < 74 ? lerp(F0.y, s, smooth(24, 70, dF)) : s + .1; h = lerp(h, dF < 74 ? top : Math.min(h, top), smooth(5, 1.6, d) * (dF < 74 ? 1 : .8) * smooth(8.5, 19, Math.hypot(x - STATION.x, z - STATION.z))); } }
   /* round the hole in the roof the rock stands up in a ring one has to step over */ { const d = Math.hypot(x - EYE.x, z - EYE.z); if (d < 13) h += .75 * smooth(13, EYE.r + 1.6, d) * (.8 + .3 * n2(x / 2, z / 2)); }
   return h;
 }

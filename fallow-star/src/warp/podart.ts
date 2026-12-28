@@ -17,7 +17,7 @@ const ring = (g: G, x: number, y: number, r: number, c: string, lw = 2, a = 0, b
 const bar = (g: G, x: number, y: number, w: number, h: number, k: number, c: string) => { g.fillStyle = C.line; g.fillRect(x, y, w, h); g.fillStyle = c; g.fillRect(x, y, w * clamp(k), h); };
 const frame = (g: G, w: number, h: number) => { g.fillStyle = C.pan; rr(g, 0, 0, w, h, 8); g.fill(); g.strokeStyle = C.line; g.lineWidth = 1.5; g.stroke(); };
 const km = (m: number) => m > 99e3 ? (m / 1000).toFixed(0) + ' km' : m > 2e3 ? (m / 1000).toFixed(1) + ' km' : m.toFixed(0) + ' m';
-export const TINT: Record<string, string> = { lyravia: '#c58fd8', cindervale: '#5b83d6', verdantis: '#5bd0c0', nivalith: '#a9c4ff', earth: '#7fb2ff' };
+export const TINT: Record<string, string> = { lyravia: '#c58fd8', cindervale: '#5b83d6', verdantis: '#5bd0c0', nivalith: '#a9c4ff', vespera: '#ff7a88', serenara: '#5fd2ee', earth: '#7fb2ff' };
 /* ------------------------------------------------------------------ where everybody is, seen from above the ship's orbit */
 export const orbitArt: Art = (g, w, h, t, p, S) => {
   frame(g, w, h); const X = S.t, b = X.b, R = b.R * 1000, cx = w / 2, cy = h / 2, r0 = h * .30, a = X.r.clone().normalize(), n = V().crossVectors(X.r, X.v).normalize(), c = V().crossVectors(n, a), K = (l: number) => r0 * (1 + Math.max(-.4, l / R - 1) * 4.6), to = (x: THREE.Vector3): [number, number, number] => { const u = x.dot(a), v = x.dot(c), l = x.length(), q = Math.hypot(u, v) / l, k = K(l) * (q < 1e-3 ? 0 : 1) / Math.max(1e-6, Math.hypot(u, v)) * q; return [cx + u * k, cy - v * k, x.dot(n) / l]; };

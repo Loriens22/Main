@@ -111,6 +111,24 @@ def _(): o=zeros(.5); add(o,puff(.30,180,1700,.012,.24)*1.5,.0); add(o,puff(.16,
 def _(): o=zeros(.45); add(o,strike(np.array([950,1730,2600]),.015,.05,.0004),.0); t=T(.4); add(o,lp(np.sign(np.sin(2*np.pi*200*t)),1300)*.16*np.exp(-t*5),.01); return dry(cute(o,3600),.15,.08)
 @snd('gr_prox',-34,1,P)
 def _(): d=.13; t=T(d); return dry((np.sin(2*np.pi*560*t)+.25*np.sin(2*np.pi*1120*t))*np.sin(np.pi*t/d)**1.2,.12,.06)
+# ------------------------------------------------ far off, now and then: heard through a hundred metres of galleries
+@snd('ke_far1',-30,4,P)
+def _(): # a joint of the rock that gives
+    o=zeros(2.2); add(o,hollow(rnd(150,320),.35,.10),.0); add(o,click(rnd(900,1600),.03)*.5,.0); [add(o,hollow(rnd(220,520),.18,.05)*rnd(.2,.5),t) for t in np.sort(rnd(.08,1.0,int(rnd(2,6))))]; return hall(cute(o,1900),2.4,.62,28.,1500)
+@snd('ke_far2',-33,4,P)
+def _(): # a mineral that taps as it cools: evenly, then slower
+    o=zeros(3.0); t=0; g=rnd(.13,.2); f=rnd(700,1250)
+    while t<2.3: add(o,strike(np.array([f,f*2.32,f*3.9])*(1+rnd(-.012,.012)),np.array([.09,.05,.03]),.12,.0006)*rnd(.5,1.),t); t+=g; g*=rnd(1.02,1.16)
+    return hall(cute(o,3200),2.0,.50,26.,2100)
+@snd('ke_far3',-33,3,P)
+def _(): # ash that slides down and lands softly
+    o=zeros(2.6); add(o,puff(1.6,110,1300,.35,1.0)*1.1,.0); grains(o,70,lambda:click(rnd(900,2600),.012)*rnd(.1,.4),.1,1.8,1.,False,np.array([0,4,8,10.])); add(o,puff(.5,70,600,.01,.3)*1.5,1.2); return hall(cute(o,2400),1.7,.46,26.,1700)
+@snd('ke_far4',-31,4,P)
+def _(): # one of them, a long way off, bent by all the corners in between
+    d=1.9; k=rnd(.8,1.05); s=slip(d,[30*k,58*k,70*k,44*k,28*k],.12); x=reson(s,[(210*k,40,1.4),(450*k,80,1.),(840*k,150,.4)]); o=x/x.std()*.3*env(d,.35,None,.9); a=np.concatenate([zeros(.31),o])[:len(o)]; return hall(cute(o+.5*a,1100),2.8,.72,30.,1100)
+@snd('ke_drop',-32,4,P)
+def _(): # one drop into a stone basin, under a high roof
+    d=1.0; t=T(d); f=rnd(620,860); o=np.sin(2*np.pi*np.cumsum(f*(1+.55*np.minimum(1,t/.05)))/SR)*np.exp(-t/.030)*.5; add(o,strike(np.array([f*1.9,f*2.9]),np.array([.02,.012]),.06,.0004)*.3,.0); add(o,np.sin(2*np.pi*np.cumsum(f*.72*(1+.4*np.minimum(1,t[:N(.3)]/.04)))/SR)*np.exp(-t[:N(.3)]/.024)*.22,.10); return hall(cute(o,4600),2.3,.40,20.,2600)
 # ------------------------------------------------ what never stops
 @bed('geo',-34,P)
 def _():

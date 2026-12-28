@@ -1,4 +1,5 @@
 /** The field notebook of Asterion: what can be scanned, watched and written down. All of it is made up, and every sheet says so. */
+import { VESP_SHEETS } from './vespnotes';
 export interface Sheet {
   id: string; name: string; ref: string; world: string; group: 'animal' | 'plant' | 'place' | 'sky'; /** invented Latin */ sci?: string; /** estimated mass */ mass?: string; niche: string; /** 0 none, 1 keep your feet, 2 keep your distance, 3 stay away */ hazard: 0 | 1 | 2 | 3; /** defence, in one line */ guard?: string;
   text: string[]; /** what it can be seen doing, by the name the animal itself uses for it */ does?: Record<string, [string, string]>; /** seconds the scanner needs */ scan?: number;
@@ -128,8 +129,9 @@ export const SHEETS: Sheet[] = [
   N('sky', 'n_aurora', 'NV-S 03', 'The curtains', 'North, after dark', 0, 'Both suns throw off gas. The field of the planet catches it and leads it down to the poles, and where it hits the air, the air lights up: green at a hundred and ten kilometres, blue and violet above.', 'Some hours after a flare the whole sky takes part.'),
   N('sky', 'n_lights', 'NV-S 04', 'Wandering light', 'Near the suns, morning and evening', 0, 'One of the other three worlds. From here all of them stay close to the suns, because all of them are closer in.'),
   N('sky', 'n_drift', 'NV-S 05', 'Drifting ice', 'Off the shelf, a few times a day', 1, 'The cold air on the shelf gets heavy and falls over the edge, and takes along whatever is loose. It is thin air and does not push much. But it takes your sight. The lamps of the stakes run towards the landing place.'),
+  ...VESP_SHEETS,
 ];
 export const SHEET = Object.fromEntries(SHEETS.map(q => [q.id, q])) as Record<string, Sheet>;
 /** which sheet a plant or stone of the fields belongs to */
-export const ofKind = (n: string, world = '') => world === 'verdantis' ? 'v_' + n.replace(/_.*/, '') : world === 'nivalith' ? /^(druse|lone|crust)/.test(n) ? 'n_crystal' : 'n_' + n.replace(/_.*/, '') : n === 'cap_seed' ? 'cap' : n.startsWith('isle') ? 'isle' : n.replace(/_.*/, '');
+export const ofKind = (n: string, world = '') => world === 'vespera' ? 'r_' + n.replace(/_.*/, '') : world === 'verdantis' ? 'v_' + n.replace(/_.*/, '') : world === 'nivalith' ? /^(druse|lone|crust)/.test(n) ? 'n_crystal' : 'n_' + n.replace(/_.*/, '') : n === 'cap_seed' ? 'cap' : n.startsWith('isle') ? 'isle' : n.replace(/_.*/, '');
 export const AREA: Record<string, string> = { meadow: 'Sift Meadow', wood: 'The White Forest', hills: 'The Rib Hills', deep: 'Lantern Deep', isles: 'Stillwater', flats: 'The Oil Flats' };

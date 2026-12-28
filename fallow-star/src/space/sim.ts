@@ -88,7 +88,7 @@ export const orbitNormal = (o: Orbit) => V().crossVectors(vec(o.u), vec(o.w)).no
 export const period = (o: Orbit) => 2 * Math.PI * Math.sqrt(o.R ** 3 / mu(body(o.b)));
 export const vecArr = arr; export const arrVec = vec;
 /* ---- atmosphere and gravity ---- */
-const RHO: Record<string, [number, number]> = { earth: [1.225, 8400], mars: [.02, 11100], venus: [65, 15900], titan: [5.4, 21000], tarn: [.92, 9000], rime: [.8, 9500], loam: [1.02, 9000], jupiter: [.9, 27000], saturn: [.7, 59000], uranus: [.9, 27700], neptune: [.95, 20000], lyravia: [1.18, 9800], cindervale: [.24, 10400], verdantis: [1.36, 9400], nivalith: [.105, 11800] };
+const RHO: Record<string, [number, number]> = { earth: [1.225, 8400], mars: [.02, 11100], venus: [65, 15900], titan: [5.4, 21000], tarn: [.92, 9000], rime: [.8, 9500], loam: [1.02, 9000], jupiter: [.9, 27000], saturn: [.7, 59000], uranus: [.9, 27700], neptune: [.95, 20000], lyravia: [1.18, 9800], cindervale: [.24, 10400], verdantis: [1.36, 9400], nivalith: [.105, 11800], vespera: [.42, 8800], serenara: [1.24, 9700] };
 export const rho = (b: Body, h: number) => { const a = RHO[b.id]; return a ? a[0] * Math.exp(-Math.max(-2000, h) / a[1]) : 0; };
 export const sound = (b: Body) => ({ venus: 410, titan: 194, jupiter: 900, saturn: 780, uranus: 700, neptune: 680, mars: 240, cindervale: 262, nivalith: 248 } as any)[b.id] || 340;
 export function gravAt(b: Body, r: THREE.Vector3, o = V()) { const d = r.length(); return o.copy(r).multiplyScalar(-mu(b) / (d * d * d)); }

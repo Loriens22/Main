@@ -8,7 +8,7 @@ import { Field, type Seed } from './field';
 import { kit } from './flora';
 import { vespMats } from './vespmats';
 import { VE, VESPERA } from './vespera';
-import { land, region, cover, drum, hole, FLATS, STATION, POSTS2, REFUGE, DOORS, EYE, wayD } from './vespmap';
+import { land, region, cover, drum, hole, holds, FLATS, STATION, POSTS2, REFUGE, DOORS, EYE, wayD } from './vespmap';
 import { Dust } from './dust';
 import { Fumes } from './fumes';
 import { Cavern } from './cavern';
@@ -54,9 +54,9 @@ export async function vespLand(s: Surface): Promise<LandLike> {
   /* the cones of the Cinder Rows smoke, and one mouth on top of the Drum over the crack in the Nave */ const VENTS: [number, number][] = []; for (let u = -8; u <= 8; u++) for (let v = -14; v <= 6; v++) { /* where the rows cross: worked out backwards from the shape of the land */ const U = u * 86, X = v * 47, x = (U * .42 + X * .91), z = (-U * .91 + X * .42); if (Math.hypot(x + 690, z + 250) < 330) VENTS.push([x, z]); } VENTS.push([48, -290], [214, -402]);
   const kera = settle(s, cave, mt.VEASH, {}, () => [{ f: spires, r: (_n: string, k: number) => .62 * k * 1.5 }, { f: blocks, r: (n: string, k: number) => /^boul|^round|^slab/.test(n) && k > .35 ? k * .8 : 0 }]), px = new THREE.Vector3(1e9, 0, 0), right = new THREE.Vector3(), lit = new THREE.Color();
   const L_: LandLike = {
-    kera, herd: kera.herd, env: kera.env,
+    kera, herd: kera.herd, env: kera.env, holds,
     cave, spires, blocks, grit, haze, giants: spires, shrubs: blocks, meadow: grit, vents: VENTS, work: null as any, posts: null as any, herds: null as any,
-    open: async (g: any) => { const { VespWork } = await import('./vespwork'); return new VespWork(g, s, haze, cave); },
+    open: async (g: any) => { const { VespWork } = await import('./vespwork'); return new VespWork(g, s, haze, cave, kera); },
     update(dt, cam, _yaw, p: Player) {
       const on = p.space === s.space; at.copy(on ? p.pos : cam); D.set(0, 0, -1).applyQuaternion(s.e.cam.quaternion); cave.update(dt, cam); const deep = cave.in, under = deep > .6;
       /* the eye gets used to the dark, and to the light again */ VESPERA.grade![0] = lerp(.60, 1.02, deep); VESPERA.grade![3] = lerp(.15, .21, deep);
