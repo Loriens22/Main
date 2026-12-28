@@ -72,15 +72,17 @@ def air(x,y,z):
         for q,k,t in JAWS: w=np.abs(s-q+.5*np.sin(an*3+t)); e=e+k*ss(2.6,1.0,w)*(1+.18*np.sin(an*4+t))
         lane=np.abs(la)-3.6; fl2=np.where(lane<0,0.,.55*ss(0,1.2,lane)+1.4*ss(.45*R,.80*R,np.abs(la))*(.7+.5*noise(x,0*x,z,.35,91))); g=np.maximum(np.abs(la+6.4+.5*np.sin(s*.3))-1.05-.25*np.sin(s*.9),-(h+1.05)); e=np.maximum(e,fl2+.05*noise(x,0*x,z,1.2,92)-h); e=smn(e,np.maximum(np.maximum(g,h-.75),14-s),.25); add(np.maximum(e,en-2),1.3)
     return d+wob*ss(-3.,1.,d+1.5)*.8
+def topf(n,v):
+    """how high the carved wall before an opening stands"""; px,pz,ix,iz,fl,w,h=DOOR[n]; return land(px+ix*6+iz*v,pz+iz*6-ix*v)+1.3+1.1*noise(v,0*v,0*v,.35,len(n))
 def faces(d,x,y,z):
     """out of doors, before each opening, a carved face stands against the cliff; beyond it is open air"""
     for n,(px,pz,ix,iz,fl,w,h) in DOOR.items():
         u=(x-px)*ix+(z-pz)*iz; v=(x-px)*iz-(z-pz)*ix
-        if u.min()>6 or u.max()<-14 or np.abs(v).min()>w+16: continue
-        top=land(px+ix*6+iz*v,pz+iz*6-ix*v)+1.3+1.1*noise(v,0*v,0*v,.35,len(n)); yy=y-fl; e=np.abs(v)/(w+6.5); th=2.6+1.5*ss(.55,1.,e)-1.3*ss(top-fl-7,top-fl,yy)+.8*noise(v,y,0*v,.17,len(n)+3)+(.9 if n=='throat' else .5)*np.abs(np.sin(v*1.45+.4*np.sin(y*.25)))**1.6*.7
+        if u.min()>9 or u.max()<-14 or np.abs(v).min()>w+16: continue
+        top=topf(n,v); yy=y-fl; e=np.abs(v)/(w+6.5); th=2.6+1.5*ss(.55,1.,e)-1.3*ss(top-fl-7,top-fl,yy)+.8*noise(v,y,0*v,.17,len(n)+3)+(.9 if n=='throat' else .5)*np.abs(np.sin(v*1.45+.4*np.sin(y*.25)))**1.6*.7
         so=np.maximum(np.maximum(-u-th,np.abs(v)-w-6.5-.8*noise(y,0*y,0*y,.3,9)),y-top) # the stone
         # a lip round the opening
-        out=np.maximum(np.maximum(u-1.2,-so),fl-.5-y); d=np.where(u<3,np.minimum(d,np.where(u<1.2,out,9.)),d) if False else np.minimum(d,out)
+        out=np.maximum(np.maximum(np.minimum(u-1.2,np.maximum(u-7.,top-y)),-so),fl-.5-y); d=np.where(u<3,np.minimum(d,np.where(u<1.2,out,9.)),d) if False else np.minimum(d,out)
     return d
 FA=Facets(171,7.2,(X0,Y0,Z0),(X1,Y1,Z1),1.); FB=Facets(172,2.5,(X0,Y0,Z0),(X1,Y1,Z1),1.); CR=Facets(173,5.6,(X0,Y0,Z0),(X1,Y1,Z1),1.)
 def hard(x,y,z,d0):
@@ -106,7 +108,7 @@ def cut():
     v=np.vstack(V); t=np.vstack(T); from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components as cc; q=cKDTree(v).query_pairs(2e-3,output_type='ndarray'); k,lb=cc(coo_matrix((np.ones(len(q)),(q[:,0],q[:,1])),(n,n)),False); _,i=np.unique(lb,return_index=True); v=v[i]; t=lb[t]; t=t[(t[:,0]!=t[:,1])&(t[:,1]!=t[:,2])&(t[:,0]!=t[:,2])]
     # what only closes the open air before a face does not belong to the rock
     c=v[t].mean(1); n_=np.cross(v[t[:,1]]-v[t[:,0]],v[t[:,2]]-v[t[:,0]]); n_=unit(n_); keep=np.ones(len(t),bool)
-    for n,(px,pz,ix,iz,fl,w,h) in DOOR.items(): u=(c[:,0]-px)*ix+(c[:,2]-pz)*iz; a=np.abs((c[:,0]-px)*iz-(c[:,2]-pz)*ix); nr=(u<4)&(u>-30)&(a<w+30); keep&=~(nr&((c[:,1]<fl-.2)&(u<-1.)|(a>w+6.2)&(u>-.4)|(u<-9)|(u>.7)&(a>w+4)&(c[:,1]>fl+h+6)|(c[:,1]>land(c[:,0]+ix*6,c[:,2]+iz*6)+2.6)))
+    for n,(px,pz,ix,iz,fl,w,h) in DOOR.items(): u=(c[:,0]-px)*ix+(c[:,2]-pz)*iz; a=np.abs((c[:,0]-px)*iz-(c[:,2]-pz)*ix); nr=(u<8)&(u>-30)&(a<w+30); keep&=~(nr&((c[:,1]<fl-.2)&(u<-1.)|(a>w+6.2)&(u>-.4)|(u<-9)|(u>.7)&(a>w+4)&(c[:,1]>fl+h+6)|(u>.6)&(np.abs(n_[:,0]*ix+n_[:,2]*iz)>.72)&(c[:,1]>topf(n,(c[:,0]-px)*iz-(c[:,2]-pz)*ix)-.5)|(c[:,1]>topf(n,(c[:,0]-px)*iz-(c[:,2]-pz)*ix)+1.7)))
     keep&=~((np.hypot(c[:,0]-EYE[0],c[:,2]-EYE[1])<16)&(c[:,1]>land(c[:,0],c[:,2])+.55)); keep&=(c[:,1]<Y1-1)&(c[:,1]>Y0+1); t=t[keep]; v,t=components(v,t,1); v=relax(v,t,2,.45); print('cut',len(v),len(t),'%.0f s'%(time.time()-t0)); np.savez_compressed(os.path.join(OUT,'cut.npz'),v=v.astype(F),t=t.astype(np.int32))
 def bl(v): v=np.asarray(v); return np.stack([v[:,0],-v[:,2],v[:,1]],1)
 def load(tris=None):
@@ -158,7 +160,7 @@ SPOTS=[(52.5,-21,-228,2.6),(33.5,-15,-243,2.2),(57.5,-14,-268,2.4),(33,-22,-291,
 def heat(v):
     m=melt(); d,_=cKDTree(m[:,:3]).query(v); h=1.1*np.exp(-(np.maximum(d-1.2,0)/1.5)**2)
     for x,y,z,r in SPOTS: h=np.maximum(h,np.exp(-(np.linalg.norm(v-np.array([x,y,z]),axis=1)/r)**2)*.95)
-    s,la,en,fl,w,H=NAVE.at(v[:,0],v[:,2]); k=ss(-1.,3.5,v[:,1]-fl-H)*(en<1)*(np.abs(la)<4); return np.clip(np.maximum(h,k),0,1)
+    s,la,en,fl,w,H=NAVE.at(v[:,0],v[:,2]); lc=-(.9*np.sin(s*.31)+.5*np.sin(s*.83)); k=ss(-1.,3.5,v[:,1]-fl-H)*(en<1)*ss(33.,39.,s)*ss(106.,100.,s)*ss(3.7,1.0,np.abs(la-lc)); return np.clip(np.maximum(h,k),0,1)
 def bakeall(tris=400000):
     import bpy; t0=time.time(); o=load(tris); me=o.data; scene(); sc=bpy.context.scene; sc.cycles.use_adaptive_sampling=False
     m=bpy.data.materials.new('VECAVE'); m.use_nodes=True; pb=m.node_tree.nodes['Principled BSDF']; pb.inputs['Base Color'].default_value=(.20,.15,.13,1); pb.inputs['Roughness'].default_value=1.; me.materials.append(m); n=len(me.vertices); v=co(me); g=np.stack([v[:,0],v[:,2],-v[:,1]],1); t=fa(me); print('less',n,len(t),'%.0f s'%(time.time()-t0))
@@ -204,18 +206,20 @@ def props(g,t):
         p,n=ground(x,z,y); p=p if p is not None else np.array([x,y,z]); put('hearth',p-np.array([0,.06,0]),(0,1,0),r.uniform(0,6),1.); H.append([round(float(q),2) for q in(p[0],p[1]+2.35,p[2],k)])
     # the teeth of the Throat: a crown of spikes on every ring, each ring with gaps of its own; none stands in the way
     for j,(q,kk,tt) in enumerate(JAWS):
-        i=np.argmin(np.abs(THRO[:,0]-q)); c=THRO[i]; T=TT[i]; side=np.array([T[1],0,-T[0]]); ax=np.array([T[0],0,T[1]]); R=c[4]; hc=c[3]+R*.84; n=(17,14,12,10)[j]
+        i=np.argmin(np.abs(THRO[:,0]-q)); c=THRO[i]; T=TT[i]; side=np.array([T[1],0,-T[0]]); ax=np.array([T[0],0,T[1]]); R=c[4]; hc=c[3]+R*.84; n=(23,19,16,13)[j]
         for m in range(n):
             a=-2.32+4.64*m/(n-1)+r.normal()*.05+.06*j
-            if (m*7+j*3)%11==4: continue
+            if (m*7+j*3)%13==4: continue
             d=side*math.sin(a)+np.array([0,1.,0])*math.cos(a); o=np.array([c[1],hc,c[2]]); p,nn=cast(o+ax*r.normal()*.5,d,R+6)
             if p is None: continue
-            L=(1.02,.86,.72,.60)[j]*(.62+.55*r.uniform())*(1.12 if abs(a)<1.2 else .8); low=abs(a)>1.9; put('fang_a',p+d*.35*L,-d*1.+ax*(.42+.18*r.normal())+np.array([0,.45 if low else 0,0]),r.uniform(0,6),L)
+            low=abs(a)>1.9; L=R*.094*((.80+.42*r.uniform()) if m%2 else (.46+.26*r.uniform()))*(1.1 if abs(a)<1.2 else .82); put('fang_a',p+d*.75*L,-d*1.+ax*(.34+.16*r.normal())+np.array([0,.45 if low else 0,0]),r.uniform(0,6),L)
+            for q in range(3): # each sits in a collar of rolled stones the rock has closed over
+                b=r.uniform(0,2*pi); s1=unit(np.cross(d,ax)); w_=s1*math.cos(b)+ax*math.sin(b); pp,_n=cast(o+w_*1.45*L+ax*r.normal()*.2,d,R+6); sc=L*r.uniform(.42,.72); pp is not None and put('round_a' if q%2 else 'round_b',pp+d*.32*sc,(r.normal(),r.normal(),r.normal()),r.uniform(0,6),sc)
         for m in range(9 if j<2 else 6): # stumps along the foot of the ring
             la=(1 if m%2 else -1)*r.uniform(.46,.80)*R
             if -8.6<la<-4.2 or abs(la)<4.4: continue
             p,nn=ground(*(np.array([c[1],c[2]])+np.array([T[1],-T[0]])*la+T*r.normal()*1.6),c[3]+1.5)
-            if p is not None: put('fang_b',p-np.array([0,.15,0]),(r.normal()*.15,1,r.normal()*.15),r.uniform(0,6),r.uniform(.55,1.2))
+            if p is not None: put('fang_b',p-np.array([0,.55,0]),(r.normal()*.12,1,r.normal()*.12),r.uniform(0,6),r.uniform(.85,1.7))
     for m in range(150): # stones the melt has rolled, heaped on both sides of the lane
         k=int(r.integers(0,len(THRO))); c=THRO[k]; T=TT[k]; la=(1 if r.uniform()<.55 else -1)*(4.6+(c[4]*.78-4.6)*r.uniform()**.8); 
         if -8.4<la<-4.6 or c[0]<4: continue
@@ -230,7 +234,7 @@ def props(g,t):
             if p is not None and p[1]>c[3]+9: put(('cord_a','cord_b','cord_c')[(i+m)%3],p+np.array([0,.1,0]),(0,1,0),r.uniform(0,6),r.uniform(.8,1.2)*(1.25 if m in(1,2) else .9))
         if i%2: p,nn=cast(o,(0,1,0),30); p is not None and put('star',p-np.array([0,2.2,0]),(r.normal()*.3,1,r.normal()*.3),r.uniform(0,6),1.25)
         for m in(-1,1):
-            if r.uniform()<.75: p,nn=ground(*(np.array([c[1],c[2]])+np.array([T[1],-T[0]])*m*(c[4]-3.4)),c[3]+1); p is not None and put('fang_b',p-np.array([0,.12,0]),(r.normal()*.1,1,r.normal()*.1),r.uniform(0,6),r.uniform(.45,.9))
+            if r.uniform()<.75: p,nn=ground(*(np.array([c[1],c[2]])+np.array([T[1],-T[0]])*m*(c[4]-3.4)),c[3]+1); p is not None and put('fang_b',p-np.array([0,.42,0]),(r.normal()*.1,1,r.normal()*.1),r.uniform(0,6),r.uniform(.5,.95))
     def scatter(kinds,n,fx,y0,s0,s1,flat=.7,pw=2.):
         for m in range(n):
             x,z=fx(m); p,nn=ground(x,z,y0,9); sc=s0+(s1-s0)*r.uniform()**pw
