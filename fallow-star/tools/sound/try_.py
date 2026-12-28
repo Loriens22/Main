@@ -1,4 +1,4 @@
-import sys,zlib,time; from dsp import *; import dsp,things,beds,deepthings
+import sys,zlib,time; from dsp import *; import dsp,things,beds,deepthings,citythings
 names=sys.argv[1:] or list(things.BANK); 
 def make(n,i):
     b=things.BANK[n]; dsp.seed(zlib.crc32(f'{n}/{i}'.encode())); return np.atleast_2d(b['f']())
