@@ -29,7 +29,7 @@ export class SeaWater {
       uniform sampler2D tG,tD,tF,tW;uniform samplerCube tS;uniform vec3 uC,uOrg,sunD,sunC,skyC,uTake,uBack;uniform mat4 Pi,uP;uniform vec2 uPx;uniform float uSx,uFar,uLv,uIn;uniform mat4 uDry[4];uniform int nDry;uniform vec4 uWk,uLp[3];uniform vec3 uLc[3];varying vec3 vW;varying vec2 vR;varying float vS,vH;
       vec3 vp(vec2 u,float z){vec4 q=Pi*vec4(u*2.-1.,NZ(z),1.);return q.xyz/q.w;}
       vec3 heaven(vec3 d,float r){return textureLod(tS,d,r*uSx).rgb;}
-      void main(){for(int i=0;i<4;i++){if(i>=nDry)break;vec3 q=(uDry[i]*vec4(vW,1.)).xyz;if(all(lessThan(abs(q),vec3(1.))))discard;}
+      void main(){for(int i=0;i<4;i++){if(i>=nDry)break;vec4 q=uDry[i]*vec4(vW,1.);if(q.w>1.5?(dot(q.xz,q.xz)<1.&&abs(q.y)<1.):all(lessThan(abs(q.xyz),vec3(1.))))discard;}
         vec3 E=uC,V=E-vW;float ds=length(V);V/=ds;vec2 uv=gl_FragCoord.xy*uPx;bool top=E.y>vW.y;top=gl_FrontFacing==top?top:top;
         /* how the skin leans: swell, chop, ripples; what is too fine for this pixel goes into the roughness instead */ vec4 a2=cub(sA2,vR/${LA}.),a1=texture(sA,vR/${LA}.);float s=vS,s2=mix(.34,1.,clamp(s,0.,1.))*min(1.2,.5+.5*uSt),s3=mix(.55,1.,clamp(s,0.,1.));float gz=max(abs(V.y),.05),px=ds*uPx.y*1.3/gz;float kB=1.-smoothstep(1.2,9.,px),kC=1.-smoothstep(.10,.85,px),kD=1.-smoothstep(.03,.22,px);
         vec3 b2=(texture(sB2,vec3(vR/${LB}.,uTs/${TB}.)).rgb*2.-1.)*vec3(uKb.y,uKb.y,uKb.z);vec2 rc=mat2(.86,.51,-.51,.86)*vR;vec2 c1=(texture(sC,vec3(vR/${f(LC)},uTs/${TC}.)).rg*2.-1.)*uKb.w,c2=(texture(sC,vec3(rc/${f(LC * .287)},uTs/${TC}.*1.9)).rg*2.-1.)*uKb.w*.62,c4=(texture(sC,vec3(rc.yx/${f(LC * 2.37)},uTs/${TC}.*.65+.3)).rg*2.-1.)*uKb.w*.8;c2=c2*mat2(.86,.51,-.51,.86);
