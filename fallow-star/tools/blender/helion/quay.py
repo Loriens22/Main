@@ -82,7 +82,7 @@ def quay():
     # ---- the deck round it
     zc=lambda x: 4600-math.sqrt(4600**2-x*x)
     for sg in(1,-1): x0,x1=sorted((sg*(BX+1.6),sg*HL)); b.sheet(np.array([[[x,y,zc(x)] for y in(Y0+.6,-271)] for x in(x0,x1)]),F2,flip=True,smooth=False); b.col((sg*(BX+HL)/2,(Y0-271)/2,-.4),(HL-BX+.6,205,1))
-    X=np.linspace(-HL,HL,13); b.sheet(np.array([[[x,y,zc(x)] for y in(271,Y0+1.8)] for x in X]),F2,flip=True,smooth=False); [b.col(((X[i]+X[i+1])/2,(271+Y0)/2,zc((X[i]+X[i+1])/2)-.5),(X[1]-X[0]+.02,341-.0,1.),Ry(-math.asin((X[i]+X[i+1])/2/4600))) for i in range(12)]
+    X=np.linspace(-HL,HL,13); b.sheet(np.array([[[x,y,zc(x)] for y in(-39.9,Y0+1.8)] for x in X]),F2,flip=True,smooth=False); [b.col(((X[i]+X[i+1])/2,(-40+Y0)/2,zc((X[i]+X[i+1])/2)-.5),(X[1]-X[0]+.02,-40-Y0,1.),Ry(-math.asin((X[i]+X[i+1])/2/4600))) for i in range(12)]
     for sg in(1,-1): rail(b,[(sg*(BX+.9),-270,.1),(sg*(BX+.9),-150 if sg<0 else Y0-.2,.1)]); 
     rail(b,[(-BX-.9,-138,.1),(-BX-.9,Y0-.2,.1)]); rail(b,[(-BX-.9,-150,.1),(-BX-.9,-138,.1)]); rail(b,[(-36,Y0+.9,.1),(BX+.9,Y0+.9,.1)]); rail(b,[(-BX-.9,Y0+.9,.1),(-42.5,Y0+.9,.1)])
     for sg in(1,-1): # lights on tall posts, bollards

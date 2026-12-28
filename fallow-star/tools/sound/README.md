@@ -8,7 +8,7 @@ Nothing here is a recording. Every sound is worked out from what makes it: a str
 | `things.py` | things that happen once: twelve kinds of ground, doors, latches, engines lighting, the pods, the farm |
 | `beds.py` | things that go on: engines at several speeds, wind, sea, cave, ship; and the three instruments of the score, a felt piano, bowed strings and struck bowls |
 | `deepthings.py` | the worlds below |
-- `citythings.py`: Aurelia. Two crowds (a square, a hall) made of talkers with folds, throats and pauses, each at its own distance; the air of a street without weather; brushes, fans and the voices of the robots.
+| `citythings.py` | Aurelia: two crowds (a square, a hall) made of talkers with folds, throats and pauses, each at its own distance; the air of a street without weather; brushes, fans and the voices of the robots |
 | `make.py` | works everything out, brings each sound to its loudness (`lev`, in LUFS over the loudest `win` seconds), packs it as MP3 into `public/snd/<pack>.bin` and writes `src/core/bank.json` |
 
     PYTHONPATH=<folder with numpy, scipy, lameenc> python3 make.py            # only what is not in the cache

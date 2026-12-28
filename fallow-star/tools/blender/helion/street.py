@@ -1,6 +1,6 @@
 """Streets, the middle strip in four kinds, and the viaduct of line M1: pieces one sector (1.2 degrees, 96.34 m) long. street.py [shot N] -> raw/hel_street.glb, src/helion/street.json"""
 from hh import *
-import json, stalls, hf
+import json, stalls, hf, square
 from stalls import stall, solo
 reset(); OUT=[]; BOOK={}; L=4600*math.radians(1.2); H=L/2
 def fit(o,R=4600.):
@@ -123,7 +123,8 @@ if arg('stalls'):
         for q in(0,1): o=solo(k,q).build(); o.location=((k-1.5)*9.5,-q*30,0); o.rotation_euler=(0,0,pi/2+.4); print(o.name,sum(len(f.vertices)-2 for f in o.data.polygons))
     b=Big('GR',1); flat(b,-30,30,-50,20,0,PV); b.build(); L=dict(sun=(48,0,20),sun_e=3.2,sky=(.6,.72,.82),sky_e=1.2)
     [render(SCR+f'/stall{i}.jpg',((i-1.5)*9.5-1.6,-6.4,2.),((i-1.5)*9.5+.2,0,1.25),30,(900,560),20,**L) for i in(1,2,3)]; render(SCR+'/stallf.jpg',(0,-52,3.),(0,-30,1.3),30,(1500,420),16,**L); sys.exit()
-PIECES=[('STR',side),('MD0',mid_garden),('MD1',mid_canal),('MD2',mid_plaza),('MD3',mid_market),('VIA',via)]
+PIECES=[('STR',side),('MD0',mid_garden),('MD1',mid_canal),('MD2',mid_plaza),('MD3',mid_market),('VIA',via),('SQR',lambda q:square.square(q,globals()))]
+if arg('sq'): PIECES=PIECES[-1:]
 for nm,fn in PIECES:
     for q in(0,1,2):
         TREES.clear(); (LAMPS.clear(),SEATS.clear(),hf.FX.clear(),stalls.PUT.clear()) if q==0 else None; b=fn(q); hl=getattr(b,'_holes',None)
@@ -133,8 +134,9 @@ for nm,fn in PIECES:
         if q==0:
             if nm in('MD0','MD3'): col.append(('box',(0,0,-.5),(L+.1,80.1,1.),0))
             if nm=='MD1': col+=[('box',(0,s*28.5,-.5),(L+.1,23.05,1.),0) for s in(1,-1)]+[('box',(0,0,-3.9),(L,36,1.),0)]
-            if nm=='MD2':
-                c=Big('COL_MD2'); hole(c,A([-H-.05,-40],[H+.05,-40],[H+.05,40],[-H-.05,40]),hl,0,'PLAIN_ff00ff_.5')
+            if nm in('MD2','SQR'):
+                c=Big('COL_'+nm); hl=hl or []
+                square.floorcol(c,b._hole) if nm=='SQR' else hole(c,A([-H-.05,-40],[H+.05,-40],[H+.05,40],[-H-.05,40]),hl,0,'PLAIN_ff00ff_.5')
                 for x in hl: wall(c,x[::-1],-.75,0,'PLAIN_ff00ff_.5'); c.poly(np.column_stack([x,np.full(len(x),-.7)]),'PLAIN_ff00ff_.5')
                 for t in col:
                     if not isinstance(t[0],str): c.boxes([t[1]],[t[2]],'PLAIN_ff00ff_.5',R=[t[0]])
@@ -147,7 +149,9 @@ for k in range(4):
     for q in(0,1,2): OUT.append(solo(k,q).build())
 if arg('shot'):
     k=next((int(a[2:]) for a in sys.argv if a.startswith('n=')),1)
-    for o in OUT: o.hide_render=o.name not in('STR_0',f'MD{k}_0','VIA_0')
+    for o in OUT: o.hide_render=o.name not in(('SQR_0',) if arg('sq') else ('STR_0',f'MD{k}_0','VIA_0'))
+    if arg('sq'):
+        Lg=dict(sun=(50,0,35),sun_e=3.4,sky=(.55,.68,.80),sky_e=1.0); V=[('a',(-40,41,1.8),(10,110,3),24),('b',(-20,140,6),(3,205,4),24),('c',(-60,20,60),(0,130,0),30),('d',(0,158,.4),(0,200,3),20)]; [render(SCR+f'/sq{n}.jpg',p,t,l,(1200,640),24,**Lg) for n,p,t,l in V if not any(a.startswith('v=') for a in sys.argv) or 'v='+n in sys.argv]; sys.exit()
     render(SCR+f'/st{k}.jpg',(-44,-62,24),(6,2,2),24,(1200,640),32,sun=(50,0,35),sun_e=3.4,sky=(.55,.68,.80),sky_e=1.0)
 else:
     json.dump(BOOK,open(os.path.join(os.path.dirname(__file__),'../../../src/helion/street.json'),'w'),separators=(',',':')); bake_ao([o for o in OUT if o.name[-2:] in('_0','_1')],32,10.); export('hel_street',OUT)

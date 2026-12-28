@@ -10,6 +10,7 @@ import { W, say } from '../warp/state';
 import { TURN } from './ark';
 import { Dock } from './dock';
 import { Bots } from './bots';
+import { Sights } from './sights';
 import { wash } from './laundry';
 import * as B from './berth';
 import { City } from './city';
@@ -31,7 +32,7 @@ const TEXT = { ask: 'Aurelia Traffic, SOLSTICE, delta romeo victor one. We ask f
 export class Harbour {
   dock: Dock; /** houses, streets, trees */ town: City; /** the trains and their stations */ metro: Metro; /** the people */ crowd: Crowd; /** the round stalls and the benches in the streets */ stalls: Stalls | null = null; /** the robots */ bots: Bots; /** how much light comes from the wide sky compared with the sun: the city has bright sky on every side */ open = 1.1; sunny = .8; /** the turning city as a place where one can stand */ city: Space; /** when the ship will be at rest in the cage (game clock), 0: no landing under way */ private tc = 0; private wired = false; /** flown in by hand */ hand = false; private warnT = 0; private near_ = false; private cam = -1; private camT = 0; private lx = 0; private ly = 0; /** seconds since the staging point, for the log and the tests */ took = 0; private t0 = 0;
   constructor(public t: Trip) {
-    this.dock = new Dock(t.ark); const c = this.city = new Space(t.ark.city, 'aurelia'); this.town = new City(t.ark, c); this.metro = new Metro(this); this.crowd = new Crowd(this); this.bots = new Bots(this); this.town.inner = p => this.metro.bulbs(p); c.belt = (p, o) => this.metro.belt(p, o); c.gravity = (p, o) => o.set(p.x * W2, 0, p.z * W2); (c as any).surface = () => 'metal';
+    this.dock = new Dock(t.ark); const c = this.city = new Space(t.ark.city, 'aurelia'); this.town = new City(t.ark, c); this.metro = new Metro(this); this.crowd = new Crowd(this); this.bots = new Bots(this); new Sights(this); this.town.inner = p => this.metro.bulbs(p); c.belt = (p, o) => this.metro.belt(p, o); c.gravity = (p, o) => o.set(p.x * W2, 0, p.z * W2); (c as any).surface = () => 'metal';
     t.ark.more.push((eye, planes, k, dt) => { this.dock.update(eye, planes, k, dt, t.g.clock.t); const T = this.town; T.time(t.g.clock.t, dt); this.day = T.day; T.update(eye, planes, k, eye.length() < 14000); this.metro.draw(eye, planes, k, eye.length() < 14000); this.crowd.draw(eye, planes, k); this.bots.draw(eye, planes, k); T.air(eye, this.lum); }); const D = this.dock; D.voice = { radio: s => this.radio(s), say: s => { if (!this.t.pods.mine) say(s); }, shake: k => { const p = t.g.p; if (p.space === t.sol.space) p.shake = Math.max(p.shake, settings.sway === false ? k * .25 : k); }, status: s => { this.stage = s; } };
   }
   stage = '';
