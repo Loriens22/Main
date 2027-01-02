@@ -25,7 +25,7 @@ export class Acts {
   /** the player uses a thing: walk the last step, reach, and act at the touch */
   use(th: Thing) {
     if (this.pend) return; const g = this.g, p = g.p, lab = th.label() || ''; if (!this.seen || p.fly || /suit/i.test(lab) && !/Suit required/.test(lab) || /^(Board|Drive|Get in|Climb|Take the pilot|Sit|Ride)/.test(lab)) { th.act(); return; }
-    this.pend = th; p.focus = { s: th.space, at: th.at, t: 1.3 }; const go = () => { this.reach(th, lab); }; if (this.isHatch(th, lab) && p.zeroG) { go(); return; } const a = th.at(V()), d = a.sub(p.eye); if (!p.zeroG) d.addScaledVector(p.up, -d.dot(p.up)); if (d.length() > (th.take ? .5 : .80) && !p.seated) this.walk = { th, t: 0, go }; else go();
+    this.pend = th; p.focus = { s: th.space, at: th.at, t: 1.3 }; const go = () => { this.reach(th, lab); }; if (this.isHatch(th, lab) && p.zeroG) { go(); return; } const a = th.at(V()), d = a.sub(p.eye); if (!p.zeroG) d.addScaledVector(p.up, -d.dot(p.up)); if (d.length() > (th.take ? .5 : .80) && !p.seated && !/^Hold out/.test(lab)) this.walk = { th, t: 0, go }; else go();
   }
   private isHatch(th: Thing, lab: string) { return /hatch/i.test(lab) && !/ramp|side/i.test(th.id); }
   /** target of a hand on a thing: contact point with the palm towards it; `dir` in camera space */

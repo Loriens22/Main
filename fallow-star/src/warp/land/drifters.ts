@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clone as cloneSkin } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { clamp, damp, smooth } from '../../core/globals';
+import { clamp, damp, lerp, smooth } from '../../core/globals';
 import { DEPTH } from '../../core/post';
 import { Body, AX } from '../../deep/beast';
 import { W as DEEP } from '../../deep/medium';
@@ -13,7 +13,7 @@ type V3 = THREE.Vector3; const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x,
 /** roads in the air: closed, so that nobody ever arrives */
 const ROADS: ((a: number, o: V3) => V3)[] = [
   (a, o) => o.set(12 + 122 * C(a) + 26 * C(2 * a + 1), 10.5 + 5.5 * S(1 * a + .6) + 2.6 * S(3 * a), 26 + 104 * S(a) + 20 * S(3 * a + .4) + OFF),
-  (a, o) => { const z = 236 * S(a); return o.set(streamX(z) + 15 * C(a) + 5 * S(5 * a), 1.5 + 3.4 * S(2 * a + .8) + 1.4 * S(7 * a), z + OFF); },
+  (a, o) => { const z = 236 * S(a); const c = C(a), u = .5 + .5 * c; /* down with the light, and back along the bank where somebody may be sitting */ return o.set(streamX(z) - 12 + 74 * u * u + 5 * S(5 * a), 1.9 + 3.1 * S(2 * a + .8) + 1.2 * S(7 * a), z + OFF); },
   (a, o) => o.set(318 + 92 * C(a) + 14 * C(3 * a), 22 + 6 * S(2 * a), 4 + 98 * S(a) + 16 * S(2 * a) + OFF)];
 class Kite {
   b: Body; a = 0; p = V(); v = V(0, 0, -1); pv = V(0, 0, -1); up = V(0, 1, 0); st: 'glide' | 'loop' | 'bask' = 'glide'; ts = 0; sp = 3; bank = 0; off = V(); d = 1e9; private fade = 0; private lag = 1; near = 0;
@@ -29,14 +29,14 @@ class Kite {
   dispose() { this.b.dispose(); }
 }
 export class Kites {
-  live: Kite[] = []; private lead = [0, 2, 4]; private ct = 6; private gone = false; /** somebody keeps still and looks up: the last of a party comes and has a look */ calm = 0;
+  live: Kite[] = []; private lead = [0, 2, 4]; private ct = 6; private pace = [1, 1, 1]; private gone = false; /** somebody keeps still and looks up: the last of a party comes and has a look */ calm = 0;
   constructor(private root: THREE.Object3D) { void this.open(); }
   private async open() { const src = await raw('b_veilkite'); if (this.gone) return; for (let r = 0; r < 3; r++) for (let i = 0; i < (r === 2 ? 5 : 6); i++) { const k = new Kite(cloneSkin(src) as THREE.Group, i, r, .82 + .36 * ((i * 7 + r * 3) % 5) / 4); k.a = this.lead[r] - i * .034; ROADS[r](k.a, k.p); this.live.push(k); this.root.add(k.b.root); } }
   update(dt: number, t: number, cam: V3, me: V3 | null, still: number) {
-    const V0 = [3.1, 2.3, 2.7]; for (let r = 0; r < 3; r++) { ROADS[r](this.lead[r], _a); ROADS[r](this.lead[r] + .002, _b); this.lead[r] += V0[r] * dt * .002 / Math.max(.01, _a.distanceTo(_b)); }
+    const V0 = [3.1, 2.3, 2.7]; for (let r = 0; r < 3; r++) { ROADS[r](this.lead[r], _a); ROADS[r](this.lead[r] + .002, _b); /* they hurry while nobody is near, and take their time over somebody who is */ const far = me ? _a.distanceTo(me) : 0; this.pace[r] = damp(this.pace[r], lerp(.72, 3.6, smooth(55, 170, far)), .5, dt); this.lead[r] += V0[r] * this.pace[r] * dt * .002 / Math.max(.01, _a.distanceTo(_b)); }
     for (const k of this.live) {
       k.ts += dt; const D = .034 * k.i * (1 + .2 * S(t * .1 + k.i)), want = this.lead[k.road] - D; if (k.st === 'loop' && k.ts > 3.4) { k.st = 'glide'; k.ts = 0; } if (k.st === 'bask' && k.ts > 13) { k.st = 'glide'; k.ts = 0; } if (k.st === 'glide' && k.ts > 9 && Math.random() < dt * .02) { k.st = Math.random() < .6 ? 'loop' : 'bask'; k.ts = 0; }
-      const f = k.st === 'bask' ? .10 : clamp(1 + (want - k.a) * 16, .35, 2.3); k.sp = damp(k.sp, V0[k.road] * f, 1.2, dt); ROADS[k.road](k.a, _a); ROADS[k.road](k.a + .002, _b); _b.sub(_a); const l = Math.max(.01, _b.length()); k.a += k.sp * dt * .002 / l; _b.divideScalar(l); k.v.lerp(_b, 1 - Math.exp(-dt * 3)).normalize();
+      const f = k.st === 'bask' ? .10 : clamp(1 + (want - k.a) * 16, .35, 2.3); k.sp = damp(k.sp, V0[k.road] * this.pace[k.road] * f, 1.2, dt); ROADS[k.road](k.a, _a); ROADS[k.road](k.a + .002, _b); _b.sub(_a); const l = Math.max(.01, _b.length()); k.a += k.sp * dt * .002 / l; _b.divideScalar(l); k.v.lerp(_b, 1 - Math.exp(-dt * 3)).normalize();
       /* beside one another as much as behind */ _c.crossVectors(_b, UP).normalize(); _a.addScaledVector(_c, 1.7 * S(t * .23 + k.i * 2.1) + (k.i % 2 ? 1.1 : -1.1)); _a.y += .9 * S(t * .41 + k.i * 1.7); const g = held(_a.x, _a.z - OFF) + 2.1; if (_a.y < g) _a.y = g; if (me && still > 5 && k.i === 5) { _c.copy(me); _c.y += 2.9; const q = smooth(38, 8, _a.distanceTo(_c)) * .8 * smooth(5, 9, still); k.off.lerp(_c.sub(_a).multiplyScalar(q), 1 - Math.exp(-dt * .8)); } else k.off.multiplyScalar(Math.exp(-dt * .5)); k.p.copy(_a).add(k.off); k.tick(dt, t, cam);
     }
     if ((this.ct -= dt) < 0) { this.ct = 5 + Math.random() * 9; const L = this.live.filter(k => k.d < 75); if (L.length) { const k = L[Math.random() * L.length | 0]; voice.play('vk_flute', .6, k.p, 60); } }

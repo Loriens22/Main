@@ -76,7 +76,7 @@ export class Hare extends Beast {
     /* coat */ _a.set(0, ay * 10, -sp * 10); this.coat.tick(dt, this.dC, _a, .10);
   }
   private stick(n: string, to: string, o: V3) { return this.b.j[to].b.localToWorld(o.copy(this.at[n])); }
-  /** where its mouth is */ mouth(o: V3) { return this.stick('mouth', 'back_04', o); }
+  /** where its mouth is, in the coordinates people walk in */ mouth(o: V3) { this.stick('mouth', 'back_04', o); const r = this.b.root.parent; return r ? r.worldToLocal(o) : o; }
   feed() { this.to('eat'); this.eatT = 6.5; this.band.trust = Math.min(1, this.band.trust + .35); this.say('hr_snuff', .8, 14); }
   override drop() { this.coat?.dispose(); super.drop(); }
 }
