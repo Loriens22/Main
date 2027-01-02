@@ -9,7 +9,7 @@ export const SE = { /** light that dances on the floor of the sea: how strong */
 export const AIR0: Partial<AtmoCfg> = { Rg: 6640e3, H: 62e3, HR: 8600, betaR: [1.7e-6, 4.6e-6, 5.4e-6], HM: 1500, betaM: [2.4e-6, 4.6e-6, 4.9e-6], absorb: [2.4, .95, .95], ms: .010, g: .74, sun: [9, 21, 23], sunSize: .0046, ground: [.03, .09, .11], cloud: null, stars: 1, night: [.0006, .0036, .0058] };
 /** the air over the cloud: cream low down, violet overhead */
 export const AIR1: Partial<AtmoCfg> = { Rg: 6640e3, H: 62e3, HR: 9000, betaR: [4.6e-6, 5.2e-6, 9.6e-6], HM: 1300, betaM: [5.5e-6, 4.6e-6, 4.2e-6], absorb: [.95, 1.15, 1.35], ms: .07, g: .66, sun: [18, 15.4, 14.4], sunSize: .0046, ground: [.52, .46, .52], cloud: null, stars: .8, day: [.46, .335, .40, .085, .070, .205], dawn: [-.10, .10], night: [.012, .010, .022] };
-export const GRADE_ = [[1.05, 1.10, 1.06, .16], [.92, 1.10, 1.06, .17], [1.0, 1.06, 1.08, .20]] as [number, number, number, number][];
+export const GRADE_ = [[1.05, 1.10, 1.06, .16], [2.35, 1.34, 1.16, .11], [1.0, 1.06, 1.08, .20]] as [number, number, number, number][];
 export const danger = (x: number, z: number): [number, string] => { for (const f of FLATS) if (Math.hypot(x - f.x, z - f.z) < f.r) return [0, '']; return [1, z > OFF / 2 ? 'nothing under it but cloud' : 'open water']; };
 export const SERENARA: World = {
   wide: { h: (x, z) => z > OFF / 2 ? floor(x, z) : -178 + 26 * n2(x / 5200, z / 5200) + 9 * n2(x / 900, z / 900), grid: [160, 80] },
