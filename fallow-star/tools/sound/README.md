@@ -9,6 +9,8 @@ Nothing here is a recording. Every sound is worked out from what makes it: a str
 | `beds.py` | things that go on: engines at several speeds, wind, sea, cave, ship; and the three instruments of the score, a felt piano, bowed strings and struck bowls |
 | `deepthings.py` | the worlds below |
 | `citythings.py` | Aurelia: two crowds (a square, a hall) made of talkers with folds, throats and pauses, each at its own distance; the air of a street without weather; brushes, fans and the voices of the robots |
+| `kerathings.py` | Vespera: the calls of the Kerathids (shell, plates, pipes of bone), their steps and blows, the tools of the field unit |
+| `serathings.py` | Serenara: the song of the Auroral Leviathan, PETREL's hull, foils and sails, the air over the cloud, the water over one's head, the hum of the Fold, and the small voices of the cloud side: hares, kites, lumen puffs |
 | `make.py` | works everything out, brings each sound to its loudness (`lev`, in LUFS over the loudest `win` seconds), packs it as MP3 into `public/snd/<pack>.bin` and writes `src/core/bank.json` |
 
     PYTHONPATH=<folder with numpy, scipy, lameenc> python3 make.py            # only what is not in the cache

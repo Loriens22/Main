@@ -46,4 +46,9 @@ def paint(T):
     q=T.is_('nose'); c[q]=mix(B('c98a92'),hx('e8b0b0'),ss(-.3,.4,med))[q]; h=np.where(q,.004*fine-.012*np.exp(-((X-.030)/.010)**2),h); ro=np.where(q,.28,ro)
     i=T.is_('eye'); r=s; ec=B('16123a'); ec=lay(ec,'34348c',ss(.47,.38,r)*ss(.24,.32,r)*(.45+.35*np.sin(t*2*pi*41)**2)); ec=lay(ec,'6a5ad0',ss(.44,.38,r)*ss(.30,.36,r)*.40); ec=lay(ec,'050310',ss(.285,.255,r)); ec=lay(ec,'1c1428',ss(.50,.60,r)); c[i]=ec[i]; ro=np.where(i,.03,ro); h=np.where(i,0,h); tr=np.where(i,0,tr); em=np.where(i,ss(.38,.30,r)*ss(.19,.24,r)*.08,em)
     l=T.is_('lid'); c[l]=mix(B('e2cfc8'),hx('8a6a78'),ss(.86,1.,t))[l]; ro=np.where(l,.7,ro); u=T.is_('hair'); c[u]=hx('fbf6f0'); ro=np.where(u,.5,ro); h=np.where(u,0,h); p=T.is_('pad'); c[p]=mix(B('d79aa0'),hx('f0c4c0'),ss(-.3,.4,med))[p]; ro=np.where(p,.6,ro); h=np.where(p,.006*fine,h); return c,h,ro,em,tr
-run(b,paint,[((4.2,5.2,2.6),(0,.1,1.6),44),((5.6,.2,1.9),(0,.0,1.7),44),((1.5,4.1,2.0),(0,1.0,1.9),50),((-3.4,-4.6,3.4),(0,0,1.5),44)],ao=.5,angle=62,light=dict(sky=(.55,.50,.62),sky_e=1.0))
+def coated(T):
+    """the painting, and then how long the fur is on each part: the coat in the game (fur.ts) reads it from the first paint coordinate of the corners"""
+    r=paint(T)
+    for n in('eye','lid','nose','pad','hair'): b.st[b.id==b.pid(n),0]=0.
+    e=b.id==b.pid('ear'); b.st[e,0]=.05+.11*ss(.66,.95,b.st[e,0]); return r
+run(b,coated,[((4.2,5.2,2.6),(0,.1,1.6),44),((5.6,.2,1.9),(0,.0,1.7),44),((1.5,4.1,2.0),(0,1.0,1.9),50),((-3.4,-4.6,3.4),(0,0,1.5),44)],ao=.5,angle=62,light=dict(sky=(.55,.50,.62),sky_e=1.0))

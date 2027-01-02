@@ -86,3 +86,31 @@ def _():
         for h,g in((41,1.),(61.5,.7),(82,.5),(123,.35),(164,.2),(246,.09)): k=round(h*d); o+=np.sin(2*np.pi*k*t/d+rnd(0,6))*g*(1+.8*slow(d,.25))
         x=eq(colored(d,1.3),[(40,-8),(110,0),(340,-7),(900,-24),(3000,-46)]); return o*.16+x/x.std()*.12*(1+.8*slow(d,.3))
     return st2(f)
+# ---- above the clouds: small, warm, never high for long
+def mip(fa,fb,fc,d,k=1.,br=.10):
+    """the voice of something that weighs as much as a loaf: three harmonics, a soft start, a breath in it"""
+    t=T(d); x=t/d; f=np.interp(x,[0,.35,1],[fa,fb,fc])*(1+.012*np.sin(2*np.pi*27*t)*x); ph=2*np.pi*np.cumsum(f)/SR; e=np.clip(t/.014,0,1)*np.clip((d-t)/(d*.55),0,1)**1.4; o=np.sin(ph)+.30*np.sin(2*ph+.5)+.10*np.sin(3*ph+1); n=bp(white(d),fa*.8,fb*2.2,1); return (o*.5+n/(n.std()+1e-9)*br)*e*k
+@snd('hr_chirp',-42,5,P)
+def _():
+    d=.7; o=zeros(d); f=rnd(470,660); t=.01
+    for i in range(int(rnd(1,3.6))): w=rnd(.06,.10); add(o,mip(f*.86,f*1.12,f*rnd(.92,1.05),w,rnd(.6,1.)),t); t+=w+rnd(.04,.10); f*=rnd(.94,1.10)
+    return dry(lp(o,2600),.10)
+@snd('hr_squeak',-40,3,P)
+def _(): d=.5; o=zeros(d); f=rnd(640,820); add(o,mip(f*.8,f*1.25,f*.9,rnd(.10,.15),1.,.06),.01); rnd()<.5 and add(o,mip(f*.9,f*1.1,f*.8,.08,.6,.06),.20); return dry(lp(o,2800),.10)
+@snd('hr_snuff',-43,4,P)
+def _():
+    d=1.1; o=zeros(d); t=.02
+    for i in range(int(rnd(4,8))): w=rnd(.045,.075); x=bp(white(w),380,rnd(1500,2300),1); add(o,x/(x.std()+1e-9)*.2*env(w,.012,w*.6)*rnd(.5,1.),t); t+=w+rnd(.035,.11)
+    return dry(lp(o,2400),.06)
+@snd('hr_step',-44,5,P)
+def _(): d=.5; o=zeros(d); add(o,wash(.34,70,rnd(360,520),.02,.22),.0); add(o,thud(rnd(58,80),.07,.35),.006); return dry(lp(o,900),.06)
+@snd('vk_flute',-43,5,P)
+def _():
+    d=3.2; o=zeros(d); S_=pick([(1,1.125,1.5),(1.5,1.25,1),(1,1.333,1.125),(1.125,1.5,1.25)]); f0=pick([392,440,523.25]); t=.02
+    for k in S_:
+        n=int(rnd(5,9)); f=f0*k
+        for i in range(n): w=.9; x=T(w); a=np.exp(-x/rnd(.10,.17))*np.clip(x/.006,0,1); add(o,(np.sin(2*np.pi*f*x)+.20*np.sin(2*np.pi*f*2.01*x+1)*np.exp(-x/.06)+.07*np.sin(2*np.pi*f*3.9*x)*np.exp(-x/.03))*a*np.sin(np.pi*(i+1)/(n+1))*.5,t); t+=rnd(.062,.078)
+        t+=rnd(.10,.28)
+    return room(lp(o,3200),2.6,.45,40.,2600,True)
+@snd('lp_tink',-45,4,P)
+def _(): d=1.4; o=zeros(d); f=pick([659.25,783.99,880.,987.77]); [add(o,(np.sin(2*np.pi*f*q*T(1.2))*np.exp(-T(1.2)/(.34/q))*np.clip(T(1.2)/.008,0,1))*a,.01+.03*i) for i,(q,a) in enumerate(((1,.5),(1.5,.22),(2.02,.08)))]; return room(lp(o,3000),1.4,.35,12.,2600,True)
