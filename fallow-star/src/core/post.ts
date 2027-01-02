@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { G, settings, profile } from './globals';
 const VS = `varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+import { mirror, KEEP } from './mirror';
 export const DEPTH = { rev: false };
 const mk = (fs: string, u: any) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: (DEPTH.rev ? '#define NZ(z) (z)\n#define SKY(z) (z<=1e-9)\n' : '#define NZ(z) (z*2.-1.)\n#define SKY(z) (z>=.9999999)\n') + fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false });
 const rt = (w: number, h: number, o: any = {}) => new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
@@ -17,6 +18,7 @@ export class Post {
     void main(){float z=texture2D(d,v).r;if(SKY(z)){gl_FragColor=vec4(1.);return;}vec3 p=vp(v);if(-p.z>far){gl_FragColor=vec4(1.);return;}vec2 e=1./res;vec3 dx1=vp(v+vec2(e.x,0.))-p,dx0=p-vp(v-vec2(e.x,0.)),dy1=vp(v+vec2(0.,e.y))-p,dy0=p-vp(v-vec2(0.,e.y));vec3 dx=abs(dx1.z)<abs(dx0.z)?dx1:dx0,dy=abs(dy1.z)<abs(dy0.z)?dy1:dy0;vec3 n=normalize(cross(dx,dy));
     float ign=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));float R=clamp(.55*(-p.z)*.09,.12,.9);float rs=R*P[1][1]*.5/(-p.z);rs=min(rs,.22);float occ=0.;for(float i=0.;i<20.;i++){if(i>=N)break;float t=(i+.5+ign*.9)/N;float a=(i+ign)*2.399963;vec2 o=vec2(cos(a),sin(a))*rs*sqrt(t);o.x*=res.y/res.x;vec3 q=vp(v+o)-p;float l=length(q);float c=dot(q/l,n);occ+=max(0.,c-.12)*smoothstep(R*1.6,R*.2,l);}
     float ao=1.-occ/N*2.1;gl_FragColor=vec4(clamp(ao,0.,1.),-p.z,0.,1.);}`, { d: { value: null }, P: { value: new THREE.Matrix4() }, Pi: { value: new THREE.Matrix4() }, res: { value: new THREE.Vector2() }, N: { value: 10 }, far: { value: 160 } });
+  mKeep = mk(KEEP, { t: { value: null }, d: { value: null }, c: { value: new THREE.Vector2() } });
   mBlur = mk(`varying vec2 v;uniform sampler2D t;uniform vec2 px;void main(){vec2 c=texture2D(t,v).rg;float s=0.,w=0.;for(int x=-2;x<=2;x++)for(int y=-2;y<=2;y++){vec2 q=texture2D(t,v+vec2(x,y)*px).rg;float k=exp(-abs(q.g-c.g)*6./max(c.g*.25,.3));s+=q.r*k;w+=k;}gl_FragColor=vec4(s/w,c.g,0.,1.);}`, { t: { value: null }, px: { value: new THREE.Vector2() } });
   mLum = mk(`varying vec2 v;uniform sampler2D t;void main(){vec3 c=texture2D(t,v).rgb;float l=dot(min(c,vec3(20.)),vec3(.2126,.7152,.0722));if(!(l>=0.&&l<100.))l=.02;float w=1.-.65*smoothstep(.2,.75,length(v-.5));gl_FragColor=vec4(log2(max(l,1e-4))*w,w,0.,1.);}`, { t: { value: null } });
   mAdapt = mk(`uniform sampler2D t,p;uniform float k;void main(){vec2 a=textureLod(t,vec2(.5),6.).rg;float l=a.r/max(a.g,1e-3);float o=texture2D(p,vec2(.5)).r;if(!(abs(l)<40.))l=0.;if(!(abs(o)<40.))o=l;gl_FragColor=vec4(mix(o,l,k),0.,0.,1.);}`, { t: { value: null }, p: { value: null }, k: { value: 1 } });
@@ -47,8 +49,13 @@ export class Post {
   /** weather between the eye and things: hands back the whole picture with it laid over, at full size */
   veil: ((p: Post, cam: THREE.PerspectiveCamera, dt: number, ao: number) => THREE.Texture | null) | null = null;
   pass(m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget | null) { this.quad.material = m; this.r.setRenderTarget(t); this.r.render(this.scene, this.cam); }
+  /** the half-size picture with distances that water looks into, made only while some water asks for it */
+  private keep(cam: THREE.PerspectiveCamera) {
+    if (mirror.want <= 0) { mirror.k.value = 0; return; } mirror.want--; const w = Math.max(2, this.w >> 1), h = Math.max(2, this.h >> 1); let R = mirror.rt; if (!R || R.width !== w || R.height !== h) { R?.dispose(); R = mirror.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter }); }
+    const u = this.mKeep.uniforms, e = cam.projectionMatrix.elements; u.t.value = this.main.texture; u.d.value = this.main.depthTexture; u.c.value.set(e[14], e[10]); this.pass(this.mKeep, R); mirror.t.value = R.texture; mirror.vp.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); mirror.org.copy(G.uOrg.value); mirror.k.value = 1;
+  }
   render(cam: THREE.PerspectiveCamera, dt: number, sunScreen: THREE.Vector3 | null) {
-    const L = this.look, p = profile(), M = this.main, r = this.r; const ac = r.autoClear; r.autoClear = false; const useAO = settings.ao && p.ao > 0;
+    const L = this.look, p = profile(), M = this.main, r = this.r; const ac = r.autoClear; r.autoClear = false; this.keep(cam); const useAO = settings.ao && p.ao > 0;
     if (useAO) { const u = this.mAO.uniforms; u.d.value = M.depthTexture; u.P.value.copy(cam.projectionMatrix); u.Pi.value.copy(cam.projectionMatrixInverse); u.res.value.set(this.aoA.width, this.aoA.height); u.N.value = p.ao; this.pass(this.mAO, this.aoA); this.mBlur.uniforms.t.value = this.aoA.texture; this.mBlur.uniforms.px.value.set(1 / this.aoA.width, 1 / this.aoA.height); this.pass(this.mBlur, this.aoB); }
     const vl = this.veil?.(this, cam, dt, useAO ? .85 : 0) || null; const vo = this.extra?.(this, cam) || null; let src = vl || M.texture, w = this.w, h = this.h; const D = this.mDown.uniforms; D.vo.value = vo; this.mFinal.uniforms.vo.value = vo; this.mFinal.uniforms.uVo.value = vo ? 1 : 0; this.mFinal.uniforms.uRv.value = DEPTH.rev ? 1 : 0; this.mFinal.uniforms.uCp.value.setFromMatrixPosition(cam.matrixWorld); for (let i = 0; i < this.downs.length; i++) { D.t.value = src; D.px.value.set(1 / w, 1 / h); D.th.value = 0; D.uVo.value = vo && i === 0 ? 1 : 0; this.pass(this.mDown, this.downs[i]); src = this.downs[i].texture; w = this.downs[i].width; h = this.downs[i].height; }
     let up = this.downs[this.downs.length - 1].texture; const U = this.mUp.uniforms; for (let i = this.downs.length - 2; i >= 0; i--) { U.t.value = up; U.b.value = this.downs[i].texture; U.px.value.set(1 / this.downs[i + 1].width, 1 / this.downs[i + 1].height); U.k.value = .9; this.pass(this.mUp, this.ups[i]); up = this.ups[i].texture; }

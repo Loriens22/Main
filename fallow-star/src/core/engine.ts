@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Post, DEPTH } from './post';
+import { mirror } from './mirror';
 import { Warm } from './warm';
 import { G, settings, profile, clamp, damp } from './globals';
 /** Renderer, two-layer scene (far = astronomy, near = metres around the camera) and a floating origin.
@@ -44,6 +45,7 @@ export class Engine {
     const r = this.r, c = this.cam; r.info.reset(); const fov = settings.fov * this.fovMul; c.fov = innerHeight > innerWidth ? Math.min(92, fov * 1.22) : fov; c.updateProjectionMatrix(); c.updateMatrixWorld(); this.before?.(r, c); r.setRenderTarget(this.post.main); r.setClearColor(0, 1); r.clear(true, true, false);
     const W = this.warm; if (this.alt) { W.begin(this.alt, c); r.render(this.alt, c); W.end(); this.stats.calls = r.info.render.calls; this.stats.tris = r.info.render.triangles; this.post.render(c, dt, null); const f = this.after; this.after = null; f?.(); return; }
     if (this.farOn) { const f = this.farCam; f.fov = c.fov; f.quaternion.copy(c.quaternion); f.position.set(0, 0, 0); f.updateProjectionMatrix(); f.updateMatrixWorld(); W.begin(this.far, f); r.render(this.far, f); r.setRenderTarget(this.post.main); r.clearDepth(); }
+    if (mirror.k.value && !mirror.org.equals(G.uOrg.value)) { /* the numbers of places have moved since that picture */ const d = G.uOrg.value.clone().sub(mirror.org); mirror.vp.value.multiply(new THREE.Matrix4().makeTranslation(d.x, d.y, d.z)); mirror.org.copy(G.uOrg.value); }
     this.cull(); W.begin(this.near, c); r.render(this.near, c); W.end(); this.stats.calls = r.info.render.calls; this.stats.tris = r.info.render.triangles; let ss: THREE.Vector3 | null = null; const v = this.sdir.clone().multiplyScalar(1000).add(c.position).project(c); const fd = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion).dot(this.sdir); if (fd > 0 && Math.abs(v.x) < 1.4 && Math.abs(v.y) < 1.4) ss = new THREE.Vector3(v.x, v.y, clamp((1.4 - Math.max(Math.abs(v.x), Math.abs(v.y))) * 2)); this.post.render(c, dt, ss); { const f = this.after; this.after = null; f?.(); }
   }
   /** Leaves out whatever would cover less than a couple of pixels, from the picture and the shadow map alike. `userData.cut` on a group makes the test stricter for everything in it (furniture seen from the yard) */

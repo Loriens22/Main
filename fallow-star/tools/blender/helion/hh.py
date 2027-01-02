@@ -193,3 +193,34 @@ def viabody(b,q,x0,x1,z=16.,par=True):
 def viapillar(b,q,x=0.,z=16.,f=1.):
     k=(13,6,3)[q]; t=np.linspace(0,1,k); w=(1.15+.35*(1-t)**3)*f+(3.6 if f==1 else 2.1)*t**4; d=(1.5+.5*(1-t)**3)*f+.9*t**3; Z=t*(z-2.7); m=(20,10,6)[q]; an=np.linspace(0,2*pi,m+1); c,s=np.cos(an),np.sin(an); X=np.stack([np.sign(c)[None]*np.abs(c)[None]**.7*d[:,None]+x,np.sign(s)[None]*np.abs(s)[None]**.7*w[:,None],np.broadcast_to(Z[:,None],(k,m+1))],-1); b.sheet(X,CC,None,True,away=(x,0,8)); b.lathe([(2.4*f,-3.6 if f==1 else 0),(2.4*f,.22),(2.2*f,.3),(0,.3)],W2,m,(x,0,0)); b.cols.append(('box',(x,0,5),(3.6*f,2.9*f,10),0)); b.cols.append(('box',(x,0,.0),(4.4*f,4.4*f,.6),0))
     if q==0: b.boxes([(x+sx*1.62*f,0,3.2) for sx in(-1,1)],[(.05,.3,3.)],CYA)
+# ---------------------------------------------------------------- the wall of a canal, seen from the water
+def quaywall(b,q,x0,x1,y,s,skip=(),seed=0,deep=3.4,water=-1.35):
+    """y: where the wall stands; s: on which side of it the land is (+1: +y). Joints, a dark line where the water stands, mooring rings, outlets, timber to lie against, low lamps, and what grows over the edge. skip: [(x0,x1)] stretches with something else before them"""
+    r=np.random.default_rng(900+seed); free=lambda x,w=.6: all(x+w<a or x-w>c for a,c in skip) and x0+w<x<x1-w
+    b.add([(x0,y,0),(x1,y,0),(x1,y,-deep),(x0,y,-deep)],[[3,2,1,0] if s>0 else [0,1,2,3]],[(x0,0),(x1,0),(x1,-deep),(x0,-deep)],CC,False,1)
+    if q>1: return
+    f=lambda d: y-s*d; n=int((x1-x0)/(.28 if q==0 else 3.)); X=np.linspace(x0,x1,n); top=water+.235+.035*np.sin(X*.9+seed)*np.sin(X*.37)+.05*np.maximum(0,np.sin(X*2.7+seed)*np.sin(X*1.13))+(r.uniform(-.022,.022,n) if q==0 else 0); D=f(.012)
+    P=np.stack([np.column_stack([X,np.full(n,D),top]),np.column_stack([X,np.full(n,D),np.full(n,water-.05)])],1); uv=np.stack([np.column_stack([X,top]),np.column_stack([X,np.full(n,water-.05)])],1); b.sheet(P,'MEGA_565c48_.45_0_c',uv,False,to=(x0,y-s*50,0)) # where it is always wet
+    P2=P.copy(); P2[:,1,2]=P2[:,0,2]; P2[:,0,2]+=.075+.03*np.sin(X*1.7)*np.sin(X*.61)+(r.uniform(-.018,.018,n) if q==0 else 0); P2[:,:,1]=f(.008); b.sheet(P2,'MEGA_9a988a_.6_0_c',uv,False,to=(x0,y-s*50,0))
+    J=np.arange(math.ceil(x0/6)*6,x1,6.); J=J[[free(x,.3) for x in J]] if len(J) else J
+    b.boxes([(x,f(.05),-.62) for x in J],[(.34,.10,1.2)],W2,bev=.02 if q==0 else 0)
+    if q: return
+    b.boxes([(x,f(.10),-.16) for x in J],[(.52,.22,.10)],W2,bev=.015)
+    k=[x for x in np.arange(math.ceil(x0/12)*12+3.,x1,12.) if free(x)]                      # mooring rings on their plates
+    for x in k: b.boxes([(x,f(.03),-.52)],[(.24,.05,.24)],DK,bev=.015); b.rod((x,f(.02),-.47),(x,f(.14),-.47),.022,MT,8); t=np.linspace(0,2*pi,15); C=np.column_stack([x+.13*np.sin(t),f(.11)+s*.05*np.cos(t),-.60+.13*np.cos(t)]); b.rods(C[:-1],C[1:],.016,MT,6)
+    for i,x in enumerate(x for x in np.arange(math.ceil(x0/24)*24+9.,x1,24.) if free(x)):     # what the streets give back: an outlet with its thread of water
+        R=Rx(pi/2*s); b.lathe([(.15,-.02),(.15,.20),(.205,.20),(.205,-.02)],MT,18,(x,y,-.72),R=R); b.disc((x,f(.02),-.72),.15,'PLAIN_0c1114_.9',18,R); z_=np.linspace(0,1,7); p=np.stack([np.column_stack([np.full(7,x+e*.05*(1-.3*z_)),f(.20)-s*.16*z_,-.84-.52*z_**2]) for e in(-1,1)],1); b.sheet(p,'MEGA_9fc0c8_.1_0_f',None,True,to=(x,y-s*9,0)); b.sheet(p+A(0,s*.006,0),'MEGA_9fc0c8_.1_0_f',None,True,away=(x,y-s*9,0))
+    for x in np.arange(math.ceil(x0/24)*24-4.,x1,24.):                                      # timber for boats to lie against
+        if free(x,1.): b.boxes([(x+d,f(.13),-.82) for d in(-.55,.55)],[(.20,.24,1.5)],'MEGA_5b4a36_.85_0_o',bev=.03); b.boxes([(x,f(.10),z_) for z_ in(-.42,-.98)],[(1.5,.10,.12)],'MEGA_5b4a36_.85_0_o',bev=.02); b.boxes([(x+d,f(.255),z_) for d in(-.55,.55) for z_ in(-.42,-.98)],[(.05,.02,.05)],MT)
+    for x in np.arange(math.ceil(x0/12)*12-1.,x1,12.):                                      # low lamps, just over the water
+        if free(x): b.boxes([(x,f(.03),-.80)],[(.62,.07,.16)],MT,bev=.012); b.boxes([(x,f(.07),-.805)],[(.52,.02,.07)],WRM)
+    LV=['PLAIN_5c8a3c_.55_0_leaf','PLAIN_3f7a45_.55_0_leaf','PLAIN_7da04a_.55_0_leaf']
+    for g,x in enumerate(np.arange(x0+5.,x1-4.,15.)+r.uniform(-3,3,len(np.arange(x0+5.,x1-4.,15.)))): # what grows over the edge
+        if not free(x,1.6): continue
+        V,F=[[],[],[]],[[],[],[]]
+        for _ in range(int(r.integers(24,40))):
+            c=x+r.normal(0,1.05); L_=r.uniform(.25,1.05)*math.exp(-((c-x)/1.9)**2); m=int(r.integers(0,3)); h_=.27; sw=r.uniform(-.12,.12)
+            for j in range(max(4,int(L_/.07))):
+                t=j*.07; p=A(c+sw*t+.02*math.sin(t*20),f(.36+.03*math.sin(t*9+c)) if t<.16 else f(.06+.05*math.sin(t*9+c)),h_-t*1.05 if t<.16 else h_-.02-t*1.1); a=j*2.4+c; d=nrm(A(math.cos(a),-s*(.45+.3*abs(math.sin(a))),-.55)); u=nrm(np.cross(d,A(0,-s,.3))); l=r.uniform(.085,.15); i0=len(V[m]); V[m]+=[p,p+d*l*.55+u*l*.36,p+d*l,p+d*l*.55-u*l*.36]; F[m].append([i0,i0+1,i0+2,i0+3])
+        for m in range(3):
+            if F[m]: b.add(V[m],F[m],np.tile([(0,0),(1,0),(1,1),(0,1)],(len(F[m]),1)),LV[m],False,1)

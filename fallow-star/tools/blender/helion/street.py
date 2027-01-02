@@ -130,8 +130,8 @@ def mid_garden(q):
 def mid_canal(q):
     b=Big(f'MD1_{q}',7); w=17.; 
     for s in(1,-1):
-        a,c=sorted((s*w,s*40)); flat(b,-H,H,a,c,0,PV); O=np.array([[-H,s*w],[H,s*w]]); V_=[(-H,s*w,0),(H,s*w,0),(H,s*w,-3.4),(-H,s*w,-3.4)]; b.add(V_,[[0,1,2,3] if s<0 else [3,2,1,0]][:1] if False else [[0,1,2,3] if s>0 else [3,2,1,0]],[(-H,0),(H,0),(H,-3.4),(-H,-3.4)],CC); b.boxes([(0,s*(w+.35),.08)],[(L,.7,.34)],W2,bev=.04 if q==0 else 0)
-        if q<2: b.boxes([(0,s*(w-.25),-1.1)],[(L,.5,.22)],CD)
+        a,c=sorted((s*w,s*40)); flat(b,-H,H,a,c,0,PV); O=np.array([[-H,s*w],[H,s*w]]); quaywall(b,q,-H,H,s*w,s,((-5,-3),(-H,-H+6),(H-6,H)) if q==0 else (),5+s); b.boxes([(0,s*(w+.35),.08)],[(L,.7,.34)],W2,bev=.04 if q==0 else 0)
+        if q<2: b.boxes([(0,s*(w-.22),-1.42)],[(L,.44,.22)],CD)
         for i,x in enumerate(np.linspace(-H+8,H-8,8)): tree(x,s*(23.5 if i%2 else 34),.1,1 if i%3 else 0,1.+.12*((i*5)%3-1))
         if q==0:
             X=np.linspace(-H+6.6,H-6.6,2); rail(b,np.column_stack([X,np.full(2,s*(w+.35))]),.25,closed=False); b.cols.append(('box',(0,s*(w+.35),.7),(L-13,.3,1.5),0))
@@ -229,6 +229,7 @@ if arg('shot'):
     for o in OUT: o.hide_render=o.name not in(('SQR_0',) if arg('sq') else ('STR_0',f'MD{k}_0','VIA_0'))
     if arg('sq'):
         Lg=dict(sun=(50,0,35),sun_e=3.4,sky=(.55,.68,.80),sky_e=1.0); V=[('a',(-40,41,1.8),(10,110,3),24),('b',(-20,140,6),(3,205,4),24),('c',(-60,20,60),(0,130,0),30),('d',(0,158,.4),(0,200,3),20)]; [render(SCR+f'/sq{n}.jpg',p,t,l,(1200,640),24,**Lg) for n,p,t,l in V if not any(a.startswith('v=') for a in sys.argv) or 'v='+n in sys.argv]; sys.exit()
+    if arg('quay'): Lg=dict(sun=(50,0,35),sun_e=3.4,sky=(.55,.68,.80),sky_e=1.0); [render(SCR+f'/qw{n}.jpg',p,t,l,(1200,640),24,**Lg) for n,p,t,l in(('a',(-14,2,.4),(-4,17,-.7),24),('b',(6,-11.5,-.4),(10,-17,-.7),28))]; sys.exit()
     if arg('bough'):
         for o in OUT: o.hide_render=o.name not in('BSD_0','BEN_0','MD0_0','VIA_0'); o.location=(2*H,0,0) if o.name=='BEN_0' else (0,0,0)
         Lg=dict(sun=(50,0,35),sun_e=3.4,sky=(.55,.68,.80),sky_e=1.0); V=[('a',(-20,-170,40),(40,-90,0),24),('b',(H-14,-140,2.2),(H+4,-160,1.5),22),('c',(H-10,-60,24),(H+34,20,0),24),('d',(H+36,-30,3.4),(H+12,20,1),20),('e',(-30,-146,1.75),(30,-147,2),22)]; [render(SCR+f'/bo{n}.jpg',p,t,l,(1000,560),16,**Lg) for n,p,t,l in V]; sys.exit()

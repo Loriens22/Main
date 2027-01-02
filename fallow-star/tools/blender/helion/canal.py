@@ -86,10 +86,10 @@ def quay(b,q):
     """the middle strip of this sector: the canal 34 m wide, a promenade on each side, the boat house and its jetty on ours"""
     w=17.; L=2*HS; y0=WY; JX0,JX1=4.,34.; flat_=lambda x0,x1,y_0,y_1,z,m: b.poly([(x0,y_0,z),(x1,y_0,z),(x1,y_1,z),(x0,y_1,z)],m)
     for s in(1,-1): # s -1 is our side
-        a,c=sorted((y0+s*w,y0+s*40)); flat_(-HS,HS,a,c,0.,PV); v=[(-HS,y0+s*w,0),(HS,y0+s*w,0),(HS,y0+s*w,-3.4),(-HS,y0+s*w,-3.4)]; b.add(v,[[0,1,2,3] if s>0 else [3,2,1,0]],[(-HS,0),(HS,0),(HS,-3.4),(-HS,-3.4)],CC); b.cols.append(('box',(0,y0+s*28.5,-.5),(L+.1,23.05,1.),0))
+        a,c=sorted((y0+s*w,y0+s*40)); flat_(-HS,HS,a,c,0.,PV); quaywall(b,q,-HS,HS,y0+s*w,s,((-HS,-HS+6),(HS-6,HS))+(((-4.5,35.),) if s<0 else ()),9+s); b.cols.append(('box',(0,y0+s*28.5,-.5),(L+.1,23.05,1.),0))
         gap=(-3.2,-.6) if s<0 else None
         for x0,x1 in(((-HS,gap[0]),(gap[1],HS)) if gap else ((-HS,HS),)): b.boxes([((x0+x1)/2,y0+s*(w+.35),.08)],[(x1-x0,.7,.34)],W2,bev=.04 if q==0 else 0)
-        q<2 and b.boxes([(0,y0+s*(w-.25),-1.1)],[(L,.5,.22)],CD)
+        q<2 and b.boxes([(0,y0+s*(w-.22),-1.42)],[(L,.44,.22)],CD)
         for i,x in enumerate(np.linspace(-HS+8,HS-8,8)):
             if s<0 and 3<x<33: continue
             k=s*(23.5 if i%2 else 34); tree(x,y0+k,.1,1 if i%3 else 0,1.+.12*((i*5)%3-1))
@@ -116,6 +116,7 @@ def quay(b,q):
     b.boxes([(-1.9,y0-w+.85,.06)],[(2.7,2.9,.14)],W2,bev=.03 if q==0 else 0); b.boxes([(-1.9,y0-w+.8,-1.72)],[(2.5,2.7,3.4)],CC); q==0 and b.boxes([(-1.9,y0-w+.8,-1.12)],[(2.56,2.76,.16)],CD); b.col((-1.9,y0-w+.8,-.05),(2.6,2.9,.34)); Lr=math.hypot(5.,JZ); c_=(1.75,yj-.3,JZ/2+.06); R_=Ry(math.atan2(-JZ,5.)); b.boxes([c_],[(Lr+.3,1.5,.10)],WLT,R=[R_]); b.col(tuple(c_),(Lr+.4,1.5,.14),R_); q==0 and b.boxes([(-.6+.35*i,yj-.3,.07+JZ*(i*.35+.1)/5.+.06) for i in range(14)],[(.05,1.45,.02)],DK,R=[R_])
     for s in(1,-1): b.rod((-.7,yj-.3+s*.74,1.05),(4.2,yj-.3+s*.74,JZ+1.05),.028,MT,6); b.rods([(-.7,yj-.3+s*.74,.06),(1.75,yj-.3+s*.74,JZ/2),(4.2,yj-.3+s*.74,JZ)],[(-.7,yj-.3+s*.74,1.05),(1.75,yj-.3+s*.74,JZ/2+1.05),(4.2,yj-.3+s*.74,JZ+1.05)],.025,MT,6); b.col((1.75,yj-.3+s*.78,.4),(5.4,.08,2.6))
     b.rods([(-3.15,y0-w-.2,.1),(-3.15,y0-w+2.,.1)],[(-3.15,y0-w-.2,1.1),(-3.15,y0-w+2.,1.1)],.03,MT,6); b.rod((-3.15,y0-w-.2,1.1),(-3.15,y0-w+2.,1.1),.03,MT,6); b.rod((-3.15,y0-w+2.05,1.1),(-.7,y0-w+2.05+.6,1.1),.03,MT,6); b.col((-3.2,y0-w+.9,.6),(.1,2.6,1.3)); b.col((-2.,y0-w+2.2,.6),(2.4,.1,1.3))
+    b.rods([(-.66,y0-w-.2,.1),(-.66,y0-w+.5,.1)],[(-.66,y0-w-.2,1.1),(-.66,y0-w+.5,1.1)],.03,MT,6); b.rods([(-.66,y0-w-.2,1.1),(-.66,y0-w-.2,.6)],[(-.66,yj-1.04,1.1),(-.66,yj-1.04,.6)],.026,MT,6); b.col((-.62,y0-w+.45,.6),(.1,1.5,1.3))
     for x in np.linspace(JX0+1,JX1-1,(6,3)[q]): b.rod((x,yj-1.7,-3.4),(x,yj-1.7,.9),.14,'PLAIN_5b4a36_.85',10,cap=True); b.lathe([(.15,0),(.19,.03),(0,.16)],W2,10,(x,yj-1.7,.9))
     if q: return
     for x in np.linspace(JX0+1.5,JX1-1.5,10): b.lathe([(.10,0),(.05,.05),(.05,.13),(.12,.16),(.12,.20),(0,.21)],DK,10,(x,yj+1.28,JZ)) # bollards
@@ -249,7 +250,7 @@ def ring_(b,q):
     for r_,nn in((10.8,18),(16.6,26),(21.4,34)): q<2 and [hoopy(b,q,(*pol(r_,a),z+5.2)) for a in np.arange(nn)*2*pi/nn if not(STW[0]-.6<pol(r_,a)[0]<STW[1]+.6 and STW[2]-.5<pol(r_,a)[1]<STW[3]+.5)]
     [bulb(b,(*pol(17.5,a),z+4.)) for a in np.arange(8)*pi/4]; [npc(b,(*pol(r_,a),z),a+f,'look') for r_,a,f in((20.6,-.35*pi,0.),(20.2,-.56*pi,.2),(20.5,-.80*pi,-.2),(20.9,.6*pi,0.),(16.8,.12*pi,0.),(9.1,.95*pi,pi))]
 def bench_s(b,q,p,a):
-    with b.at(p,Rz(a)): b.boxes([(0,0,.42)],[(2.6,.62,.14)],'PLAIN_3a2f26_.6',bev=.04 if q==0 else 0); b.boxes([(s*.95,0,.18) for s in(1,-1)],[(.08,.5,.36)],BRZ); b.col((0,0,.25),(2.6,.62,.5)); q==0 and [fx(b,'seat',(x,0,0),-pi/2*s,.49,'s') for x,s in((-.7,1),(.7,-1))]
+    with b.at(p,Rz(a)): b.boxes([(0,0,.42)],[(2.6,.62,.14)],'PLAIN_3a2f26_.6',bev=.04 if q==0 else 0); b.boxes([(s*.95,0,.18) for s in(1,-1)],[(.08,.5,.36)],BRZ); b.col((0,0,.25),(2.6,.62,.5)); q==0 and [fx(b,'seat',(x,0,.49),-pi/2*s) for x,s in((-.7,1),(.7,-1))]
 def rope(b,P,r,m,n):
     """a closed smooth tube through the points P (the last is the first)"""
     T=np.gradient(P,axis=0); T[0]=T[-1]=P[1]-P[-2]; T/=np.linalg.norm(T,axis=1)[:,None]; N=np.cross(T,A(.31,.52,.79)); N/=np.linalg.norm(N,axis=1)[:,None]; B=np.cross(T,N); u=np.linspace(0,2*pi,n+1); b.sheet(P[:,None]+r*(np.cos(u)[None,:,None]*N[:,None]+np.sin(u)[None,:,None]*B[:,None]),m,None,True,fix=True)
