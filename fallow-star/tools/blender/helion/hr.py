@@ -88,7 +88,7 @@ def greens(b,q,p,a,L=3.,h=1.75,seed=0):
                     else: b.lathe([(.10,.015),(.13,.20),(.115,.20),(.10,.17),(0,.17)],[CER,'PLAIN_8a4b33_.8','PLAIN_54607a_.6'][t],12,(0,y,z)); leafs(b,(0,y,z+.17),.34+.10*r.random(),int(r.integers(99)))
 def leafs(b,p,s,seed):
     """a bush of pointed leaves, light enough to have a hundred of them"""
-    r=np.random.default_rng(seed); m=[f'PLAIN_{c}_.55_0_leaf' for c in('5c8a3c','3f7a45','7da04a')][seed%3]
+    r=np.random.default_rng(abs(int(seed))); m=[f'PLAIN_{c}_.55_0_leaf' for c in('5c8a3c','3f7a45','7da04a')][seed%3]
     for i in range(15):
         a=i*2.4+r.uniform(-.2,.2); e=.30+1.05*(i/15)+r.uniform(-.1,.1); d=A(math.cos(a)*math.cos(e),math.sin(a)*math.cos(e),math.sin(e)); u=nrm(np.cross(d,A(0,0,1))); L=s*r.uniform(.7,1.1); w=L*.17; c=A(*p); k=np.array([0,.35,.7,1.])[:,None]; sag=A(0,0,-1.)*(k**2)*L*.28; M=c+d*k*L+sag; W_=(np.array([.25,1.,.75,.02])[:,None])*w*u; b.sheet(np.stack([M-W_,M+W_],0),m,None,True)
 def felt(b,q,p,a,L=1.6,h=.46,z=.75,c=0):
