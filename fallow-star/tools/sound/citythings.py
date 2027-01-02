@@ -144,3 +144,12 @@ def _():
     for i in range(k):
         u=i/(k-1); at=d*(u-.10*np.sin(2*np.pi*u)); t=T(.006); q=rnd(2300,3100)*(1+.35*np.sin(np.pi*u)); wrap(o,(np.sin(2*np.pi*q*t)+white(.006)*.7)*np.exp(-t/.0011)*(.4+.6*np.sin(np.pi*min(1,u*1.05)))*rnd(.7,1.),at,1.)
     t=T(.03); wrap(o,(np.sin(2*np.pi*1350*t)+white(.03)*.5)*np.exp(-t/.004)*.9,d+.01,1.); return dry(cute(o,7000),.10,.05)
+@snd('duck',-27,5,'city')
+def _():
+    """a duck on the Long Water: a hoarse reed that falls, two hollows of a flat bill, one to four times and quieter each time; now and then it is the drake, who only mutters"""
+    n=pick([1,2,2,3,4]); dr=rnd()<.22; o=zeros(.34*n+.35); t=.01
+    for k in range(n):
+        d=rnd(.13,.19)*(1.25 if k==0 and n>2 else 1.); f=(rnd(205,235) if not dr else 150)*seg(d,(0,.90),(.02,1.12),(.07,1.),(d,.70))*(1+.03*slow(d,60,loop=False)); ph=2*np.pi*np.cumsum(f)/SR; x=zeros(d)
+        for h in range(1,26): x+=np.sin(h*ph+.4*h)/h**.35*np.clip((6200-h*f)/900,0,1)
+        x=x*(1+.55*np.sign(np.sin(ph*.5)))+white(d)*.9*(1+np.sin(ph)); x=reson(x,[(1150 if not dr else 820,150,1.),(2350,260,.62),(3600,420,.20)]); x=lp(hp(x,420),5200); x=x/(x.std()+1e-9)*.2*seg(d,(0,0),(.012,1),(d*.55,.8),(d,0)); add(o,x,t,(.62 if dr else 1.)*.86**k); t+=d+rnd(.05,.10)*(1 if n>1 else 0)
+    return room(o,.5,.10,18.,3800.)

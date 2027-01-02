@@ -84,7 +84,7 @@ def lobby(b,q):
     if q==2: return
     desk(b,q,(0,5.6,z),pi/2,8.,WLT,MRB); [npc(b,(x,4.4,z),pi/2,'desk') for x in(-2.2,2.2)]; [fx(b,'use',(x,7.1,z),-pi/2,'info') for x in(-2.2,2.2)]; board(b,q,(0,1.6,8.9),pi/2,15.,2.5,'exch',1.0,True,0)
     for s in(1,-1):
-        with b.at((s*9.6,8.2,z),Rz(pi/2)): b.boxes([(0,0,1.25)],[(.18,2.9,2.5)],DK,bev=.03); b.col((0,0,1.25),(.2,2.9,2.5)); fx(b,'scr',(.10,0,1.5),0.,'floor',2.7,1.5,5); fx(b,'scr',(-.10,0,1.5),pi,'floor',2.7,1.5,10)
+        with b.at((s*9.6,8.2,z),Rz(pi/2)): b.boxes([(0,0,1.25)],[(.18,2.9,2.5)],DK,bev=.03); b.col((0,0,1.25),(.2,2.9,2.5)); fx(b,'scr',(.10,0,1.5),0.,'floor',2.7,1.5,5); fx(b,'scr',(-.10,0,1.5),pi,'floor',2.7,1.5,6)
     cafe(b,q,(-31.4,7.6,z),0.,8.,'Even Keel'); [dine(b,q,(x,y,z),.4*i,2+i%2,.42,[TEA,OCH,GRV][i%3]) for i,(x,y) in enumerate(((-25.6,11.),(-25.4,7.6),(-25.6,4.2),(-22.4,9.4),(-22.2,5.8)))]
     rug(b,q,(24.6,7.4,z),0.,8.,6.4,'PLAIN_2f4a5c_.95','PLAIN_3f5d70_.95'); sofa(b,q,(28.2,7.4,z),pi,3.,GRV); sofa(b,q,(24.6,11.,z),-pi/2,2.4,SND); sofa(b,q,(24.6,3.8,z),pi/2,2.4,SND); table(b,q,(24.6,7.4,z),.55,.42,WLT); standlamp(b,q,(28.4,10.6,z)); [palms(b,q,(x,y,z),.75,.65,k,.62) for x,y,k in((31.6,13.,2),(31.6,2.,1),(-19.8,13.4,2),(19.8,13.4,1),(-12.6,1.4,0),(12.6,1.4,0))]
     # the clock of the star: an arc of twenty-four plates over the sofas
